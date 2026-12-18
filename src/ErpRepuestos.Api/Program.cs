@@ -1,3 +1,5 @@
+using ErpRepuestos.Api.Inventario;
+using ErpRepuestos.Api.Seguridad;
 using ErpRepuestos.Infrastructure;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Persistencia;
@@ -12,8 +14,8 @@ if (string.IsNullOrWhiteSpace(cadenaConexion))
 
 builder.Services.AgregarInfraestructura(cadenaConexion);
 
-// Hasta que esté el login (próxima etapa), todo lo registra el usuario "sistema".
-builder.Services.AddSingleton<IUsuarioActual, UsuarioSistema>();
+builder.Services.AgregarSeguridad();
+builder.Services.AddScoped<IUsuarioActual, UsuarioActualHttp>();
 
 builder.Services.AddHealthChecks().AddDbContextCheck<ErpDbContext>("base-de-datos");
 
@@ -22,10 +24,16 @@ var app = builder.Build();
 if (app.Configuration.GetValue("Erp:InicializarAlArrancar", true))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<InicializadorDatos>().EjecutarAsync();
+    await scope.ServiceProvider.GetRequiredService<InicializadorDatos>()
+        .EjecutarAsync(app.Configuration["Erp:ClaveAdministradorInicial"]);
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapHealthChecks("/salud");
+app.MapearAuth();
+app.MapearDepositos();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 
 app.Run();

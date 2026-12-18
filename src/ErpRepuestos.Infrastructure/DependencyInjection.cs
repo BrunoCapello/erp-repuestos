@@ -27,7 +27,11 @@ public static class DependencyInjection
                 opciones.User.RequireUniqueEmail = false;
             })
             .AddRoles<Rol>()
-            .AddEntityFrameworkStores<ErpDbContext>();
+            .AddEntityFrameworkStores<ErpDbContext>()
+            .AddClaimsPrincipalFactory<FabricaPrincipalUsuario>()
+            .AddErrorDescriber<MensajesIdentityEnCastellano>();
+
+        services.AddScoped<ServicioIngreso>();
 
         services.AddScoped<InicializadorDatos>();
         return services;

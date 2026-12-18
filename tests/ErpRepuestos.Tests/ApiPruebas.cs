@@ -15,7 +15,8 @@ public sealed class ApiPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeDat
     public ValueTask InitializeAsync()
     {
         fabrica = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-            b.UseSetting("ConnectionStrings:Erp", bd.CadenaConexion));
+            b.UseSetting("ConnectionStrings:Erp", bd.CadenaConexion)
+             .UseSetting("Erp:ClaveAdministradorInicial", "Admin1234"));
         return ValueTask.CompletedTask;
     }
 

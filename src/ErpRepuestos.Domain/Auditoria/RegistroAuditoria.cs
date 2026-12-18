@@ -29,4 +29,10 @@ public enum AccionAuditoria
     Alta = 1,
     Modificacion = 2,
     Baja = 3,
+
+    // Eventos de seguridad (la entidad es el usuario).
+    IngresoCorrecto = 10,
+    IngresoFallido = 11,
+    UsuarioBloqueado = 12,
+    CambioDeClave = 13,
 }

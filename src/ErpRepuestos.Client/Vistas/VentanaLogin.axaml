@@ -1,0 +1,20 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+        x:Class="ErpRepuestos.Client.Vistas.VentanaLogin"
+        x:DataType="vm:LoginViewModel"
+        Title="ERP Repuestos — Ingresar"
+        Width="380" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen">
+  <StackPanel Margin="28" Spacing="10">
+    <TextBlock Text="ERP Repuestos" FontSize="22" FontWeight="SemiBold" />
+    <TextBlock Text="Usuario" />
+    <TextBox x:Name="CampoUsuario" Text="{Binding Usuario}" />
+    <TextBlock Text="Clave" />
+    <TextBox Text="{Binding Clave}" PasswordChar="•" />
+    <TextBlock Text="{Binding Error}" Foreground="#B00020" TextWrapping="Wrap"
+               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Button Content="Ingresar" IsDefault="True" HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center" Command="{Binding IngresarCommand}" />
+  </StackPanel>
+</Window>

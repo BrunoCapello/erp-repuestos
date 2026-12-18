@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+        x:Class="ErpRepuestos.Client.Vistas.VentanaCambioClave"
+        x:DataType="vm:CambioClaveViewModel"
+        Title="ERP Repuestos — Cambiar clave"
+        Width="420" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen">
+  <StackPanel Margin="28" Spacing="10">
+    <TextBlock Text="Cambiar clave" FontSize="22" FontWeight="SemiBold" />
+    <TextBlock Text="{Binding Mensaje}" TextWrapping="Wrap" />
+    <TextBlock Text="Mínimo 8 caracteres, con al menos una mayúscula, una minúscula y un número."
+               TextWrapping="Wrap" Opacity="0.7" />
+    <TextBlock Text="Clave actual" />
+    <TextBox Text="{Binding ClaveActual}" PasswordChar="•" />
+    <TextBlock Text="Clave nueva" />
+    <TextBox Text="{Binding ClaveNueva}" PasswordChar="•" />
+    <TextBlock Text="Repetir clave nueva" />
+    <TextBox Text="{Binding RepetirClave}" PasswordChar="•" />
+    <TextBlock Text="{Binding Error}" Foreground="#B00020" TextWrapping="Wrap"
+               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Button Content="Guardar clave" IsDefault="True" HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center" Command="{Binding CambiarCommand}" />
+  </StackPanel>
+</Window>

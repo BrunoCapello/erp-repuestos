@@ -23,6 +23,9 @@ El desarrollo va por fases (0 Base, 1 Maestros, 2 Ventas, 3 Fiscal, 4 Compras, 5
 - **Nada se borra:** las entidades se dan de baja con `DarDeBaja()`. Un borrado físico tira error.
 - **Auditoría automática:** cada alta, modificación o baja deja un registro con usuario, fecha y valores antes/después (tabla `auditoria`).
 - **Roles con permisos:** Administrador, Vendedor y Consulta (solo ve totales e informes). Los permisos están en `Domain/Seguridad/Permisos.cs`.
+- **Ingreso con usuario y clave:** la API entrega un token que dura 12 horas. Después de 5 intentos fallidos el usuario queda bloqueado 15 minutos. Los ingresos, bloqueos y cambios de clave quedan en la auditoría.
+- **Cambio de clave obligatorio:** el usuario `admin` inicial (y cualquiera con la clave reseteada) solo puede cambiar la clave hasta que la cambie.
+- **Menú según permisos:** el cliente solo muestra los menús que el rol permite, y la API lo vuelve a validar.
 - **Nombres en la base en snake_case** (`depositos`, `creado_en`), para que sea cómodo consultar con SQL.
 
 ## Cómo correrlo en tu máquina
@@ -33,19 +36,24 @@ El desarrollo va por fases (0 Base, 1 Maestros, 2 Ventas, 3 Fiscal, 4 Compras, 5
    CREATE ROLE erp LOGIN PASSWORD 'erp' CREATEDB;
    CREATE DATABASE erp OWNER erp;
    ```
-3. Levantar la API (crea las tablas, los roles y el depósito central al arrancar):
+3. Levantar la API (crea las tablas, los roles, el depósito central y el usuario `admin` al arrancar):
    ```
    dotnet run --project src/ErpRepuestos.Api
    ```
    Probar en el navegador: http://localhost:5080/salud tiene que decir `Healthy`.
-4. Abrir el cliente:
+4. Abrir el cliente e ingresar con `admin` / `Admin1234` (en desarrollo). Te va a pedir una clave nueva:
    ```
    dotnet run --project src/ErpRepuestos.Client
    ```
+   Si la API está en otra máquina, crear `erp.config.json` junto al ejecutable con `{ "ApiUrl": "http://servidor:5080" }`.
 5. Correr las pruebas (necesitan el usuario `erp` del paso 2):
    ```
    dotnet test
    ```
+
+## Instalación en el servidor del local
+
+En producción no hay clave por defecto: la primera vez hay que indicar la clave inicial del `admin`, por ejemplo con la variable de entorno `Erp__ClaveAdministradorInicial`. Solo se usa si todavía no existe ningún usuario.
 
 ## Cambios en la base de datos
 
