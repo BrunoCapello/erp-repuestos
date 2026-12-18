@@ -5,6 +5,10 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Solo para compartir constantes (permisos, roles). El cliente no accede a la base. -->
+    <ProjectReference Include="..\ErpRepuestos.Domain\ErpRepuestos.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />

@@ -1,0 +1,41 @@
+using ErpRepuestos.Domain.Seguridad;
+using ErpRepuestos.Infrastructure.Seguridad;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+
+namespace ErpRepuestos.Api.Seguridad;
+
+public static class Politicas
+{
+    /// <summary>Solo pide estar logueado; la usan /auth/yo y /auth/cambiar-clave.</summary>
+    public const string SoloAutenticado = "SoloAutenticado";
+
+    public static IServiceCollection AgregarSeguridad(this IServiceCollection services)
+    {
+        services.AddAuthentication(IdentityConstants.BearerScheme)
+            .AddBearerToken(IdentityConstants.BearerScheme, o => o.BearerTokenExpiration = TimeSpan.FromHours(12));
+
+        services.AddAuthorizationBuilder()
+            // Por defecto: logueado y con la clave ya cambiada.
+            .SetDefaultPolicy(new AuthorizationPolicyBuilder(IdentityConstants.BearerScheme)
+                .RequireAuthenticatedUser()
+                .RequireAssertion(c => !c.User.HasClaim(ClaimsErp.DebeCambiarClave, "true"))
+                .Build())
+            .AddPolicy(SoloAutenticado, p => p
+                .AddAuthenticationSchemes(IdentityConstants.BearerScheme)
+                .RequireAuthenticatedUser());
+
+        // Una política por permiso: RequireAuthorization(Permisos.ArticulosEditar).
+        foreach (var permiso in Permisos.Todos)
+        {
+            services.AddAuthorizationBuilder().AddPolicy(permiso, p => p
+                .AddAuthenticationSchemes(IdentityConstants.BearerScheme)
+                .RequireAuthenticatedUser()
+                .RequireAssertion(c => !c.User.HasClaim(ClaimsErp.DebeCambiarClave, "true"))
+                .RequireClaim(ClaimsErp.Permiso, permiso));
+        }
+
+        services.AddHttpContextAccessor();
+        return services;
+    }
+}
