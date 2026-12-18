@@ -9,7 +9,7 @@ namespace ErpRepuestos.Infrastructure.Persistencia;
 
 /// <summary>
 /// Aplica las migraciones pendientes y crea los datos mínimos: roles predefinidos
-/// con sus permisos, el depósito central y, si no hay ningún usuario, el administrador
+/// con sus permisos (al administrador se le suman los permisos nuevos), el depósito central y, si no hay ningún usuario, el administrador
 /// inicial (que tiene que cambiar la clave al entrar). Se puede correr varias veces sin duplicar nada.
 /// </summary>
 public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> roles, UserManager<Usuario> usuarios)
@@ -26,8 +26,19 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
 
         foreach (var (nombreRol, permisos) in RolesPredefinidos.PermisosIniciales)
         {
-            if (await roles.FindByNameAsync(nombreRol) is not null)
+            if (await roles.FindByNameAsync(nombreRol) is { } existente)
             {
+                // El administrador siempre tiene todos los permisos, incluidos los que se agregan en versiones nuevas.
+                if (nombreRol == RolesPredefinidos.Administrador)
+                {
+                    var actuales = (await roles.GetClaimsAsync(existente))
+                        .Where(c => c.Type == Rol.TipoClaimPermiso).Select(c => c.Value).ToHashSet();
+                    foreach (var faltante in permisos.Where(p => !actuales.Contains(p)))
+                    {
+                        ValidarResultado(await roles.AddClaimAsync(existente, new Claim(Rol.TipoClaimPermiso, faltante)));
+                    }
+                }
+
                 continue;
             }
 
