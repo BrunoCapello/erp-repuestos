@@ -1,0 +1,89 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Convenciones de botones:
+    - "icono": solo el ícono, para acciones frecuentes de la barra de herramientas. Siempre llevan ToolTip.Tip.
+    - "accent" (del tema Fluent): la acción principal de la pantalla (Guardar, Confirmar).
+  -->
+  <Style Selector="Button.icono">
+    <Setter Property="Padding" Value="7" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.icono:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TabControl > TabItem">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="10,0" />
+  </Style>
+  <Style Selector="Button.icono:disabled PathIcon">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+  <Style Selector="PathIcon">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+  </Style>
+  <Style Selector="Button > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="TextBlock.error">
+    <Setter Property="Foreground" Value="#B00020" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.ok">
+    <Setter Property="Foreground" Value="#1B7F3B" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.etiqueta">
+    <Setter Property="Foreground" Value="#555" />
+    <Setter Property="Margin" Value="0,6,0,2" />
+  </Style>
+
+  <!-- Pestañas de módulo del menú superior -->
+  <Style Selector="ListBox.modulos">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.modulos ListBoxItem">
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+    <Setter Property="CornerRadius" Value="6,6,0,0" />
+  </Style>
+  <Style Selector="ListBox.modulos ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="Foreground" Value="#0F5FB8" />
+  </Style>
+  <Style Selector="ListBox.modulos ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="White" />
+  </Style>
+
+  <!-- Botones grandes de la barra del módulo -->
+  <Style Selector="Button.grupo">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="MinWidth" Value="92" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.grupo > StackPanel">
+    <Setter Property="Orientation" Value="Vertical" />
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+  <Style Selector="Button.grupo PathIcon">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Foreground" Value="#0F5FB8" />
+  </Style>
+  <Style Selector="Button.grupo PathIcon.flecha">
+    <Setter Property="Width" Value="9" />
+    <Setter Property="Height" Value="9" />
+    <Setter Property="Foreground" Value="#666" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.grupo TextBlock">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+</Styles>

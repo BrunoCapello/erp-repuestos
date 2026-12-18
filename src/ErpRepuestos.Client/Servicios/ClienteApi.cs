@@ -2,11 +2,12 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ErpRepuestos.Contratos.Configuracion;
 
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed class ClienteApi(HttpClient http) : IClienteApi
+public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios
 {
     public async Task<ResultadoApi<Sesion>> IngresarAsync(string usuario, string clave)
     {
@@ -30,6 +31,53 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi
     }
 
     public void CerrarSesion() => http.DefaultRequestHeaders.Authorization = null;
+
+    public async Task<ResultadoApi<IReadOnlyList<UsuarioDto>>> ListarUsuariosAsync() =>
+        await EnviarAsync<IReadOnlyList<UsuarioDto>>(() => http.GetAsync("/usuarios"));
+
+    public async Task<ResultadoApi<IReadOnlyList<string>>> ListarRolesAsync() =>
+        await EnviarAsync<IReadOnlyList<string>>(() => http.GetAsync("/usuarios/roles"));
+
+    public Task<ResultadoApi<UsuarioDto>> CrearUsuarioAsync(CrearUsuarioDto datos) =>
+        EnviarAsync<UsuarioDto>(() => http.PostAsJsonAsync("/usuarios", datos));
+
+    public Task<ResultadoApi<UsuarioDto>> EditarUsuarioAsync(Guid id, EditarUsuarioDto datos) =>
+        EnviarAsync<UsuarioDto>(() => http.PutAsJsonAsync($"/usuarios/{id}", datos));
+
+    public Task<ResultadoApi<UsuarioDto>> DarDeBajaUsuarioAsync(Guid id) =>
+        EnviarAsync<UsuarioDto>(() => http.PostAsync($"/usuarios/{id}/baja", null));
+
+    public Task<ResultadoApi<UsuarioDto>> ReactivarUsuarioAsync(Guid id) =>
+        EnviarAsync<UsuarioDto>(() => http.PostAsync($"/usuarios/{id}/reactivar", null));
+
+    public Task<ResultadoApi<UsuarioDto>> ResetearClaveAsync(Guid id, string claveNueva) =>
+        EnviarAsync<UsuarioDto>(() => http.PostAsJsonAsync($"/usuarios/{id}/resetear-clave", new ResetearClaveDto(claveNueva)));
+
+    public Task<ResultadoApi<UsuarioDto>> DesbloquearUsuarioAsync(Guid id) =>
+        EnviarAsync<UsuarioDto>(() => http.PostAsync($"/usuarios/{id}/desbloquear", null));
+
+    /// <summary>Hace un pedido con el token de la sesión y devuelve el cuerpo, o un mensaje de error legible.</summary>
+    private async Task<ResultadoApi<T>> EnviarAsync<T>(Func<Task<HttpResponseMessage>> pedido)
+    {
+        try
+        {
+            using var respuesta = await pedido();
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                return ResultadoApi<T>.Falla(await LeerErrorAsync(respuesta));
+            }
+
+            return ResultadoApi<T>.Ok((await respuesta.Content.ReadFromJsonAsync<T>())!);
+        }
+        catch (HttpRequestException)
+        {
+            return ResultadoApi<T>.Falla($"No se pudo conectar con el servidor ({http.BaseAddress}).");
+        }
+        catch (TaskCanceledException)
+        {
+            return ResultadoApi<T>.Falla("El servidor tardó demasiado en responder.");
+        }
+    }
 
     private async Task<ResultadoApi<Sesion>> ObtenerTokenYSesionAsync(Func<Task<HttpResponseMessage>> pedido)
     {
@@ -80,9 +128,13 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi
         {
         }
 
-        return respuesta.StatusCode == HttpStatusCode.Unauthorized
-            ? "Usuario o clave incorrectos."
-            : $"Error del servidor ({(int)respuesta.StatusCode}).";
+        return respuesta.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => "Usuario o clave incorrectos.",
+            HttpStatusCode.Forbidden => "No tenés permiso para hacer esto.",
+            HttpStatusCode.NotFound => "El registro no existe (puede que otro usuario lo haya borrado).",
+            _ => $"Error del servidor ({(int)respuesta.StatusCode}).",
+        };
     }
 
     private sealed record Token(string AccessToken);

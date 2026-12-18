@@ -8,4 +8,7 @@ public partial class PestanaViewModel(string titulo, string descripcion) : Obser
     public string Titulo { get; } = titulo;
 
     public string Descripcion { get; } = descripcion;
+
+    /// <summary>La pestaña de inicio queda siempre abierta.</summary>
+    public bool SePuedeCerrar => Titulo != Titulos.Inicio;
 }

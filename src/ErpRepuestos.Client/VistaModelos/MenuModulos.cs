@@ -1,0 +1,161 @@
+using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
+using ErpRepuestos.Client.Servicios;
+using ErpRepuestos.Domain.Seguridad;
+
+namespace ErpRepuestos.Client.VistaModelos;
+
+/// <summary>Una pantalla que se puede abrir desde el menú.</summary>
+public sealed record OpcionMenu(string Titulo, ICommand Comando);
+
+/// <summary>
+/// Botón grande de la barra de un módulo (ícono + texto). Si tiene una sola opción la abre directo;
+/// si tiene varias, despliega su submenú.
+/// </summary>
+public sealed record GrupoMenu(string Titulo, string Icono, IReadOnlyList<OpcionMenu> Opciones)
+{
+    public bool AccesoDirecto => Opciones.Count == 1;
+
+    public bool TieneSubmenu => Opciones.Count > 1;
+
+    public ICommand? Comando => AccesoDirecto ? Opciones[0].Comando : null;
+}
+
+/// <summary>Pestaña superior del menú (Ventas, Compras...). Al elegirla, la barra muestra sus grupos.</summary>
+public sealed record ModuloMenu(string Titulo, string Icono, IReadOnlyList<GrupoMenu> Grupos);
+
+/// <summary>
+/// Arma el menú según los permisos de la sesión: una opción sin permiso no se muestra,
+/// un grupo sin opciones tampoco, y un módulo sin grupos desaparece.
+/// </summary>
+public static class MenuModulos
+{
+    public static IReadOnlyList<ModuloMenu> Armar(Sesion sesion, Action<string> abrir)
+    {
+        var admin = sesion.TieneRol(RolesPredefinidos.Administrador);
+        bool Puede(string? permiso) => permiso is null ? admin : sesion.TienePermiso(permiso);
+
+        // (título, permiso). Permiso null = por ahora solo el administrador (todavía no tiene permiso propio).
+        var definicion = new (string Modulo, string IconoModulo, (string Grupo, string Icono, (string Titulo, string? Permiso)[] Opciones)[] Grupos)[]
+        {
+            ("Ventas", "Icono.Ventas",
+            [
+                ("Facturas", "Icono.Facturas",
+                [
+                    ("Factura", Permisos.FacturasCrear),
+                    ("Nota de crédito", Permisos.FacturasCrear),
+                    ("Nota de débito", Permisos.FacturasCrear),
+                    ("Comprobantes emitidos", Permisos.FacturasCrear),
+                ]),
+                ("Pedidos", "Icono.Pedidos",
+                [
+                    ("Presupuesto", Permisos.PresupuestosCrear),
+                    ("Nota de pedido", Permisos.PedidosCrear),
+                    ("Pedidos web", Permisos.PedidosCrear),
+                    ("Pedidos pendientes", Permisos.PedidosCrear),
+                ]),
+                ("Remitos", "Icono.Remitos",
+                [
+                    ("Remito", Permisos.RemitosCrear),
+                    ("Remitos sin facturar", Permisos.RemitosCrear),
+                ]),
+                ("Clientes", "Icono.Clientes",
+                [
+                    ("Clientes", Permisos.ClientesVer),
+                    ("Cuentas corrientes", Permisos.ClientesVer),
+                    ("Cobranzas", Permisos.FacturasCrear),
+                ]),
+                ("Consulta de ventas", "Icono.ConsultaVentas", [("Consulta de ventas", Permisos.VentasConsultar)]),
+            ]),
+            ("Compras", "Icono.Compras",
+            [
+                ("Comprobantes", "Icono.Facturas",
+                [
+                    ("Factura de proveedor", null),
+                    ("Nota de crédito de proveedor", null),
+                    ("Comprobantes recibidos", null),
+                ]),
+                ("Proveedores", "Icono.Proveedores",
+                [
+                    ("Proveedores", null),
+                    ("Cuentas corrientes de proveedores", null),
+                ]),
+                ("Pagos", "Icono.Pagos", [("Órdenes de pago", null)]),
+            ]),
+            ("Bancos y cheques", "Icono.Bancos",
+            [
+                ("Cheques", "Icono.Cheques",
+                [
+                    ("Cartera de cheques", null),
+                    ("Ingreso de cheque", null),
+                    ("Cheques emitidos", null),
+                ]),
+                ("Bancos", "Icono.Bancos",
+                [
+                    ("Cuentas bancarias", null),
+                    ("Movimientos bancarios", null),
+                ]),
+                ("Caja", "Icono.Caja",
+                [
+                    ("Caja diaria", null),
+                    ("Movimientos de caja", null),
+                ]),
+            ]),
+            ("Stock", "Icono.Stock",
+            [
+                ("Artículos", "Icono.Stock",
+                [
+                    ("Artículos", Permisos.ArticulosVer),
+                    ("Rubros y marcas", Permisos.ArticulosEditar),
+                    ("Actualización de precios", Permisos.ArticulosEditar),
+                ]),
+                ("Movimientos", "Icono.Movimientos",
+                [
+                    ("Consulta de stock", Permisos.ArticulosVer),
+                    ("Ajustes de stock", Permisos.StockAjustar),
+                ]),
+                ("Etiquetas", "Icono.Etiquetas", [("Etiquetas", Permisos.ArticulosEditar)]),
+            ]),
+            ("Configuración", "Icono.Configuracion",
+            [
+                ("Seguridad", "Icono.Roles",
+                [
+                    (Titulos.Usuarios, Permisos.ConfiguracionUsuarios),
+                    ("Roles y permisos", Permisos.ConfiguracionRoles),
+                    ("Auditoría", Permisos.ConfiguracionAuditoria),
+                ]),
+                ("Empresa", "Icono.Deposito",
+                [
+                    ("Datos de la empresa", Permisos.ConfiguracionEmpresa),
+                    ("Depósitos", Permisos.ConfiguracionEmpresa),
+                    ("Puntos de venta", Permisos.ConfiguracionEmpresa),
+                    ("Cotización del dólar", Permisos.ConfiguracionEmpresa),
+                ]),
+            ]),
+        };
+
+        var modulos = new List<ModuloMenu>();
+        foreach (var (modulo, iconoModulo, grupos) in definicion)
+        {
+            var gruposVisibles = new List<GrupoMenu>();
+            foreach (var (grupo, icono, opciones) in grupos)
+            {
+                var visibles = opciones
+                    .Where(o => Puede(o.Permiso))
+                    .Select(o => new OpcionMenu(o.Titulo, new RelayCommand(() => abrir(o.Titulo))))
+                    .ToList();
+                if (visibles.Count > 0)
+                {
+                    gruposVisibles.Add(new GrupoMenu(grupo, icono, visibles));
+                }
+            }
+
+            if (gruposVisibles.Count > 0)
+            {
+                modulos.Add(new ModuloMenu(modulo, iconoModulo, gruposVisibles));
+            }
+        }
+
+        return modulos;
+    }
+}
