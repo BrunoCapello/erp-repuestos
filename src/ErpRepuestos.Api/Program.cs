@@ -39,6 +39,7 @@ app.MapearAuth();
 app.MapearDepositos();
 app.MapearUsuarios();
 app.MapearRoles();
+app.MapearAuditoria();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 
 app.Run();
