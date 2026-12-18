@@ -7,6 +7,7 @@
   <ItemGroup>
     <!-- Solo para compartir constantes (permisos, roles). El cliente no accede a la base. -->
     <ProjectReference Include="..\ErpRepuestos.Domain\ErpRepuestos.Domain.csproj" />
+    <ProjectReference Include="..\ErpRepuestos.Contratos\ErpRepuestos.Contratos.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />

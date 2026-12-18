@@ -9,8 +9,12 @@ namespace ErpRepuestos.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>Registra la base de datos, la auditoría e Identity (usuarios y roles).</summary>
-    public static IServiceCollection AgregarInfraestructura(this IServiceCollection services, string cadenaConexion)
+    public static IServiceCollection AgregarInfraestructura(
+        this IServiceCollection services, string cadenaConexion, PoliticaClaves? politicaClaves = null)
     {
+        var politica = politicaClaves ?? new PoliticaClaves();
+        services.AddSingleton(politica);
+
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<AuditoriaInterceptor>();
         services.AddDbContext<ErpDbContext>((sp, opciones) => opciones
@@ -20,10 +24,14 @@ public static class DependencyInjection
 
         services.AddIdentityCore<Usuario>(opciones =>
             {
-                opciones.Password.RequiredLength = 8;
-                opciones.Password.RequireNonAlphanumeric = false;
-                opciones.Lockout.MaxFailedAccessAttempts = 5;
-                opciones.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                opciones.Password.RequiredLength = politica.LargoMinimo;
+                opciones.Password.RequiredUniqueChars = 1;
+                opciones.Password.RequireDigit = politica.RequiereNumero;
+                opciones.Password.RequireUppercase = politica.RequiereMayuscula;
+                opciones.Password.RequireLowercase = politica.RequiereMinuscula;
+                opciones.Password.RequireNonAlphanumeric = politica.RequiereSimbolo;
+                opciones.Lockout.MaxFailedAccessAttempts = politica.IntentosAntesDeBloquear;
+                opciones.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(politica.MinutosDeBloqueo);
                 opciones.User.RequireUniqueEmail = false;
             })
             .AddRoles<Rol>()
@@ -32,6 +40,7 @@ public static class DependencyInjection
             .AddErrorDescriber<MensajesIdentityEnCastellano>();
 
         services.AddScoped<ServicioIngreso>();
+        services.AddScoped<ServicioUsuarios>();
 
         services.AddScoped<InicializadorDatos>();
         return services;

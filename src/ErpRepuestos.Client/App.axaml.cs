@@ -56,6 +56,7 @@ public partial class App : Application
         var ventana = new VentanaCambioClave { DataContext = vm };
         vm.ClaveCambiada += nueva => MostrarPrincipal(nueva, ventana);
         Reemplazar(anterior, ventana);
+        _ = vm.CargarReglasAsync();
     }
 
     private void MostrarPrincipal(Sesion sesion, Window anterior)

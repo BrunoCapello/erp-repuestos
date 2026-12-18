@@ -35,4 +35,6 @@ public enum AccionAuditoria
     IngresoFallido = 11,
     UsuarioBloqueado = 12,
     CambioDeClave = 13,
+    ReseteoDeClave = 14,
+    Desbloqueo = 15,
 }

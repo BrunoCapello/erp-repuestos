@@ -12,6 +12,10 @@ public partial class CambioClaveViewModel(IClienteApi api, Sesion sesion) : Obse
     public string Mensaje { get; } =
         $"Hola, {sesion.NombreCompleto}. Antes de seguir tenés que elegir una clave nueva.";
 
+    /// <summary>Reglas de la clave que manda el servidor (se cargan al abrir la ventana).</summary>
+    [ObservableProperty]
+    private string? reglas;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CambiarCommand))]
     private string claveActual = "";
@@ -30,6 +34,8 @@ public partial class CambioClaveViewModel(IClienteApi api, Sesion sesion) : Obse
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CambiarCommand))]
     private bool ocupado;
+
+    public async Task CargarReglasAsync() => Reglas = await api.ObtenerReglasClaveAsync();
 
     private bool PuedeCambiar() =>
         !Ocupado && ClaveActual.Length > 0 && ClaveNueva.Length > 0 && RepetirClave.Length > 0;

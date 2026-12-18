@@ -9,7 +9,7 @@
   <StackPanel Margin="28" Spacing="10">
     <TextBlock Text="Cambiar clave" FontSize="22" FontWeight="SemiBold" />
     <TextBlock Text="{Binding Mensaje}" TextWrapping="Wrap" />
-    <TextBlock Text="Mínimo 8 caracteres, con al menos una mayúscula, una minúscula y un número."
+    <TextBlock Text="{Binding Reglas}"
                TextWrapping="Wrap" Opacity="0.7" />
     <TextBlock Text="Clave actual" />
     <TextBox Text="{Binding ClaveActual}" PasswordChar="•" />
