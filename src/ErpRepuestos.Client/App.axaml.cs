@@ -15,7 +15,7 @@ namespace ErpRepuestos.Client;
 public partial class App : Application
 {
     private IClassicDesktopStyleApplicationLifetime escritorio = null!;
-    private IClienteApi api = null!;
+    private ClienteApi api = null!;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -61,7 +61,7 @@ public partial class App : Application
 
     private void MostrarPrincipal(Sesion sesion, Window anterior)
     {
-        var vm = new VentanaPrincipalViewModel(sesion);
+        var vm = new VentanaPrincipalViewModel(sesion, api);
         var ventana = new VentanaPrincipal { DataContext = vm };
         vm.SesionCerrada += () =>
         {

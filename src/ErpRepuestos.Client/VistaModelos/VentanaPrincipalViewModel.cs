@@ -9,14 +9,19 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// <summary>
 /// Ventana principal: menú en la barra superior y pantallas en pestañas.
 /// Si una pantalla ya está abierta, se selecciona en vez de abrirla de nuevo.
-/// Cada menú se muestra solo si el usuario tiene el permiso correspondiente.
+/// El menú (módulos arriba, botones grandes con submenú abajo) se arma según los permisos.
 /// </summary>
 public partial class VentanaPrincipalViewModel : ObservableObject
 {
-    public VentanaPrincipalViewModel(Sesion sesion)
+    private readonly IApiUsuarios apiUsuarios;
+
+    public VentanaPrincipalViewModel(Sesion sesion, IApiUsuarios apiUsuarios)
     {
         Sesion = sesion;
-        var inicio = new PestanaViewModel("Inicio", "Tablero: cotización del dólar, alertas de stock y pedidos web.");
+        this.apiUsuarios = apiUsuarios;
+        Modulos = MenuModulos.Armar(sesion, titulo => Abrir(titulo));
+        ModuloSeleccionado = Modulos.FirstOrDefault();
+        var inicio = new PestanaViewModel(Titulos.Inicio, "Tablero: cotización del dólar, alertas de stock y pedidos web.");
         Pestanas.Add(inicio);
         PestanaSeleccionada = inicio;
     }
@@ -28,19 +33,13 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     public string Titulo => $"ERP Repuestos — {Sesion.NombreCompleto}";
 
-    public bool VerVentas => Sesion.TienePermiso(Permisos.VentasConsultar);
+    /// <summary>Pestañas superiores del menú, ya filtradas por permisos.</summary>
+    public IReadOnlyList<ModuloMenu> Modulos { get; }
 
-    public bool VerMaestros => Sesion.TienePermiso(Permisos.ArticulosVer) || Sesion.TienePermiso(Permisos.ClientesVer);
+    [ObservableProperty]
+    private ModuloMenu? moduloSeleccionado;
 
-    public bool VerStock => Sesion.TienePermiso(Permisos.ArticulosVer);
-
-    public bool VerAjustesStock => Sesion.TienePermiso(Permisos.StockAjustar);
-
-    // Compras y Caja todavía no tienen permisos propios: por ahora solo el administrador.
-    public bool VerAdministracion => Sesion.TieneRol(RolesPredefinidos.Administrador);
-
-    public bool VerConfiguracion =>
-        Sesion.TienePermiso(Permisos.ConfiguracionUsuarios) || Sesion.TienePermiso(Permisos.ConfiguracionRoles);
+    public bool PuedeConsultarVentas => Sesion.TienePermiso(Permisos.VentasConsultar);
 
     public ObservableCollection<PestanaViewModel> Pestanas { get; } = [];
 
@@ -53,12 +52,30 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         var existente = Pestanas.FirstOrDefault(p => p.Titulo == titulo);
         if (existente is null)
         {
-            existente = new PestanaViewModel(titulo, "Pantalla en construcción.");
+            existente = Crear(titulo);
             Pestanas.Add(existente);
         }
 
         PestanaSeleccionada = existente;
     }
+
+    /// <summary>Crea la pantalla correspondiente. Las que todavía no existen muestran un aviso.</summary>
+    private PestanaViewModel Crear(string titulo)
+    {
+        switch (titulo)
+        {
+            case Titulos.Usuarios:
+                var usuarios = new UsuariosViewModel(apiUsuarios);
+                _ = usuarios.ActualizarAsync();
+                return usuarios;
+            default:
+                return new PestanaViewModel(titulo, "Pantalla en construcción.");
+        }
+    }
+
+    /// <summary>Atajo Ctrl+F10, para todos los que pueden consultar ventas.</summary>
+    [RelayCommand(CanExecute = nameof(PuedeConsultarVentas))]
+    private void AbrirConsultaVentas() => Abrir("Consulta de ventas");
 
     [RelayCommand]
     private void CerrarSesion() => SesionCerrada?.Invoke();
@@ -66,7 +83,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     [RelayCommand]
     private void Cerrar(PestanaViewModel pestana)
     {
-        if (pestana.Titulo == "Inicio")
+        if (pestana.Titulo == Titulos.Inicio)
         {
             return;
         }
