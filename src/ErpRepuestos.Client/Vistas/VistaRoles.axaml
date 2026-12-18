@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:c="using:ErpRepuestos.Contratos.Configuracion"
+             x:Class="ErpRepuestos.Client.Vistas.VistaRoles"
+             x:DataType="vm:RolesViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NuevoCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
+  </UserControl.KeyBindings>
+
+  <DockPanel Margin="12">
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button Classes="icono" ToolTip.Tip="Nuevo rol (Ctrl+N)" Command="{Binding NuevoCommand}">
+          <PathIcon Data="{StaticResource Icono.Nuevo}" />
+        </Button>
+        <Button Classes="icono" ToolTip.Tip="Editar" Command="{Binding EditarCommand}">
+          <PathIcon Data="{StaticResource Icono.Editar}" />
+        </Button>
+        <Button Classes="icono" ToolTip.Tip="Borrar rol (solo si no tiene usuarios)" Command="{Binding BorrarCommand}">
+          <PathIcon Data="{StaticResource Icono.Borrar}" />
+        </Button>
+        <Rectangle Width="1" Fill="#E0E0E0" Margin="6,4" />
+        <Button Classes="icono" ToolTip.Tip="Actualizar (F5)" Command="{Binding ActualizarCommand}">
+          <PathIcon Data="{StaticResource Icono.Actualizar}" />
+        </Button>
+      </StackPanel>
+    </Border>
+
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Spacing="6">
+      <Border IsVisible="{Binding ConfirmandoBorrado}" Background="#FFF4E5" BorderBrush="#F0C27B" BorderThickness="1"
+              CornerRadius="4" Padding="12,8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+            <Button Content="Sí, borrar" Command="{Binding ConfirmarBorradoCommand}" />
+            <Button Content="No" Command="{Binding NoBorrarCommand}" />
+          </StackPanel>
+          <TextBlock VerticalAlignment="Center">
+            <Run Text="¿Borrar el rol " /><Run Text="{Binding Seleccionado.Nombre}" FontWeight="SemiBold" /><Run Text="?" />
+          </TextBlock>
+        </DockPanel>
+      </Border>
+      <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="300,16,*">
+      <!-- Listado de roles -->
+      <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,80" Background="#F5F5F5">
+            <TextBlock Text="Rol" FontWeight="SemiBold" Margin="12,8" />
+            <TextBlock Grid.Column="1" Text="Usuarios" FontWeight="SemiBold" Margin="0,8" />
+          </Grid>
+          <ListBox ItemsSource="{Binding Roles}" SelectedItem="{Binding Seleccionado}"
+                   IsEnabled="{Binding SoloLectura}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="c:RolDto">
+                <Grid ColumnDefinitions="*,68">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding Nombre}" VerticalAlignment="Center" />
+                    <PathIcon Data="{StaticResource Icono.Candado}" Width="13" Height="13" Opacity="0.6"
+                              IsVisible="{Binding Protegido}" ToolTip.Tip="Protegido: tiene todos los permisos" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding CantidadUsuarios}" HorizontalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- Ficha del rol -->
+      <Border Grid.Column="2" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="16">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Nuevo rol" FontSize="16" FontWeight="SemiBold" IsVisible="{Binding EsNuevo}" />
+            <TextBlock Text="Ficha del rol" FontSize="16" FontWeight="SemiBold" IsVisible="{Binding !EsNuevo}" />
+            <TextBlock Classes="etiqueta" Text="Nombre" />
+            <TextBox Text="{Binding Nombre}" IsReadOnly="{Binding SoloLectura}" MaxWidth="320" HorizontalAlignment="Left" Width="320" />
+            <TextBlock Text="El rol Administrador está protegido: siempre tiene todos los permisos."
+                       Foreground="#666" Margin="0,8,0,0" IsVisible="{Binding EsProtegido}" />
+            <TextBlock Classes="etiqueta" Text="Permisos" Margin="0,14,0,4" />
+          </StackPanel>
+
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0" IsVisible="{Binding Editando}">
+            <Button Classes="accent" Command="{Binding GuardarCommand}" ToolTip.Tip="Ctrl+S">
+              <StackPanel>
+                <PathIcon Data="{StaticResource Icono.Guardar}" />
+                <TextBlock Text="Guardar" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding CancelarCommand}" ToolTip.Tip="Esc">
+              <StackPanel>
+                <PathIcon Data="{StaticResource Icono.Cerrar}" />
+                <TextBlock Text="Cancelar" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- Permisos agrupados por módulo, en columnas que se acomodan al ancho. -->
+          <ScrollViewer>
+            <!-- En modo lectura las casillas se ven normales pero no responden al clic. -->
+            <ItemsControl ItemsSource="{Binding Grupos}" IsHitTestVisible="{Binding Editando}" Focusable="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemWidth="300" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:GrupoPermisos">
+                  <StackPanel Margin="0,0,16,14">
+                    <TextBlock Text="{Binding Modulo}" FontWeight="SemiBold" Foreground="#0F5FB8" Margin="0,0,0,2" />
+                    <ItemsControl ItemsSource="{Binding Permisos}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PermisoMarcable">
+                          <CheckBox IsChecked="{Binding Marcado}" ToolTip.Tip="{Binding Codigo}" IsTabStop="{Binding $parent[ItemsControl;1].IsHitTestVisible}">
+                            <TextBlock Text="{Binding Descripcion}" TextWrapping="Wrap" />
+                          </CheckBox>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

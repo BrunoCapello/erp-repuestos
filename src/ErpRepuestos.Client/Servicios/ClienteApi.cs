@@ -7,7 +7,7 @@ using ErpRepuestos.Contratos.Configuracion;
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios
+public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles
 {
     public async Task<ResultadoApi<Sesion>> IngresarAsync(string usuario, string clave)
     {
@@ -55,6 +55,37 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios
 
     public Task<ResultadoApi<UsuarioDto>> DesbloquearUsuarioAsync(Guid id) =>
         EnviarAsync<UsuarioDto>(() => http.PostAsync($"/usuarios/{id}/desbloquear", null));
+
+    public async Task<ResultadoApi<IReadOnlyList<RolDto>>> ListarRolesConPermisosAsync() =>
+        await EnviarAsync<IReadOnlyList<RolDto>>(() => http.GetAsync("/roles"));
+
+    public async Task<ResultadoApi<IReadOnlyList<PermisoDto>>> CatalogoDePermisosAsync() =>
+        await EnviarAsync<IReadOnlyList<PermisoDto>>(() => http.GetAsync("/roles/permisos"));
+
+    public Task<ResultadoApi<RolDto>> CrearRolAsync(GuardarRolDto datos) =>
+        EnviarAsync<RolDto>(() => http.PostAsJsonAsync("/roles", datos));
+
+    public Task<ResultadoApi<RolDto>> EditarRolAsync(Guid id, GuardarRolDto datos) =>
+        EnviarAsync<RolDto>(() => http.PutAsJsonAsync($"/roles/{id}", datos));
+
+    public async Task<ResultadoApi<bool>> BorrarRolAsync(Guid id)
+    {
+        try
+        {
+            using var respuesta = await http.DeleteAsync($"/roles/{id}");
+            return respuesta.IsSuccessStatusCode
+                ? ResultadoApi<bool>.Ok(true)
+                : ResultadoApi<bool>.Falla(await LeerErrorAsync(respuesta));
+        }
+        catch (HttpRequestException)
+        {
+            return ResultadoApi<bool>.Falla($"No se pudo conectar con el servidor ({http.BaseAddress}).");
+        }
+        catch (TaskCanceledException)
+        {
+            return ResultadoApi<bool>.Falla("El servidor tardó demasiado en responder.");
+        }
+    }
 
     /// <summary>Hace un pedido con el token de la sesión y devuelve el cuerpo, o un mensaje de error legible.</summary>
     private async Task<ResultadoApi<T>> EnviarAsync<T>(Func<Task<HttpResponseMessage>> pedido)

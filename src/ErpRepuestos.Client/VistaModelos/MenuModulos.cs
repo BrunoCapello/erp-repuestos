@@ -32,11 +32,8 @@ public static class MenuModulos
 {
     public static IReadOnlyList<ModuloMenu> Armar(Sesion sesion, Action<string> abrir)
     {
-        var admin = sesion.TieneRol(RolesPredefinidos.Administrador);
-        bool Puede(string? permiso) => permiso is null ? admin : sesion.TienePermiso(permiso);
-
-        // (título, permiso). Permiso null = por ahora solo el administrador (todavía no tiene permiso propio).
-        var definicion = new (string Modulo, string IconoModulo, (string Grupo, string Icono, (string Titulo, string? Permiso)[] Opciones)[] Grupos)[]
+        // (título, permiso que hace falta para verla)
+        var definicion = new (string Modulo, string IconoModulo, (string Grupo, string Icono, (string Titulo, string Permiso)[] Opciones)[] Grupos)[]
         {
             ("Ventas", "Icono.Ventas",
             [
@@ -71,34 +68,34 @@ public static class MenuModulos
             [
                 ("Comprobantes", "Icono.Facturas",
                 [
-                    ("Factura de proveedor", null),
-                    ("Nota de crédito de proveedor", null),
-                    ("Comprobantes recibidos", null),
+                    ("Factura de proveedor", Permisos.ComprasGestionar),
+                    ("Nota de crédito de proveedor", Permisos.ComprasGestionar),
+                    ("Comprobantes recibidos", Permisos.ComprasGestionar),
                 ]),
                 ("Proveedores", "Icono.Proveedores",
                 [
-                    ("Proveedores", null),
-                    ("Cuentas corrientes de proveedores", null),
+                    ("Proveedores", Permisos.ComprasGestionar),
+                    ("Cuentas corrientes de proveedores", Permisos.ComprasGestionar),
                 ]),
-                ("Pagos", "Icono.Pagos", [("Órdenes de pago", null)]),
+                ("Pagos", "Icono.Pagos", [("Órdenes de pago", Permisos.ComprasGestionar)]),
             ]),
             ("Bancos y cheques", "Icono.Bancos",
             [
                 ("Cheques", "Icono.Cheques",
                 [
-                    ("Cartera de cheques", null),
-                    ("Ingreso de cheque", null),
-                    ("Cheques emitidos", null),
+                    ("Cartera de cheques", Permisos.BancosGestionar),
+                    ("Ingreso de cheque", Permisos.BancosGestionar),
+                    ("Cheques emitidos", Permisos.BancosGestionar),
                 ]),
                 ("Bancos", "Icono.Bancos",
                 [
-                    ("Cuentas bancarias", null),
-                    ("Movimientos bancarios", null),
+                    ("Cuentas bancarias", Permisos.BancosGestionar),
+                    ("Movimientos bancarios", Permisos.BancosGestionar),
                 ]),
                 ("Caja", "Icono.Caja",
                 [
-                    ("Caja diaria", null),
-                    ("Movimientos de caja", null),
+                    ("Caja diaria", Permisos.BancosGestionar),
+                    ("Movimientos de caja", Permisos.BancosGestionar),
                 ]),
             ]),
             ("Stock", "Icono.Stock",
@@ -121,7 +118,7 @@ public static class MenuModulos
                 ("Seguridad", "Icono.Roles",
                 [
                     (Titulos.Usuarios, Permisos.ConfiguracionUsuarios),
-                    ("Roles y permisos", Permisos.ConfiguracionRoles),
+                    (Titulos.Roles, Permisos.ConfiguracionRoles),
                     ("Auditoría", Permisos.ConfiguracionAuditoria),
                 ]),
                 ("Empresa", "Icono.Deposito",
@@ -141,7 +138,7 @@ public static class MenuModulos
             foreach (var (grupo, icono, opciones) in grupos)
             {
                 var visibles = opciones
-                    .Where(o => Puede(o.Permiso))
+                    .Where(o => sesion.TienePermiso(o.Permiso))
                     .Select(o => new OpcionMenu(o.Titulo, new RelayCommand(() => abrir(o.Titulo))))
                     .ToList();
                 if (visibles.Count > 0)

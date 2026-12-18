@@ -14,11 +14,13 @@ namespace ErpRepuestos.Client.VistaModelos;
 public partial class VentanaPrincipalViewModel : ObservableObject
 {
     private readonly IApiUsuarios apiUsuarios;
+    private readonly IApiRoles apiRoles;
 
-    public VentanaPrincipalViewModel(Sesion sesion, IApiUsuarios apiUsuarios)
+    public VentanaPrincipalViewModel(Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles)
     {
         Sesion = sesion;
         this.apiUsuarios = apiUsuarios;
+        this.apiRoles = apiRoles;
         Modulos = MenuModulos.Armar(sesion, titulo => Abrir(titulo));
         ModuloSeleccionado = Modulos.FirstOrDefault();
         var inicio = new PestanaViewModel(Titulos.Inicio, "Tablero: cotización del dólar, alertas de stock y pedidos web.");
@@ -68,6 +70,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var usuarios = new UsuariosViewModel(apiUsuarios);
                 _ = usuarios.ActualizarAsync();
                 return usuarios;
+            case Titulos.Roles:
+                var roles = new RolesViewModel(apiRoles);
+                _ = roles.ActualizarAsync();
+                return roles;
             default:
                 return new PestanaViewModel(titulo, "Pantalla en construcción.");
         }
