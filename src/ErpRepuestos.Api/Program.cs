@@ -1,8 +1,10 @@
+using ErpRepuestos.Api.Configuracion;
 using ErpRepuestos.Api.Inventario;
 using ErpRepuestos.Api.Seguridad;
 using ErpRepuestos.Infrastructure;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Persistencia;
+using ErpRepuestos.Infrastructure.Seguridad;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,7 +14,8 @@ if (string.IsNullOrWhiteSpace(cadenaConexion))
     throw new InvalidOperationException("Falta la cadena de conexión 'ConnectionStrings:Erp'.");
 }
 
-builder.Services.AgregarInfraestructura(cadenaConexion);
+var politicaClaves = builder.Configuration.GetSection(PoliticaClaves.Seccion).Get<PoliticaClaves>() ?? new PoliticaClaves();
+builder.Services.AgregarInfraestructura(cadenaConexion, politicaClaves);
 
 builder.Services.AgregarSeguridad();
 builder.Services.AddScoped<IUsuarioActual, UsuarioActualHttp>();
@@ -34,6 +37,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/salud");
 app.MapearAuth();
 app.MapearDepositos();
+app.MapearUsuarios();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 
 app.Run();

@@ -32,6 +32,10 @@ public static class EndpointsAuth
             };
         }).AllowAnonymous();
 
+        // Reglas de la clave, para mostrarlas antes de que el usuario elija una.
+        grupo.MapGet("/reglas-clave", (PoliticaClaves politica) => TypedResults.Ok(new { descripcion = politica.Descripcion() }))
+            .AllowAnonymous();
+
         grupo.MapGet("/yo", (ClaimsPrincipal usuario) => TypedResults.Ok(new Sesion(
             usuario.FindFirstValue(ClaimTypes.Name)!,
             usuario.FindFirstValue(ClaimsErp.NombreCompleto) ?? "",

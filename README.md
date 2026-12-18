@@ -23,7 +23,9 @@ El desarrollo va por fases (0 Base, 1 Maestros, 2 Ventas, 3 Fiscal, 4 Compras, 5
 - **Nada se borra:** las entidades se dan de baja con `DarDeBaja()`. Un borrado físico tira error.
 - **Auditoría automática:** cada alta, modificación o baja deja un registro con usuario, fecha y valores antes/después (tabla `auditoria`).
 - **Roles con permisos:** Administrador, Vendedor y Consulta (solo ve totales e informes). Los permisos están en `Domain/Seguridad/Permisos.cs`.
-- **Ingreso con usuario y clave:** la API entrega un token que dura 12 horas. Después de 5 intentos fallidos el usuario queda bloqueado 15 minutos. Los ingresos, bloqueos y cambios de clave quedan en la auditoría.
+- **Ingreso con usuario y clave:** la API entrega un token que dura 12 horas. Después de 5 intentos fallidos el usuario queda bloqueado 15 minutos.
+- **Claves configurables:** por defecto alcanza con un PIN de 4 caracteres (ej. `1045`). Las reglas (largo mínimo, mayúsculas, números, símbolos, intentos y minutos de bloqueo) se cambian en `appsettings.json`, sección `Erp:Claves`.
+- **Administración de usuarios** (`/usuarios`, permiso `configuracion.usuarios`): alta, edición de nombre/rol/tope de descuento, baja y reactivación, reseteo de clave (queda obligado a cambiarla) y desbloqueo. Nunca puede quedar el sistema sin un administrador activo. Los ingresos, bloqueos y cambios de clave quedan en la auditoría.
 - **Cambio de clave obligatorio:** el usuario `admin` inicial (y cualquiera con la clave reseteada) solo puede cambiar la clave hasta que la cambie.
 - **Menú según permisos:** el cliente solo muestra los menús que el rol permite, y la API lo vuelve a validar.
 - **Nombres en la base en snake_case** (`depositos`, `creado_en`), para que sea cómodo consultar con SQL.
@@ -41,7 +43,7 @@ El desarrollo va por fases (0 Base, 1 Maestros, 2 Ventas, 3 Fiscal, 4 Compras, 5
    dotnet run --project src/ErpRepuestos.Api
    ```
    Probar en el navegador: http://localhost:5080/salud tiene que decir `Healthy`.
-4. Abrir el cliente e ingresar con `admin` / `Admin1234` (en desarrollo). Te va a pedir una clave nueva:
+4. Abrir el cliente e ingresar con `admin` / `Admin1234` (en desarrollo). Te va a pedir una clave nueva (puede ser un PIN de 4 números):
    ```
    dotnet run --project src/ErpRepuestos.Client
    ```

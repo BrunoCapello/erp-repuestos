@@ -17,6 +17,18 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi
     public Task<ResultadoApi<Sesion>> CambiarClaveAsync(string claveActual, string claveNueva) =>
         ObtenerTokenYSesionAsync(() => http.PostAsJsonAsync("/auth/cambiar-clave", new { claveActual, claveNueva }));
 
+    public async Task<string?> ObtenerReglasClaveAsync()
+    {
+        try
+        {
+            return (await http.GetFromJsonAsync<Reglas>("/auth/reglas-clave"))?.Descripcion;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return null;
+        }
+    }
+
     public void CerrarSesion() => http.DefaultRequestHeaders.Authorization = null;
 
     private async Task<ResultadoApi<Sesion>> ObtenerTokenYSesionAsync(Func<Task<HttpResponseMessage>> pedido)
@@ -74,4 +86,6 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi
     }
 
     private sealed record Token(string AccessToken);
+
+    private sealed record Reglas(string Descripcion);
 }

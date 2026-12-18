@@ -103,12 +103,12 @@ public sealed class IngresoPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseD
 
         var fallido = await api.IngresarAsync(usuario, "mal");
         var ingreso = await api.IngresarAsync(usuario, "Clave1234");
-        var cambio = await api.CambiarClaveAsync("Clave1234", "corta");
+        var cambio = await api.CambiarClaveAsync("Clave1234", "123");
         var cambioOk = await api.CambiarClaveAsync("Clave1234", "ClaveNueva9");
 
         Assert.Equal("Usuario o clave incorrectos.", fallido.Error);
         Assert.True(ingreso.Valor!.DebeCambiarClave);
-        Assert.Contains("al menos 8 caracteres", cambio.Error);
+        Assert.Contains("al menos 4 caracteres", cambio.Error);
         Assert.False(cambioOk.Valor!.DebeCambiarClave);
         Assert.Equal(usuario, cambioOk.Valor.Usuario);
     }

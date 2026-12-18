@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\ErpRepuestos.Domain\ErpRepuestos.Domain.csproj" />
+    <ProjectReference Include="..\ErpRepuestos.Contratos\ErpRepuestos.Contratos.csproj" />
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

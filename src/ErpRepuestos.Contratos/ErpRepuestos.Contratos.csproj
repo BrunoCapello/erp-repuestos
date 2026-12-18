@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Datos que viajan entre la API y el cliente (sin lógica). Lo usan los dos proyectos. -->
+</Project>

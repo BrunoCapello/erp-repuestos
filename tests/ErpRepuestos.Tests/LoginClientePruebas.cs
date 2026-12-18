@@ -81,6 +81,8 @@ public sealed class LoginClientePruebas
             return Task.FromResult(ResultadoApi<Sesion>.Ok(SesionNueva));
         }
 
+        public Task<string?> ObtenerReglasClaveAsync() => Task.FromResult<string?>("Mínimo 4 caracteres.");
+
         public void CerrarSesion()
         {
         }
