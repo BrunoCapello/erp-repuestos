@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ErpRepuestos.Api/ErpRepuestos.Api.csproj" />
+    <Project Path="src/ErpRepuestos.Client/ErpRepuestos.Client.csproj" />
+    <Project Path="src/ErpRepuestos.Domain/ErpRepuestos.Domain.csproj" />
+    <Project Path="src/ErpRepuestos.Infrastructure/ErpRepuestos.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ErpRepuestos.Tests/ErpRepuestos.Tests.csproj" />
+  </Folder>
+</Solution>

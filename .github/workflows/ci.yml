@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  compilar-y-probar:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: erp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U erp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ERP_TEST_DB: Host=localhost;Port=5432;Username=erp;Password=erp;Database=postgres
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Compilar
+        run: dotnet build --configuration Release
+      - name: Verificar que no falten migraciones
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes -p src/ErpRepuestos.Infrastructure -s src/ErpRepuestos.Infrastructure --no-build --configuration Release
+      - name: Pruebas
+        run: dotnet test --configuration Release --no-build

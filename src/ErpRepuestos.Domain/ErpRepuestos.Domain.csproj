@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Reglas de negocio puras: sin dependencias de base de datos ni UI. -->
+</Project>
