@@ -15,9 +15,11 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 {
     private readonly IApiUsuarios apiUsuarios;
     private readonly IApiRoles apiRoles;
+    private readonly IApiAuditoria apiAuditoria;
 
-    public VentanaPrincipalViewModel(Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles)
+    public VentanaPrincipalViewModel(Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria)
     {
+        this.apiAuditoria = apiAuditoria;
         Sesion = sesion;
         this.apiUsuarios = apiUsuarios;
         this.apiRoles = apiRoles;
@@ -74,6 +76,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var roles = new RolesViewModel(apiRoles);
                 _ = roles.ActualizarAsync();
                 return roles;
+            case Titulos.Auditoria:
+                var auditoria = new AuditoriaViewModel(apiAuditoria);
+                _ = auditoria.IniciarAsync();
+                return auditoria;
             default:
                 return new PestanaViewModel(titulo, "Pantalla en construcción.");
         }

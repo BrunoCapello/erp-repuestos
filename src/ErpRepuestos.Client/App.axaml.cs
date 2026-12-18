@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -17,7 +18,14 @@ public partial class App : Application
     private IClassicDesktopStyleApplicationLifetime escritorio = null!;
     private ClienteApi api = null!;
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        // Fechas y números en formato argentino (dd/MM/yyyy, coma decimal), sin importar cómo esté configurada la PC.
+        var argentina = CultureInfo.GetCultureInfo("es-AR");
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = argentina;
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = argentina;
+        AvaloniaXamlLoader.Load(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -61,7 +69,7 @@ public partial class App : Application
 
     private void MostrarPrincipal(Sesion sesion, Window anterior)
     {
-        var vm = new VentanaPrincipalViewModel(sesion, api, api);
+        var vm = new VentanaPrincipalViewModel(sesion, api, api, api);
         var ventana = new VentanaPrincipal { DataContext = vm };
         vm.SesionCerrada += () =>
         {

@@ -119,7 +119,7 @@ public static class MenuModulos
                 [
                     (Titulos.Usuarios, Permisos.ConfiguracionUsuarios),
                     (Titulos.Roles, Permisos.ConfiguracionRoles),
-                    ("Auditoría", Permisos.ConfiguracionAuditoria),
+                    (Titulos.Auditoria, Permisos.ConfiguracionAuditoria),
                 ]),
                 ("Empresa", "Icono.Deposito",
                 [

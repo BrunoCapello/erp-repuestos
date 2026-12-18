@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:c="using:ErpRepuestos.Contratos.Configuracion"
+             x:Class="ErpRepuestos.Client.Vistas.VistaAuditoria"
+             x:DataType="vm:AuditoriaViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
+    <KeyBinding Gesture="Enter" Command="{Binding BuscarCommand}" />
+  </UserControl.KeyBindings>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="c:OpcionDto">
+      <TextBlock Text="{Binding Texto}" />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <DockPanel Margin="12">
+    <!-- Filtros -->
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,10" Margin="0,0,0,10">
+      <WrapPanel>
+        <WrapPanel.Styles>
+          <Style Selector="StackPanel.filtro">
+            <Setter Property="Margin" Value="0,0,12,0" />
+          </Style>
+        </WrapPanel.Styles>
+        <StackPanel Classes="filtro">
+          <TextBlock Classes="etiqueta" Text="Desde" />
+          <CalendarDatePicker SelectedDate="{Binding Desde}" Width="140" />
+        </StackPanel>
+        <StackPanel Classes="filtro">
+          <TextBlock Classes="etiqueta" Text="Hasta" />
+          <CalendarDatePicker SelectedDate="{Binding Hasta}" Width="140" />
+        </StackPanel>
+        <StackPanel Classes="filtro">
+          <TextBlock Classes="etiqueta" Text="Usuario" />
+          <ComboBox ItemsSource="{Binding Usuarios}" SelectedItem="{Binding Usuario}" Width="150" />
+        </StackPanel>
+        <StackPanel Classes="filtro">
+          <TextBlock Classes="etiqueta" Text="Acción" />
+          <ComboBox ItemsSource="{Binding Acciones}" SelectedItem="{Binding Accion}" Width="170" />
+        </StackPanel>
+        <StackPanel Classes="filtro">
+          <TextBlock Classes="etiqueta" Text="Sobre" />
+          <ComboBox ItemsSource="{Binding Entidades}" SelectedItem="{Binding Entidad}" Width="140" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
+          <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="F5">
+            <StackPanel>
+              <PathIcon Data="{StaticResource Icono.Buscar}" />
+              <TextBlock Text="Buscar" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="icono" ToolTip.Tip="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}">
+            <PathIcon Data="{StaticResource Icono.Cerrar}" />
+          </Button>
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <!-- Paginado y errores -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+        <Button Classes="icono" ToolTip.Tip="Página anterior" Command="{Binding AnteriorCommand}">
+          <PathIcon Data="{StaticResource Icono.Anterior}" />
+        </Button>
+        <Button Classes="icono" ToolTip.Tip="Página siguiente" Command="{Binding SiguienteCommand}">
+          <PathIcon Data="{StaticResource Icono.Siguiente}" />
+        </Button>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="{Binding TextoPagina}" Foreground="#555" />
+        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DockPanel>
+
+    <Grid ColumnDefinitions="*,16,380">
+      <!-- Listado -->
+      <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="140,110,150,90,*" Background="#F5F5F5">
+            <Grid.Styles>
+              <Style Selector="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="12,8,0,8" />
+              </Style>
+            </Grid.Styles>
+            <TextBlock Text="Fecha" />
+            <TextBlock Grid.Column="1" Text="Usuario" />
+            <TextBlock Grid.Column="2" Text="Acción" />
+            <TextBlock Grid.Column="3" Text="Sobre" />
+            <TextBlock Grid.Column="4" Text="Registro" />
+          </Grid>
+          <ListBox ItemsSource="{Binding Registros}" SelectedItem="{Binding Seleccionado}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="c:RegistroAuditoriaDto">
+                <Grid ColumnDefinitions="140,110,150,90,*">
+                  <TextBlock Text="{Binding Fecha.LocalDateTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Usuario}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Text="{Binding AccionTexto}" />
+                  <TextBlock Grid.Column="3" Text="{Binding EntidadTexto}" />
+                  <TextBlock Grid.Column="4" Text="{Binding Registro}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- Detalle -->
+      <Border Grid.Column="2" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="16">
+        <StackPanel Spacing="4" IsVisible="{Binding HaySeleccion}">
+          <TextBlock Text="Detalle" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6" />
+          <TextBlock>
+            <Run Text="{Binding Seleccionado.AccionTexto}" FontWeight="SemiBold" />
+            <Run Text="de" />
+            <Run Text="{Binding Seleccionado.EntidadTexto}" />
+            <Run Text="{Binding Seleccionado.Registro}" FontWeight="SemiBold" />
+          </TextBlock>
+          <TextBlock Foreground="#555">
+            <Run Text="Por" />
+            <Run Text="{Binding Seleccionado.Usuario}" />
+            <Run Text="el" />
+            <Run Text="{Binding Seleccionado.Fecha.LocalDateTime, StringFormat='{}{0:dd/MM/yyyy} a las {0:HH:mm:ss}'}" />
+          </TextBlock>
+
+          <Grid ColumnDefinitions="120,*,*" Background="#F5F5F5" Margin="0,12,0,0">
+            <Grid.Styles>
+              <Style Selector="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="8,6" />
+              </Style>
+            </Grid.Styles>
+            <TextBlock Text="Campo" />
+            <TextBlock Grid.Column="1" Text="Antes" />
+            <TextBlock Grid.Column="2" Text="Después" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Seleccionado.Cambios}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="c:CambioDto">
+                <Border BorderBrush="#EEE" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="120,*,*">
+                    <Grid.Styles>
+                      <Style Selector="TextBlock">
+                        <Setter Property="Margin" Value="8,6" />
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                      </Style>
+                    </Grid.Styles>
+                    <TextBlock Text="{Binding Campo}" Foreground="#555" />
+                    <TextBlock Grid.Column="1" Text="{Binding Antes}" Foreground="#9A3B3B" />
+                    <TextBlock Grid.Column="2" Text="{Binding Despues}" Foreground="#1B7F3B" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="Sin cambios de datos (evento de seguridad)." Foreground="#888" Margin="8,6"
+                     IsVisible="{Binding !Seleccionado.Cambios.Count, FallbackValue=False}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>
