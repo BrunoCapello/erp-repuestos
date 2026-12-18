@@ -5,4 +5,5 @@ public static class Titulos
 {
     public const string Inicio = "Inicio";
     public const string Usuarios = "Usuarios";
+    public const string Roles = "Roles y permisos";
 }

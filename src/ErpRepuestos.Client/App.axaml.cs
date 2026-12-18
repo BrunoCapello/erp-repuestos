@@ -61,7 +61,7 @@ public partial class App : Application
 
     private void MostrarPrincipal(Sesion sesion, Window anterior)
     {
-        var vm = new VentanaPrincipalViewModel(sesion, api);
+        var vm = new VentanaPrincipalViewModel(sesion, api, api);
         var ventana = new VentanaPrincipal { DataContext = vm };
         vm.SesionCerrada += () =>
         {

@@ -118,7 +118,7 @@ public static class MenuModulos
                 ("Seguridad", "Icono.Roles",
                 [
                     (Titulos.Usuarios, Permisos.ConfiguracionUsuarios),
-                    ("Roles y permisos", Permisos.ConfiguracionRoles),
+                    (Titulos.Roles, Permisos.ConfiguracionRoles),
                     ("Auditoría", Permisos.ConfiguracionAuditoria),
                 ]),
                 ("Empresa", "Icono.Deposito",
