@@ -1,0 +1,11 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace ErpRepuestos.Client.VistaModelos;
+
+/// <summary>Una pantalla abierta en una pestaña. Cada módulo va a heredar de esta clase.</summary>
+public partial class PestanaViewModel(string titulo, string descripcion) : ObservableObject
+{
+    public string Titulo { get; } = titulo;
+
+    public string Descripcion { get; } = descripcion;
+}

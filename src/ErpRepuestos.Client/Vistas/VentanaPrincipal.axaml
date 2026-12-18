@@ -1,0 +1,72 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+        x:Class="ErpRepuestos.Client.Vistas.VentanaPrincipal"
+        x:DataType="vm:VentanaPrincipalViewModel"
+        x:Name="Ventana"
+        Title="ERP Repuestos"
+        Width="1200" Height="760"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel>
+    <!-- Menú en la barra superior. Más adelante cada opción se muestra según los permisos del rol. -->
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="_Ventas">
+        <MenuItem Header="Presupuestos" Command="{Binding AbrirCommand}" CommandParameter="Presupuestos" />
+        <MenuItem Header="Notas de pedido" Command="{Binding AbrirCommand}" CommandParameter="Notas de pedido" />
+        <MenuItem Header="Remitos" Command="{Binding AbrirCommand}" CommandParameter="Remitos" />
+        <MenuItem Header="Comprobantes" Command="{Binding AbrirCommand}" CommandParameter="Comprobantes" />
+        <MenuItem Header="Cuentas corrientes" Command="{Binding AbrirCommand}" CommandParameter="Cuentas corrientes" />
+      </MenuItem>
+      <MenuItem Header="_Maestros">
+        <MenuItem Header="Artículos" Command="{Binding AbrirCommand}" CommandParameter="Artículos" />
+        <MenuItem Header="Clientes" Command="{Binding AbrirCommand}" CommandParameter="Clientes" />
+        <MenuItem Header="Proveedores" Command="{Binding AbrirCommand}" CommandParameter="Proveedores" />
+      </MenuItem>
+      <MenuItem Header="_Stock">
+        <MenuItem Header="Consulta de stock" Command="{Binding AbrirCommand}" CommandParameter="Consulta de stock" />
+        <MenuItem Header="Ajustes" Command="{Binding AbrirCommand}" CommandParameter="Ajustes de stock" />
+      </MenuItem>
+      <MenuItem Header="_Compras">
+        <MenuItem Header="Comprobantes de compra" Command="{Binding AbrirCommand}" CommandParameter="Comprobantes de compra" />
+      </MenuItem>
+      <MenuItem Header="Caja y _bancos">
+        <MenuItem Header="Caja" Command="{Binding AbrirCommand}" CommandParameter="Caja" />
+        <MenuItem Header="Bancos" Command="{Binding AbrirCommand}" CommandParameter="Bancos" />
+      </MenuItem>
+      <MenuItem Header="_Listados">
+        <MenuItem Header="Consulta de ventas (Ctrl+F10)" Command="{Binding AbrirCommand}" CommandParameter="Consulta de ventas" />
+      </MenuItem>
+      <MenuItem Header="C_onfiguración">
+        <MenuItem Header="Usuarios" Command="{Binding AbrirCommand}" CommandParameter="Usuarios" />
+        <MenuItem Header="Roles y permisos" Command="{Binding AbrirCommand}" CommandParameter="Roles y permisos" />
+        <MenuItem Header="Depósitos" Command="{Binding AbrirCommand}" CommandParameter="Depósitos" />
+        <MenuItem Header="Auditoría" Command="{Binding AbrirCommand}" CommandParameter="Auditoría" />
+      </MenuItem>
+    </Menu>
+
+    <TabControl ItemsSource="{Binding Pestanas}" SelectedItem="{Binding PestanaSeleccionada}">
+      <TabControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:PestanaViewModel">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding Titulo}" VerticalAlignment="Center" />
+            <Button Content="×" Padding="4,0" Background="Transparent"
+                    Command="{Binding #Ventana.((vm:VentanaPrincipalViewModel)DataContext).CerrarCommand}"
+                    CommandParameter="{Binding}" />
+          </StackPanel>
+        </DataTemplate>
+      </TabControl.ItemTemplate>
+      <TabControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:PestanaViewModel">
+          <StackPanel Margin="24" Spacing="8">
+            <TextBlock Text="{Binding Titulo}" FontSize="22" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Descripcion}" />
+          </StackPanel>
+        </DataTemplate>
+      </TabControl.ContentTemplate>
+    </TabControl>
+  </DockPanel>
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+F10" Command="{Binding AbrirCommand}" CommandParameter="Consulta de ventas" />
+  </Window.KeyBindings>
+</Window>
