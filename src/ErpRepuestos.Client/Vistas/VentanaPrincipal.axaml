@@ -29,6 +29,9 @@
     <DataTemplate DataType="vm:CotizacionViewModel">
       <v:VistaCotizacion />
     </DataTemplate>
+    <DataTemplate DataType="vm:ActualizacionCostosViewModel">
+      <v:VistaActualizacionCostos />
+    </DataTemplate>
     <DataTemplate DataType="vm:PestanaViewModel">
       <StackPanel Margin="24" Spacing="8">
         <TextBlock Text="{Binding Titulo}" FontSize="22" FontWeight="SemiBold" />

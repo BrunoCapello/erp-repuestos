@@ -60,3 +60,26 @@ public sealed record GuardarClasificacionDto(string Nombre);
 public sealed record CotizacionDto(decimal Valor, DateTimeOffset Fecha, string Usuario);
 
 public sealed record NuevaCotizacionDto(decimal Valor);
+
+/// <summary>
+/// Actualización masiva de costos: a los artículos activos que cumplen los filtros se les aplica un porcentaje
+/// y el costo nuevo se redondea al múltiplo indicado. Los filtros vacíos no filtran.
+/// </summary>
+/// <param name="MonedaCosto">"Pesos", "Dolares" o vacío para ambas.</param>
+/// <param name="Porcentaje">Ej. 12,5 sube 12,5 %; -10 baja 10 %.</param>
+/// <param name="RedondearA">0,01 (centavos), 0,1, 1, 10 o 100.</param>
+public sealed record ActualizacionCostosDto(
+    Guid? RubroId,
+    Guid? FamiliaId,
+    Guid? MarcaId,
+    string? MonedaCosto,
+    decimal Porcentaje,
+    decimal RedondearA);
+
+public sealed record CambioCostoDto(Guid Id, int Codigo, string Descripcion, string MonedaCosto, decimal CostoActual, decimal CostoNuevo);
+
+/// <param name="Cantidad">Cuántos artículos cambiarían.</param>
+/// <param name="Muestra">Los primeros, por código, para controlar antes de aplicar.</param>
+public sealed record VistaPreviaCostosDto(int Cantidad, IReadOnlyList<CambioCostoDto> Muestra);
+
+public sealed record ResultadoActualizacionCostosDto(int Actualizados);

@@ -26,6 +26,11 @@ public interface IApiArticulos
 
     Task<ResultadoApi<ClasificacionDto>> CambiarActivoClasificacionAsync(string tipo, Guid id, bool activo);
 
+    /// <summary>Cuántos artículos cambiarían y una muestra, sin modificar nada.</summary>
+    Task<ResultadoApi<VistaPreviaCostosDto>> VistaPreviaCostosAsync(ActualizacionCostosDto pedido);
+
+    Task<ResultadoApi<ResultadoActualizacionCostosDto>> ActualizarCostosAsync(ActualizacionCostosDto pedido);
+
     /// <summary>La cotización vigente, o null si todavía no se cargó ninguna.</summary>
     Task<ResultadoApi<CotizacionDto?>> CotizacionVigenteAsync();
 

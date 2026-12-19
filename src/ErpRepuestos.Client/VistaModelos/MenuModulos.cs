@@ -104,7 +104,7 @@ public static class MenuModulos
                 [
                     (Titulos.Articulos, Permisos.ArticulosVer),
                     (Titulos.Clasificaciones, Permisos.ArticulosEditar),
-                    ("Actualización de precios", Permisos.ArticulosEditar),
+                    (Titulos.ActualizacionCostos, Permisos.ArticulosEditar),
                 ]),
                 ("Movimientos", "Icono.Movimientos",
                 [

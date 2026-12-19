@@ -43,6 +43,13 @@ public static class EndpointsArticulos
         editar.MapPost("/{id:guid}/reactivar", async (Guid id, ServicioArticulos servicio) =>
             Responder(await servicio.CambiarActivoAsync(id, activo: true)));
 
+        // Actualización masiva de costos: primero la vista previa, después se aplica.
+        editar.MapPost("/actualizacion-costos/vista-previa", async (ActualizacionCostosDto datos, ServicioActualizacionCostos servicio, CancellationToken ct) =>
+            Responder(await servicio.VistaPreviaAsync(datos, ct)));
+
+        editar.MapPost("/actualizacion-costos", async (ActualizacionCostosDto datos, ServicioActualizacionCostos servicio, CancellationToken ct) =>
+            Responder(await servicio.AplicarAsync(datos, ct)));
+
         MapearClasificacion<Rubro>(app, "/rubros", n => new Rubro { Nombre = n });
         MapearClasificacion<Familia>(app, "/familias", n => new Familia { Nombre = n });
         MapearClasificacion<Marca>(app, "/marcas", n => new Marca { Nombre = n });

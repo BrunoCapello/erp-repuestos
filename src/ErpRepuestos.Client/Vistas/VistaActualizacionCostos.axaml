@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:a="using:ErpRepuestos.Contratos.Articulos"
+             xmlns:c="using:ErpRepuestos.Client.Conversores"
+             x:Class="ErpRepuestos.Client.Vistas.VistaActualizacionCostos"
+             x:DataType="vm:ActualizacionCostosViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
+  </UserControl.KeyBindings>
+  <Grid ColumnDefinitions="352,12,*" Margin="16">
+    <ScrollViewer>
+    <StackPanel Spacing="4" Margin="0,0,12,0">
+      <TextBlock Text="Qué artículos" FontWeight="SemiBold" FontSize="15" />
+      <TextBlock Classes="etiqueta" Text="Rubro" />
+      <ComboBox ItemsSource="{Binding Rubros}" SelectedItem="{Binding Rubro}" HorizontalAlignment="Stretch" />
+      <TextBlock Classes="etiqueta" Text="Familia" />
+      <ComboBox ItemsSource="{Binding Familias}" SelectedItem="{Binding Familia}" HorizontalAlignment="Stretch" />
+      <TextBlock Classes="etiqueta" Text="Marca" />
+      <ComboBox ItemsSource="{Binding Marcas}" SelectedItem="{Binding Marca}" HorizontalAlignment="Stretch" />
+      <TextBlock Classes="etiqueta" Text="Moneda del costo" />
+      <ComboBox ItemsSource="{x:Static vm:ActualizacionCostosViewModel.Monedas}" SelectedItem="{Binding Moneda}" HorizontalAlignment="Stretch" />
+      <TextBlock Text="Solo artículos activos con costo cargado." Foreground="#666" />
+
+      <TextBlock Text="Cuánto" FontWeight="SemiBold" FontSize="15" Margin="0,16,0,0" />
+      <TextBlock Classes="etiqueta" Text="Porcentaje (negativo para bajar)" />
+      <NumericUpDown Value="{Binding Porcentaje}" FormatString="N2" ShowButtonSpinner="False" HorizontalAlignment="Stretch">
+        <NumericUpDown.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding VistaPreviaCommand}" />
+        </NumericUpDown.KeyBindings>
+      </NumericUpDown>
+      <TextBlock Classes="etiqueta" Text="Redondear el costo nuevo a" />
+      <ComboBox ItemsSource="{x:Static vm:ActualizacionCostosViewModel.Redondeos}" SelectedItem="{Binding Redondeo}" HorizontalAlignment="Stretch" />
+
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
+        <Button Command="{Binding VistaPreviaCommand}" ToolTip.Tip="Ver qué artículos cambian, sin modificar nada (Enter)">
+          <StackPanel>
+            <PathIcon Data="{StaticResource Icono.Buscar}" />
+            <TextBlock Text="Vista previa" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="accent" Command="{Binding AplicarCommand}">
+          <StackPanel>
+            <PathIcon Data="{StaticResource Icono.Confirmar}" />
+            <TextBlock Text="Aplicar" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+
+      <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Column="2" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding TextoVistaPrevia}" Margin="12,10" FontWeight="SemiBold"
+                   IsVisible="{Binding HayVistaPrevia}" />
+        <TextBlock DockPanel.Dock="Top" Margin="12,10" Foreground="#666" TextWrapping="Wrap"
+                   Text="Elegí los artículos y el porcentaje, y tocá Vista previa para ver cómo quedan los costos antes de aplicar."
+                   IsVisible="{Binding !HayVistaPrevia}" />
+        <Border IsVisible="{Binding Confirmando}" Background="#FFF4E5" BorderBrush="#F0B860" BorderThickness="1"
+                CornerRadius="4" Padding="10" Margin="12,4,12,10" DockPanel.Dock="Top">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+              <Button Classes="accent" Content="Sí, actualizar" Command="{Binding ConfirmarCommand}" />
+              <Button Content="Cancelar" Command="{Binding CancelarCommand}" />
+            </StackPanel>
+            <TextBlock Text="{Binding TextoConfirmacion}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="90,*,90,130,130" Background="#F5F5F5">
+          <Grid.Styles>
+            <Style Selector="TextBlock">
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="Margin" Value="12,8,12,8" />
+            </Style>
+          </Grid.Styles>
+          <TextBlock Text="Código" />
+          <TextBlock Grid.Column="1" Text="Descripción" />
+          <TextBlock Grid.Column="2" Text="Moneda" />
+          <TextBlock Grid.Column="3" Text="Costo actual" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="4" Text="Costo nuevo" HorizontalAlignment="Right" />
+        </Grid>
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Muestra}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="a:CambioCostoDto">
+                <Grid ColumnDefinitions="90,*,90,130,130">
+                  <Grid.Styles>
+                    <Style Selector="TextBlock">
+                      <Setter Property="Margin" Value="12,5,12,5" />
+                    </Style>
+                  </Grid.Styles>
+                  <TextBlock Text="{Binding Codigo}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Text="{Binding MonedaCosto, Converter={x:Static c:MonedaConversor.Instancia}}" />
+                  <TextBlock Grid.Column="3" Text="{Binding CostoActual, StringFormat='{}{0:N2}'}" HorizontalAlignment="Right" />
+                  <TextBlock Grid.Column="4" Text="{Binding CostoNuevo, StringFormat='{}{0:N2}'}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
