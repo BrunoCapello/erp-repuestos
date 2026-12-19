@@ -95,6 +95,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var cotizacion = new CotizacionViewModel(apiArticulos);
                 _ = cotizacion.IniciarAsync();
                 return cotizacion;
+            case Titulos.ActualizacionCostos:
+                var actualizacion = new ActualizacionCostosViewModel(apiArticulos);
+                _ = actualizacion.IniciarAsync();
+                return actualizacion;
             default:
                 return new PestanaViewModel(titulo, "Pantalla en construcción.");
         }
