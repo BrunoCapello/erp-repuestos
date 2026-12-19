@@ -17,6 +17,9 @@
     <DataTemplate DataType="vm:RolesViewModel">
       <v:VistaRoles />
     </DataTemplate>
+    <DataTemplate DataType="vm:AuditoriaViewModel">
+      <v:VistaAuditoria />
+    </DataTemplate>
     <DataTemplate DataType="vm:PestanaViewModel">
       <StackPanel Margin="24" Spacing="8">
         <TextBlock Text="{Binding Titulo}" FontSize="22" FontWeight="SemiBold" />

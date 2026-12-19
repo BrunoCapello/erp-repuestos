@@ -15,7 +15,7 @@ public sealed class VentanaPrincipalPruebas
     [Fact]
     public void Abrir_una_pantalla_ya_abierta_no_duplica_la_pestana()
     {
-        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi);
+        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi, SinApi);
 
         vm.AbrirCommand.Execute("Clientes");
         vm.AbrirCommand.Execute("Artículos");
@@ -28,7 +28,7 @@ public sealed class VentanaPrincipalPruebas
     [Fact]
     public void La_pestana_de_inicio_no_se_cierra()
     {
-        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi);
+        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi, SinApi);
 
         vm.CerrarCommand.Execute(vm.Pestanas[0]);
 
@@ -38,7 +38,7 @@ public sealed class VentanaPrincipalPruebas
     [Fact]
     public void El_administrador_ve_todos_los_modulos()
     {
-        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi);
+        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi, SinApi);
 
         Assert.Equal(["Ventas", "Compras", "Bancos y cheques", "Stock", "Configuración"], vm.Modulos.Select(m => m.Titulo));
         Assert.Equal("Ventas", vm.ModuloSeleccionado?.Titulo);
@@ -50,7 +50,7 @@ public sealed class VentanaPrincipalPruebas
         var consulta = new Sesion("gris", "Consulta", false, [RolesPredefinidos.Consulta],
             RolesPredefinidos.PermisosIniciales[RolesPredefinidos.Consulta]);
 
-        var vm = new VentanaPrincipalViewModel(consulta, SinApi, SinApi);
+        var vm = new VentanaPrincipalViewModel(consulta, SinApi, SinApi, SinApi);
 
         Assert.Equal(["Ventas", "Stock"], vm.Modulos.Select(m => m.Titulo));
         var ventas = vm.Modulos[0].Grupos.Select(g => g.Titulo);
@@ -61,7 +61,7 @@ public sealed class VentanaPrincipalPruebas
     [Fact]
     public void Un_grupo_con_una_sola_opcion_la_abre_directo()
     {
-        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi);
+        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi, SinApi);
         var consultaVentas = vm.Modulos[0].Grupos.Single(g => g.Titulo == "Consulta de ventas");
         var facturas = vm.Modulos[0].Grupos.Single(g => g.Titulo == "Facturas");
 
@@ -75,7 +75,7 @@ public sealed class VentanaPrincipalPruebas
     [Fact]
     public void Abrir_usuarios_desde_el_menu_crea_la_pantalla_de_usuarios()
     {
-        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi);
+        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi, SinApi);
         var seguridad = vm.Modulos.Single(m => m.Titulo == "Configuración").Grupos.Single(g => g.Titulo == "Seguridad");
 
         seguridad.Opciones.Single(o => o.Titulo == "Usuarios").Comando.Execute(null);
@@ -86,7 +86,7 @@ public sealed class VentanaPrincipalPruebas
     [Fact]
     public void Cerrar_sesion_avisa_a_la_aplicacion()
     {
-        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi);
+        var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi, SinApi);
         var cerrada = false;
         vm.SesionCerrada += () => cerrada = true;
 

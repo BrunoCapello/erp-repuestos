@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<ServicioIngreso>();
         services.AddScoped<ServicioUsuarios>();
         services.AddScoped<ServicioRoles>();
+        services.AddScoped<ServicioConsultaAuditoria>();
 
         services.AddScoped<InicializadorDatos>();
         return services;

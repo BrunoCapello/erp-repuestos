@@ -7,7 +7,7 @@ using ErpRepuestos.Contratos.Configuracion;
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles
+public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria
 {
     public async Task<ResultadoApi<Sesion>> IngresarAsync(string usuario, string clave)
     {
@@ -85,6 +85,29 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
         {
             return ResultadoApi<bool>.Falla("El servidor tardó demasiado en responder.");
         }
+    }
+
+    public Task<ResultadoApi<FiltrosAuditoriaDto>> FiltrosAuditoriaAsync() =>
+        EnviarAsync<FiltrosAuditoriaDto>(() => http.GetAsync("/auditoria/filtros"));
+
+    public Task<ResultadoApi<PaginaDto<RegistroAuditoriaDto>>> ConsultarAuditoriaAsync(
+        DateTimeOffset? desde, DateTimeOffset? hasta, string? usuario, string? accion, string? entidad, int pagina, int tamano)
+    {
+        var parametros = new List<string> { $"pagina={pagina}", $"tamano={tamano}" };
+        void Agregar(string nombre, string? valor)
+        {
+            if (!string.IsNullOrEmpty(valor))
+            {
+                parametros.Add($"{nombre}={Uri.EscapeDataString(valor)}");
+            }
+        }
+
+        Agregar("desde", desde?.ToString("O"));
+        Agregar("hasta", hasta?.ToString("O"));
+        Agregar("usuario", usuario);
+        Agregar("accion", accion);
+        Agregar("entidad", entidad);
+        return EnviarAsync<PaginaDto<RegistroAuditoriaDto>>(() => http.GetAsync("/auditoria?" + string.Join("&", parametros)));
     }
 
     /// <summary>Hace un pedido con el token de la sesión y devuelve el cuerpo, o un mensaje de error legible.</summary>
