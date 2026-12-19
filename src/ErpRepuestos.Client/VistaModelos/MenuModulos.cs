@@ -102,8 +102,8 @@ public static class MenuModulos
             [
                 ("Artículos", "Icono.Stock",
                 [
-                    ("Artículos", Permisos.ArticulosVer),
-                    ("Rubros y marcas", Permisos.ArticulosEditar),
+                    (Titulos.Articulos, Permisos.ArticulosVer),
+                    (Titulos.Clasificaciones, Permisos.ArticulosEditar),
                     ("Actualización de precios", Permisos.ArticulosEditar),
                 ]),
                 ("Movimientos", "Icono.Movimientos",
@@ -126,7 +126,7 @@ public static class MenuModulos
                     ("Datos de la empresa", Permisos.ConfiguracionEmpresa),
                     ("Depósitos", Permisos.ConfiguracionEmpresa),
                     ("Puntos de venta", Permisos.ConfiguracionEmpresa),
-                    ("Cotización del dólar", Permisos.ConfiguracionEmpresa),
+                    (Titulos.Cotizacion, Permisos.ConfiguracionEmpresa),
                 ]),
             ]),
         };

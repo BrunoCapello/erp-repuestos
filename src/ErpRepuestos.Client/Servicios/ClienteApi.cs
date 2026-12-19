@@ -2,12 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Configuracion;
 
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria
+public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos
 {
     public async Task<ResultadoApi<Sesion>> IngresarAsync(string usuario, string clave)
     {
@@ -109,6 +110,88 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
         Agregar("entidad", entidad);
         return EnviarAsync<PaginaDto<RegistroAuditoriaDto>>(() => http.GetAsync("/auditoria?" + string.Join("&", parametros)));
     }
+
+    public Task<ResultadoApi<PaginaDto<ArticuloResumenDto>>> BuscarArticulosAsync(
+        string? texto, Guid? rubro, Guid? familia, Guid? marca, bool inactivos, int pagina, int tamano)
+    {
+        var parametros = new List<string> { $"pagina={pagina}", $"tamano={tamano}" };
+        if (!string.IsNullOrWhiteSpace(texto))
+        {
+            parametros.Add($"texto={Uri.EscapeDataString(texto)}");
+        }
+
+        if (rubro is { } r)
+        {
+            parametros.Add($"rubro={r}");
+        }
+
+        if (familia is { } f)
+        {
+            parametros.Add($"familia={f}");
+        }
+
+        if (marca is { } m)
+        {
+            parametros.Add($"marca={m}");
+        }
+
+        if (inactivos)
+        {
+            parametros.Add("inactivos=true");
+        }
+
+        return EnviarAsync<PaginaDto<ArticuloResumenDto>>(() => http.GetAsync("/articulos?" + string.Join("&", parametros)));
+    }
+
+    public Task<ResultadoApi<ArticuloDto>> ObtenerArticuloAsync(Guid id) =>
+        EnviarAsync<ArticuloDto>(() => http.GetAsync($"/articulos/{id}"));
+
+    public Task<ResultadoApi<ArticuloDto>> CrearArticuloAsync(GuardarArticuloDto datos) =>
+        EnviarAsync<ArticuloDto>(() => http.PostAsJsonAsync("/articulos", datos));
+
+    public Task<ResultadoApi<ArticuloDto>> EditarArticuloAsync(Guid id, GuardarArticuloDto datos) =>
+        EnviarAsync<ArticuloDto>(() => http.PutAsJsonAsync($"/articulos/{id}", datos));
+
+    public Task<ResultadoApi<ArticuloDto>> CambiarActivoArticuloAsync(Guid id, bool activo) =>
+        EnviarAsync<ArticuloDto>(() => http.PostAsync($"/articulos/{id}/{(activo ? "reactivar" : "baja")}", null));
+
+    public async Task<ResultadoApi<IReadOnlyList<ClasificacionDto>>> ListarClasificacionAsync(string tipo, bool inactivos) =>
+        await EnviarAsync<IReadOnlyList<ClasificacionDto>>(() => http.GetAsync($"/{tipo}{(inactivos ? "?inactivos=true" : "")}"));
+
+    public Task<ResultadoApi<ClasificacionDto>> CrearClasificacionAsync(string tipo, string nombre) =>
+        EnviarAsync<ClasificacionDto>(() => http.PostAsJsonAsync($"/{tipo}", new GuardarClasificacionDto(nombre)));
+
+    public Task<ResultadoApi<ClasificacionDto>> RenombrarClasificacionAsync(string tipo, Guid id, string nombre) =>
+        EnviarAsync<ClasificacionDto>(() => http.PutAsJsonAsync($"/{tipo}/{id}", new GuardarClasificacionDto(nombre)));
+
+    public Task<ResultadoApi<ClasificacionDto>> CambiarActivoClasificacionAsync(string tipo, Guid id, bool activo) =>
+        EnviarAsync<ClasificacionDto>(() => http.PostAsync($"/{tipo}/{id}/{(activo ? "reactivar" : "baja")}", null));
+
+    public async Task<ResultadoApi<CotizacionDto?>> CotizacionVigenteAsync()
+    {
+        try
+        {
+            using var respuesta = await http.GetAsync("/cotizacion-dolar");
+            if (respuesta.StatusCode == HttpStatusCode.NoContent)
+            {
+                return ResultadoApi<CotizacionDto?>.Ok(null);
+            }
+
+            return respuesta.IsSuccessStatusCode
+                ? ResultadoApi<CotizacionDto?>.Ok(await respuesta.Content.ReadFromJsonAsync<CotizacionDto>())
+                : ResultadoApi<CotizacionDto?>.Falla(await LeerErrorAsync(respuesta));
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return ResultadoApi<CotizacionDto?>.Falla($"No se pudo conectar con el servidor ({http.BaseAddress}).");
+        }
+    }
+
+    public async Task<ResultadoApi<IReadOnlyList<CotizacionDto>>> HistorialCotizacionAsync() =>
+        await EnviarAsync<IReadOnlyList<CotizacionDto>>(() => http.GetAsync("/cotizacion-dolar/historial"));
+
+    public Task<ResultadoApi<CotizacionDto>> RegistrarCotizacionAsync(decimal valor) =>
+        EnviarAsync<CotizacionDto>(() => http.PostAsJsonAsync("/cotizacion-dolar", new NuevaCotizacionDto(valor)));
 
     /// <summary>Hace un pedido con el token de la sesión y devuelve el cuerpo, o un mensaje de error legible.</summary>
     private async Task<ResultadoApi<T>> EnviarAsync<T>(Func<Task<HttpResponseMessage>> pedido)

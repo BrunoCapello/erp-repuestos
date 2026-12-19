@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:a="using:ErpRepuestos.Contratos.Articulos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaClasificaciones"
+             x:DataType="vm:ClasificacionesViewModel">
+  <ItemsControl ItemsSource="{Binding Listas}" Margin="12">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <UniformGrid Rows="1" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:ListaClasificacion">
+        <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,12,0">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Titulo}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+            <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+              <TextBox Text="{Binding Nombre}" PlaceholderText="Nombre" />
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button Classes="icono" ToolTip.Tip="Agregar con este nombre" Command="{Binding AgregarCommand}">
+                  <PathIcon Data="{StaticResource Icono.Nuevo}" />
+                </Button>
+                <Button Classes="icono" ToolTip.Tip="Renombrar el seleccionado" Command="{Binding RenombrarCommand}">
+                  <PathIcon Data="{StaticResource Icono.Editar}" />
+                </Button>
+                <Button Classes="icono" ToolTip.Tip="Dar de baja" Command="{Binding DarDeBajaCommand}">
+                  <PathIcon Data="{StaticResource Icono.Borrar}" />
+                </Button>
+                <Button Classes="icono" ToolTip.Tip="Reactivar" Command="{Binding ReactivarCommand}">
+                  <PathIcon Data="{StaticResource Icono.Confirmar}" />
+                </Button>
+              </StackPanel>
+              <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Seleccionado}" Background="Transparent">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="a:ClasificacionDto">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding Nombre}" />
+                    <TextBlock Text="(de baja)" Foreground="#888" IsVisible="{Binding !Activo}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

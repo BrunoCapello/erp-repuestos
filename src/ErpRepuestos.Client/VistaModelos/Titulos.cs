@@ -7,4 +7,7 @@ public static class Titulos
     public const string Usuarios = "Usuarios";
     public const string Roles = "Roles y permisos";
     public const string Auditoria = "Auditoría";
+    public const string Articulos = "Artículos";
+    public const string Clasificaciones = "Rubros, familias y marcas";
+    public const string Cotizacion = "Cotización del dólar";
 }
