@@ -1,0 +1,91 @@
+using ErpRepuestos.Contratos.Articulos;
+using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Seguridad;
+using ErpRepuestos.Infrastructure.Articulos;
+using ErpRepuestos.Infrastructure.Comun;
+
+namespace ErpRepuestos.Api.Articulos;
+
+public static class EndpointsArticulos
+{
+    public static void MapearArticulos(this IEndpointRouteBuilder app)
+    {
+        var ver = app.MapGroup("/articulos").RequireAuthorization(Permisos.ArticulosVer);
+        var editar = app.MapGroup("/articulos").RequireAuthorization(Permisos.ArticulosEditar);
+
+        ver.MapGet("/", (
+            ServicioArticulos servicio,
+            string? texto,
+            Guid? rubro,
+            Guid? familia,
+            Guid? marca,
+            bool? inactivos,
+            int? pagina,
+            int? tamano,
+            CancellationToken ct) =>
+            servicio.BuscarAsync(texto, rubro, familia, marca, inactivos ?? false, pagina ?? 1, tamano ?? 50, ct));
+
+        ver.MapGet("/{id:guid}", async (Guid id, ServicioArticulos servicio, CancellationToken ct) =>
+            await servicio.ObtenerAsync(id, ct) is { } a ? Results.Ok(a) : Results.NotFound());
+
+        ver.MapGet("/codigo/{codigo:int}", async (int codigo, ServicioArticulos servicio, CancellationToken ct) =>
+            await servicio.ObtenerPorCodigoAsync(codigo, ct) is { } a ? Results.Ok(a) : Results.NotFound());
+
+        editar.MapPost("/", async (GuardarArticuloDto datos, ServicioArticulos servicio) =>
+            Responder(await servicio.CrearAsync(datos), r => $"/articulos/{r.Id}"));
+
+        editar.MapPut("/{id:guid}", async (Guid id, GuardarArticuloDto datos, ServicioArticulos servicio) =>
+            Responder(await servicio.EditarAsync(id, datos)));
+
+        editar.MapPost("/{id:guid}/baja", async (Guid id, ServicioArticulos servicio) =>
+            Responder(await servicio.CambiarActivoAsync(id, activo: false)));
+
+        editar.MapPost("/{id:guid}/reactivar", async (Guid id, ServicioArticulos servicio) =>
+            Responder(await servicio.CambiarActivoAsync(id, activo: true)));
+
+        MapearClasificacion<Rubro>(app, "/rubros", n => new Rubro { Nombre = n });
+        MapearClasificacion<Familia>(app, "/familias", n => new Familia { Nombre = n });
+        MapearClasificacion<Marca>(app, "/marcas", n => new Marca { Nombre = n });
+
+        // Cotización: la ve cualquier usuario logueado; la cambia quien administra la empresa.
+        app.MapGet("/cotizacion-dolar", async (ServicioCotizacion servicio, CancellationToken ct) =>
+            await servicio.VigenteAsync(ct) is { } c ? Results.Ok(c) : Results.NoContent())
+            .RequireAuthorization();
+        app.MapGet("/cotizacion-dolar/historial", (ServicioCotizacion servicio, CancellationToken ct) =>
+            servicio.HistorialAsync(ct: ct))
+            .RequireAuthorization();
+        app.MapPost("/cotizacion-dolar", async (NuevaCotizacionDto datos, ServicioCotizacion servicio) =>
+            Responder(await servicio.RegistrarAsync(datos.Valor), _ => "/cotizacion-dolar"))
+            .RequireAuthorization(Permisos.ConfiguracionEmpresa);
+    }
+
+    private static void MapearClasificacion<T>(IEndpointRouteBuilder app, string ruta, Func<string, T> crear)
+        where T : Domain.Comun.Entidad, IClasificacion
+    {
+        var ver = app.MapGroup(ruta).RequireAuthorization(Permisos.ArticulosVer);
+        var editar = app.MapGroup(ruta).RequireAuthorization(Permisos.ArticulosEditar);
+
+        ver.MapGet("/", (ServicioClasificaciones<T> servicio, bool? inactivos, CancellationToken ct) =>
+            servicio.ListarAsync(inactivos ?? false, ct));
+
+        editar.MapPost("/", async (GuardarClasificacionDto datos, ServicioClasificaciones<T> servicio) =>
+            Responder(await servicio.CrearAsync(datos, crear), c => $"{ruta}/{c.Id}"));
+
+        editar.MapPut("/{id:guid}", async (Guid id, GuardarClasificacionDto datos, ServicioClasificaciones<T> servicio) =>
+            Responder(await servicio.RenombrarAsync(id, datos)));
+
+        editar.MapPost("/{id:guid}/baja", async (Guid id, ServicioClasificaciones<T> servicio) =>
+            Responder(await servicio.CambiarActivoAsync(id, activo: false)));
+
+        editar.MapPost("/{id:guid}/reactivar", async (Guid id, ServicioClasificaciones<T> servicio) =>
+            Responder(await servicio.CambiarActivoAsync(id, activo: true)));
+    }
+
+    private static IResult Responder<T>(Resultado<T> resultado, Func<T, string>? ubicacionSiCreado = null) => resultado.Falla switch
+    {
+        null when ubicacionSiCreado is not null => Results.Created(ubicacionSiCreado(resultado.Valor!), resultado.Valor),
+        null => Results.Ok(resultado.Valor),
+        TipoFalla.NoEncontrado => Results.NotFound(),
+        _ => Results.ValidationProblem(resultado.Errores.ToDictionary(), title: "Revisá los datos"),
+    };
+}

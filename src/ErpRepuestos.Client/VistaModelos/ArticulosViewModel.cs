@@ -1,0 +1,447 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ErpRepuestos.Client.Servicios;
+using ErpRepuestos.Contratos.Articulos;
+using ErpRepuestos.Domain.Articulos;
+
+namespace ErpRepuestos.Client.VistaModelos;
+
+/// <summary>Opción de un combo con "ninguno/todos" como primera opción (Id null).</summary>
+public sealed record Opcion(Guid? Id, string Nombre)
+{
+    public override string ToString() => Nombre;
+}
+
+/// <summary>Opción de texto fijo (moneda, alícuota de IVA): el valor que viaja a la API y el texto que se muestra.</summary>
+public sealed record OpcionTexto(string Valor, string Texto)
+{
+    public override string ToString() => Texto;
+}
+
+/// <summary>
+/// Pantalla de artículos: búsqueda con filtros y listado a la izquierda, ficha a la derecha.
+/// El precio de la ficha se recalcula mientras se escribe el costo o el margen.
+/// </summary>
+public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
+    : PestanaViewModel(Titulos.Articulos, "Artículos.")
+{
+    public const int TamanoPagina = 50;
+
+    public static IReadOnlyList<OpcionTexto> Monedas { get; } =
+        [new(nameof(Moneda.Pesos), "Pesos"), new(nameof(Moneda.Dolares), "Dólares")];
+
+    public static IReadOnlyList<OpcionTexto> Alicuotas { get; } =
+        [new(nameof(Domain.Articulos.AlicuotaIva.General), "21 %"), new(nameof(Domain.Articulos.AlicuotaIva.Reducida), "10,5 %"), new(nameof(Domain.Articulos.AlicuotaIva.Exento), "Exento")];
+
+    public bool PuedeEditarArticulos { get; } = puedeEditar;
+
+    public ObservableCollection<ArticuloResumenDto> Articulos { get; } = [];
+
+    // Filtros ("Todos") y combos de la ficha ("Ninguno")
+    public ObservableCollection<Opcion> FiltroRubros { get; } = [];
+    public ObservableCollection<Opcion> FiltroFamilias { get; } = [];
+    public ObservableCollection<Opcion> FiltroMarcas { get; } = [];
+    public ObservableCollection<Opcion> Rubros { get; } = [];
+    public ObservableCollection<Opcion> Familias { get; } = [];
+    public ObservableCollection<Opcion> Marcas { get; } = [];
+
+    [ObservableProperty]
+    private string busqueda = "";
+
+    [ObservableProperty]
+    private Opcion? filtroRubro;
+
+    [ObservableProperty]
+    private Opcion? filtroFamilia;
+
+    [ObservableProperty]
+    private Opcion? filtroMarca;
+
+    [ObservableProperty]
+    private bool mostrarInactivos;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoPagina), nameof(TotalPaginas))]
+    [NotifyCanExecuteChangedFor(nameof(AnteriorCommand), nameof(SiguienteCommand))]
+    private int total;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoPagina))]
+    [NotifyCanExecuteChangedFor(nameof(AnteriorCommand), nameof(SiguienteCommand))]
+    private int pagina = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoCotizacion))]
+    private CotizacionDto? cotizacion;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
+    private ArticuloResumenDto? seleccionado;
+
+    /// <summary>La ficha completa del artículo seleccionado.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
+    private ArticuloDto? ficha;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(NuevoCommand), nameof(EditarCommand), nameof(GuardarCommand),
+        nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
+    [NotifyPropertyChangedFor(nameof(SoloLectura), nameof(PuedeCambiarCodigo))]
+    private bool editando;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeCambiarCodigo))]
+    private bool esNuevo;
+
+    // Campos de la ficha
+    [ObservableProperty] private string codigo = "";
+    [ObservableProperty] private string descripcion = "";
+    [ObservableProperty] private Opcion? rubro;
+    [ObservableProperty] private Opcion? familia;
+    [ObservableProperty] private Opcion? marca;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PrecioNeto), nameof(PrecioFinal), nameof(AvisoSinCotizacion))] private OpcionTexto monedaCosto = Monedas[0];
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PrecioNeto), nameof(PrecioFinal))] private decimal? costo;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PrecioNeto), nameof(PrecioFinal))] private decimal? margen;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PrecioFinal))] private OpcionTexto alicuotaIva = Alicuotas[0];
+    [ObservableProperty] private string codigoBarras = "";
+    [ObservableProperty] private string codigosAlternativos = "";
+    [ObservableProperty] private string aplicaciones = "";
+    [ObservableProperty] private decimal? stockMinimo;
+    [ObservableProperty] private string observaciones = "";
+
+    [ObservableProperty] private string? mensaje;
+    [ObservableProperty] private string? error;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BuscarCommand), nameof(GuardarCommand))]
+    private bool ocupado;
+
+    private bool cargado;
+    private bool sinCargarFicha;
+
+    public bool SoloLectura => !Editando;
+
+    public bool PuedeCambiarCodigo => Editando && EsNuevo;
+
+    public int TotalPaginas => Math.Max(1, (Total + TamanoPagina - 1) / TamanoPagina);
+
+    public string TextoPagina => Total == 0 ? "Sin resultados" : $"Página {Pagina} de {TotalPaginas} · {Total} artículos";
+
+    public string TextoCotizacion => Cotizacion is { } c
+        ? $"Dólar: {c.Valor:C2} (desde el {c.Fecha.LocalDateTime:dd/MM/yyyy})"
+        : "Dólar: sin cargar";
+
+    public bool AvisoSinCotizacion => MonedaCosto.Valor == nameof(Moneda.Dolares) && Cotizacion is null;
+
+    /// <summary>Vista previa con los valores que se están escribiendo (misma cuenta que el servidor).</summary>
+    public decimal PrecioNeto => ArticuloDeLaFicha().PrecioNeto(Cotizacion?.Valor ?? 0);
+
+    public decimal PrecioFinal => ArticuloDeLaFicha().PrecioFinal(Cotizacion?.Valor ?? 0);
+
+    partial void OnSeleccionadoChanged(ArticuloResumenDto? value)
+    {
+        if (!Editando && !sinCargarFicha)
+        {
+            _ = CargarFichaAsync(value);
+        }
+    }
+
+    partial void OnFiltroRubroChanged(Opcion? value) => BuscarSiCargado();
+
+    partial void OnFiltroFamiliaChanged(Opcion? value) => BuscarSiCargado();
+
+    partial void OnFiltroMarcaChanged(Opcion? value) => BuscarSiCargado();
+
+    partial void OnMostrarInactivosChanged(bool value) => BuscarSiCargado();
+
+    /// <summary>Al abrir: combos, cotización y primera página.</summary>
+    public async Task IniciarAsync()
+    {
+        Ocupado = true;
+        try
+        {
+            await CargarCombosAsync();
+            var cot = await api.CotizacionVigenteAsync();
+            Cotizacion = cot.Correcto ? cot.Valor : null;
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+
+        cargado = true;
+        await CargarPaginaAsync(1);
+    }
+
+    [RelayCommand(CanExecute = nameof(NoOcupado))]
+    private Task BuscarAsync() => CargarPaginaAsync(1);
+
+    private bool NoOcupado() => !Ocupado;
+
+    [RelayCommand(CanExecute = nameof(HayAnterior))]
+    private Task AnteriorAsync() => CargarPaginaAsync(Pagina - 1);
+
+    [RelayCommand(CanExecute = nameof(HaySiguiente))]
+    private Task SiguienteAsync() => CargarPaginaAsync(Pagina + 1);
+
+    private bool HayAnterior() => Pagina > 1;
+
+    private bool HaySiguiente() => Pagina < TotalPaginas;
+
+    [RelayCommand(CanExecute = nameof(PuedeNuevo))]
+    private void Nuevo()
+    {
+        Seleccionado = null;
+        Ficha = null;
+        MostrarEnFicha(null);
+        EsNuevo = true;
+        Limpiar();
+        Editando = true;
+    }
+
+    private bool PuedeNuevo() => PuedeEditarArticulos && !Editando;
+
+    [RelayCommand(CanExecute = nameof(PuedeEditar))]
+    private void Editar()
+    {
+        EsNuevo = false;
+        Limpiar();
+        Editando = true;
+    }
+
+    private bool PuedeEditar() => PuedeEditarArticulos && !Editando && Ficha is not null;
+
+    [RelayCommand(CanExecute = nameof(PuedeGuardar))]
+    private async Task GuardarAsync()
+    {
+        Limpiar();
+        int? codigoPedido = null;
+        if (EsNuevo && Codigo.Trim().Length > 0)
+        {
+            if (!int.TryParse(Codigo.Trim(), out var n))
+            {
+                Error = "El código tiene que ser un número (o dejalo vacío para que se asigne solo).";
+                return;
+            }
+
+            codigoPedido = n;
+        }
+
+        var datos = new GuardarArticuloDto(
+            EsNuevo ? codigoPedido : Ficha?.Codigo,
+            Descripcion,
+            Rubro?.Id,
+            Familia?.Id,
+            Marca?.Id,
+            MonedaCosto.Valor,
+            Costo ?? 0,
+            Margen ?? 0,
+            AlicuotaIva.Valor,
+            CodigoBarras,
+            CodigosAlternativos.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            Aplicaciones,
+            StockMinimo ?? 0,
+            Observaciones);
+
+        Ocupado = true;
+        try
+        {
+            var resultado = EsNuevo ? await api.CrearArticuloAsync(datos) : await api.EditarArticuloAsync(Ficha!.Id, datos);
+            if (!resultado.Correcto)
+            {
+                Error = resultado.Error;
+                return;
+            }
+
+            Editando = false;
+            var nuevo = EsNuevo;
+            EsNuevo = false;
+            Ficha = resultado.Valor;
+            MostrarEnFicha(Ficha);
+            ReemplazarEnLista(resultado.Valor!);
+            Mensaje = nuevo ? $"Artículo {resultado.Valor!.Codigo} creado." : "Artículo guardado.";
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    private bool PuedeGuardar() => Editando && !Ocupado;
+
+    [RelayCommand(CanExecute = nameof(EstaEditando))]
+    private void Cancelar()
+    {
+        Editando = false;
+        EsNuevo = false;
+        Limpiar();
+        MostrarEnFicha(Ficha);
+    }
+
+    private bool EstaEditando() => Editando;
+
+    [RelayCommand(CanExecute = nameof(PuedeDarDeBaja))]
+    private Task DarDeBajaAsync() => CambiarActivoAsync(false, "Artículo dado de baja.");
+
+    private bool PuedeDarDeBaja() => PuedeEditarArticulos && !Editando && Ficha is { Activo: true };
+
+    [RelayCommand(CanExecute = nameof(PuedeReactivar))]
+    private Task ReactivarAsync() => CambiarActivoAsync(true, "Artículo reactivado.");
+
+    private bool PuedeReactivar() => PuedeEditarArticulos && !Editando && Ficha is { Activo: false };
+
+    private async Task CambiarActivoAsync(bool activo, string mensajeOk)
+    {
+        Limpiar();
+        var resultado = await api.CambiarActivoArticuloAsync(Ficha!.Id, activo);
+        if (!resultado.Correcto)
+        {
+            Error = resultado.Error;
+            return;
+        }
+
+        Ficha = resultado.Valor;
+        ReemplazarEnLista(resultado.Valor!);
+        Mensaje = mensajeOk;
+    }
+
+    private async Task CargarPaginaAsync(int numero)
+    {
+        Ocupado = true;
+        Error = null;
+        try
+        {
+            var resultado = await api.BuscarArticulosAsync(
+                Busqueda, FiltroRubro?.Id, FiltroFamilia?.Id, FiltroMarca?.Id, MostrarInactivos, numero, TamanoPagina);
+            if (!resultado.Correcto)
+            {
+                Error = resultado.Error;
+                return;
+            }
+
+            Articulos.Clear();
+            foreach (var a in resultado.Valor!.Items)
+            {
+                Articulos.Add(a);
+            }
+
+            Total = resultado.Valor.Total;
+            Pagina = resultado.Valor.Pagina;
+            Seleccionado = Articulos.FirstOrDefault();
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    private async Task CargarFichaAsync(ArticuloResumenDto? resumen)
+    {
+        if (resumen is null)
+        {
+            Ficha = null;
+            MostrarEnFicha(null);
+            return;
+        }
+
+        var resultado = await api.ObtenerArticuloAsync(resumen.Id);
+        if (resultado.Correcto && Seleccionado?.Id == resumen.Id)
+        {
+            Ficha = resultado.Valor;
+            MostrarEnFicha(Ficha);
+        }
+        else if (!resultado.Correcto)
+        {
+            Error = resultado.Error;
+        }
+    }
+
+    private async Task CargarCombosAsync()
+    {
+        await Llenar("rubros", Rubros, FiltroRubros);
+        await Llenar("familias", Familias, FiltroFamilias);
+        await Llenar("marcas", Marcas, FiltroMarcas);
+        FiltroRubro = FiltroRubros[0];
+        FiltroFamilia = FiltroFamilias[0];
+        FiltroMarca = FiltroMarcas[0];
+
+        async Task Llenar(string tipo, ObservableCollection<Opcion> ficha, ObservableCollection<Opcion> filtro)
+        {
+            ficha.Clear();
+            filtro.Clear();
+            ficha.Add(new Opcion(null, "(ninguno)"));
+            filtro.Add(new Opcion(null, "Todos"));
+            var lista = await api.ListarClasificacionAsync(tipo, inactivos: false);
+            foreach (var c in lista.Valor ?? [])
+            {
+                ficha.Add(new Opcion(c.Id, c.Nombre));
+                filtro.Add(new Opcion(c.Id, c.Nombre));
+            }
+        }
+    }
+
+    private void BuscarSiCargado()
+    {
+        if (cargado && !Ocupado)
+        {
+            _ = CargarPaginaAsync(1);
+        }
+    }
+
+    private void ReemplazarEnLista(ArticuloDto a)
+    {
+        var resumen = new ArticuloResumenDto(a.Id, a.Codigo, a.Descripcion,
+            Marcas.FirstOrDefault(m => m.Id == a.MarcaId && m.Id != null)?.Nombre,
+            Rubros.FirstOrDefault(r => r.Id == a.RubroId && r.Id != null)?.Nombre,
+            a.MonedaCosto, a.Costo, a.PrecioNeto, a.PrecioFinal, a.Activo);
+        var existente = Articulos.FirstOrDefault(x => x.Id == a.Id);
+        if (existente is null)
+        {
+            Articulos.Insert(0, resumen);
+            Total++;
+        }
+        else
+        {
+            Articulos[Articulos.IndexOf(existente)] = resumen;
+        }
+
+        // Seleccionar sin volver a pedir la ficha al servidor.
+        sinCargarFicha = true;
+        Seleccionado = resumen;
+        sinCargarFicha = false;
+    }
+
+    private void MostrarEnFicha(ArticuloDto? a)
+    {
+        Codigo = a?.Codigo.ToString() ?? "";
+        Descripcion = a?.Descripcion ?? "";
+        Rubro = Rubros.FirstOrDefault(r => r.Id == a?.RubroId) ?? Rubros.FirstOrDefault();
+        Familia = Familias.FirstOrDefault(f => f.Id == a?.FamiliaId) ?? Familias.FirstOrDefault();
+        Marca = Marcas.FirstOrDefault(m => m.Id == a?.MarcaId) ?? Marcas.FirstOrDefault();
+        MonedaCosto = Monedas.FirstOrDefault(m => m.Valor == a?.MonedaCosto) ?? Monedas[0];
+        Costo = a?.Costo;
+        Margen = a?.Margen;
+        AlicuotaIva = Alicuotas.FirstOrDefault(x => x.Valor == a?.AlicuotaIva) ?? Alicuotas[0];
+        CodigoBarras = a?.CodigoBarras ?? "";
+        CodigosAlternativos = a is null ? "" : string.Join(", ", a.CodigosAlternativos);
+        Aplicaciones = a?.Aplicaciones ?? "";
+        StockMinimo = a?.StockMinimo;
+        Observaciones = a?.Observaciones ?? "";
+    }
+
+    private Articulo ArticuloDeLaFicha() => new()
+    {
+        Descripcion = Descripcion,
+        MonedaCosto = Enum.Parse<Moneda>(MonedaCosto.Valor),
+        Costo = Costo ?? 0,
+        Margen = Margen ?? 0,
+        AlicuotaIva = Enum.Parse<Domain.Articulos.AlicuotaIva>(AlicuotaIva.Valor),
+    };
+
+    private void Limpiar()
+    {
+        Mensaje = null;
+        Error = null;
+    }
+}

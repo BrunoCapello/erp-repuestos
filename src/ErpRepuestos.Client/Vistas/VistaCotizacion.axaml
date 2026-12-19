@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:a="using:ErpRepuestos.Contratos.Articulos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaCotizacion"
+             x:DataType="vm:CotizacionViewModel">
+  <Grid ColumnDefinitions="360,24,420" Margin="16" HorizontalAlignment="Left">
+    <StackPanel Spacing="6">
+      <TextBlock Text="Dólar comprador vigente" Foreground="#555" />
+      <TextBlock Text="{Binding Vigente.Valor, StringFormat='{}{0:C2}', FallbackValue='Sin cargar'}" FontSize="28" FontWeight="SemiBold" />
+      <TextBlock Foreground="#555" IsVisible="{Binding HayVigente}">
+        <Run Text="Cargado por" /><Run Text="{Binding Vigente.Usuario}" />
+        <Run Text="el" /><Run Text="{Binding Vigente.Fecha.LocalDateTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
+      </TextBlock>
+
+      <TextBlock Classes="etiqueta" Text="Nueva cotización" Margin="0,18,0,2" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <NumericUpDown Value="{Binding NuevoValor}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" Width="160">
+          <NumericUpDown.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding GuardarCommand}" />
+          </NumericUpDown.KeyBindings>
+        </NumericUpDown>
+        <Button Classes="accent" Command="{Binding GuardarCommand}">
+          <StackPanel>
+            <PathIcon Data="{StaticResource Icono.Confirmar}" />
+            <TextBlock Text="Actualizar" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+      <TextBlock Text="Se usa para pasar a pesos los costos en dólares. Cambiarla actualiza los precios al instante."
+                 Foreground="#666" TextWrapping="Wrap" />
+      <TextBlock Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+
+    <Border Grid.Column="2" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="150,130,*" Background="#F5F5F5">
+          <Grid.Styles>
+            <Style Selector="TextBlock">
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="Margin" Value="12,8,0,8" />
+            </Style>
+          </Grid.Styles>
+          <TextBlock Text="Fecha" />
+          <TextBlock Grid.Column="1" Text="Valor" />
+          <TextBlock Grid.Column="2" Text="Usuario" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Historial}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="a:CotizacionDto">
+              <Grid ColumnDefinitions="150,130,*">
+                <Grid.Styles>
+                  <Style Selector="TextBlock">
+                    <Setter Property="Margin" Value="12,6,0,6" />
+                  </Style>
+                </Grid.Styles>
+                <TextBlock Text="{Binding Fecha.LocalDateTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
+                <TextBlock Grid.Column="1" Text="{Binding Valor, StringFormat='{}{0:C2}'}" />
+                <TextBlock Grid.Column="2" Text="{Binding Usuario}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

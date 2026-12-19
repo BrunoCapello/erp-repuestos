@@ -16,10 +16,13 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly IApiUsuarios apiUsuarios;
     private readonly IApiRoles apiRoles;
     private readonly IApiAuditoria apiAuditoria;
+    private readonly IApiArticulos apiArticulos;
 
-    public VentanaPrincipalViewModel(Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria)
+    public VentanaPrincipalViewModel(
+        Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos)
     {
         this.apiAuditoria = apiAuditoria;
+        this.apiArticulos = apiArticulos;
         Sesion = sesion;
         this.apiUsuarios = apiUsuarios;
         this.apiRoles = apiRoles;
@@ -80,6 +83,18 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var auditoria = new AuditoriaViewModel(apiAuditoria);
                 _ = auditoria.IniciarAsync();
                 return auditoria;
+            case Titulos.Articulos:
+                var articulos = new ArticulosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosEditar));
+                _ = articulos.IniciarAsync();
+                return articulos;
+            case Titulos.Clasificaciones:
+                var clasificaciones = new ClasificacionesViewModel(apiArticulos);
+                _ = clasificaciones.IniciarAsync();
+                return clasificaciones;
+            case Titulos.Cotizacion:
+                var cotizacion = new CotizacionViewModel(apiArticulos);
+                _ = cotizacion.IniciarAsync();
+                return cotizacion;
             default:
                 return new PestanaViewModel(titulo, "Pantalla en construcción.");
         }

@@ -1,3 +1,4 @@
+using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Auditoria;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure.Seguridad;
@@ -14,9 +15,22 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<Deposito> Depositos => Set<Deposito>();
 
+    public DbSet<Articulo> Articulos => Set<Articulo>();
+
+    public DbSet<Rubro> Rubros => Set<Rubro>();
+
+    public DbSet<Familia> Familias => Set<Familia>();
+
+    public DbSet<Marca> Marcas => Set<Marca>();
+
+    public DbSet<CotizacionDolar> CotizacionesDolar => Set<CotizacionDolar>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        // Trigramas para buscar artículos por partes de palabras.
+        builder.HasPostgresExtension("pg_trgm");
 
         // Tablas de seguridad con nombres en castellano.
         builder.Entity<Usuario>().ToTable("usuarios");
