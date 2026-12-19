@@ -1,0 +1,301 @@
+using ErpRepuestos.Contratos.Articulos;
+using ErpRepuestos.Contratos.Configuracion;
+using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Infrastructure.Comun;
+using ErpRepuestos.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace ErpRepuestos.Infrastructure.Articulos;
+
+/// <summary>
+/// Alta, edición, baja y búsqueda de artículos. El precio se calcula al vuelo con la cotización vigente,
+/// así cambiar el dólar actualiza todos los precios en dólares sin tocar cada artículo.
+/// </summary>
+public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion cotizaciones)
+{
+    public const int TamanoMaximo = 200;
+
+    /// <summary>
+    /// Busca por cada palabra del texto en descripción, aplicaciones, marca, códigos alternativos y código de barras.
+    /// Todas las palabras tienen que aparecer. Si el texto es un número, el artículo con ese código sale primero.
+    /// </summary>
+    public async Task<PaginaDto<ArticuloResumenDto>> BuscarAsync(
+        string? texto,
+        Guid? rubroId,
+        Guid? familiaId,
+        Guid? marcaId,
+        bool incluirInactivos,
+        int pagina,
+        int tamano,
+        CancellationToken ct = default)
+    {
+        pagina = Math.Max(1, pagina);
+        tamano = Math.Clamp(tamano, 1, TamanoMaximo);
+
+        var consulta = contexto.Articulos.AsNoTracking();
+        if (!incluirInactivos)
+        {
+            consulta = consulta.Where(a => a.Activo);
+        }
+
+        if (rubroId is { } r)
+        {
+            consulta = consulta.Where(a => a.RubroId == r);
+        }
+
+        if (familiaId is { } f)
+        {
+            consulta = consulta.Where(a => a.FamiliaId == f);
+        }
+
+        if (marcaId is { } m)
+        {
+            consulta = consulta.Where(a => a.MarcaId == m);
+        }
+
+        var limpio = texto?.Trim() ?? "";
+        int? codigoExacto = int.TryParse(limpio, out var n) ? n : null;
+        foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var patron = $"%{EscaparLike(palabra)}%";
+            int? comoCodigo = int.TryParse(palabra, out var c) ? c : null;
+            consulta = consulta.Where(a =>
+                a.Codigo == comoCodigo
+                || EF.Functions.ILike(a.Descripcion, patron)
+                || (a.Aplicaciones != null && EF.Functions.ILike(a.Aplicaciones, patron))
+                || (a.Marca != null && EF.Functions.ILike(a.Marca.Nombre, patron))
+                || a.CodigoBarras == palabra
+                || a.CodigosAlternativos.Any(alt => EF.Functions.ILike(alt, patron)));
+        }
+
+        var total = await consulta.CountAsync(ct);
+        var filas = await consulta
+            .OrderBy(a => a.Codigo == codigoExacto ? 0 : 1)
+            .ThenBy(a => a.Descripcion)
+            .Skip((pagina - 1) * tamano)
+            .Take(tamano)
+            .Select(a => new
+            {
+                Articulo = a,
+                Marca = a.Marca != null ? a.Marca.Nombre : null,
+                Rubro = a.Rubro != null ? a.Rubro.Nombre : null,
+            })
+            .ToListAsync(ct);
+
+        var cotizacion = await CotizacionAsync(ct);
+        var items = filas.Select(f => new ArticuloResumenDto(
+                f.Articulo.Id,
+                f.Articulo.Codigo,
+                f.Articulo.Descripcion,
+                f.Marca,
+                f.Rubro,
+                f.Articulo.MonedaCosto.ToString(),
+                f.Articulo.Costo,
+                f.Articulo.PrecioNeto(cotizacion ?? 0),
+                f.Articulo.PrecioFinal(cotizacion ?? 0),
+                f.Articulo.Activo))
+            .ToList();
+        return new PaginaDto<ArticuloResumenDto>(items, total, pagina, tamano);
+    }
+
+    public async Task<ArticuloDto?> ObtenerAsync(Guid id, CancellationToken ct = default)
+    {
+        var articulo = await contexto.Articulos.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
+        return articulo is null ? null : ADto(articulo, await CotizacionAsync(ct));
+    }
+
+    public async Task<ArticuloDto?> ObtenerPorCodigoAsync(int codigo, CancellationToken ct = default)
+    {
+        var articulo = await contexto.Articulos.AsNoTracking().FirstOrDefaultAsync(a => a.Codigo == codigo, ct);
+        return articulo is null ? null : ADto(articulo, await CotizacionAsync(ct));
+    }
+
+    public async Task<Resultado<ArticuloDto>> CrearAsync(GuardarArticuloDto datos)
+    {
+        var error = await ValidarAsync(datos, idActual: null);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (datos.Codigo is { } pedido)
+        {
+            if (pedido <= 0)
+            {
+                return Resultado<ArticuloDto>.Invalido("codigo", "El código tiene que ser un número mayor a cero.");
+            }
+
+            if (await contexto.Articulos.AnyAsync(a => a.Codigo == pedido))
+            {
+                return Resultado<ArticuloDto>.Invalido("codigo", $"Ya existe un artículo con el código {pedido}.");
+            }
+        }
+
+        // Si dos usuarios crean a la vez, uno choca con el índice único y se reintenta con el número siguiente.
+        for (var intento = 0; ; intento++)
+        {
+            var articulo = new Articulo { Descripcion = "" };
+            Aplicar(articulo, datos);
+            articulo.Codigo = datos.Codigo ?? (await contexto.Articulos.MaxAsync(a => (int?)a.Codigo) ?? 0) + 1;
+            contexto.Articulos.Add(articulo);
+            try
+            {
+                await contexto.SaveChangesAsync();
+                return Resultado<ArticuloDto>.Ok(ADto(articulo, await CotizacionAsync()));
+            }
+            catch (DbUpdateException e) when (datos.Codigo is null && intento < 3
+                && e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // Se descartan el artículo y el registro de auditoría que había preparado el interceptor.
+                foreach (var pendiente in contexto.ChangeTracker.Entries().Where(x => x.State == EntityState.Added).ToList())
+                {
+                    pendiente.State = EntityState.Detached;
+                }
+            }
+        }
+    }
+
+    public async Task<Resultado<ArticuloDto>> EditarAsync(Guid id, GuardarArticuloDto datos)
+    {
+        var articulo = await contexto.Articulos.FirstOrDefaultAsync(a => a.Id == id);
+        if (articulo is null)
+        {
+            return Resultado<ArticuloDto>.NoEncontrado();
+        }
+
+        var error = await ValidarAsync(datos, id);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (datos.Codigo is { } codigo && codigo != articulo.Codigo)
+        {
+            return Resultado<ArticuloDto>.Invalido("codigo", "El código de un artículo no se cambia.");
+        }
+
+        Aplicar(articulo, datos);
+        await contexto.SaveChangesAsync();
+        return Resultado<ArticuloDto>.Ok(ADto(articulo, await CotizacionAsync()));
+    }
+
+    public async Task<Resultado<ArticuloDto>> CambiarActivoAsync(Guid id, bool activo)
+    {
+        var articulo = await contexto.Articulos.FirstOrDefaultAsync(a => a.Id == id);
+        if (articulo is null)
+        {
+            return Resultado<ArticuloDto>.NoEncontrado();
+        }
+
+        if (activo)
+        {
+            articulo.Reactivar();
+        }
+        else
+        {
+            articulo.DarDeBaja();
+        }
+
+        await contexto.SaveChangesAsync();
+        return Resultado<ArticuloDto>.Ok(ADto(articulo, await CotizacionAsync()));
+    }
+
+    private async Task<Resultado<ArticuloDto>?> ValidarAsync(GuardarArticuloDto d, Guid? idActual)
+    {
+        if (string.IsNullOrWhiteSpace(d.Descripcion) || d.Descripcion.Trim().Length > 200)
+        {
+            return Resultado<ArticuloDto>.Invalido("descripcion", "La descripción es obligatoria (hasta 200 caracteres).");
+        }
+
+        if (!EsNombreDe<Moneda>(d.MonedaCosto))
+        {
+            return Resultado<ArticuloDto>.Invalido("monedaCosto", "La moneda del costo tiene que ser Pesos o Dolares.");
+        }
+
+        if (!EsNombreDe<AlicuotaIva>(d.AlicuotaIva))
+        {
+            return Resultado<ArticuloDto>.Invalido("alicuotaIva", "La alícuota de IVA tiene que ser General, Reducida o Exento.");
+        }
+
+        if (d.Costo < 0)
+        {
+            return Resultado<ArticuloDto>.Invalido("costo", "El costo no puede ser negativo.");
+        }
+
+        if (d.Margen is < -100 or > 10_000)
+        {
+            return Resultado<ArticuloDto>.Invalido("margen", "El margen tiene que estar entre -100 % y 10.000 %.");
+        }
+
+        if (d.StockMinimo < 0)
+        {
+            return Resultado<ArticuloDto>.Invalido("stockMinimo", "El stock mínimo no puede ser negativo.");
+        }
+
+        if (d.RubroId is { } r && !await contexto.Rubros.AnyAsync(x => x.Id == r))
+        {
+            return Resultado<ArticuloDto>.Invalido("rubroId", "El rubro no existe.");
+        }
+
+        if (d.FamiliaId is { } f && !await contexto.Familias.AnyAsync(x => x.Id == f))
+        {
+            return Resultado<ArticuloDto>.Invalido("familiaId", "La familia no existe.");
+        }
+
+        if (d.MarcaId is { } m && !await contexto.Marcas.AnyAsync(x => x.Id == m))
+        {
+            return Resultado<ArticuloDto>.Invalido("marcaId", "La marca no existe.");
+        }
+
+        var barras = d.CodigoBarras?.Trim();
+        if (!string.IsNullOrEmpty(barras)
+            && await contexto.Articulos.AnyAsync(a => a.CodigoBarras == barras && a.Id != idActual))
+        {
+            return Resultado<ArticuloDto>.Invalido("codigoBarras", $"El código de barras {barras} ya lo tiene otro artículo.");
+        }
+
+        return null;
+    }
+
+    private static void Aplicar(Articulo a, GuardarArticuloDto d)
+    {
+        a.Descripcion = d.Descripcion.Trim();
+        a.RubroId = d.RubroId;
+        a.FamiliaId = d.FamiliaId;
+        a.MarcaId = d.MarcaId;
+        a.MonedaCosto = Enum.Parse<Moneda>(d.MonedaCosto);
+        a.Costo = d.Costo;
+        a.Margen = d.Margen;
+        a.AlicuotaIva = Enum.Parse<AlicuotaIva>(d.AlicuotaIva);
+        a.CodigoBarras = string.IsNullOrWhiteSpace(d.CodigoBarras) ? null : d.CodigoBarras.Trim();
+        a.Aplicaciones = string.IsNullOrWhiteSpace(d.Aplicaciones) ? null : d.Aplicaciones.Trim();
+        a.StockMinimo = d.StockMinimo;
+        a.Observaciones = string.IsNullOrWhiteSpace(d.Observaciones) ? null : d.Observaciones.Trim();
+
+        var alternativos = (d.CodigosAlternativos ?? [])
+            .Select(c => c.Trim()).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        // Se reemplaza la lista solo si cambió, para que la auditoría no registre cambios que no hubo.
+        if (!alternativos.SequenceEqual(a.CodigosAlternativos))
+        {
+            a.CodigosAlternativos = alternativos;
+        }
+    }
+
+    private async Task<decimal?> CotizacionAsync(CancellationToken ct = default) =>
+        (await cotizaciones.VigenteAsync(ct))?.Valor;
+
+    private static ArticuloDto ADto(Articulo a, decimal? cotizacion) => new(
+        a.Id, a.Codigo, a.Descripcion, a.RubroId, a.FamiliaId, a.MarcaId,
+        a.MonedaCosto.ToString(), a.Costo, a.Margen, a.AlicuotaIva.ToString(),
+        a.CodigoBarras, a.CodigosAlternativos, a.Aplicaciones, a.StockMinimo, a.Observaciones, a.Activo,
+        a.PrecioNeto(cotizacion ?? 0), a.PrecioFinal(cotizacion ?? 0), cotizacion);
+
+    /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
+    private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);
+
+    /// <summary>Para que "%" o "_" escritos por el usuario se busquen tal cual.</summary>
+    private static string EscaparLike(string texto) =>
+        texto.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+}
