@@ -41,7 +41,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     /// <summary>Lista cuyos precios se muestran en el listado y en la ficha.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EsMayorista), nameof(EsMecanicos), nameof(EsPublico))]
+    [NotifyPropertyChangedFor(nameof(EsMayorista), nameof(EsMecanicos), nameof(EsPublico), nameof(TextoDescuentoMaximo))]
     private OpcionTexto lista = Listas[0];
 
     public bool EsMayorista => Lista.Valor == nameof(ListaPrecio.Mayorista);
@@ -49,6 +49,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     public bool EsMecanicos => Lista.Valor == nameof(ListaPrecio.Mecanicos);
 
     public bool EsPublico => Lista.Valor == nameof(ListaPrecio.Publico);
+
+    /// <summary>Título del tope de descuento: dice a qué lista corresponde.</summary>
+    public string TextoDescuentoMaximo => $"Desc. máximo {(EsPublico ? "Público" : Lista.Texto)} %";
 
     public ObservableCollection<ArticuloResumenDto> Articulos { get; } = [];
 
