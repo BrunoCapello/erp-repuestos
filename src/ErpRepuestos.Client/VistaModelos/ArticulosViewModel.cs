@@ -75,6 +75,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [NotifyPropertyChangedFor(nameof(TextoCotizacion))]
     private CotizacionDto? cotizacion;
 
+    /// <summary>Tramos de la tabla de precios, para calcular la vista previa igual que el servidor.</summary>
+    private IReadOnlyList<TramoPrecio> tramos = [];
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
     private ArticuloResumenDto? seleccionado;
@@ -100,10 +103,11 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private Opcion? rubro;
     [ObservableProperty] private Opcion? familia;
     [ObservableProperty] private Opcion? marca;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PrecioNeto), nameof(PrecioFinal), nameof(AvisoSinCotizacion))] private OpcionTexto monedaCosto = Monedas[0];
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PrecioNeto), nameof(PrecioFinal))] private decimal? costo;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PrecioNeto), nameof(PrecioFinal))] private decimal? margen;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PrecioFinal))] private OpcionTexto alicuotaIva = Alicuotas[0];
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista), nameof(AvisoSinCotizacion))] private OpcionTexto monedaCosto = Monedas[0];
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista))] private decimal? costo;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista))] private decimal? margenPublico;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista))] private decimal? margenMayorista;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoFinal), nameof(MayoristaFinal))] private OpcionTexto alicuotaIva = Alicuotas[0];
     [ObservableProperty] private string codigoBarras = "";
     [ObservableProperty] private string codigosAlternativos = "";
     [ObservableProperty] private string aplicaciones = "";
@@ -134,10 +138,19 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     public bool AvisoSinCotizacion => MonedaCosto.Valor == nameof(Moneda.Dolares) && Cotizacion is null;
 
-    /// <summary>Vista previa con los valores que se están escribiendo (misma cuenta que el servidor).</summary>
-    public decimal PrecioNeto => ArticuloDeLaFicha().PrecioNeto(Cotizacion?.Valor ?? 0);
+    // Vista previa con los valores que se están escribiendo (misma cuenta que el servidor).
+    public decimal PublicoNeto => Tabla().PrecioNeto(ArticuloDeLaFicha(), ListaPrecio.Publico);
 
-    public decimal PrecioFinal => ArticuloDeLaFicha().PrecioFinal(Cotizacion?.Valor ?? 0);
+    public decimal PublicoFinal => Tabla().PrecioFinal(ArticuloDeLaFicha(), ListaPrecio.Publico);
+
+    public decimal MayoristaNeto => Tabla().PrecioNeto(ArticuloDeLaFicha(), ListaPrecio.Mayorista);
+
+    public decimal MayoristaFinal => Tabla().PrecioFinal(ArticuloDeLaFicha(), ListaPrecio.Mayorista);
+
+    /// <summary>Qué porcentaje se está usando: el propio o el de la tabla.</summary>
+    public string TextoMargenPublico => TextoMargen(MargenPublico, ListaPrecio.Publico);
+
+    public string TextoMargenMayorista => TextoMargen(MargenMayorista, ListaPrecio.Mayorista);
 
     partial void OnSeleccionadoChanged(ArticuloResumenDto? value)
     {
@@ -164,6 +177,13 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             await CargarCombosAsync();
             var cot = await api.CotizacionVigenteAsync();
             Cotizacion = cot.Correcto ? cot.Valor : null;
+            var tabla = await api.ListarTramosAsync();
+            tramos = (tabla.Valor ?? []).Select(t => new TramoPrecio
+            {
+                CostoDesde = t.CostoDesde,
+                MargenPublico = t.MargenPublico,
+                MargenMayorista = t.MargenMayorista,
+            }).ToList();
         }
         finally
         {
@@ -236,7 +256,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             Marca?.Id,
             MonedaCosto.Valor,
             Costo ?? 0,
-            Margen ?? 0,
+            MargenPublico,
+            MargenMayorista,
             AlicuotaIva.Valor,
             CodigoBarras,
             CodigosAlternativos.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
@@ -394,7 +415,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         var resumen = new ArticuloResumenDto(a.Id, a.Codigo, a.Descripcion,
             Marcas.FirstOrDefault(m => m.Id == a.MarcaId && m.Id != null)?.Nombre,
             Rubros.FirstOrDefault(r => r.Id == a.RubroId && r.Id != null)?.Nombre,
-            a.MonedaCosto, a.Costo, a.PrecioNeto, a.PrecioFinal, a.Activo);
+            a.MonedaCosto, a.Costo, a.Precios, a.Activo);
         var existente = Articulos.FirstOrDefault(x => x.Id == a.Id);
         if (existente is null)
         {
@@ -421,7 +442,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         Marca = Marcas.FirstOrDefault(m => m.Id == a?.MarcaId) ?? Marcas.FirstOrDefault();
         MonedaCosto = Monedas.FirstOrDefault(m => m.Valor == a?.MonedaCosto) ?? Monedas[0];
         Costo = a?.Costo;
-        Margen = a?.Margen;
+        MargenPublico = a?.MargenPublico;
+        MargenMayorista = a?.MargenMayorista;
         AlicuotaIva = Alicuotas.FirstOrDefault(x => x.Valor == a?.AlicuotaIva) ?? Alicuotas[0];
         CodigoBarras = a?.CodigoBarras ?? "";
         CodigosAlternativos = a is null ? "" : string.Join(", ", a.CodigosAlternativos);
@@ -435,9 +457,16 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         Descripcion = Descripcion,
         MonedaCosto = Enum.Parse<Moneda>(MonedaCosto.Valor),
         Costo = Costo ?? 0,
-        Margen = Margen ?? 0,
+        MargenPublico = MargenPublico,
+        MargenMayorista = MargenMayorista,
         AlicuotaIva = Enum.Parse<Domain.Articulos.AlicuotaIva>(AlicuotaIva.Valor),
     };
+
+    private TablaPrecios Tabla() => new(tramos, Cotizacion?.Valor ?? 0);
+
+    private string TextoMargen(decimal? propio, ListaPrecio lista) => propio is not null
+        ? "propio"
+        : $"tabla: {Tabla().Margen(ArticuloDeLaFicha(), lista):0.##} %";
 
     private void Limpiar()
     {

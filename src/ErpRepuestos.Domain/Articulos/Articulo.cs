@@ -5,7 +5,7 @@ namespace ErpRepuestos.Domain.Articulos;
 /// <summary>
 /// Un artículo (repuesto). Se identifica ante el usuario por <see cref="Codigo"/>, un número visible:
 /// los migrados conservan el suyo y los nuevos toman el siguiente al mayor. El <see cref="Entidad.Id"/> es interno.
-/// El precio de venta sale de costo + margen; si el costo está en dólares se pasa a pesos con la cotización vigente.
+/// El precio de venta no se guarda: lo calcula <see cref="TablaPrecios"/> a partir del costo y del porcentaje de cada lista.
 /// </summary>
 public class Articulo : Entidad
 {
@@ -30,8 +30,11 @@ public class Articulo : Entidad
     /// <summary>Costo sin IVA, en <see cref="MonedaCosto"/>.</summary>
     public decimal Costo { get; set; }
 
-    /// <summary>Margen sobre el costo, en porcentaje (ej. 45 = 45 %).</summary>
-    public decimal Margen { get; set; }
+    /// <summary>Porcentaje propio para la lista pública (ej. 45 = 45 %). Vacío: se usa el del tramo de costo.</summary>
+    public decimal? MargenPublico { get; set; }
+
+    /// <summary>Porcentaje propio para la lista mayorista. Vacío: se usa el del tramo de costo.</summary>
+    public decimal? MargenMayorista { get; set; }
 
     public AlicuotaIva AlicuotaIva { get; set; } = AlicuotaIva.General;
 
@@ -46,18 +49,6 @@ public class Articulo : Entidad
     public decimal StockMinimo { get; set; }
 
     public string? Observaciones { get; set; }
-
-    /// <summary>Precio de venta sin IVA, en pesos, redondeado a centavos.</summary>
-    public decimal PrecioNeto(decimal cotizacionDolar)
-    {
-        var enMonedaCosto = Costo * (1 + Margen / 100m);
-        var enPesos = MonedaCosto == Moneda.Dolares ? enMonedaCosto * cotizacionDolar : enMonedaCosto;
-        return Math.Round(enPesos, 2, MidpointRounding.AwayFromZero);
-    }
-
-    /// <summary>Precio de venta con IVA, en pesos.</summary>
-    public decimal PrecioFinal(decimal cotizacionDolar) =>
-        Math.Round(PrecioNeto(cotizacionDolar) * (1 + AlicuotaIva.Porcentaje() / 100m), 2, MidpointRounding.AwayFromZero);
 }
 
 public enum Moneda

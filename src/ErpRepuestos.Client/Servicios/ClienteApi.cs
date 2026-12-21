@@ -167,6 +167,12 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
     public Task<ResultadoApi<ClasificacionDto>> CambiarActivoClasificacionAsync(string tipo, Guid id, bool activo) =>
         EnviarAsync<ClasificacionDto>(() => http.PostAsync($"/{tipo}/{id}/{(activo ? "reactivar" : "baja")}", null));
 
+    public async Task<ResultadoApi<IReadOnlyList<TramoPrecioDto>>> ListarTramosAsync() =>
+        await EnviarAsync<IReadOnlyList<TramoPrecioDto>>(() => http.GetAsync("/tramos-precio"));
+
+    public async Task<ResultadoApi<IReadOnlyList<TramoPrecioDto>>> GuardarTramosAsync(IReadOnlyList<TramoPrecioEditadoDto> tramos) =>
+        await EnviarAsync<IReadOnlyList<TramoPrecioDto>>(() => http.PutAsJsonAsync("/tramos-precio", new GuardarTramosDto(tramos)));
+
     public Task<ResultadoApi<VistaPreviaCostosDto>> VistaPreviaCostosAsync(ActualizacionCostosDto pedido) =>
         EnviarAsync<VistaPreviaCostosDto>(() => http.PostAsJsonAsync("/articulos/actualizacion-costos/vista-previa", pedido));
 

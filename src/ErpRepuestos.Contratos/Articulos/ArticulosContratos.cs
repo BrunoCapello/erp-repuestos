@@ -9,9 +9,20 @@ public sealed record ArticuloResumenDto(
     string? Rubro,
     string MonedaCosto,
     decimal Costo,
-    decimal PrecioNeto,
-    decimal PrecioFinal,
+    PreciosDto Precios,
     bool Activo);
+
+/// <summary>
+/// Precios de venta en pesos de las dos listas, sin y con IVA, y el porcentaje que se aplicó a cada una
+/// (el propio del artículo o el del tramo de costo).
+/// </summary>
+public sealed record PreciosDto(
+    decimal MargenPublico,
+    decimal PublicoNeto,
+    decimal PublicoFinal,
+    decimal MargenMayorista,
+    decimal MayoristaNeto,
+    decimal MayoristaFinal);
 
 /// <summary>Ficha completa. Moneda: "Pesos" o "Dolares". Alícuota: "General" (21 %), "Reducida" (10,5 %) o "Exento".</summary>
 public sealed record ArticuloDto(
@@ -23,7 +34,8 @@ public sealed record ArticuloDto(
     Guid? MarcaId,
     string MonedaCosto,
     decimal Costo,
-    decimal Margen,
+    decimal? MargenPublico,
+    decimal? MargenMayorista,
     string AlicuotaIva,
     string? CodigoBarras,
     IReadOnlyList<string> CodigosAlternativos,
@@ -31,11 +43,12 @@ public sealed record ArticuloDto(
     decimal StockMinimo,
     string? Observaciones,
     bool Activo,
-    decimal PrecioNeto,
-    decimal PrecioFinal,
+    PreciosDto Precios,
     decimal? CotizacionDolar);
 
 /// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Después no se cambia.</param>
+/// <param name="MargenPublico">Porcentaje propio para la lista pública; vacío usa el tramo de costo.</param>
+/// <param name="MargenMayorista">Porcentaje propio para la lista mayorista; vacío usa el tramo de costo.</param>
 public sealed record GuardarArticuloDto(
     int? Codigo,
     string Descripcion,
@@ -44,7 +57,8 @@ public sealed record GuardarArticuloDto(
     Guid? MarcaId,
     string MonedaCosto,
     decimal Costo,
-    decimal Margen,
+    decimal? MargenPublico,
+    decimal? MargenMayorista,
     string AlicuotaIva,
     string? CodigoBarras,
     IReadOnlyList<string>? CodigosAlternativos,
@@ -83,3 +97,12 @@ public sealed record CambioCostoDto(Guid Id, int Codigo, string Descripcion, str
 public sealed record VistaPreviaCostosDto(int Cantidad, IReadOnlyList<CambioCostoDto> Muestra);
 
 public sealed record ResultadoActualizacionCostosDto(int Actualizados);
+
+/// <summary>Un tramo de la tabla de precios: desde qué costo en pesos rige y cuánto se suma en cada lista.</summary>
+public sealed record TramoPrecioDto(Guid Id, decimal CostoDesde, decimal MargenPublico, decimal MargenMayorista);
+
+/// <param name="Id">Vacío para un tramo nuevo.</param>
+public sealed record TramoPrecioEditadoDto(Guid? Id, decimal CostoDesde, decimal MargenPublico, decimal MargenMayorista);
+
+/// <summary>La tabla completa: los tramos que no vienen se dan de baja.</summary>
+public sealed record GuardarTramosDto(IReadOnlyList<TramoPrecioEditadoDto> Tramos);

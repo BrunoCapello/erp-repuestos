@@ -144,7 +144,7 @@ public sealed class ActualizacionCostosPruebas(BaseDeDatosDePrueba bd) : IClassF
     private async Task<ArticuloDto> CrearAsync(string descripcion, Guid marcaId, string moneda, decimal costo)
     {
         var respuesta = await admin.PostAsJsonAsync("/articulos",
-            new GuardarArticuloDto(null, descripcion, null, null, marcaId, moneda, costo, 40, "General", null, null, null, 0, null), Ct);
+            new GuardarArticuloDto(null, descripcion, null, null, marcaId, moneda, costo, 40, null, "General", null, null, null, 0, null), Ct);
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         return (await respuesta.Content.ReadFromJsonAsync<ArticuloDto>(Ct))!;
     }

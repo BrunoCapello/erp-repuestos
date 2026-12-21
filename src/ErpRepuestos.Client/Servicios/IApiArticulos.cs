@@ -26,6 +26,12 @@ public interface IApiArticulos
 
     Task<ResultadoApi<ClasificacionDto>> CambiarActivoClasificacionAsync(string tipo, Guid id, bool activo);
 
+    /// <summary>Tramos de costo con el porcentaje de cada lista, ordenados por costo.</summary>
+    Task<ResultadoApi<IReadOnlyList<TramoPrecioDto>>> ListarTramosAsync();
+
+    /// <summary>Guarda la tabla completa; los tramos que no se mandan se dan de baja.</summary>
+    Task<ResultadoApi<IReadOnlyList<TramoPrecioDto>>> GuardarTramosAsync(IReadOnlyList<TramoPrecioEditadoDto> tramos);
+
     /// <summary>Cuántos artículos cambiarían y una muestra, sin modificar nada.</summary>
     Task<ResultadoApi<VistaPreviaCostosDto>> VistaPreviaCostosAsync(ActualizacionCostosDto pedido);
 

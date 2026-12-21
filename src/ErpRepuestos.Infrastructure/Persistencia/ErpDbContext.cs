@@ -25,6 +25,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<CotizacionDolar> CotizacionesDolar => Set<CotizacionDolar>();
 
+    public DbSet<TramoPrecio> TramosPrecio => Set<TramoPrecio>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

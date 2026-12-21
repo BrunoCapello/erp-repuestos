@@ -83,10 +83,15 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("marca_id");
 
-                    b.Property<decimal>("Margen")
+                    b.Property<decimal?>("MargenMayorista")
                         .HasPrecision(9, 4)
                         .HasColumnType("numeric(9,4)")
-                        .HasColumnName("margen");
+                        .HasColumnName("margen_mayorista");
+
+                    b.Property<decimal?>("MargenPublico")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("margen_publico");
 
                     b.Property<DateTimeOffset?>("ModificadoEn")
                         .HasColumnType("timestamp with time zone")
@@ -287,6 +292,46 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_rubros_nombre");
 
                     b.ToTable("rubros", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Articulos.TramoPrecio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<decimal>("CostoDesde")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("costo_desde");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<decimal>("MargenMayorista")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("margen_mayorista");
+
+                    b.Property<decimal>("MargenPublico")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("margen_publico");
+
+                    b.Property<DateTimeOffset?>("ModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificado_en");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tramos_precio");
+
+                    b.ToTable("tramos_precio", (string)null);
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Auditoria.RegistroAuditoria", b =>

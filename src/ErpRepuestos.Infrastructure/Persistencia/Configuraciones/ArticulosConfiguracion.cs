@@ -14,7 +14,8 @@ internal sealed class ArticuloConfiguracion : IEntityTypeConfiguration<Articulo>
         builder.Property(a => a.MonedaCosto).HasConversion<string>().HasMaxLength(10);
         builder.Property(a => a.AlicuotaIva).HasConversion<string>().HasMaxLength(10);
         builder.Property(a => a.Costo).HasPrecision(18, 4);
-        builder.Property(a => a.Margen).HasPrecision(9, 4);
+        builder.Property(a => a.MargenPublico).HasPrecision(9, 4);
+        builder.Property(a => a.MargenMayorista).HasPrecision(9, 4);
         builder.Property(a => a.StockMinimo).HasPrecision(18, 3);
         builder.Property(a => a.CodigoBarras).HasMaxLength(50);
         builder.Property(a => a.Aplicaciones).HasMaxLength(2000);
@@ -70,5 +71,16 @@ internal sealed class CotizacionDolarConfiguracion : IEntityTypeConfiguration<Co
         builder.Property(c => c.Valor).HasPrecision(18, 4);
         builder.Property(c => c.Usuario).HasMaxLength(256);
         builder.HasIndex(c => c.Fecha);
+    }
+}
+
+internal sealed class TramoPrecioConfiguracion : IEntityTypeConfiguration<TramoPrecio>
+{
+    public void Configure(EntityTypeBuilder<TramoPrecio> builder)
+    {
+        builder.ToTable("tramos_precio");
+        builder.Property(t => t.CostoDesde).HasPrecision(18, 4);
+        builder.Property(t => t.MargenPublico).HasPrecision(9, 4);
+        builder.Property(t => t.MargenMayorista).HasPrecision(9, 4);
     }
 }

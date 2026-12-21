@@ -25,12 +25,51 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     [Fact]
     public void El_precio_es_costo_mas_margen_pasado_a_pesos_y_con_iva()
     {
-        var enDolares = new Articulo { Descripcion = "x", MonedaCosto = Moneda.Dolares, Costo = 10, Margen = 50 };
-        var reducido = new Articulo { Descripcion = "x", Costo = 1000, Margen = 0, AlicuotaIva = AlicuotaIva.Reducida };
+        var tabla = new TablaPrecios([], 1000);
+        var enDolares = new Articulo { Descripcion = "x", MonedaCosto = Moneda.Dolares, Costo = 10, MargenPublico = 50 };
+        var reducido = new Articulo { Descripcion = "x", Costo = 1000, MargenPublico = 0, AlicuotaIva = AlicuotaIva.Reducida };
 
-        Assert.Equal(15_000m, enDolares.PrecioNeto(1000));
-        Assert.Equal(18_150m, enDolares.PrecioFinal(1000));
-        Assert.Equal(1105m, reducido.PrecioFinal(0));
+        Assert.Equal(15_000m, tabla.PrecioNeto(enDolares, ListaPrecio.Publico));
+        Assert.Equal(18_150m, tabla.PrecioFinal(enDolares, ListaPrecio.Publico));
+        Assert.Equal(1105m, tabla.PrecioFinal(reducido, ListaPrecio.Publico));
+    }
+
+    [Theory]
+    [InlineData(50, 300, 70)] // menor al primer tramo: usa el primero
+    [InlineData(100, 300, 70)]
+    [InlineData(999.99, 300, 70)]
+    [InlineData(1000, 200, 65)]
+    [InlineData(10_000, 150, 60)]
+    [InlineData(80_000, 80, 55)]
+    public void El_porcentaje_sale_del_tramo_del_costo(decimal costo, decimal publico, decimal mayorista)
+    {
+        var tabla = new TablaPrecios(
+        [
+            new TramoPrecio { CostoDesde = 50_000, MargenPublico = 80, MargenMayorista = 55 },
+            new TramoPrecio { CostoDesde = 100, MargenPublico = 300, MargenMayorista = 70 },
+            new TramoPrecio { CostoDesde = 10_000, MargenPublico = 150, MargenMayorista = 60 },
+            new TramoPrecio { CostoDesde = 1000, MargenPublico = 200, MargenMayorista = 65 },
+        ], 0);
+        var articulo = new Articulo { Descripcion = "x", Costo = costo };
+
+        Assert.Equal(publico, tabla.Margen(articulo, ListaPrecio.Publico));
+        Assert.Equal(mayorista, tabla.Margen(articulo, ListaPrecio.Mayorista));
+    }
+
+    [Fact]
+    public void El_tramo_de_un_costo_en_dolares_se_busca_en_pesos_y_el_margen_propio_gana()
+    {
+        var tabla = new TablaPrecios(
+        [
+            new TramoPrecio { CostoDesde = 0, MargenPublico = 300, MargenMayorista = 70 },
+            new TramoPrecio { CostoDesde = 10_000, MargenPublico = 150, MargenMayorista = 60 },
+        ], 1000);
+        var importado = new Articulo { Descripcion = "x", MonedaCosto = Moneda.Dolares, Costo = 20 };
+        var conExcepcion = new Articulo { Descripcion = "x", Costo = 100, MargenMayorista = 10 };
+
+        Assert.Equal(50_000m, tabla.PrecioNeto(importado, ListaPrecio.Publico)); // 20 USD = $20.000, tramo de 10.000: +150 %
+        Assert.Equal(400m, tabla.PrecioNeto(conExcepcion, ListaPrecio.Publico));
+        Assert.Equal(110m, tabla.PrecioNeto(conExcepcion, ListaPrecio.Mayorista));
     }
 
     [Fact]
@@ -94,8 +133,8 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         var despues = await admin.GetFromJsonAsync<ArticuloDto>($"/articulos/codigo/{articulo.Codigo}", Ct);
         var historial = await admin.GetFromJsonAsync<List<CotizacionDto>>("/cotizacion-dolar/historial", Ct);
 
-        Assert.Equal(30_000m, antes!.PrecioNeto);
-        Assert.Equal(36_000m, despues!.PrecioNeto);
+        Assert.Equal(30_000m, antes!.Precios.PublicoNeto);
+        Assert.Equal(36_000m, despues!.Precios.PublicoNeto);
         Assert.Equal(1200m, despues.CotizacionDolar);
         Assert.Equal(1200m, historial![0].Valor);
         Assert.Equal("admin", historial[0].Usuario);
@@ -136,12 +175,61 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/articulos", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsJsonAsync("/articulos", Datos("x"), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsJsonAsync("/cotizacion-dolar", new NuevaCotizacionDto(1), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/tramos-precio", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.PutAsJsonAsync("/tramos-precio", new GuardarTramosDto([]), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task La_tabla_de_precios_se_guarda_entera_y_cambia_los_precios()
+    {
+        var sinMargen = (await (await admin.PostAsJsonAsync("/articulos",
+            Datos("Cable de embrague", costo: 2000) with { MargenPublico = null }, Ct)).Content.ReadFromJsonAsync<ArticuloDto>(Ct))!;
+        Assert.Equal(2000m, sinMargen.Precios.PublicoNeto); // sin tramos se vende al costo
+
+        var guardar = await admin.PutAsJsonAsync("/tramos-precio", new GuardarTramosDto(
+        [
+            new(null, 1000, 200, 65),
+            new(null, 0, 300, 70),
+        ]), Ct);
+        var tramos = (await guardar.Content.ReadFromJsonAsync<List<TramoPrecioDto>>(Ct))!;
+        Assert.Equal([0m, 1000m], tramos.Select(t => t.CostoDesde));
+
+        var conTabla = (await admin.GetFromJsonAsync<ArticuloDto>($"/articulos/{sinMargen.Id}", Ct))!;
+        Assert.Equal(new PreciosDto(200, 6000, 7260, 65, 3300, 3993), conTabla.Precios);
+
+        // Se cambia un porcentaje y se quita el otro tramo: queda uno solo para todos los costos.
+        await admin.PutAsJsonAsync("/tramos-precio", new GuardarTramosDto([new(tramos[1].Id, 1000, 250, 65)]), Ct);
+        Assert.Single((await admin.GetFromJsonAsync<List<TramoPrecioDto>>("/tramos-precio", Ct))!);
+        Assert.Equal(7000m, (await admin.GetFromJsonAsync<ArticuloDto>($"/articulos/{sinMargen.Id}", Ct))!.Precios.PublicoNeto);
+
+        var auditoria = await admin.GetFromJsonAsync<PaginaDto<RegistroAuditoriaDto>>("/auditoria?entidad=TramoPrecio", Ct);
+        Assert.Contains(auditoria!.Items, r => r.EntidadId == tramos[0].Id.ToString() && r.AccionTexto == "Baja");
+    }
+
+    [Theory]
+    [InlineData(-1, 10, 10)]
+    [InlineData(0, -101, 10)]
+    [InlineData(0, 10, 10_001)]
+    public async Task Valida_los_tramos(decimal desde, decimal publico, decimal mayorista)
+    {
+        var respuesta = await admin.PutAsJsonAsync("/tramos-precio", new GuardarTramosDto([new(null, desde, publico, mayorista)]), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+    }
+
+    [Fact]
+    public async Task No_se_repite_el_inicio_de_un_tramo()
+    {
+        var respuesta = await admin.PutAsJsonAsync("/tramos-precio", new GuardarTramosDto([new(null, 500, 10, 5), new(null, 500, 20, 5)]), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        Assert.Contains("500", await respuesta.Content.ReadAsStringAsync(Ct));
     }
 
     private static GuardarArticuloDto Datos(
         string descripcion, int? codigo = null, string moneda = "Pesos", decimal costo = 100, decimal margen = 40,
         string? aplicaciones = null, Guid? marcaId = null, IReadOnlyList<string>? alternativos = null) =>
-        new(codigo, descripcion, null, null, marcaId, moneda, costo, margen, "General", null, alternativos, aplicaciones, 0, null);
+        new(codigo, descripcion, null, null, marcaId, moneda, costo, margen, null, "General", null, alternativos, aplicaciones, 0, null);
 
     private async Task<ArticuloDto> CrearAsync(
         string descripcion, int? codigo = null, string moneda = "Pesos", decimal costo = 100, decimal margen = 40,
