@@ -4,13 +4,14 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ErpRepuestos.Contratos.Articulos;
+using ErpRepuestos.Contratos.Clientes;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Inventario;
 
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock
+public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock, IApiClientes
 {
     public async Task<ResultadoApi<Sesion>> IngresarAsync(string usuario, string clave)
     {
@@ -175,6 +176,40 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
 
     public Task<ResultadoApi<ArticuloDto>> CambiarActivoArticuloAsync(Guid id, bool activo) =>
         EnviarAsync<ArticuloDto>(() => http.PostAsync($"/articulos/{id}/{(activo ? "reactivar" : "baja")}", null));
+
+    public Task<ResultadoApi<PaginaDto<ClienteResumenDto>>> BuscarClientesAsync(FiltroClientesDto filtro)
+    {
+        var parametros = new List<string>();
+        void Agregar(string nombre, string? valor)
+        {
+            if (!string.IsNullOrWhiteSpace(valor))
+            {
+                parametros.Add($"{nombre}={Uri.EscapeDataString(valor)}");
+            }
+        }
+
+        Agregar("texto", filtro.Texto);
+        Agregar("codigoDesde", filtro.CodigoDesde?.ToString(CultureInfo.InvariantCulture));
+        Agregar("codigoHasta", filtro.CodigoHasta?.ToString(CultureInfo.InvariantCulture));
+        Agregar("condicionIva", filtro.CondicionIva);
+        Agregar("lista", filtro.Lista);
+        Agregar("inactivos", filtro.Inactivos == true ? "true" : null);
+        Agregar("pagina", filtro.Pagina?.ToString(CultureInfo.InvariantCulture));
+        Agregar("tamano", filtro.Tamano?.ToString(CultureInfo.InvariantCulture));
+        return EnviarAsync<PaginaDto<ClienteResumenDto>>(() => http.GetAsync($"/clientes?{string.Join('&', parametros)}"));
+    }
+
+    public Task<ResultadoApi<ClienteDto>> ObtenerClienteAsync(Guid id) =>
+        EnviarAsync<ClienteDto>(() => http.GetAsync($"/clientes/{id}"));
+
+    public Task<ResultadoApi<ClienteDto>> CrearClienteAsync(GuardarClienteDto datos) =>
+        EnviarAsync<ClienteDto>(() => http.PostAsJsonAsync("/clientes", datos));
+
+    public Task<ResultadoApi<ClienteDto>> EditarClienteAsync(Guid id, GuardarClienteDto datos) =>
+        EnviarAsync<ClienteDto>(() => http.PutAsJsonAsync($"/clientes/{id}", datos));
+
+    public Task<ResultadoApi<ClienteDto>> CambiarActivoClienteAsync(Guid id, bool activo) =>
+        EnviarAsync<ClienteDto>(() => http.PostAsync($"/clientes/{id}/{(activo ? "reactivar" : "baja")}", null));
 
     public async Task<ResultadoApi<IReadOnlyList<ClasificacionDto>>> ListarClasificacionAsync(string tipo, bool inactivos) =>
         await EnviarAsync<IReadOnlyList<ClasificacionDto>>(() => http.GetAsync($"/{tipo}{(inactivos ? "?inactivos=true" : "")}"));

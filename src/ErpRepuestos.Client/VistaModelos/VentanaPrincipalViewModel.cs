@@ -19,13 +19,16 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly IApiArticulos apiArticulos;
     private readonly IClienteApi? apiSesion;
     private readonly IApiStock? apiStock;
+    private readonly IApiClientes? apiClientes;
 
     /// <param name="apiSesion">Para cambiar la clave propia; sin ella el botón no se muestra.</param>
     /// <param name="apiStock">Para las pantallas de stock; sin ella quedan "en construcción".</param>
+    /// <param name="apiClientes">Para el maestro de clientes; sin ella queda "en construcción".</param>
     public VentanaPrincipalViewModel(
         Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos,
-        IClienteApi? apiSesion = null, IApiStock? apiStock = null)
+        IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null)
     {
+        this.apiClientes = apiClientes;
         this.apiStock = apiStock;
         this.apiSesion = apiSesion;
         this.apiAuditoria = apiAuditoria;
@@ -120,6 +123,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var ajusteStock = new AjusteStockViewModel(apiStock, apiArticulos);
                 _ = ajusteStock.IniciarAsync();
                 return ajusteStock;
+            case Titulos.Clientes when apiClientes is not null:
+                var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar));
+                _ = clientes.IniciarAsync();
+                return clientes;
             case Titulos.MiClave when apiSesion is not null:
                 var miClave = new MiClaveViewModel(apiSesion, Sesion);
                 _ = miClave.IniciarAsync();

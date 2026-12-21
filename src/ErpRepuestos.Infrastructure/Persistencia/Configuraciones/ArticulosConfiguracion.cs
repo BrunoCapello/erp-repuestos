@@ -20,6 +20,7 @@ internal sealed class ArticuloConfiguracion : IEntityTypeConfiguration<Articulo>
         builder.Property(a => a.Costo).HasPrecision(18, 4);
         builder.Property(a => a.MargenPublico).HasPrecision(9, 4);
         builder.Property(a => a.MargenMayorista).HasPrecision(9, 4);
+        builder.Property(a => a.MargenMecanicos).HasPrecision(9, 4);
         builder.Property(a => a.StockMinimo).HasPrecision(18, 3);
         builder.Property(a => a.CodigoBarras).HasMaxLength(50);
         builder.Property(a => a.Aplicaciones).HasMaxLength(2000);
@@ -87,5 +88,6 @@ internal sealed class TramoPrecioConfiguracion : IEntityTypeConfiguration<TramoP
         builder.Property(t => t.CostoDesde).HasPrecision(18, 4);
         builder.Property(t => t.MargenPublico).HasPrecision(9, 4);
         builder.Property(t => t.MargenMayorista).HasPrecision(9, 4);
+        builder.Property(t => t.MargenMecanicos).HasPrecision(9, 4);
     }
 }

@@ -19,7 +19,7 @@ public class Articulo : Entidad
         set
         {
             codigo = value;
-            CodigoNumero = Numero(value);
+            CodigoNumero = CodigoVisible.Numero(value);
         }
     }
 
@@ -29,15 +29,11 @@ public class Articulo : Entidad
     /// <summary>Ubicación física en el depósito (estante o casillero, p. ej. "10D"). Sale en la nota de pedido.</summary>
     public string? Ubicacion { get; set; }
 
-    public const int LargoMaximoCodigo = 15;
+    public const int LargoMaximoCodigo = CodigoVisible.LargoMaximo;
 
     public const int LargoMaximoUbicacion = 20;
 
-    public static bool CodigoValido(string? valor) =>
-        !string.IsNullOrEmpty(valor) && valor.Length <= LargoMaximoCodigo && valor.All(char.IsAsciiDigit);
-
-    private static long Numero(string valor) =>
-        CodigoValido(valor) && long.TryParse(valor, out var n) ? n : 0;
+    public static bool CodigoValido(string? valor) => CodigoVisible.Valido(valor);
 
     public required string Descripcion { get; set; }
 
@@ -63,6 +59,9 @@ public class Articulo : Entidad
 
     /// <summary>Porcentaje propio para la lista mayorista. Vacío: se usa el del tramo de costo.</summary>
     public decimal? MargenMayorista { get; set; }
+
+    /// <summary>Porcentaje propio para la lista de mecánicos; null = usa el tramo de costo.</summary>
+    public decimal? MargenMecanicos { get; set; }
 
     public AlicuotaIva AlicuotaIva { get; set; } = AlicuotaIva.General;
 

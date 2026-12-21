@@ -1,5 +1,6 @@
 using System.Globalization;
 using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Infrastructure.Migracion;
 using FirebirdSql.Data.FirebirdClient;
 
@@ -8,7 +9,8 @@ namespace ErpRepuestos.Importador;
 /// <summary>
 /// Lee la base de Flexxus (Firebird). Solo lee: no cambia nada en el origen.
 /// El código visible del artículo es CODIGOPARTICULAR; CODIGOARTICULO es interno de Flexxus.
-/// Listas de Flexxus: 1 = público y 3 = mayorista (MARGEN1 y MARGEN3). La 2 (mecánicos) y la 4 no se migran como listas.
+/// Listas de Flexxus: 1 = público, 2 = mecánicos y 3 = mayorista (MARGEN1, MARGEN2 y MARGEN3). La 4 no se migra como lista.
+/// Clientes: lista 1 → pública, 2 → mecánicos, 3 y 4 → mayorista.
 /// La ubicación es el subdepósito del artículo (SUBDEPOSITOS, ej. "10D").
 /// </summary>
 public sealed class LectorFlexxus(string cadenaConexion)
@@ -27,7 +29,7 @@ public sealed class LectorFlexxus(string cadenaConexion)
             SELECT a.CODIGOPARTICULAR, a.DESCRIPCION, r.DESCRIPCION, m.DESCRIPCION, a.CODIGOMONEDA, a.PRECIOCOMPRA,
                    a.MARGEN1, a.MARGEN3, a.ACTIVO, a.PERMITESTOCKNEGATIVO, a.STOCKMINIMO,
                    (SELECT SUM(s.STOCKACTUAL) FROM STOCK s WHERE s.CODIGOARTICULO = a.CODIGOARTICULO),
-                   sd.DESCRIPCIONSUBDEPOSITO
+                   sd.DESCRIPCIONSUBDEPOSITO, a.MARGEN2
             FROM ARTICULOS a
             LEFT JOIN SUBDEPOSITOS sd ON sd.CODIGOSUBDEPOSITO = a.CODIGOSUBDEPOSITO
             LEFT JOIN RUBROS r ON r.CODIGORUBRO = a.CODIGORUBRO
@@ -52,7 +54,8 @@ public sealed class LectorFlexxus(string cadenaConexion)
                     (Numero(lector, 9) ?? 1) != 0,
                     Numero(lector, 10) ?? 0,
                     Numero(lector, 11) ?? 0,
-                    Texto(lector, 12)));
+                    Texto(lector, 12),
+                    Numero(lector, 13)));
             }
         }
 
@@ -62,8 +65,53 @@ public sealed class LectorFlexxus(string cadenaConexion)
             cotizacion = await comando.ExecuteScalarAsync(ct) is { } v and not DBNull ? Convert.ToDecimal(v, CultureInfo.InvariantCulture) : null;
         }
 
-        return new DatosOrigen(articulos, cotizacion);
+        const string sqlClientes = """
+            SELECT c.CODIGOPARTICULAR, c.RAZONSOCIAL, c.NOMBREFANTASIA, c.CUIT, c.CONDICIONIVA, c.DIRECCION, c.LOCALIDAD,
+                   p.NOMBRE, c.CP, c.TELEFONO, c.TELEFONOCELULAR, c.EMAIL, c.CODIGOLISTA, c.BONIFICACION,
+                   c.CUENTACORRIENTE, c.LIMITECREDITO, c.COMENTARIOS, c.ACTIVO
+            FROM CLIENTES c
+            LEFT JOIN PROVINCIAS p ON p.CODIGOPROVINCIA = c.CODIGOPROVINCIA
+            """;
+        var clientes = new List<ClienteOrigen>();
+        await using (var comando = new FbCommand(sqlClientes, conexion, transaccion))
+        await using (var lector = await comando.ExecuteReaderAsync(ct))
+        {
+            while (await lector.ReadAsync(ct))
+            {
+                var lista = (int)(Numero(lector, 12) ?? 1);
+                var telefonos = string.Join(" / ", new[] { Texto(lector, 9), Texto(lector, 10) }.Where(t => !string.IsNullOrWhiteSpace(t)));
+                clientes.Add(new ClienteOrigen(
+                    Texto(lector, 0) ?? "",
+                    Texto(lector, 1) ?? "",
+                    Texto(lector, 2),
+                    Texto(lector, 3),
+                    Condicion(Texto(lector, 4)),
+                    Texto(lector, 5),
+                    Texto(lector, 6),
+                    Texto(lector, 7),
+                    Texto(lector, 8),
+                    telefonos,
+                    Texto(lector, 11),
+                    lista switch { 1 => ListaPrecio.Publico, 2 => ListaPrecio.Mecanicos, _ => ListaPrecio.Mayorista },
+                    Numero(lector, 13) ?? 0,
+                    0,
+                    (Numero(lector, 14) ?? 0) != 0,
+                    Numero(lector, 15),
+                    Texto(lector, 16),
+                    (Numero(lector, 17) ?? 1) != 0));
+            }
+        }
+
+        return new DatosOrigen(articulos, cotizacion, clientes);
     }
+
+    private static CondicionIva Condicion(string? codigo) => codigo?.ToUpperInvariant() switch
+    {
+        "RI" => CondicionIva.ResponsableInscripto,
+        "MO" => CondicionIva.Monotributo,
+        "EX" => CondicionIva.Exento,
+        _ => CondicionIva.ConsumidorFinal,
+    };
 
     private static string? Texto(FbDataReader lector, int i) => lector.IsDBNull(i) ? null : Convert.ToString(lector.GetValue(i), CultureInfo.InvariantCulture)?.Trim();
 

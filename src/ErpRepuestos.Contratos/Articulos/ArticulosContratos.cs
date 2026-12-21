@@ -24,7 +24,10 @@ public sealed record PreciosDto(
     decimal PublicoFinal,
     decimal MargenMayorista,
     decimal MayoristaNeto,
-    decimal MayoristaFinal);
+    decimal MayoristaFinal,
+    decimal MargenMecanicos = 0,
+    decimal MecanicosNeto = 0,
+    decimal MecanicosFinal = 0);
 
 /// <summary>Ficha completa. Moneda: "Pesos" o "Dolares". Alícuota: "General" (21 %), "Reducida" (10,5 %) o "Exento".</summary>
 public sealed record ArticuloDto(
@@ -53,7 +56,8 @@ public sealed record ArticuloDto(
     bool PublicarWeb = false,
     bool DestacadoWeb = false,
     string? DescripcionWeb = null,
-    string? Ubicacion = null);
+    string? Ubicacion = null,
+    decimal? MargenMecanicos = null);
 
 /// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Solo dígitos; los ceros adelante se respetan. Después no se cambia.</param>
 /// <param name="MargenPublico">Porcentaje propio para la lista pública; vacío usa el tramo de costo.</param>
@@ -79,7 +83,8 @@ public sealed record GuardarArticuloDto(
     bool PublicarWeb = false,
     bool DestacadoWeb = false,
     string? DescripcionWeb = null,
-    string? Ubicacion = null);
+    string? Ubicacion = null,
+    decimal? MargenMecanicos = null);
 
 /// <summary>
 /// Filtros del listado de artículos. Los vacíos no filtran. Las fechas de alta van con hora local:
@@ -139,10 +144,10 @@ public sealed record VistaPreviaCostosDto(int Cantidad, IReadOnlyList<CambioCost
 public sealed record ResultadoActualizacionCostosDto(int Actualizados);
 
 /// <summary>Un tramo de la tabla de precios: desde qué costo en pesos rige y cuánto se suma en cada lista.</summary>
-public sealed record TramoPrecioDto(Guid Id, decimal CostoDesde, decimal MargenPublico, decimal MargenMayorista);
+public sealed record TramoPrecioDto(Guid Id, decimal CostoDesde, decimal MargenPublico, decimal MargenMayorista, decimal MargenMecanicos = 0);
 
 /// <param name="Id">Vacío para un tramo nuevo.</param>
-public sealed record TramoPrecioEditadoDto(Guid? Id, decimal CostoDesde, decimal MargenPublico, decimal MargenMayorista);
+public sealed record TramoPrecioEditadoDto(Guid? Id, decimal CostoDesde, decimal MargenPublico, decimal MargenMayorista, decimal MargenMecanicos = 0);
 
 /// <summary>La tabla completa: los tramos que no vienen se dan de baja.</summary>
 public sealed record GuardarTramosDto(IReadOnlyList<TramoPrecioEditadoDto> Tramos);
