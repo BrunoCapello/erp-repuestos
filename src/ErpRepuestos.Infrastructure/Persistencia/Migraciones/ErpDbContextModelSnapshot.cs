@@ -425,6 +425,139 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("auditoria", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Clientes.Cliente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("codigo");
+
+                    b.Property<long>("CodigoNumero")
+                        .HasColumnType("bigint")
+                        .HasColumnName("codigo_numero");
+
+                    b.Property<string>("CodigoPostal")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("codigo_postal");
+
+                    b.Property<string>("CondicionIva")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("condicion_iva");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<bool>("CuentaCorriente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cuenta_corriente");
+
+                    b.Property<string>("Cuit")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("cuit");
+
+                    b.Property<decimal>("Descuento")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("descuento");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("direccion");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<decimal?>("LimiteCredito")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("limite_credito");
+
+                    b.Property<string>("Lista")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("lista");
+
+                    b.Property<string>("Localidad")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("localidad");
+
+                    b.Property<DateTimeOffset?>("ModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificado_en");
+
+                    b.Property<string>("NombreFantasia")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre_fantasia");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("observaciones");
+
+                    b.Property<string>("Provincia")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("provincia");
+
+                    b.Property<string>("RazonSocial")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("razon_social");
+
+                    b.Property<decimal>("Recargo")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("recargo");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("telefono");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clientes");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clientes_codigo");
+
+                    b.HasIndex("CodigoNumero")
+                        .HasDatabaseName("ix_clientes_codigo_numero");
+
+                    b.HasIndex("Cuit")
+                        .HasDatabaseName("ix_clientes_cuit");
+
+                    b.HasIndex("RazonSocial")
+                        .HasDatabaseName("ix_clientes_razon_social");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("RazonSocial"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("RazonSocial"), new[] { "gin_trgm_ops" });
+
+                    b.ToTable("clientes", (string)null);
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Inventario.Deposito", b =>
                 {
                     b.Property<Guid>("Id")

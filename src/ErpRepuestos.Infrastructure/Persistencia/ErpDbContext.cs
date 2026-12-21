@@ -1,5 +1,6 @@
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Auditoria;
+using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure.Seguridad;
 using Microsoft.AspNetCore.Identity;
@@ -20,6 +21,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
     public DbSet<MovimientoStock> MovimientosStock => Set<MovimientoStock>();
 
     public DbSet<Articulo> Articulos => Set<Articulo>();
+
+    public DbSet<Cliente> Clientes => Set<Cliente>();
 
     public DbSet<Rubro> Rubros => Set<Rubro>();
 
