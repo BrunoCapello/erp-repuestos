@@ -29,6 +29,9 @@
     <DataTemplate DataType="vm:CotizacionViewModel">
       <v:VistaCotizacion />
     </DataTemplate>
+    <DataTemplate DataType="vm:ListasPreciosViewModel">
+      <v:VistaListasPrecios />
+    </DataTemplate>
     <DataTemplate DataType="vm:ActualizacionCostosViewModel">
       <v:VistaActualizacionCostos />
     </DataTemplate>

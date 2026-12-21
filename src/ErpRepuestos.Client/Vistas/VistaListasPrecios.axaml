@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaListasPrecios"
+             x:DataType="vm:ListasPreciosViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding AgregarCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel Margin="16">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+      <TextBlock Text="Porcentaje que se suma al costo según el tramo" FontWeight="SemiBold" FontSize="15" />
+      <TextBlock Foreground="#666" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
+                 Text="Cada tramo rige desde su costo (en pesos) hasta el siguiente. Un artículo con porcentaje propio en su ficha no usa la tabla. El descuento o recargo de cada cliente se aplica después, sobre el precio de su lista." />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,12,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding PuedeEditarTabla}">
+        <Button Command="{Binding AgregarCommand}" ToolTip.Tip="Agregar tramo (Ctrl+N)">
+          <StackPanel>
+            <PathIcon Data="{StaticResource Icono.Nuevo}" />
+            <TextBlock Text="Agregar tramo" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="accent" Command="{Binding GuardarCommand}" ToolTip.Tip="Guardar (Ctrl+S)">
+          <StackPanel>
+            <PathIcon Data="{StaticResource Icono.Guardar}" />
+            <TextBlock Text="Guardar" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Command="{Binding DescartarCommand}" Content="Descartar cambios" />
+      </StackPanel>
+      <TextBlock Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+
+    <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" HorizontalAlignment="Left" Width="820">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="170,130,130,150,150,*" Background="#F5F5F5">
+          <Grid.Styles>
+            <Style Selector="TextBlock">
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="Margin" Value="12,8,8,8" />
+            </Style>
+          </Grid.Styles>
+          <TextBlock Text="Costo desde ($)" />
+          <TextBlock Grid.Column="1" Text="% Público" />
+          <TextBlock Grid.Column="2" Text="% Mayorista" />
+          <TextBlock Grid.Column="3" Text="Ej. público" HorizontalAlignment="Right" ToolTip.Tip="Precio sin IVA de un artículo con ese costo" />
+          <TextBlock Grid.Column="4" Text="Ej. mayorista" HorizontalAlignment="Right" ToolTip.Tip="Precio sin IVA de un artículo con ese costo" />
+        </Grid>
+        <TextBlock DockPanel.Dock="Top" Margin="12" Foreground="#666" IsVisible="{Binding !Filas.Count}"
+                   Text="Todavía no hay tramos: los artículos sin porcentaje propio se venden al costo." />
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Filas}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FilaTramo">
+                <Grid ColumnDefinitions="170,130,130,150,150,*" Margin="0,2">
+                  <NumericUpDown Value="{Binding CostoDesde}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" Margin="8,0"
+                                 IsReadOnly="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).SoloLectura}" />
+                  <NumericUpDown Grid.Column="1" Value="{Binding MargenPublico}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,8,0"
+                                 IsReadOnly="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).SoloLectura}" />
+                  <NumericUpDown Grid.Column="2" Value="{Binding MargenMayorista}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,8,0"
+                                 IsReadOnly="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).SoloLectura}" />
+                  <TextBlock Grid.Column="3" Text="{Binding EjemploPublico, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="4" Text="{Binding EjemploMayorista, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <Button Grid.Column="5" Classes="icono" HorizontalAlignment="Left" ToolTip.Tip="Quitar tramo"
+                          Command="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).QuitarCommand}" CommandParameter="{Binding}"
+                          IsVisible="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).PuedeEditarTabla}">
+                    <PathIcon Data="{StaticResource Icono.Borrar}" />
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</UserControl>

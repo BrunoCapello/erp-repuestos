@@ -95,6 +95,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var cotizacion = new CotizacionViewModel(apiArticulos);
                 _ = cotizacion.IniciarAsync();
                 return cotizacion;
+            case Titulos.ListasPrecios:
+                var listas = new ListasPreciosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosEditar));
+                _ = listas.IniciarAsync();
+                return listas;
             case Titulos.ActualizacionCostos:
                 var actualizacion = new ActualizacionCostosViewModel(apiArticulos);
                 _ = actualizacion.IniciarAsync();

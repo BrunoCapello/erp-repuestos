@@ -9,10 +9,10 @@ using Npgsql;
 namespace ErpRepuestos.Infrastructure.Articulos;
 
 /// <summary>
-/// Alta, edición, baja y búsqueda de artículos. El precio se calcula al vuelo con la cotización vigente,
-/// así cambiar el dólar actualiza todos los precios en dólares sin tocar cada artículo.
+/// Alta, edición, baja y búsqueda de artículos. Los precios se calculan al vuelo con la tabla de tramos y la
+/// cotización vigente, así cambiar el dólar o un porcentaje actualiza todos los precios sin tocar cada artículo.
 /// </summary>
-public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion cotizaciones)
+public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecios precios)
 {
     public const int TamanoMaximo = 200;
 
@@ -83,7 +83,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
             })
             .ToListAsync(ct);
 
-        var cotizacion = await CotizacionAsync(ct);
+        var tabla = await precios.ObtenerAsync(ct);
         var items = filas.Select(f => new ArticuloResumenDto(
                 f.Articulo.Id,
                 f.Articulo.Codigo,
@@ -92,8 +92,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
                 f.Rubro,
                 f.Articulo.MonedaCosto.ToString(),
                 f.Articulo.Costo,
-                f.Articulo.PrecioNeto(cotizacion ?? 0),
-                f.Articulo.PrecioFinal(cotizacion ?? 0),
+                Precios(f.Articulo, tabla),
                 f.Articulo.Activo))
             .ToList();
         return new PaginaDto<ArticuloResumenDto>(items, total, pagina, tamano);
@@ -102,13 +101,13 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
     public async Task<ArticuloDto?> ObtenerAsync(Guid id, CancellationToken ct = default)
     {
         var articulo = await contexto.Articulos.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
-        return articulo is null ? null : ADto(articulo, await CotizacionAsync(ct));
+        return articulo is null ? null : ADto(articulo, await precios.ObtenerAsync(ct));
     }
 
     public async Task<ArticuloDto?> ObtenerPorCodigoAsync(int codigo, CancellationToken ct = default)
     {
         var articulo = await contexto.Articulos.AsNoTracking().FirstOrDefaultAsync(a => a.Codigo == codigo, ct);
-        return articulo is null ? null : ADto(articulo, await CotizacionAsync(ct));
+        return articulo is null ? null : ADto(articulo, await precios.ObtenerAsync(ct));
     }
 
     public async Task<Resultado<ArticuloDto>> CrearAsync(GuardarArticuloDto datos)
@@ -142,7 +141,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
             try
             {
                 await contexto.SaveChangesAsync();
-                return Resultado<ArticuloDto>.Ok(ADto(articulo, await CotizacionAsync()));
+                return Resultado<ArticuloDto>.Ok(ADto(articulo, await precios.ObtenerAsync()));
             }
             catch (DbUpdateException e) when (datos.Codigo is null && intento < 3
                 && e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -177,7 +176,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
 
         Aplicar(articulo, datos);
         await contexto.SaveChangesAsync();
-        return Resultado<ArticuloDto>.Ok(ADto(articulo, await CotizacionAsync()));
+        return Resultado<ArticuloDto>.Ok(ADto(articulo, await precios.ObtenerAsync()));
     }
 
     public async Task<Resultado<ArticuloDto>> CambiarActivoAsync(Guid id, bool activo)
@@ -198,7 +197,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
         }
 
         await contexto.SaveChangesAsync();
-        return Resultado<ArticuloDto>.Ok(ADto(articulo, await CotizacionAsync()));
+        return Resultado<ArticuloDto>.Ok(ADto(articulo, await precios.ObtenerAsync()));
     }
 
     private async Task<Resultado<ArticuloDto>?> ValidarAsync(GuardarArticuloDto d, Guid? idActual)
@@ -223,9 +222,14 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
             return Resultado<ArticuloDto>.Invalido("costo", "El costo no puede ser negativo.");
         }
 
-        if (d.Margen is < -100 or > 10_000)
+        if (d.MargenPublico is < -100 or > 10_000)
         {
-            return Resultado<ArticuloDto>.Invalido("margen", "El margen tiene que estar entre -100 % y 10.000 %.");
+            return Resultado<ArticuloDto>.Invalido("margenPublico", "El porcentaje tiene que estar entre -100 % y 10.000 %.");
+        }
+
+        if (d.MargenMayorista is < -100 or > 10_000)
+        {
+            return Resultado<ArticuloDto>.Invalido("margenMayorista", "El porcentaje tiene que estar entre -100 % y 10.000 %.");
         }
 
         if (d.StockMinimo < 0)
@@ -266,7 +270,8 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
         a.MarcaId = d.MarcaId;
         a.MonedaCosto = Enum.Parse<Moneda>(d.MonedaCosto);
         a.Costo = d.Costo;
-        a.Margen = d.Margen;
+        a.MargenPublico = d.MargenPublico;
+        a.MargenMayorista = d.MargenMayorista;
         a.AlicuotaIva = Enum.Parse<AlicuotaIva>(d.AlicuotaIva);
         a.CodigoBarras = string.IsNullOrWhiteSpace(d.CodigoBarras) ? null : d.CodigoBarras.Trim();
         a.Aplicaciones = string.IsNullOrWhiteSpace(d.Aplicaciones) ? null : d.Aplicaciones.Trim();
@@ -283,14 +288,19 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioCotizacion 
         }
     }
 
-    private async Task<decimal?> CotizacionAsync(CancellationToken ct = default) =>
-        (await cotizaciones.VigenteAsync(ct))?.Valor;
+    public static PreciosDto Precios(Articulo a, TablaPrecios tabla) => new(
+        tabla.Margen(a, ListaPrecio.Publico),
+        tabla.PrecioNeto(a, ListaPrecio.Publico),
+        tabla.PrecioFinal(a, ListaPrecio.Publico),
+        tabla.Margen(a, ListaPrecio.Mayorista),
+        tabla.PrecioNeto(a, ListaPrecio.Mayorista),
+        tabla.PrecioFinal(a, ListaPrecio.Mayorista));
 
-    private static ArticuloDto ADto(Articulo a, decimal? cotizacion) => new(
+    private static ArticuloDto ADto(Articulo a, TablaPrecios tabla) => new(
         a.Id, a.Codigo, a.Descripcion, a.RubroId, a.FamiliaId, a.MarcaId,
-        a.MonedaCosto.ToString(), a.Costo, a.Margen, a.AlicuotaIva.ToString(),
+        a.MonedaCosto.ToString(), a.Costo, a.MargenPublico, a.MargenMayorista, a.AlicuotaIva.ToString(),
         a.CodigoBarras, a.CodigosAlternativos, a.Aplicaciones, a.StockMinimo, a.Observaciones, a.Activo,
-        a.PrecioNeto(cotizacion ?? 0), a.PrecioFinal(cotizacion ?? 0), cotizacion);
+        Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar);
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);

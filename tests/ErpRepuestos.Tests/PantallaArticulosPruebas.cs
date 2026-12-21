@@ -40,18 +40,19 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         vm.Marca = vm.Marcas.Single(m => m.Nombre == "Vini");
         vm.MonedaCosto = ArticulosViewModel.Monedas.Single(m => m.Valor == "Dolares");
         vm.Costo = 20;
-        vm.Margen = 50;
+        vm.MargenPublico = 50;
         vm.Aplicaciones = "Honda CG Titan, Wave";
         vm.CodigosAlternativos = "VN-9018, 909018";
 
         // La vista previa usa la misma cuenta que el servidor: 20 USD + 50 % × 1000 = 30.000 + 21 % IVA.
-        Assert.Equal(30_000m, vm.PrecioNeto);
-        Assert.Equal(36_300m, vm.PrecioFinal);
+        Assert.Equal(30_000m, vm.PublicoNeto);
+        Assert.Equal(36_300m, vm.PublicoFinal);
+        Assert.Equal("propio", vm.TextoMargenPublico);
 
         await vm.GuardarCommand.ExecuteAsync(null);
         Assert.Null(vm.Error);
         Assert.False(vm.Editando);
-        Assert.Equal(36_300m, vm.Ficha?.PrecioFinal);
+        Assert.Equal(36_300m, vm.Ficha?.Precios.PublicoFinal);
         Assert.Equal(["VN-9018", "909018"], vm.Ficha?.CodigosAlternativos);
 
         vm.Busqueda = "wave cubierta";
@@ -60,9 +61,9 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         Assert.Equal("Vini", encontrado.Marca);
 
         vm.EditarCommand.Execute(null);
-        vm.Margen = 60;
+        vm.MargenPublico = 60;
         await vm.GuardarCommand.ExecuteAsync(null);
-        Assert.Equal(32_000m, vm.Ficha?.PrecioNeto);
+        Assert.Equal(32_000m, vm.Ficha?.Precios.PublicoNeto);
     }
 
     [Fact]
@@ -87,5 +88,52 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         await vm.IniciarAsync();
 
         Assert.False(vm.NuevoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task La_tabla_de_precios_se_edita_y_la_ficha_la_usa_cuando_no_hay_margen_propio()
+    {
+        var tabla = new ListasPreciosViewModel(cliente, puedeEditar: true);
+        await tabla.IniciarAsync();
+        Assert.False(tabla.GuardarCommand.CanExecute(null));
+
+        tabla.AgregarCommand.Execute(null);
+        tabla.Filas[0].MargenPublico = 300;
+        tabla.Filas[0].MargenMayorista = 70;
+        tabla.AgregarCommand.Execute(null);
+        tabla.Filas[1].CostoDesde = 1000;
+        tabla.Filas[1].MargenPublico = 200;
+        tabla.Filas[1].MargenMayorista = 65;
+        Assert.Equal(1650m, tabla.Filas[1].EjemploMayorista);
+
+        await tabla.GuardarCommand.ExecuteAsync(null);
+        Assert.Null(tabla.Error);
+        Assert.False(tabla.Modificado);
+        Assert.All(tabla.Filas, f => Assert.NotNull(f.Id));
+
+        var vm = new ArticulosViewModel(cliente, puedeEditar: true);
+        await vm.IniciarAsync();
+        vm.NuevoCommand.Execute(null);
+        vm.Costo = 1500;
+        Assert.Equal("tabla: 200 %", vm.TextoMargenPublico);
+        Assert.Equal(4500m, vm.PublicoNeto);
+        Assert.Equal(2475m, vm.MayoristaNeto);
+
+        vm.Costo = 500;
+        Assert.Equal(850m, vm.MayoristaNeto);
+
+        Assert.False(vm.EsMayorista);
+        vm.Lista = ArticulosViewModel.Listas.Single(l => l.Valor == "Mayorista");
+        Assert.True(vm.EsMayorista);
+    }
+
+    [Fact]
+    public async Task Sin_permiso_la_tabla_de_precios_es_de_solo_lectura()
+    {
+        var tabla = new ListasPreciosViewModel(cliente, puedeEditar: false);
+        await tabla.IniciarAsync();
+
+        Assert.True(tabla.SoloLectura);
+        Assert.False(tabla.AgregarCommand.CanExecute(null));
     }
 }

@@ -50,6 +50,13 @@ public static class EndpointsArticulos
         editar.MapPost("/actualizacion-costos", async (ActualizacionCostosDto datos, ServicioActualizacionCostos servicio, CancellationToken ct) =>
             Responder(await servicio.AplicarAsync(datos, ct)));
 
+        // Tabla de precios por tramo de costo: la ve quien ve artículos, la cambia quien edita artículos.
+        app.MapGet("/tramos-precio", (ServicioTablaPrecios servicio, CancellationToken ct) => servicio.ListarAsync(ct))
+            .RequireAuthorization(Permisos.ArticulosVer);
+        app.MapPut("/tramos-precio", async (GuardarTramosDto datos, ServicioTablaPrecios servicio, CancellationToken ct) =>
+            Responder(await servicio.GuardarAsync(datos, ct)))
+            .RequireAuthorization(Permisos.ArticulosEditar);
+
         MapearClasificacion<Rubro>(app, "/rubros", n => new Rubro { Nombre = n });
         MapearClasificacion<Familia>(app, "/familias", n => new Familia { Nombre = n });
         MapearClasificacion<Marca>(app, "/marcas", n => new Marca { Nombre = n });

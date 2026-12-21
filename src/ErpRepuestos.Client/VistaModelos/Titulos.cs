@@ -11,4 +11,5 @@ public static class Titulos
     public const string Clasificaciones = "Rubros, familias y marcas";
     public const string Cotizacion = "Cotización del dólar";
     public const string ActualizacionCostos = "Actualización de costos";
+    public const string ListasPrecios = "Listas de precios";
 }
