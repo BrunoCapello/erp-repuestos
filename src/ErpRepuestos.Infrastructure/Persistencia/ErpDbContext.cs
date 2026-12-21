@@ -15,6 +15,10 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<Deposito> Depositos => Set<Deposito>();
 
+    public DbSet<StockDeposito> Stock => Set<StockDeposito>();
+
+    public DbSet<MovimientoStock> MovimientosStock => Set<MovimientoStock>();
+
     public DbSet<Articulo> Articulos => Set<Articulo>();
 
     public DbSet<Rubro> Rubros => Set<Rubro>();
