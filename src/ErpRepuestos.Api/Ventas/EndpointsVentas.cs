@@ -25,9 +25,13 @@ public static class EndpointsVentas
         comprobantes.MapPost("/", async (NuevoComprobanteDto pedido, ClaimsPrincipal usuario, IModoActual modo, ServicioVentas servicio, CancellationToken ct) =>
         {
             // En negro la factura es un presupuesto: lleva su propio permiso.
-            var permiso = modo.Modo == ModoTrabajo.Negro && pedido.Tipo == nameof(TipoComprobante.Factura)
-                ? Permisos.PresupuestosCrear
-                : Permisos.FacturasCrear;
+            var permiso = pedido.Tipo switch
+            {
+                nameof(TipoComprobante.NotaPedido) => Permisos.PedidosCrear,
+                nameof(TipoComprobante.Remito) => Permisos.RemitosCrear,
+                nameof(TipoComprobante.Factura) when modo.Modo == ModoTrabajo.Negro => Permisos.PresupuestosCrear,
+                _ => Permisos.FacturasCrear,
+            };
             if (!usuario.HasClaim(ClaimsErp.Permiso, permiso))
             {
                 return Results.Forbid();
@@ -37,6 +41,12 @@ public static class EndpointsVentas
             return resultado.Correcto ? Results.Created($"/comprobantes/{resultado.Valor!.Id}", resultado.Valor) : Responder(resultado);
         });
 
+        comprobantes.MapGet("/pendientes", async (Guid clienteId, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            PuedeVender(usuario) ? Responder(await servicio.PendientesAsync(clienteId, ct)) : Results.Forbid());
+        comprobantes.MapPost("/{id:guid}/anular", async (Guid id, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            usuario.HasClaim(ClaimsErp.Permiso, Permisos.PedidosCrear) || usuario.HasClaim(ClaimsErp.Permiso, Permisos.RemitosCrear)
+                ? Responder(await servicio.AnularAsync(id, ct))
+                : Results.Forbid());
         comprobantes.MapGet("/", async ([AsParameters] FiltroComprobantesDto filtro, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
             PuedeConsultar(usuario) ? Results.Ok(await servicio.BuscarAsync(filtro, ct)) : Results.Forbid());
 
@@ -49,7 +59,8 @@ public static class EndpointsVentas
     }
 
     private static bool PuedeVender(ClaimsPrincipal u) =>
-        u.HasClaim(ClaimsErp.Permiso, Permisos.FacturasCrear) || u.HasClaim(ClaimsErp.Permiso, Permisos.PresupuestosCrear);
+        u.HasClaim(ClaimsErp.Permiso, Permisos.FacturasCrear) || u.HasClaim(ClaimsErp.Permiso, Permisos.PresupuestosCrear)
+        || u.HasClaim(ClaimsErp.Permiso, Permisos.PedidosCrear) || u.HasClaim(ClaimsErp.Permiso, Permisos.RemitosCrear);
 
     private static bool PuedeConsultar(ClaimsPrincipal u) => PuedeVender(u) || u.HasClaim(ClaimsErp.Permiso, Permisos.VentasConsultar);
 

@@ -774,6 +774,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("Anulado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("anulado");
+
                     b.Property<string>("Cae")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -966,6 +970,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("cantidad");
 
+                    b.Property<decimal>("CantidadFacturada")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("cantidad_facturada");
+
                     b.Property<string>("Codigo")
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)")
@@ -980,6 +989,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("descripcion");
+
+                    b.Property<long?>("ItemOrigenId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("item_origen_id");
 
                     b.Property<int>("Linea")
                         .HasColumnType("integer")
@@ -1008,6 +1021,9 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("ComprobanteId")
                         .HasDatabaseName("ix_items_comprobante_comprobante_id");
+
+                    b.HasIndex("ItemOrigenId")
+                        .HasDatabaseName("ix_items_comprobante_item_origen_id");
 
                     b.ToTable("items_comprobante", (string)null);
                 });
@@ -1473,6 +1489,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_items_comprobante_comprobantes_comprobante_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Ventas.ItemComprobante", null)
+                        .WithMany()
+                        .HasForeignKey("ItemOrigenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_items_comprobante_items_comprobante_item_origen_id");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Ventas.PagoComprobante", b =>

@@ -26,7 +26,8 @@ public sealed record ArticuloVentaDto(
     decimal PrecioConIva,
     string AlicuotaIva,
     decimal? DescuentoMaximo,
-    bool PermiteStockNegativo);
+    bool PermiteStockNegativo,
+    decimal Comprometido = 0);
 
 /// <summary>
 /// Un renglón del comprobante. Precio: el que se ve en pantalla (sin IVA en factura A; con IVA en factura B y
@@ -37,7 +38,8 @@ public sealed record NuevoItemDto(
     decimal Cantidad,
     decimal? PrecioUnitario = null,
     decimal Bonificacion = 0,
-    string? Descripcion = null);
+    string? Descripcion = null,
+    long? ItemOrigenId = null);
 
 /// <summary>
 /// Medio: "Efectivo", "Dolares", "Tarjeta", "Transferencia", "Cheque" o "CuentaCorriente".
@@ -77,7 +79,9 @@ public sealed record ItemComprobanteDto(
     decimal PrecioUnitario,
     decimal Bonificacion,
     decimal Total,
-    string AlicuotaIva);
+    string AlicuotaIva,
+    long Id = 0,
+    decimal CantidadFacturada = 0);
 
 public sealed record PagoComprobanteDto(
     string Medio,
@@ -144,3 +148,21 @@ public sealed record FiltroComprobantesDto(
     string? Tipo = null,
     int Pagina = 1,
     int TamanoPagina = 50);
+
+/// <summary>Una nota de pedido o un remito con renglones sin facturar, para traerlos a la factura.</summary>
+public sealed record PendienteFacturarDto(
+    Guid Id,
+    string Nombre,
+    string NumeroCompleto,
+    DateOnly Fecha,
+    decimal Total,
+    IReadOnlyList<ItemPendienteDto> Items);
+
+/// <param name="ItemId">Va en NuevoItemDto.ItemOrigenId al facturar.</param>
+/// <param name="PrecioUnitario">El del pedido o remito, como se ve en la factura (con o sin IVA).</param>
+public sealed record ItemPendienteDto(
+    long ItemId,
+    decimal Pendiente,
+    decimal PrecioUnitario,
+    decimal Bonificacion,
+    ArticuloVentaDto Articulo);
