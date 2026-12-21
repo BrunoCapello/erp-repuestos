@@ -86,6 +86,8 @@ public sealed record GuardarArticuloDto(
 /// <param name="Texto">Palabras a buscar en código, descripción, aplicaciones, marca y códigos alternativos.</param>
 /// <param name="Inactivos">Incluir los dados de baja.</param>
 /// <param name="SoloWeb">Solo los publicados en la web.</param>
+/// <param name="Descripcion">Palabras que tienen que estar todas en la descripción (en cualquier orden).</param>
+/// <param name="CodigoBarras">Código de barras que empieza con este texto.</param>
 public sealed record FiltroArticulosDto(
     string? Texto = null,
     Guid? Rubro = null,
@@ -98,7 +100,9 @@ public sealed record FiltroArticulosDto(
     DateTimeOffset? AltaHasta = null,
     bool? SoloWeb = null,
     int? Pagina = null,
-    int? Tamano = null);
+    int? Tamano = null,
+    string? Descripcion = null,
+    string? CodigoBarras = null);
 
 /// <summary>Rubro, familia o marca.</summary>
 public sealed record ClasificacionDto(Guid Id, string Nombre, bool Activo);

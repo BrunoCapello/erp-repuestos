@@ -135,6 +135,8 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
         Agregar("soloWeb", filtro.SoloWeb == true ? "true" : null);
         Agregar("pagina", filtro.Pagina?.ToString(CultureInfo.InvariantCulture));
         Agregar("tamano", filtro.Tamano?.ToString(CultureInfo.InvariantCulture));
+        Agregar("descripcion", filtro.Descripcion);
+        Agregar("codigoBarras", filtro.CodigoBarras);
         return EnviarAsync<PaginaDto<ArticuloResumenDto>>(() => http.GetAsync("/articulos?" + string.Join("&", parametros)));
     }
 

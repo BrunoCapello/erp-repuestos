@@ -48,40 +48,22 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     public ObservableCollection<ArticuloResumenDto> Articulos { get; } = [];
 
-    // Filtros ("Todos") y combos de la ficha ("Ninguno")
-    public ObservableCollection<Opcion> FiltroRubros { get; } = [];
-    public ObservableCollection<Opcion> FiltroFamilias { get; } = [];
-    public ObservableCollection<Opcion> FiltroMarcas { get; } = [];
+    // Filtros: cada uno con su "Todos" al lado, como en el sistema anterior.
+    public FiltroCampo FiltroDescripcion { get; } = new();
+    public FiltroRango<string> FiltroCodigo { get; } = new();
+    public FiltroCampo FiltroCodigoBarras { get; } = new();
+    public FiltroLista FiltroMarca { get; } = new("marca");
+    public FiltroLista FiltroRubro { get; } = new("rubro");
+    public FiltroLista FiltroFamilia { get; } = new("familia");
+    public FiltroRango<DateTime?> FiltroAlta { get; } = new();
+
+    // Combos de la ficha ("Ninguno")
     public ObservableCollection<Opcion> Rubros { get; } = [];
     public ObservableCollection<Opcion> Familias { get; } = [];
     public ObservableCollection<Opcion> Marcas { get; } = [];
 
     [ObservableProperty]
-    private string busqueda = "";
-
-    [ObservableProperty]
-    private Opcion? filtroRubro;
-
-    [ObservableProperty]
-    private Opcion? filtroFamilia;
-
-    [ObservableProperty]
-    private Opcion? filtroMarca;
-
-    [ObservableProperty]
     private bool mostrarInactivos;
-
-    [ObservableProperty]
-    private string codigoDesde = "";
-
-    [ObservableProperty]
-    private string codigoHasta = "";
-
-    [ObservableProperty]
-    private DateTime? altaDesde;
-
-    [ObservableProperty]
-    private DateTime? altaHasta;
 
     [ObservableProperty]
     private bool soloWeb;
@@ -152,6 +134,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     private bool ocupado;
 
     private bool cargado;
+    private bool escuchando;
     private bool sinCargarFicha;
 
     /// <summary>Número de la última búsqueda pedida: si llega la respuesta de una anterior, se descarta.</summary>
@@ -211,42 +194,81 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         }
     }
 
-    partial void OnFiltroRubroChanged(Opcion? value) => BuscarSiCargado();
-
-    partial void OnFiltroFamiliaChanged(Opcion? value) => BuscarSiCargado();
-
-    partial void OnFiltroMarcaChanged(Opcion? value) => BuscarSiCargado();
-
     partial void OnMostrarInactivosChanged(bool value) => BuscarSiCargado();
 
     partial void OnSoloWebChanged(bool value) => BuscarSiCargado();
-
-    partial void OnAltaDesdeChanged(DateTime? value) => BuscarSiCargado();
-
-    partial void OnAltaHastaChanged(DateTime? value) => BuscarSiCargado();
 
     /// <summary>Vuelve todos los filtros a "Todos" y busca de nuevo.</summary>
     [RelayCommand]
     private async Task LimpiarFiltrosAsync()
     {
         cargado = false;
-        Busqueda = "";
-        FiltroRubro = FiltroRubros.FirstOrDefault();
-        FiltroFamilia = FiltroFamilias.FirstOrDefault();
-        FiltroMarca = FiltroMarcas.FirstOrDefault();
+        FiltroDescripcion.Todos = true;
+        FiltroCodigo.Todos = true;
+        FiltroCodigoBarras.Todos = true;
+        FiltroMarca.Todos = true;
+        FiltroRubro.Todos = true;
+        FiltroFamilia.Todos = true;
+        FiltroAlta.Todos = true;
         MostrarInactivos = false;
-        CodigoDesde = "";
-        CodigoHasta = "";
-        AltaDesde = null;
-        AltaHasta = null;
         SoloWeb = false;
         cargado = true;
         await CargarPaginaAsync(1);
     }
 
+    /// <summary>
+    /// Búsquedas automáticas: al elegir una marca, rubro o familia de la lista, al cambiar una fecha
+    /// y al volver a tildar "Todos". Lo que se escribe a mano (descripción, códigos) busca con Enter.
+    /// </summary>
+    private void EscucharFiltros()
+    {
+        foreach (var lista in new[] { FiltroMarca, FiltroRubro, FiltroFamilia })
+        {
+            lista.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(FiltroCampo.Texto) && (lista.Id is not null || lista.Valor is null))
+                {
+                    BuscarSiCargado();
+                }
+            };
+        }
+
+        foreach (var campo in new FiltroCampo[] { FiltroDescripcion, FiltroCodigoBarras })
+        {
+            campo.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(FiltroCampo.Todos) && campo.Todos)
+                {
+                    BuscarSiCargado();
+                }
+            };
+        }
+
+        FiltroCodigo.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FiltroCodigo.Todos) && FiltroCodigo.Todos)
+            {
+                BuscarSiCargado();
+            }
+        };
+        FiltroAlta.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(FiltroAlta.Desde) or nameof(FiltroAlta.Hasta))
+            {
+                BuscarSiCargado();
+            }
+        };
+    }
+
     /// <summary>Al abrir: combos, cotización y primera página.</summary>
     public async Task IniciarAsync()
     {
+        if (!escuchando)
+        {
+            EscucharFiltros();
+            escuchando = true;
+        }
+
         Ocupado = true;
         try
         {
@@ -414,26 +436,37 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         Error = null;
         try
         {
-            if (!CodigoValido(CodigoDesde, out var desde) || !CodigoValido(CodigoHasta, out var hasta))
+            if (!CodigoValido(FiltroCodigo.Todos ? null : FiltroCodigo.Desde, out var desde)
+                || !CodigoValido(FiltroCodigo.Todos ? null : FiltroCodigo.Hasta, out var hasta))
             {
                 Error = "Los códigos desde y hasta tienen que ser números.";
                 return;
             }
 
+            if (new[] { FiltroMarca, FiltroRubro, FiltroFamilia }.FirstOrDefault(f => f.Invalido) is { } invalido)
+            {
+                Error = $"No hay ninguna {invalido.Nombre} que se llame \"{invalido.Valor}\".";
+                return;
+            }
+
+            var alta = FiltroAlta.Vacio() ? (null, null) : (FiltroAlta.Desde, FiltroAlta.Hasta);
+
             var filtro = new FiltroArticulosDto(
-                Busqueda,
-                FiltroRubro?.Id,
-                FiltroFamilia?.Id,
-                FiltroMarca?.Id,
+                null,
+                FiltroRubro.Id,
+                FiltroFamilia.Id,
+                FiltroMarca.Id,
                 MostrarInactivos ? true : null,
                 desde,
                 hasta,
-                AltaDesde is { } ad ? ComienzoDelDia(ad) : null,
+                alta.Item1 is { } ad ? ComienzoDelDia(ad) : null,
                 // "Hasta" incluye todo ese día.
-                AltaHasta is { } ah ? ComienzoDelDia(ah.AddDays(1)) : null,
+                alta.Item2 is { } ah ? ComienzoDelDia(ah.AddDays(1)) : null,
                 SoloWeb ? true : null,
                 numero,
-                TamanoPagina);
+                TamanoPagina,
+                FiltroDescripcion.Valor,
+                FiltroCodigoBarras.Valor);
             var resultado = await api.BuscarArticulosAsync(filtro);
             if (esta != Volatile.Read(ref ultimaBusqueda))
             {
@@ -488,25 +521,22 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     private async Task CargarCombosAsync()
     {
-        await Llenar("rubros", Rubros, FiltroRubros);
-        await Llenar("familias", Familias, FiltroFamilias);
-        await Llenar("marcas", Marcas, FiltroMarcas);
-        FiltroRubro = FiltroRubros[0];
-        FiltroFamilia = FiltroFamilias[0];
-        FiltroMarca = FiltroMarcas[0];
+        await Llenar("rubros", Rubros, FiltroRubro);
+        await Llenar("familias", Familias, FiltroFamilia);
+        await Llenar("marcas", Marcas, FiltroMarca);
 
-        async Task Llenar(string tipo, ObservableCollection<Opcion> ficha, ObservableCollection<Opcion> filtro)
+        async Task Llenar(string tipo, ObservableCollection<Opcion> ficha, FiltroLista filtro)
         {
             ficha.Clear();
-            filtro.Clear();
             ficha.Add(new Opcion(null, "(ninguno)"));
-            filtro.Add(new Opcion(null, "Todos"));
             var lista = await api.ListarClasificacionAsync(tipo, inactivos: false);
-            foreach (var c in lista.Valor ?? [])
+            var opciones = (lista.Valor ?? []).Select(c => new Opcion(c.Id, c.Nombre)).ToList();
+            foreach (var o in opciones)
             {
-                ficha.Add(new Opcion(c.Id, c.Nombre));
-                filtro.Add(new Opcion(c.Id, c.Nombre));
+                ficha.Add(o);
             }
+
+            filtro.Cargar(opciones);
         }
     }
 
@@ -564,7 +594,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         DescripcionWeb = a?.DescripcionWeb ?? "";
     }
 
-    private static bool CodigoValido(string texto, out int? codigo)
+    private static bool CodigoValido(string? texto, out int? codigo)
     {
         codigo = null;
         if (string.IsNullOrWhiteSpace(texto))

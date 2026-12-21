@@ -238,6 +238,7 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
 
         Assert.Equal(2, (await BuscarAsync("rango", "&codigoDesde=70002&codigoHasta=70003")).Count);
         Assert.Equal([dos.Id], await BuscarAsync("rango", "&soloWeb=true"));
+        Assert.Equal([dos.Id], await BuscarAsync("", "&descripcion=dos%20rango"));
 
         var hoy = DateTimeOffset.UtcNow;
         var desde = Uri.EscapeDataString(hoy.AddHours(-1).ToString("O"));

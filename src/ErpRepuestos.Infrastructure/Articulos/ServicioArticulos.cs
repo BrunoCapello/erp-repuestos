@@ -73,6 +73,18 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             consulta = consulta.Where(a => a.PublicarWeb);
         }
 
+        foreach (var palabra in Palabras(filtro.Descripcion))
+        {
+            var patron = $"%{EscaparLike(palabra)}%";
+            consulta = consulta.Where(a => EF.Functions.ILike(a.Descripcion, patron));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.CodigoBarras))
+        {
+            var prefijo = $"{EscaparLike(filtro.CodigoBarras.Trim())}%";
+            consulta = consulta.Where(a => a.CodigoBarras != null && EF.Functions.ILike(a.CodigoBarras, prefijo));
+        }
+
         var texto = filtro.Texto;
         var limpio = texto?.Trim() ?? "";
         int? codigoExacto = int.TryParse(limpio, out var n) ? n : null;
@@ -342,6 +354,9 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);
+
+    private static string[] Palabras(string? texto) =>
+        texto?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 
     /// <summary>Para que "%" o "_" escritos por el usuario se busquen tal cual.</summary>
     private static string EscaparLike(string texto) =>
