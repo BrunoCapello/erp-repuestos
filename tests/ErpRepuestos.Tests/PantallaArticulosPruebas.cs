@@ -55,7 +55,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         Assert.Equal(36_300m, vm.Ficha?.Precios.PublicoFinal);
         Assert.Equal(["VN-9018", "909018"], vm.Ficha?.CodigosAlternativos);
 
-        vm.Busqueda = "wave cubierta";
+        vm.FiltroDescripcion.Texto = "trasera cubierta";
         await vm.BuscarCommand.ExecuteAsync(null);
         var encontrado = Assert.Single(vm.Articulos);
         Assert.Equal("Vini", encontrado.Marca);
@@ -135,5 +135,108 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
 
         Assert.True(tabla.SoloLectura);
         Assert.False(tabla.AgregarCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task La_ficha_guarda_los_datos_de_web_y_stock_y_el_listado_filtra_por_codigo_y_web()
+    {
+        var vm = new ArticulosViewModel(cliente, puedeEditar: true);
+        await vm.IniciarAsync();
+        foreach (var (codigo, web) in new[] { (81_001, false), (81_002, true), (81_003, true) })
+        {
+            vm.NuevoCommand.Execute(null);
+            Assert.Equal("Artículo nuevo", vm.TituloFicha);
+            vm.Codigo = codigo.ToString();
+            vm.Descripcion = $"Espejo filtro {codigo}";
+            vm.PublicarWeb = web;
+            vm.PermiteStockNegativo = !web;
+            vm.DescripcionWeb = web ? "Espejo con regulación" : "";
+            await vm.GuardarCommand.ExecuteAsync(null);
+            Assert.Null(vm.Error);
+        }
+
+        Assert.Equal("81003 · Espejo filtro 81003", vm.TituloFicha);
+        Assert.StartsWith("Alta: ", vm.TextoAlta);
+        Assert.StartsWith("Último cambio de costo: ", vm.TextoCostoModificado);
+        Assert.Equal("Espejo con regulación", vm.Ficha?.DescripcionWeb);
+        Assert.False(vm.Ficha?.PermiteStockNegativo);
+
+        vm.FiltroDescripcion.Texto = "espejo filtro";
+        vm.FiltroCodigo.Desde = "81002";
+        Assert.False(vm.FiltroCodigo.Todos);
+        await vm.BuscarCommand.ExecuteAsync(null);
+        Assert.Equal(2, vm.Articulos.Count);
+
+        vm.FiltroCodigo.Desde = "";
+        Assert.True(vm.FiltroCodigo.Todos);
+        vm.SoloWeb = true;
+        await vm.BuscarCommand.ExecuteAsync(null);
+        Assert.All(vm.Articulos, a => Assert.True(a.PublicarWeb));
+        Assert.Equal(2, vm.Articulos.Count);
+
+        vm.FiltroAlta.Hasta = DateTime.Today.AddDays(-1);
+        await vm.BuscarCommand.ExecuteAsync(null);
+        Assert.Empty(vm.Articulos);
+
+        await vm.LimpiarFiltrosCommand.ExecuteAsync(null);
+        Assert.False(vm.SoloWeb);
+        Assert.Null(vm.FiltroAlta.Hasta);
+        Assert.True(vm.FiltroAlta.Todos);
+        Assert.Equal("", vm.FiltroDescripcion.Texto);
+        Assert.True(vm.FiltroDescripcion.Todos);
+
+        vm.FiltroCodigo.Hasta = "abc";
+        await vm.BuscarCommand.ExecuteAsync(null);
+        Assert.Equal("Los códigos desde y hasta tienen que ser números.", vm.Error);
+    }
+
+    [Fact]
+    public async Task Los_filtros_se_tildan_en_todos_cuando_estan_vacios_y_la_marca_se_elige_por_nombre()
+    {
+        var clasificaciones = new ClasificacionesViewModel(cliente);
+        await clasificaciones.IniciarAsync();
+        var marcas = clasificaciones.Listas.Single(l => l.Titulo == "Marcas");
+        marcas.Nombre = "Fortaleza";
+        await marcas.AgregarCommand.ExecuteAsync(null);
+
+        var vm = new ArticulosViewModel(cliente, puedeEditar: true);
+        await vm.IniciarAsync();
+        vm.NuevoCommand.Execute(null);
+        vm.Codigo = "82001";
+        vm.Descripcion = "Cadena 428 reforzada";
+        vm.Marca = vm.Marcas.Single(m => m.Nombre == "Fortaleza");
+        vm.Aplicaciones = "Motomel Blitz";
+        await vm.GuardarCommand.ExecuteAsync(null);
+        Assert.Null(vm.Error);
+
+        Assert.True(vm.FiltroMarca.Todos);
+        Assert.Contains("Fortaleza", vm.FiltroMarca.Nombres);
+        vm.FiltroMarca.Texto = "fortaleza";
+        Assert.False(vm.FiltroMarca.Todos);
+        Assert.NotNull(vm.FiltroMarca.Id);
+        await vm.BuscarCommand.ExecuteAsync(null);
+        Assert.All(vm.Articulos, a => Assert.Equal("Fortaleza", a.Marca));
+
+        // La búsqueda de arriba es solo por descripción: una aplicación no encuentra nada.
+        vm.FiltroDescripcion.Texto = "blitz";
+        await vm.BuscarCommand.ExecuteAsync(null);
+        Assert.Empty(vm.Articulos);
+        vm.FiltroDescripcion.Texto = "reforzada 428";
+        await vm.BuscarCommand.ExecuteAsync(null);
+        Assert.Single(vm.Articulos);
+
+        vm.FiltroMarca.Texto = "Fort";
+        await vm.BuscarCommand.ExecuteAsync(null);
+        Assert.Equal("No hay ninguna marca que se llame \"Fort\".", vm.Error);
+
+        vm.FiltroMarca.Todos = true;
+        Assert.Equal("", vm.FiltroMarca.Texto);
+        vm.FiltroDescripcion.Texto = "";
+        Assert.True(vm.FiltroDescripcion.Todos);
+
+        vm.FiltroCodigoBarras.Texto = "779";
+        Assert.False(vm.FiltroCodigoBarras.Todos);
+        vm.FiltroCodigoBarras.Todos = true;
+        Assert.Equal("", vm.FiltroCodigoBarras.Texto);
     }
 }

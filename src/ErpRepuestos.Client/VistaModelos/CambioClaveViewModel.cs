@@ -4,13 +4,16 @@ using ErpRepuestos.Client.Servicios;
 
 namespace ErpRepuestos.Client.VistaModelos;
 
-/// <summary>Cambio de clave obligatorio (primer ingreso o clave reseteada por el administrador).</summary>
-public partial class CambioClaveViewModel(IClienteApi api, Sesion sesion) : ObservableObject
+/// <summary>
+/// Cambio de clave: obligatorio al entrar (primer ingreso o clave reseteada por el administrador)
+/// o voluntario desde la ventana principal, con otro <paramref name="mensaje"/>.
+/// </summary>
+public partial class CambioClaveViewModel(IClienteApi api, Sesion sesion, string? mensaje = null) : ObservableObject
 {
     public event Action<Sesion>? ClaveCambiada;
 
     public string Mensaje { get; } =
-        $"Hola, {sesion.NombreCompleto}. Antes de seguir tenés que elegir una clave nueva.";
+        mensaje ?? $"Hola, {sesion.NombreCompleto}. Antes de seguir tenés que elegir una clave nueva.";
 
     /// <summary>Reglas de la clave que manda el servidor (se cargan al abrir la ventana).</summary>
     [ObservableProperty]

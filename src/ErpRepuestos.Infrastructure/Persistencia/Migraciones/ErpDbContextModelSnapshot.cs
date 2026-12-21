@@ -65,6 +65,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("costo");
 
+                    b.Property<DateTimeOffset?>("CostoModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("costo_modificado_en");
+
                     b.Property<DateTimeOffset>("CreadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
@@ -74,6 +78,15 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("descripcion");
+
+                    b.Property<string>("DescripcionWeb")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("descripcion_web");
+
+                    b.Property<bool>("DestacadoWeb")
+                        .HasColumnType("boolean")
+                        .HasColumnName("destacado_web");
 
                     b.Property<Guid?>("FamiliaId")
                         .HasColumnType("uuid")
@@ -107,6 +120,14 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("observaciones");
+
+                    b.Property<bool>("PermiteStockNegativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("permite_stock_negativo");
+
+                    b.Property<bool>("PublicarWeb")
+                        .HasColumnType("boolean")
+                        .HasColumnName("publicar_web");
 
                     b.Property<Guid?>("RubroId")
                         .HasColumnType("uuid")

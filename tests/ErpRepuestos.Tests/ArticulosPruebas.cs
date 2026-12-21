@@ -226,6 +226,61 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.Contains("500", await respuesta.Content.ReadAsStringAsync(Ct));
     }
 
+    [Fact]
+    public async Task Filtra_por_rango_de_codigo_fecha_de_alta_y_publicados_en_la_web()
+    {
+        await CrearAsync("Rango uno", codigo: 70_001);
+        var dos = await CrearAsync("Rango dos", codigo: 70_002);
+        await CrearAsync("Rango tres", codigo: 70_003);
+        var web = await admin.PutAsJsonAsync($"/articulos/{dos.Id}",
+            Datos("Rango dos", codigo: 70_002) with { PublicarWeb = true, DestacadoWeb = true, DescripcionWeb = "Texto para la web" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, web.StatusCode);
+
+        Assert.Equal(2, (await BuscarAsync("rango", "&codigoDesde=70002&codigoHasta=70003")).Count);
+        Assert.Equal([dos.Id], await BuscarAsync("rango", "&soloWeb=true"));
+        Assert.Equal([dos.Id], await BuscarAsync("", "&descripcion=dos%20rango"));
+
+        var hoy = DateTimeOffset.UtcNow;
+        var desde = Uri.EscapeDataString(hoy.AddHours(-1).ToString("O"));
+        var hasta = Uri.EscapeDataString(hoy.AddHours(1).ToString("O"));
+        var ayer = Uri.EscapeDataString(hoy.AddDays(-1).ToString("O"));
+        Assert.Equal(3, (await BuscarAsync("rango", $"&altaDesde={desde}&altaHasta={hasta}")).Count);
+        Assert.Empty(await BuscarAsync("rango", $"&altaHasta={ayer}"));
+
+        var ficha = await admin.GetFromJsonAsync<ArticuloDto>($"/articulos/{dos.Id}", Ct);
+        Assert.True(ficha!.PublicarWeb);
+        Assert.True(ficha.DestacadoWeb);
+        Assert.Equal("Texto para la web", ficha.DescripcionWeb);
+        Assert.True(ficha.CreadoEn > hoy.AddHours(-1));
+    }
+
+    [Fact]
+    public async Task Guarda_si_permite_stock_negativo_y_por_defecto_si()
+    {
+        var articulo = await CrearAsync("Stock negativo");
+        Assert.True(articulo.PermiteStockNegativo);
+
+        var respuesta = await admin.PutAsJsonAsync($"/articulos/{articulo.Id}",
+            Datos("Stock negativo", codigo: articulo.Codigo) with { PermiteStockNegativo = false }, Ct);
+        var editado = await respuesta.Content.ReadFromJsonAsync<ArticuloDto>(Ct);
+        Assert.False(editado!.PermiteStockNegativo);
+    }
+
+    [Fact]
+    public async Task La_fecha_de_cambio_de_costo_solo_se_mueve_si_cambia_el_costo()
+    {
+        var articulo = await CrearAsync("Fecha de costo", costo: 100);
+        Assert.NotNull(articulo.CostoModificadoEn);
+
+        var sinCambio = await (await admin.PutAsJsonAsync($"/articulos/{articulo.Id}",
+            Datos("Fecha de costo editada", codigo: articulo.Codigo, costo: 100), Ct)).Content.ReadFromJsonAsync<ArticuloDto>(Ct);
+        Assert.Equal(articulo.CostoModificadoEn, sinCambio!.CostoModificadoEn);
+
+        var conCambio = await (await admin.PutAsJsonAsync($"/articulos/{articulo.Id}",
+            Datos("Fecha de costo editada", codigo: articulo.Codigo, costo: 120), Ct)).Content.ReadFromJsonAsync<ArticuloDto>(Ct);
+        Assert.True(conCambio!.CostoModificadoEn > articulo.CostoModificadoEn);
+    }
+
     private static GuardarArticuloDto Datos(
         string descripcion, int? codigo = null, string moneda = "Pesos", decimal costo = 100, decimal margen = 40,
         string? aplicaciones = null, Guid? marcaId = null, IReadOnlyList<string>? alternativos = null) =>

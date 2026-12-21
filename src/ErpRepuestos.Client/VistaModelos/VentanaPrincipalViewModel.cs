@@ -17,10 +17,14 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly IApiRoles apiRoles;
     private readonly IApiAuditoria apiAuditoria;
     private readonly IApiArticulos apiArticulos;
+    private readonly IClienteApi? apiSesion;
 
+    /// <param name="apiSesion">Para cambiar la clave propia; sin ella el botón no se muestra.</param>
     public VentanaPrincipalViewModel(
-        Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos)
+        Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos,
+        IClienteApi? apiSesion = null)
     {
+        this.apiSesion = apiSesion;
         this.apiAuditoria = apiAuditoria;
         this.apiArticulos = apiArticulos;
         Sesion = sesion;
@@ -45,6 +49,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     [ObservableProperty]
     private ModuloMenu? moduloSeleccionado;
+
+    public bool PuedeCambiarClave => apiSesion is not null;
 
     public bool PuedeConsultarVentas => Sesion.TienePermiso(Permisos.VentasConsultar);
 
@@ -103,6 +109,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var actualizacion = new ActualizacionCostosViewModel(apiArticulos);
                 _ = actualizacion.IniciarAsync();
                 return actualizacion;
+            case Titulos.MiClave when apiSesion is not null:
+                var miClave = new MiClaveViewModel(apiSesion, Sesion);
+                _ = miClave.IniciarAsync();
+                return miClave;
             default:
                 return new PestanaViewModel(titulo, "Pantalla en construcción.");
         }
@@ -111,6 +121,9 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     /// <summary>Atajo Ctrl+F10, para todos los que pueden consultar ventas.</summary>
     [RelayCommand(CanExecute = nameof(PuedeConsultarVentas))]
     private void AbrirConsultaVentas() => Abrir("Consulta de ventas");
+
+    [RelayCommand(CanExecute = nameof(PuedeCambiarClave))]
+    private void AbrirMiClave() => Abrir(Titulos.MiClave);
 
     [RelayCommand]
     private void CerrarSesion() => SesionCerrada?.Invoke();

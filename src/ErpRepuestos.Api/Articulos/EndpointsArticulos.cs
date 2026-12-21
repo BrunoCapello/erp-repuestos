@@ -13,17 +13,8 @@ public static class EndpointsArticulos
         var ver = app.MapGroup("/articulos").RequireAuthorization(Permisos.ArticulosVer);
         var editar = app.MapGroup("/articulos").RequireAuthorization(Permisos.ArticulosEditar);
 
-        ver.MapGet("/", (
-            ServicioArticulos servicio,
-            string? texto,
-            Guid? rubro,
-            Guid? familia,
-            Guid? marca,
-            bool? inactivos,
-            int? pagina,
-            int? tamano,
-            CancellationToken ct) =>
-            servicio.BuscarAsync(texto, rubro, familia, marca, inactivos ?? false, pagina ?? 1, tamano ?? 50, ct));
+        ver.MapGet("/", (ServicioArticulos servicio, [AsParameters] FiltroArticulosDto filtro, CancellationToken ct) =>
+            servicio.BuscarAsync(filtro, ct));
 
         ver.MapGet("/{id:guid}", async (Guid id, ServicioArticulos servicio, CancellationToken ct) =>
             await servicio.ObtenerAsync(id, ct) is { } a ? Results.Ok(a) : Results.NotFound());

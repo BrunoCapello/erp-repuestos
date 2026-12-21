@@ -48,28 +48,25 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     public ObservableCollection<ArticuloResumenDto> Articulos { get; } = [];
 
-    // Filtros ("Todos") y combos de la ficha ("Ninguno")
-    public ObservableCollection<Opcion> FiltroRubros { get; } = [];
-    public ObservableCollection<Opcion> FiltroFamilias { get; } = [];
-    public ObservableCollection<Opcion> FiltroMarcas { get; } = [];
+    // Filtros: cada uno con su "Todos" al lado, como en el sistema anterior.
+    public FiltroCampo FiltroDescripcion { get; } = new();
+    public FiltroRango<string> FiltroCodigo { get; } = new();
+    public FiltroCampo FiltroCodigoBarras { get; } = new();
+    public FiltroLista FiltroMarca { get; } = new("marca");
+    public FiltroLista FiltroRubro { get; } = new("rubro");
+    public FiltroLista FiltroFamilia { get; } = new("familia");
+    public FiltroRango<DateTime?> FiltroAlta { get; } = new();
+
+    // Combos de la ficha ("Ninguno")
     public ObservableCollection<Opcion> Rubros { get; } = [];
     public ObservableCollection<Opcion> Familias { get; } = [];
     public ObservableCollection<Opcion> Marcas { get; } = [];
 
     [ObservableProperty]
-    private string busqueda = "";
-
-    [ObservableProperty]
-    private Opcion? filtroRubro;
-
-    [ObservableProperty]
-    private Opcion? filtroFamilia;
-
-    [ObservableProperty]
-    private Opcion? filtroMarca;
-
-    [ObservableProperty]
     private bool mostrarInactivos;
+
+    [ObservableProperty]
+    private bool soloWeb;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TextoPagina), nameof(TotalPaginas))]
@@ -82,7 +79,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     private int pagina = 1;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TextoCotizacion))]
+    [NotifyPropertyChangedFor(nameof(TextoCotizacion), nameof(TextoCostoEnPesos))]
     private CotizacionDto? cotizacion;
 
     /// <summary>Tramos de la tabla de precios, para calcular la vista previa igual que el servidor.</summary>
@@ -95,16 +92,17 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     /// <summary>La ficha completa del artículo seleccionado.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
+    [NotifyPropertyChangedFor(nameof(TituloFicha), nameof(TextoAlta), nameof(TextoCostoModificado))]
     private ArticuloDto? ficha;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NuevoCommand), nameof(EditarCommand), nameof(GuardarCommand),
         nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
-    [NotifyPropertyChangedFor(nameof(SoloLectura), nameof(PuedeCambiarCodigo))]
+    [NotifyPropertyChangedFor(nameof(SoloLectura), nameof(PuedeCambiarCodigo), nameof(TituloFicha))]
     private bool editando;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PuedeCambiarCodigo))]
+    [NotifyPropertyChangedFor(nameof(PuedeCambiarCodigo), nameof(TituloFicha), nameof(TextoAlta), nameof(TextoCostoModificado))]
     private bool esNuevo;
 
     // Campos de la ficha
@@ -113,8 +111,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private Opcion? rubro;
     [ObservableProperty] private Opcion? familia;
     [ObservableProperty] private Opcion? marca;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista), nameof(AvisoSinCotizacion))] private OpcionTexto monedaCosto = Monedas[0];
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista))] private decimal? costo;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista), nameof(AvisoSinCotizacion), nameof(TextoCostoEnPesos))] private OpcionTexto monedaCosto = Monedas[0];
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista), nameof(TextoCostoEnPesos))] private decimal? costo;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista))] private decimal? margenPublico;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista))] private decimal? margenMayorista;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoFinal), nameof(MayoristaFinal))] private OpcionTexto alicuotaIva = Alicuotas[0];
@@ -123,6 +121,10 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private string aplicaciones = "";
     [ObservableProperty] private decimal? stockMinimo;
     [ObservableProperty] private string observaciones = "";
+    [ObservableProperty] private bool permiteStockNegativo = true;
+    [ObservableProperty] private bool publicarWeb;
+    [ObservableProperty] private bool destacadoWeb;
+    [ObservableProperty] private string descripcionWeb = "";
 
     [ObservableProperty] private string? mensaje;
     [ObservableProperty] private string? error;
@@ -132,7 +134,11 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     private bool ocupado;
 
     private bool cargado;
+    private bool escuchando;
     private bool sinCargarFicha;
+
+    /// <summary>Número de la última búsqueda pedida: si llega la respuesta de una anterior, se descarta.</summary>
+    private int ultimaBusqueda;
 
     public bool SoloLectura => !Editando;
 
@@ -145,6 +151,24 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     public string TextoCotizacion => Cotizacion is { } c
         ? $"Dólar: {c.Valor:C2} (desde el {c.Fecha.LocalDateTime:dd/MM/yyyy})"
         : "Dólar: sin cargar";
+
+    /// <summary>Título de la ficha: "3054 · Pastillas de freno" o "Artículo nuevo".</summary>
+    public string TituloFicha => EsNuevo && Editando
+        ? "Artículo nuevo"
+        : Ficha is { } f ? $"{f.Codigo} · {f.Descripcion}" : "";
+
+    public string TextoAlta => Ficha is { CreadoEn: var c } && c != default && !EsNuevo
+        ? $"Alta: {c.ToLocalTime():dd/MM/yyyy}"
+        : "";
+
+    public string TextoCostoModificado => Ficha?.CostoModificadoEn is { } c && !EsNuevo
+        ? $"Último cambio de costo: {c.ToLocalTime():dd/MM/yyyy HH:mm}"
+        : "";
+
+    /// <summary>Costo convertido con el dólar vigente (solo si el costo está en dólares).</summary>
+    public string TextoCostoEnPesos => MonedaCosto.Valor == nameof(Moneda.Dolares) && Cotizacion is not null
+        ? $"Costo en pesos: {Tabla().CostoEnPesos(ArticuloDeLaFicha()):C2}"
+        : "";
 
     public bool AvisoSinCotizacion => MonedaCosto.Valor == nameof(Moneda.Dolares) && Cotizacion is null;
 
@@ -170,17 +194,81 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         }
     }
 
-    partial void OnFiltroRubroChanged(Opcion? value) => BuscarSiCargado();
-
-    partial void OnFiltroFamiliaChanged(Opcion? value) => BuscarSiCargado();
-
-    partial void OnFiltroMarcaChanged(Opcion? value) => BuscarSiCargado();
-
     partial void OnMostrarInactivosChanged(bool value) => BuscarSiCargado();
+
+    partial void OnSoloWebChanged(bool value) => BuscarSiCargado();
+
+    /// <summary>Vuelve todos los filtros a "Todos" y busca de nuevo.</summary>
+    [RelayCommand]
+    private async Task LimpiarFiltrosAsync()
+    {
+        cargado = false;
+        FiltroDescripcion.Todos = true;
+        FiltroCodigo.Todos = true;
+        FiltroCodigoBarras.Todos = true;
+        FiltroMarca.Todos = true;
+        FiltroRubro.Todos = true;
+        FiltroFamilia.Todos = true;
+        FiltroAlta.Todos = true;
+        MostrarInactivos = false;
+        SoloWeb = false;
+        cargado = true;
+        await CargarPaginaAsync(1);
+    }
+
+    /// <summary>
+    /// Búsquedas automáticas: al elegir una marca, rubro o familia de la lista, al cambiar una fecha
+    /// y al volver a tildar "Todos". Lo que se escribe a mano (descripción, códigos) busca con Enter.
+    /// </summary>
+    private void EscucharFiltros()
+    {
+        foreach (var lista in new[] { FiltroMarca, FiltroRubro, FiltroFamilia })
+        {
+            lista.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(FiltroCampo.Texto) && (lista.Id is not null || lista.Valor is null))
+                {
+                    BuscarSiCargado();
+                }
+            };
+        }
+
+        foreach (var campo in new FiltroCampo[] { FiltroDescripcion, FiltroCodigoBarras })
+        {
+            campo.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(FiltroCampo.Todos) && campo.Todos)
+                {
+                    BuscarSiCargado();
+                }
+            };
+        }
+
+        FiltroCodigo.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FiltroCodigo.Todos) && FiltroCodigo.Todos)
+            {
+                BuscarSiCargado();
+            }
+        };
+        FiltroAlta.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(FiltroAlta.Desde) or nameof(FiltroAlta.Hasta))
+            {
+                BuscarSiCargado();
+            }
+        };
+    }
 
     /// <summary>Al abrir: combos, cotización y primera página.</summary>
     public async Task IniciarAsync()
     {
+        if (!escuchando)
+        {
+            EscucharFiltros();
+            escuchando = true;
+        }
+
         Ocupado = true;
         try
         {
@@ -273,7 +361,11 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             CodigosAlternativos.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             Aplicaciones,
             StockMinimo ?? 0,
-            Observaciones);
+            Observaciones,
+            PermiteStockNegativo,
+            PublicarWeb,
+            DestacadoWeb,
+            DescripcionWeb);
 
         Ocupado = true;
         try
@@ -339,12 +431,48 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     private async Task CargarPaginaAsync(int numero)
     {
+        var esta = Interlocked.Increment(ref ultimaBusqueda);
         Ocupado = true;
         Error = null;
         try
         {
-            var resultado = await api.BuscarArticulosAsync(
-                Busqueda, FiltroRubro?.Id, FiltroFamilia?.Id, FiltroMarca?.Id, MostrarInactivos, numero, TamanoPagina);
+            if (!CodigoValido(FiltroCodigo.Todos ? null : FiltroCodigo.Desde, out var desde)
+                || !CodigoValido(FiltroCodigo.Todos ? null : FiltroCodigo.Hasta, out var hasta))
+            {
+                Error = "Los códigos desde y hasta tienen que ser números.";
+                return;
+            }
+
+            if (new[] { FiltroMarca, FiltroRubro, FiltroFamilia }.FirstOrDefault(f => f.Invalido) is { } invalido)
+            {
+                Error = $"No hay ninguna {invalido.Nombre} que se llame \"{invalido.Valor}\".";
+                return;
+            }
+
+            var alta = FiltroAlta.Vacio() ? (null, null) : (FiltroAlta.Desde, FiltroAlta.Hasta);
+
+            var filtro = new FiltroArticulosDto(
+                null,
+                FiltroRubro.Id,
+                FiltroFamilia.Id,
+                FiltroMarca.Id,
+                MostrarInactivos ? true : null,
+                desde,
+                hasta,
+                alta.Item1 is { } ad ? ComienzoDelDia(ad) : null,
+                // "Hasta" incluye todo ese día.
+                alta.Item2 is { } ah ? ComienzoDelDia(ah.AddDays(1)) : null,
+                SoloWeb ? true : null,
+                numero,
+                TamanoPagina,
+                FiltroDescripcion.Valor,
+                FiltroCodigoBarras.Valor);
+            var resultado = await api.BuscarArticulosAsync(filtro);
+            if (esta != Volatile.Read(ref ultimaBusqueda))
+            {
+                return;
+            }
+
             if (!resultado.Correcto)
             {
                 Error = resultado.Error;
@@ -363,7 +491,10 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         }
         finally
         {
-            Ocupado = false;
+            if (esta == Volatile.Read(ref ultimaBusqueda))
+            {
+                Ocupado = false;
+            }
         }
     }
 
@@ -390,25 +521,22 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     private async Task CargarCombosAsync()
     {
-        await Llenar("rubros", Rubros, FiltroRubros);
-        await Llenar("familias", Familias, FiltroFamilias);
-        await Llenar("marcas", Marcas, FiltroMarcas);
-        FiltroRubro = FiltroRubros[0];
-        FiltroFamilia = FiltroFamilias[0];
-        FiltroMarca = FiltroMarcas[0];
+        await Llenar("rubros", Rubros, FiltroRubro);
+        await Llenar("familias", Familias, FiltroFamilia);
+        await Llenar("marcas", Marcas, FiltroMarca);
 
-        async Task Llenar(string tipo, ObservableCollection<Opcion> ficha, ObservableCollection<Opcion> filtro)
+        async Task Llenar(string tipo, ObservableCollection<Opcion> ficha, FiltroLista filtro)
         {
             ficha.Clear();
-            filtro.Clear();
             ficha.Add(new Opcion(null, "(ninguno)"));
-            filtro.Add(new Opcion(null, "Todos"));
             var lista = await api.ListarClasificacionAsync(tipo, inactivos: false);
-            foreach (var c in lista.Valor ?? [])
+            var opciones = (lista.Valor ?? []).Select(c => new Opcion(c.Id, c.Nombre)).ToList();
+            foreach (var o in opciones)
             {
-                ficha.Add(new Opcion(c.Id, c.Nombre));
-                filtro.Add(new Opcion(c.Id, c.Nombre));
+                ficha.Add(o);
             }
+
+            filtro.Cargar(opciones);
         }
     }
 
@@ -425,7 +553,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         var resumen = new ArticuloResumenDto(a.Id, a.Codigo, a.Descripcion,
             Marcas.FirstOrDefault(m => m.Id == a.MarcaId && m.Id != null)?.Nombre,
             Rubros.FirstOrDefault(r => r.Id == a.RubroId && r.Id != null)?.Nombre,
-            a.MonedaCosto, a.Costo, a.Precios, a.Activo);
+            a.MonedaCosto, a.Costo, a.Precios, a.Activo, a.PublicarWeb, a.PermiteStockNegativo);
         var existente = Articulos.FirstOrDefault(x => x.Id == a.Id);
         if (existente is null)
         {
@@ -460,7 +588,31 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         Aplicaciones = a?.Aplicaciones ?? "";
         StockMinimo = a?.StockMinimo;
         Observaciones = a?.Observaciones ?? "";
+        PermiteStockNegativo = a?.PermiteStockNegativo ?? true;
+        PublicarWeb = a?.PublicarWeb ?? false;
+        DestacadoWeb = a?.DestacadoWeb ?? false;
+        DescripcionWeb = a?.DescripcionWeb ?? "";
     }
+
+    private static bool CodigoValido(string? texto, out int? codigo)
+    {
+        codigo = null;
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            return true;
+        }
+
+        if (int.TryParse(texto.Trim(), out var n))
+        {
+            codigo = n;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static DateTimeOffset ComienzoDelDia(DateTime dia) =>
+        new(dia.Date, TimeZoneInfo.Local.GetUtcOffset(dia.Date));
 
     private Articulo ArticuloDeLaFicha() => new()
     {

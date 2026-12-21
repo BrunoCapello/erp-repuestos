@@ -49,6 +49,7 @@ public sealed class ServicioActualizacionCostos(ErpDbContext contexto)
             if (nuevo != articulo.Costo)
             {
                 articulo.Costo = nuevo;
+                articulo.MarcarCambioDeCosto(DateTimeOffset.UtcNow);
                 actualizados++;
             }
         }
