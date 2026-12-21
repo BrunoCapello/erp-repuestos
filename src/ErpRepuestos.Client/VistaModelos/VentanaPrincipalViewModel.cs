@@ -76,10 +76,16 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     [RelayCommand]
     private void Abrir(string titulo)
     {
-        if (apiVentas is not null && titulo is Titulos.Factura or Titulos.NotaCredito or Titulos.Presupuesto)
+        if (apiVentas is not null && titulo is Titulos.Factura or Titulos.NotaCredito or Titulos.Presupuesto or Titulos.NotaPedido or Titulos.Remito)
         {
-            AbrirComprobante(titulo == Titulos.NotaCredito ? TipoComprobante.NotaCredito : TipoComprobante.Factura,
-                titulo == Titulos.Presupuesto);
+            var tipo = titulo switch
+            {
+                Titulos.NotaCredito => TipoComprobante.NotaCredito,
+                Titulos.NotaPedido => TipoComprobante.NotaPedido,
+                Titulos.Remito => TipoComprobante.Remito,
+                _ => TipoComprobante.Factura,
+            };
+            AbrirComprobante(tipo, titulo == Titulos.Presupuesto);
             return;
         }
 
@@ -300,7 +306,13 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         var existente = Pestanas.FirstOrDefault(p => p.Titulo == titulo);
         if (existente is null)
         {
-            var permiso = Modo == ModoTrabajo.Negro ? Permisos.PresupuestosCrear : Permisos.FacturasCrear;
+            var permiso = tipo switch
+            {
+                TipoComprobante.NotaPedido => Permisos.PedidosCrear,
+                TipoComprobante.Remito => Permisos.RemitosCrear,
+                _ when Modo == ModoTrabajo.Negro => Permisos.PresupuestosCrear,
+                _ => Permisos.FacturasCrear,
+            };
             existente = Modo == ModoTrabajo.Gris
                 ? new PestanaViewModel(titulo, "En modo gris no se hacen comprobantes. Cambiá de modo con Ctrl+2.")
                 : !Sesion.TienePermiso(permiso)

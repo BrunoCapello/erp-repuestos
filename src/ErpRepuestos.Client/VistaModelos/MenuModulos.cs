@@ -47,13 +47,13 @@ public static class MenuModulos
                 ("Pedidos", "Icono.Pedidos",
                 [
                     (Titulos.Presupuesto, Permisos.PresupuestosCrear),
-                    ("Nota de pedido", Permisos.PedidosCrear),
+                    (Titulos.NotaPedido, Permisos.PedidosCrear),
                     ("Pedidos web", Permisos.PedidosCrear),
                     ("Pedidos pendientes", Permisos.PedidosCrear),
                 ]),
                 ("Remitos", "Icono.Remitos",
                 [
-                    ("Remito", Permisos.RemitosCrear),
+                    (Titulos.Remito, Permisos.RemitosCrear),
                     ("Remitos sin facturar", Permisos.RemitosCrear),
                 ]),
                 ("Clientes", "Icono.Clientes",

@@ -139,6 +139,48 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.Equal("Presupuesto", principal.PestanaSeleccionada!.Titulo);
     }
 
+    [Fact]
+    public async Task Nota_de_pedido_se_graba_sin_cobro_y_la_factura_la_trae_con_F7()
+    {
+        var consumidor = await ClienteAsync("Cliente de pedido en pantalla");
+        var articulo = await ArticuloAsync("MANUBRIO PANTALLA PRUEBA", 1000, 100); // $ 2.420 con IVA
+
+        var np = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.NotaPedido);
+        np.CodigoCliente = consumidor.Codigo;
+        await np.BuscarClientePorCodigoAsync();
+        Assert.Equal("X", np.Letra);
+        np.CodigoArticulo = articulo.Codigo;
+        await np.BuscarArticuloPorCodigoAsync();
+        np.Cantidad = 3;
+        await np.ConfirmarAsync();
+        Assert.False(np.MostrarCobro);
+        Assert.Equal("Nota de pedido", np.UltimoComprobante!.Nombre);
+
+        var fa = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
+        fa.CodigoCliente = consumidor.Codigo;
+        await fa.BuscarClientePorCodigoAsync();
+        await fa.TraerPendientesAsync();
+        Assert.True(fa.MostrarPendientes);
+        fa.ElegirPendiente(null);
+
+        var renglon = Assert.Single(fa.Renglones);
+        Assert.Equal((3m, 2420m), (renglon.Cantidad, renglon.PrecioUnitario));
+        Assert.StartsWith("Nota de pedido NP ", renglon.Origen);
+
+        // Se factura una parte: se corrige la cantidad y el renglón sigue atado a la nota de pedido.
+        fa.EditarRenglon(renglon);
+        fa.Cantidad = 2;
+        fa.AgregarRenglon();
+        await fa.ConfirmarAsync();
+        fa.Completar("Efectivo");
+        await fa.CerrarComprobanteAsync();
+        Assert.Null(fa.Error);
+        Assert.Equal(4840m, fa.UltimoComprobante!.Total);
+
+        var quedan = await cliente.PendientesAsync(consumidor.Id);
+        Assert.Equal(1m, Assert.Single(Assert.Single(quedan.Valor!).Items).Pendiente);
+    }
+
     private async Task<ClienteDto> ClienteAsync(string razonSocial)
     {
         var datos = new GuardarClienteDto(null, razonSocial, null, null, "ConsumidorFinal",

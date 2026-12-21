@@ -15,6 +15,14 @@ public sealed partial class RenglonVenta : ObservableObject
 {
     public required ArticuloVentaDto Articulo { get; init; }
 
+    /// <summary>Renglón de la nota de pedido o del remito que se está facturando.</summary>
+    public long? ItemOrigenId { get; init; }
+
+    /// <summary>Ej. "Nota de pedido NP 0001-00000012".</summary>
+    public string? Origen { get; init; }
+
+    public bool TieneOrigen => Origen is not null;
+
     public string Codigo => Articulo.Codigo;
 
     public string Descripcion => Articulo.Descripcion;
@@ -86,6 +94,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     public bool EsNotaCredito => Tipo == TipoComprobante.NotaCredito;
 
+    /// <summary>Nota de pedido y remito: Confirmar graba directo, sin cobro.</summary>
+    public bool SinCobro => Tipo.EsPendienteDeFacturar();
+
+    /// <summary>Solo la factura (o el presupuesto) trae notas de pedido y remitos.</summary>
+    public bool PuedeTraerPendientes => Tipo == TipoComprobante.Factura;
+
     public string Fecha { get; } = DateTime.Today.ToString("dd/MM/yyyy");
 
     // ---------- Cliente ----------
@@ -110,7 +124,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
     [ObservableProperty]
     private bool mostrarCoincidencias;
 
-    public string Letra => Cliente is null ? "" : EsNegro ? "X" : TipoComprobanteExtensiones.Letra(Enum.Parse<CondicionIva>(Cliente.CondicionIva));
+    public string Letra => Cliente is null ? "" : Tipo == TipoComprobante.Remito ? "R" : EsNegro || Tipo == TipoComprobante.NotaPedido ? "X" : TipoComprobanteExtensiones.Letra(Enum.Parse<CondicionIva>(Cliente.CondicionIva));
 
     public bool PreciosConIva => Cliente is null || CalculadoraComprobante.PreciosConIva(
         EsNegro ? Circuito.Negro : Circuito.Blanco, TipoComprobanteExtensiones.Letra(Enum.Parse<CondicionIva>(Cliente.CondicionIva)));
@@ -376,6 +390,101 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         RazonSocial = elegido.RazonSocial;
         Recalcular();
         FocoPedido?.Invoke("Codigo");
+        _ = AvisarPendientesAsync();
+    }
+
+    // ---------- Notas de pedido y remitos para facturar ----------
+
+    public ObservableCollection<PendienteFacturarDto> Pendientes { get; } = [];
+
+    [ObservableProperty]
+    private PendienteFacturarDto? pendienteElegido;
+
+    [ObservableProperty]
+    private bool mostrarPendientes;
+
+    /// <summary>Ej. "Tiene 2 notas de pedido o remitos sin facturar: F7 para traerlos."</summary>
+    [ObservableProperty]
+    private string? avisoPendientes;
+
+    private async Task AvisarPendientesAsync()
+    {
+        AvisoPendientes = null;
+        if (!PuedeTraerPendientes || Cliente is null)
+        {
+            return;
+        }
+
+        var resultado = await api.PendientesAsync(Cliente.Id);
+        if (resultado.Correcto && resultado.Valor!.Count > 0)
+        {
+            AvisoPendientes = resultado.Valor.Count == 1
+                ? $"Tiene {resultado.Valor[0].Nombre.ToLowerInvariant()} sin facturar: F7 para traerla."
+                : $"Tiene {resultado.Valor.Count} notas de pedido o remitos sin facturar: F7 para traerlos.";
+        }
+    }
+
+    /// <summary>F7: lista las notas de pedido y los remitos del cliente con algo sin facturar.</summary>
+    [RelayCommand]
+    public async Task TraerPendientesAsync()
+    {
+        Error = null;
+        if (!PuedeTraerPendientes || !ControlarCliente())
+        {
+            return;
+        }
+
+        var resultado = await api.PendientesAsync(Cliente!.Id);
+        if (!resultado.Correcto)
+        {
+            Error = resultado.Error;
+            return;
+        }
+
+        Pendientes.Clear();
+        foreach (var p in resultado.Valor!)
+        {
+            Pendientes.Add(p);
+        }
+
+        if (Pendientes.Count == 0)
+        {
+            Error = "El cliente no tiene notas de pedido ni remitos sin facturar.";
+            return;
+        }
+
+        PendienteElegido = Pendientes[0];
+        MostrarPendientes = true;
+        FocoPedido?.Invoke("Pendientes");
+    }
+
+    /// <summary>Enter en la lista: trae a la factura lo que falta facturar de ese comprobante.</summary>
+    [RelayCommand]
+    public void ElegirPendiente(PendienteFacturarDto? elegido)
+    {
+        elegido ??= PendienteElegido;
+        MostrarPendientes = false;
+        if (elegido is null)
+        {
+            return;
+        }
+
+        var origen = $"{elegido.Nombre} {elegido.NumeroCompleto}";
+        foreach (var item in elegido.Items.Where(i => Renglones.All(r => r.ItemOrigenId != i.ItemId)))
+        {
+            Renglones.Add(new RenglonVenta
+            {
+                Articulo = item.Articulo,
+                Cantidad = item.Pendiente,
+                Bonificacion = item.Bonificacion,
+                PrecioUnitario = item.PrecioUnitario,
+                ItemOrigenId = item.ItemId,
+                Origen = origen,
+            });
+        }
+
+        AvisoPendientes = null;
+        FocoPedido?.Invoke("Codigo");
     }
 
     // ---------- Artículos ----------
@@ -532,7 +641,11 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             return;
         }
 
-        Renglones.Add(new RenglonVenta { Articulo = articulo, Cantidad = cant, Bonificacion = bonif, PrecioUnitario = Precio ?? PrecioDeLista(articulo) });
+        Renglones.Add(new RenglonVenta
+        {
+            Articulo = articulo, Cantidad = cant, Bonificacion = bonif, PrecioUnitario = Precio ?? PrecioDeLista(articulo),
+            ItemOrigenId = origenEnEdicion.Id, Origen = origenEnEdicion.Texto,
+        });
         LimpiarEntrada();
         FocoPedido?.Invoke("Codigo");
     }
@@ -559,6 +672,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         }
 
         Renglones.Remove(renglon);
+        origenEnEdicion = (renglon.ItemOrigenId, renglon.Origen);
         ArticuloEntrada = renglon.Articulo;
         CodigoArticulo = renglon.Codigo;
         DescripcionArticulo = renglon.Descripcion;
@@ -599,6 +713,11 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             return;
         }
 
+        if (await SinCobroAsync())
+        {
+            return;
+        }
+
         if (Cotizacion is null && apiArticulos is not null)
         {
             var vigente = await apiArticulos.CotizacionVigenteAsync();
@@ -607,6 +726,17 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
         MostrarCobro = true;
         FocoPedido?.Invoke("Cobro");
+    }
+
+    private async Task<bool> SinCobroAsync()
+    {
+        if (!SinCobro)
+        {
+            return false;
+        }
+
+        await CerrarComprobanteAsync();
+        return true;
     }
 
     /// <summary>Enter en un monto vacío: carga lo que falta para llegar al total ("doble Enter" del sistema anterior).</summary>
@@ -661,7 +791,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             return;
         }
 
-        if (Math.Abs(Diferencia) > 0.009m)
+        if (!SinCobro && Math.Abs(Diferencia) > 0.009m)
         {
             Error = $"Falta asignar {Diferencia:C2}. Enter en un monto vacío carga lo que falta.";
             return;
@@ -670,8 +800,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         var pedido = new NuevoComprobanteDto(
             Tipo.ToString(),
             Cliente.Id,
-            Renglones.Select(r => new NuevoItemDto(r.Articulo.Id, r.Cantidad, r.PrecioUnitario, r.Bonificacion)).ToList(),
-            Pagos(),
+            Renglones.Select(r => new NuevoItemDto(r.Articulo.Id, r.Cantidad, r.PrecioUnitario, r.Bonificacion, ItemOrigenId: r.ItemOrigenId)).ToList(),
+            SinCobro ? [] : Pagos(),
             DescuentoPorcentaje ?? 0,
             Vendedor: Usuario);
 
@@ -712,6 +842,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         TarjetaCuotas = 1;
         ChequeFecha = null;
         MostrarCobro = false;
+        MostrarPendientes = false;
+        AvisoPendientes = null;
         Error = null;
         if (!mantenerMensaje)
         {
@@ -804,8 +936,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         return false;
     }
 
+    /// <summary>Un renglón traído de una nota de pedido o un remito que volvió a la línea de carga para corregirlo.</summary>
+    private (long? Id, string? Texto) origenEnEdicion;
+
     private void LimpiarEntrada()
     {
+        origenEnEdicion = default;
         ArticuloEntrada = null;
         CodigoArticulo = "";
         DescripcionArticulo = "";

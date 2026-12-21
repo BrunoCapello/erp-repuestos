@@ -32,6 +32,8 @@ public partial class VistaFacturacion : UserControl
         Enter(Renglones, () => { Vm.EditarRenglon(null); return Task.CompletedTask; });
         Renglones.DoubleTapped += (_, _) => Vm.EditarRenglon(null);
         Seleccion.DoubleTapped += (_, _) => Vm.ElegirArticulo(null);
+        Enter(ListaPendientes, () => { Vm.ElegirPendiente(null); return Task.CompletedTask; });
+        ListaPendientes.DoubleTapped += (_, _) => Vm.ElegirPendiente(null);
         Coincidencias.DoubleTapped += async (_, _) => await Vm.ElegirClienteAsync(null);
         Renglones.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -76,6 +78,12 @@ public partial class VistaFacturacion : UserControl
             if (vm.MostrarCobro)
             {
                 vm.CancelarCobro();
+                e.Handled = true;
+            }
+            else if (vm.MostrarPendientes)
+            {
+                vm.MostrarPendientes = false;
+                Teclado.Enfocar(CodigoArticulo);
                 e.Handled = true;
             }
             else if (vm.MostrarSeleccion || vm.MostrarCoincidencias)
@@ -146,6 +154,7 @@ public partial class VistaFacturacion : UserControl
             "Cantidad" => Cantidad,
             "Bonificacion" => Bonificacion,
             "Seleccion" => Seleccion,
+            "Pendientes" => ListaPendientes,
             "Cobro" => MontoEfectivo,
             _ => null,
         };

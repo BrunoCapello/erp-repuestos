@@ -35,6 +35,9 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
     public Task<ResultadoApi<Sesion>> CambiarModoAsync(string modo, string? clave) =>
         ObtenerTokenYSesionAsync(() => http.PostAsJsonAsync("/auth/modo", new CambioModoDto(modo, clave)));
 
+    public Task<ResultadoApi<IReadOnlyList<PendienteFacturarDto>>> PendientesAsync(Guid clienteId) =>
+        EnviarAsync<IReadOnlyList<PendienteFacturarDto>>(() => http.GetAsync($"/comprobantes/pendientes?clienteId={clienteId}"));
+
     public Task<ResultadoApi<EstadoClavesModoDto>> EstadoClavesModoAsync() =>
         EnviarAsync<EstadoClavesModoDto>(() => http.GetAsync("/configuracion/claves-modo"));
 

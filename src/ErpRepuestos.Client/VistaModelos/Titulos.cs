@@ -19,5 +19,7 @@ public static class Titulos
     public const string Factura = "Factura";
     public const string NotaCredito = "Nota de crédito";
     public const string Presupuesto = "Presupuesto";
+    public const string NotaPedido = "Nota de pedido";
+    public const string Remito = "Remito";
     public const string ClavesModo = "Claves de modo";
 }
