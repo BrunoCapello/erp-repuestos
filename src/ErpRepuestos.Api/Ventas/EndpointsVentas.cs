@@ -1,0 +1,62 @@
+using System.Security.Claims;
+using ErpRepuestos.Contratos.Ventas;
+using ErpRepuestos.Domain.Seguridad;
+using ErpRepuestos.Domain.Ventas;
+using ErpRepuestos.Infrastructure.Comun;
+using ErpRepuestos.Infrastructure.Seguridad;
+using ErpRepuestos.Infrastructure.Ventas;
+
+namespace ErpRepuestos.Api.Ventas;
+
+public static class EndpointsVentas
+{
+    public static void MapearVentas(this IEndpointRouteBuilder app)
+    {
+        // Para vender alcanza con poder hacer facturas o presupuestos.
+        var vender = app.MapGroup("/ventas").RequireAuthorization();
+        var comprobantes = app.MapGroup("/comprobantes").RequireAuthorization();
+
+        vender.MapGet("/articulos", async (string? texto, Guid clienteId, Guid? depositoId, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            PuedeVender(usuario) ? Responder(await servicio.BuscarArticulosAsync(texto, clienteId, depositoId, ct)) : Results.Forbid());
+
+        vender.MapGet("/articulos/codigo/{codigo}", async (string codigo, Guid clienteId, Guid? depositoId, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            PuedeVender(usuario) ? Responder(await servicio.ArticuloPorCodigoAsync(codigo, clienteId, depositoId, ct)) : Results.Forbid());
+
+        comprobantes.MapPost("/", async (NuevoComprobanteDto pedido, ClaimsPrincipal usuario, IModoActual modo, ServicioVentas servicio, CancellationToken ct) =>
+        {
+            // En negro la factura es un presupuesto: lleva su propio permiso.
+            var permiso = modo.Modo == ModoTrabajo.Negro && pedido.Tipo == nameof(TipoComprobante.Factura)
+                ? Permisos.PresupuestosCrear
+                : Permisos.FacturasCrear;
+            if (!usuario.HasClaim(ClaimsErp.Permiso, permiso))
+            {
+                return Results.Forbid();
+            }
+
+            var resultado = await servicio.ConfirmarAsync(pedido, ct);
+            return resultado.Correcto ? Results.Created($"/comprobantes/{resultado.Valor!.Id}", resultado.Valor) : Responder(resultado);
+        });
+
+        comprobantes.MapGet("/", async ([AsParameters] FiltroComprobantesDto filtro, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            PuedeConsultar(usuario) ? Results.Ok(await servicio.BuscarAsync(filtro, ct)) : Results.Forbid());
+
+        comprobantes.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            !PuedeConsultar(usuario) ? Results.Forbid() : await servicio.ObtenerAsync(id, ct) is { } c ? Results.Ok(c) : Results.NotFound());
+
+        var claves = app.MapGroup("/configuracion/claves-modo").RequireAuthorization(Permisos.ConfiguracionEmpresa);
+        claves.MapGet("/", (ServicioModos servicio, CancellationToken ct) => servicio.EstadoAsync(ct));
+        claves.MapPut("/", async (ClavesModoDto datos, ServicioModos servicio, CancellationToken ct) => Responder(await servicio.GuardarAsync(datos, ct)));
+    }
+
+    private static bool PuedeVender(ClaimsPrincipal u) =>
+        u.HasClaim(ClaimsErp.Permiso, Permisos.FacturasCrear) || u.HasClaim(ClaimsErp.Permiso, Permisos.PresupuestosCrear);
+
+    private static bool PuedeConsultar(ClaimsPrincipal u) => PuedeVender(u) || u.HasClaim(ClaimsErp.Permiso, Permisos.VentasConsultar);
+
+    private static IResult Responder<T>(Resultado<T> resultado) => resultado.Falla switch
+    {
+        null => Results.Ok(resultado.Valor),
+        TipoFalla.NoEncontrado => Results.NotFound(),
+        _ => Results.ValidationProblem(resultado.Errores.ToDictionary(), title: "Revisá los datos"),
+    };
+}

@@ -1,0 +1,324 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using ErpRepuestos.Contratos.Articulos;
+using ErpRepuestos.Contratos.Clientes;
+using ErpRepuestos.Contratos.Configuracion;
+using ErpRepuestos.Contratos.Inventario;
+using ErpRepuestos.Contratos.Ventas;
+using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Ventas;
+
+namespace ErpRepuestos.Tests;
+
+public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeDatosDePrueba>, IAsyncLifetime
+{
+    private ApiDePrueba api = null!;
+    private HttpClient admin = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        api = new ApiDePrueba(bd.CadenaConexion);
+        admin = await api.ComoAdminAsync();
+    }
+
+    public async ValueTask DisposeAsync() => await api.DisposeAsync();
+
+    // ---------- Cálculo ----------
+
+    [Fact]
+    public void Factura_B_saca_el_IVA_de_adentro_y_el_total_es_lo_que_se_ve()
+    {
+        var t = CalculadoraComprobante.Calcular(true,
+        [
+            new RenglonACalcular(2, 1000, 0, AlicuotaIva.General),
+            new RenglonACalcular(1, 3000, 10, AlicuotaIva.General),
+        ], 0);
+
+        Assert.Equal(4700m, t.Total);
+        Assert.Equal(3884.30m, t.Neto);
+        Assert.Equal(815.70m, t.Iva21);
+        Assert.Equal(4700m, t.Neto + t.Iva21);
+    }
+
+    [Fact]
+    public void Factura_A_suma_el_IVA_por_alicuota_y_aplica_el_descuento_general()
+    {
+        var t = CalculadoraComprobante.Calcular(false,
+        [
+            new RenglonACalcular(1, 1000, 0, AlicuotaIva.General),
+            new RenglonACalcular(1, 1000, 0, AlicuotaIva.Reducida),
+            new RenglonACalcular(1, 500, 0, AlicuotaIva.Exento),
+        ], 10);
+
+        Assert.Equal((1800m, 189m, 94.5m, 450m), (t.Neto, t.Iva21, t.Iva105, t.Exento));
+        Assert.Equal(2533.5m, t.Total);
+        Assert.Equal(250m, t.Descuento);
+    }
+
+    [Theory]
+    [InlineData(1000, 1000, 10, 0, 10)]
+    [InlineData(1000, 900, 0, 0, 10)] // precio pisado a mano
+    [InlineData(1000, 1000, 10, 10, 19)]
+    [InlineData(1000, 1100, 0, 0, -10)]
+    public void El_descuento_efectivo_suma_precio_bonificacion_y_descuento(decimal lista, decimal precio, decimal bonif, decimal desc, decimal esperado) =>
+        Assert.Equal(esperado, CalculadoraComprobante.DescuentoEfectivo(lista, precio, bonif, desc));
+
+    // ---------- Facturas ----------
+
+    [Fact]
+    public async Task Factura_B_toma_el_precio_de_la_lista_del_cliente_numera_y_descuenta_stock()
+    {
+        var articulo = await ArticuloAsync("Cubierta 90/90-18", costo: 1000, publico: 100);
+        await StockAsync(articulo.Id, 10);
+        var cliente = await ClienteAsync("Consumidor de prueba", "ConsumidorFinal", "Publico");
+
+        var lista = await ArticuloVentaAsync(articulo.Codigo, cliente.Id);
+        Assert.Equal((2000m, 2420m, 10m), (lista.PrecioNeto, lista.PrecioConIva, lista.Stock));
+
+        var primera = await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 2)], [Efectivo(4840)]));
+        var segunda = await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1, 2000)], [Efectivo(2000)]));
+
+        Assert.Equal(("Factura", "B", true), (primera.Nombre, primera.Letra, primera.PreciosConIva));
+        Assert.Equal((4840m, 4000m, 840m), (primera.Total, primera.Neto, primera.Iva21));
+        Assert.Equal(2420m, primera.Items[0].PrecioUnitario);
+        Assert.Equal(primera.Numero + 1, segunda.Numero);
+        Assert.StartsWith("FB 0001-", primera.NumeroCompleto);
+        Assert.Equal(2000m, segunda.Total);
+
+        Assert.Equal(7m, (await ArticuloVentaAsync(articulo.Codigo, cliente.Id)).Stock);
+        var movimientos = await admin.GetFromJsonAsync<List<MovimientoStockDto>>($"/stock/articulo/{articulo.Id}/movimientos", Ct);
+        Assert.Equal(("Egreso", "Venta", -1m), (movimientos![0].Tipo, movimientos[0].Motivo, movimientos[0].Cantidad));
+
+        var leida = await admin.GetFromJsonAsync<ComprobanteDto>($"/comprobantes/{primera.Id}", Ct);
+        Assert.Equal((primera.Total, 4840m), (leida!.Total, leida.Subtotal));
+    }
+
+    [Fact]
+    public async Task Factura_A_al_inscripto_va_sin_IVA_y_lo_suma_con_la_lista_y_el_ajuste_del_cliente()
+    {
+        var articulo = await ArticuloAsync("Kit de embrague", costo: 1000, publico: 100, mayorista: 50);
+        var cliente = await ClienteAsync("Repuestera inscripta", "ResponsableInscripto", "Mayorista", descuento: 10);
+
+        var factura = await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(1633.5m)]));
+
+        Assert.Equal(("A", false), (factura.Letra, factura.PreciosConIva));
+        Assert.Equal(1350m, factura.Items[0].PrecioUnitario); // 1500 de mayorista − 10 % del cliente
+        Assert.Equal((1350m, 283.5m, 1633.5m), (factura.Neto, factura.Iva21, factura.Total));
+        Assert.StartsWith("FA ", factura.NumeroCompleto);
+    }
+
+    [Fact]
+    public async Task El_cobro_tiene_que_dar_el_total_y_la_tarjeta_lleva_cupon()
+    {
+        var articulo = await ArticuloAsync("Bujía de cobro", costo: 500, publico: 100);
+        var cliente = await ClienteAsync("Cobro de prueba", "ConsumidorFinal", "Publico");
+        NuevoComprobanteDto Pedido(params NuevoPagoDto[] pagos) => new("Factura", cliente.Id, [new(articulo.Id, 1)], pagos);
+
+        var falta = await admin.PostAsJsonAsync("/comprobantes", Pedido(Efectivo(1000)), Ct);
+        var sinCupon = await admin.PostAsJsonAsync("/comprobantes", Pedido(new NuevoPagoDto("Tarjeta", 1210, "Mercado Pago débito")), Ct);
+        var sinCtaCte = await admin.PostAsJsonAsync("/comprobantes", Pedido(new NuevoPagoDto("CuentaCorriente", 1210)), Ct);
+
+        Assert.Contains("no coincide con el total", await falta.Content.ReadAsStringAsync(Ct));
+        Assert.Contains("cupón", await sinCupon.Content.ReadAsStringAsync(Ct));
+        Assert.Contains("no tiene cuenta corriente", await sinCtaCte.Content.ReadAsStringAsync(Ct));
+
+        var combinado = await ConfirmarAsync(Pedido(
+            Efectivo(200),
+            new NuevoPagoDto("Dolares", 0, MontoDolares: 0.5m, Cotizacion: 1000),
+            new NuevoPagoDto("Tarjeta", 510, "Mercado Pago crédito", "000123", Cuotas: 3)));
+        Assert.Equal(3, combinado.Pagos.Count);
+        Assert.Equal(500m, combinado.Pagos[1].Importe);
+        Assert.Equal(0m, combinado.ImporteCuentaCorriente);
+    }
+
+    [Fact]
+    public async Task La_cuenta_corriente_respeta_el_limite_de_credito()
+    {
+        var articulo = await ArticuloAsync("Cadena cta cte", costo: 1000, publico: 0, mayorista: 0);
+        var cliente = await ClienteAsync("Taller con cuenta", "Monotributo", "Mayorista", cuentaCorriente: true, limite: 2000);
+
+        var primera = await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [new NuevoPagoDto("CuentaCorriente", 1210)]));
+        var excede = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [new NuevoPagoDto("CuentaCorriente", 1210)]), Ct);
+
+        Assert.Equal(1210m, primera.ImporteCuentaCorriente);
+        Assert.Contains("límite de crédito", await excede.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task El_descuento_no_puede_pasar_el_tope_del_articulo_para_la_lista()
+    {
+        var articulo = await ArticuloAsync("Pastillas con tope", costo: 1000, publico: 100, topeMayorista: 10);
+        var cliente = await ClienteAsync("Mayorista con tope", "ConsumidorFinal", "Mayorista");
+        // Mayorista sin margen propio ni tramos: 1000 + IVA = 1210.
+
+        var bonificado = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1, Bonificacion: 15)], [Efectivo(1028.5m)]), Ct);
+        var pisado = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1, 1000)], [Efectivo(1000)]), Ct);
+        var permitido = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1, 1100)], [Efectivo(1100)]), Ct);
+
+        Assert.Contains("máximo permitido es 10 %", await bonificado.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.BadRequest, pisado.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, permitido.StatusCode);
+    }
+
+    [Fact]
+    public async Task No_vende_sin_stock_si_el_articulo_no_lo_permite()
+    {
+        var articulo = await ArticuloAsync("Sin stock negativo", costo: 100, publico: 0, permiteNegativo: false);
+        var cliente = await ClienteAsync("Cliente stock", "ConsumidorFinal", "Publico");
+
+        var respuesta = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(121)]), Ct);
+
+        Assert.Contains("no permite stock negativo", await respuesta.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(0m, (await ArticuloVentaAsync(articulo.Codigo, cliente.Id)).Stock);
+    }
+
+    [Fact]
+    public async Task La_nota_de_credito_va_en_negativo_y_devuelve_el_stock()
+    {
+        var articulo = await ArticuloAsync("Casco devuelto", costo: 1000, publico: 0);
+        await StockAsync(articulo.Id, 5);
+        var cliente = await ClienteAsync("Cliente devolución", "ConsumidorFinal", "Publico");
+        var factura = await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 2)],
+            [new NuevoPagoDto("Tarjeta", 2420, "Mercado Pago débito", "7788")]));
+
+        var positivo = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("NotaCredito", cliente.Id, [new(articulo.Id, 1)], [Efectivo(1210)]), Ct);
+        Assert.Contains("en negativo", await positivo.Content.ReadAsStringAsync(Ct));
+
+        var sinCupon = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("NotaCredito", cliente.Id, [new(articulo.Id, -1)], [new NuevoPagoDto("Tarjeta", -1210, "Mercado Pago débito")]), Ct);
+        Assert.Contains("cupón de la venta original", await sinCupon.Content.ReadAsStringAsync(Ct));
+
+        var nota = await ConfirmarAsync(new NuevoComprobanteDto("NotaCredito", cliente.Id, [new(articulo.Id, -1)],
+            [new NuevoPagoDto("Tarjeta", -1210, "Mercado Pago débito", "7788")], ComprobanteAsociadoId: factura.Id));
+
+        Assert.Equal(("Nota de crédito", -1210m, factura.Id), (nota.Nombre, nota.Total, nota.ComprobanteAsociadoId));
+        Assert.StartsWith("NCB ", nota.NumeroCompleto);
+        Assert.Equal(4m, (await ArticuloVentaAsync(articulo.Codigo, cliente.Id)).Stock);
+    }
+
+    // ---------- Modos (Ctrl+2) ----------
+
+    [Fact]
+    public async Task En_negro_se_hacen_presupuestos_con_su_numeracion_y_cada_modo_ve_lo_suyo()
+    {
+        var sinClave = await admin.PostAsJsonAsync("/auth/modo", new CambioModoDto("Negro", "lo-que-sea"), Ct);
+        Assert.Contains("Todavía no se cargó la clave", await sinClave.Content.ReadAsStringAsync(Ct));
+
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync("/configuracion/claves-modo", new ClavesModoDto("clave-negra", "clave-gris"), Ct)).StatusCode);
+        Assert.Equal(new EstadoClavesModoDto(true, true), await admin.GetFromJsonAsync<EstadoClavesModoDto>("/configuracion/claves-modo", Ct));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/auth/modo", new CambioModoDto("Negro", "otra"), Ct)).StatusCode);
+
+        var articulo = await ArticuloAsync("Espejo presupuesto", costo: 1000, publico: 0);
+        var cliente = await ClienteAsync("Cliente presupuesto", "ResponsableInscripto", "Publico");
+
+        var negro = await EnModoAsync("Negro", "clave-negra");
+        var sesion = await negro.GetFromJsonAsync<SesionModo>("/auth/yo", Ct);
+        Assert.Equal("Negro", sesion!.Modo);
+        var respuesta = await negro.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(1210)]), Ct);
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        var presupuesto = (await respuesta.Content.ReadFromJsonAsync<ComprobanteDto>(Ct))!;
+
+        // Aunque el cliente es inscripto, el presupuesto va con IVA incluido y su propio punto de venta.
+        Assert.Equal(("Negro", "Presupuesto", true, 2, 1L), (presupuesto.Circuito, presupuesto.Nombre, presupuesto.PreciosConIva, presupuesto.PuntoVenta, presupuesto.Numero));
+        Assert.Equal(1210m, presupuesto.Total);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/comprobantes/{presupuesto.Id}", Ct)).StatusCode);
+        Assert.DoesNotContain(presupuesto.Id, (await admin.GetFromJsonAsync<PaginaDto<ComprobanteResumenDto>>($"/comprobantes?clienteId={cliente.Id}", Ct))!.Items.Select(c => c.Id));
+
+        var gris = await EnModoAsync("Gris", "clave-gris");
+        Assert.Equal(HttpStatusCode.OK, (await gris.GetAsync($"/comprobantes/{presupuesto.Id}", Ct)).StatusCode);
+        var enGris = await gris.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(1210)]), Ct);
+        Assert.Contains("modo gris", await enGris.Content.ReadAsStringAsync(Ct));
+
+        // Volver a blanco no pide clave.
+        Assert.Equal(HttpStatusCode.OK, (await negro.PostAsJsonAsync("/auth/modo", new CambioModoDto("Blanco", null), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task La_busqueda_de_articulos_va_por_palabras_sueltas_y_acepta_porcentaje()
+    {
+        var cliente = await ClienteAsync("Cliente búsqueda", "ConsumidorFinal", "Publico");
+        await ArticuloAsync("CAMARA 225/250X16 PRUEBA", costo: 10, publico: 0);
+        await ArticuloAsync("CAMARA 300X17 PRUEBA", costo: 10, publico: 0);
+        await ArticuloAsync("CUBIERTA CAMARA 250 PRUEBA", costo: 10, publico: 0);
+
+        var palabras = await BuscarAsync("250 cam", cliente.Id);
+        var comodin = await BuscarAsync("%CAM%250", cliente.Id);
+        var empiezaPrimero = await BuscarAsync("camara prueba", cliente.Id);
+
+        Assert.Equal(["CAMARA 225/250X16 PRUEBA", "CUBIERTA CAMARA 250 PRUEBA"], palabras);
+        Assert.Equal(["CAMARA 225/250X16 PRUEBA", "CUBIERTA CAMARA 250 PRUEBA"], comodin);
+        Assert.Equal(["CAMARA 225/250X16 PRUEBA", "CAMARA 300X17 PRUEBA", "CUBIERTA CAMARA 250 PRUEBA"], empiezaPrimero);
+    }
+
+    // ---------- Ayudas ----------
+
+    private static NuevoPagoDto Efectivo(decimal importe) => new("Efectivo", importe);
+
+    private async Task<HttpClient> EnModoAsync(string modo, string clave)
+    {
+        var respuesta = await admin.PostAsJsonAsync("/auth/modo", new CambioModoDto(modo, clave), Ct);
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var http = api.Fabrica.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            (await respuesta.Content.ReadFromJsonAsync<Token>(Ct))!.AccessToken);
+        return http;
+    }
+
+    private async Task<ComprobanteDto> ConfirmarAsync(NuevoComprobanteDto pedido)
+    {
+        var respuesta = await admin.PostAsJsonAsync("/comprobantes", pedido, Ct);
+        Assert.True(respuesta.StatusCode == HttpStatusCode.Created, await respuesta.Content.ReadAsStringAsync(Ct));
+        return (await respuesta.Content.ReadFromJsonAsync<ComprobanteDto>(Ct))!;
+    }
+
+    private async Task<ArticuloVentaDto> ArticuloVentaAsync(string codigo, Guid cliente) =>
+        (await admin.GetFromJsonAsync<ArticuloVentaDto>($"/ventas/articulos/codigo/{codigo}?clienteId={cliente}", Ct))!;
+
+    private async Task<List<string>> BuscarAsync(string texto, Guid cliente) =>
+        (await admin.GetFromJsonAsync<List<ArticuloVentaDto>>($"/ventas/articulos?texto={Uri.EscapeDataString(texto)}&clienteId={cliente}", Ct))!
+            .Select(a => a.Descripcion).ToList();
+
+    private async Task<ArticuloDto> ArticuloAsync(
+        string descripcion, decimal costo, decimal publico, decimal? mayorista = null, decimal? topeMayorista = null, bool permiteNegativo = true)
+    {
+        var datos = new GuardarArticuloDto(null, descripcion, null, null, null, "Pesos", costo, publico, mayorista, "General", null, null, null, 0, null,
+            PermiteStockNegativo: permiteNegativo, DescuentoMaximoMayorista: topeMayorista);
+        var respuesta = await admin.PostAsJsonAsync("/articulos", datos, Ct);
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        return (await respuesta.Content.ReadFromJsonAsync<ArticuloDto>(Ct))!;
+    }
+
+    private async Task StockAsync(Guid articulo, decimal cantidad)
+    {
+        var depositos = await admin.GetFromJsonAsync<List<DepositoDto>>("/depositos", Ct);
+        var respuesta = await admin.PostAsJsonAsync("/stock/ajustes",
+            new NuevoAjusteStockDto(articulo, depositos![0].Id, "Ingreso", cantidad, "AjusteManual"), Ct);
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+    }
+
+    private async Task<ClienteDto> ClienteAsync(
+        string razonSocial, string condicion, string lista, decimal descuento = 0, bool cuentaCorriente = false, decimal? limite = null)
+    {
+        var datos = new GuardarClienteDto(null, razonSocial, null, condicion == "ConsumidorFinal" ? null : "20123456786", condicion,
+            null, null, null, null, null, null, lista, descuento, 0, cuentaCorriente, limite, null);
+        var respuesta = await admin.PostAsJsonAsync("/clientes", datos, Ct);
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        return (await respuesta.Content.ReadFromJsonAsync<ClienteDto>(Ct))!;
+    }
+
+    private sealed record Token(string AccessToken);
+
+    private sealed record SesionModo(string Usuario, string Modo);
+}

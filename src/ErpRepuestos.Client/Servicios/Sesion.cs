@@ -6,7 +6,8 @@ public sealed record Sesion(
     string NombreCompleto,
     bool DebeCambiarClave,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<string> Permisos)
+    IReadOnlyList<string> Permisos,
+    string Modo = "Blanco")
 {
     public bool TienePermiso(string permiso) => Permisos.Contains(permiso);
 

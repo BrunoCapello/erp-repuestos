@@ -6,6 +6,7 @@ using ErpRepuestos.Infrastructure.Inventario;
 using ErpRepuestos.Infrastructure.Migracion;
 using ErpRepuestos.Infrastructure.Persistencia;
 using ErpRepuestos.Infrastructure.Seguridad;
+using ErpRepuestos.Infrastructure.Ventas;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,8 +16,10 @@ public static class DependencyInjection
 {
     /// <summary>Registra la base de datos, la auditoría e Identity (usuarios y roles).</summary>
     public static IServiceCollection AgregarInfraestructura(
-        this IServiceCollection services, string cadenaConexion, PoliticaClaves? politicaClaves = null)
+        this IServiceCollection services, string cadenaConexion, PoliticaClaves? politicaClaves = null, OpcionesVentas? opcionesVentas = null)
     {
+        services.AddSingleton(opcionesVentas ?? new OpcionesVentas());
+        services.AddScoped<IModoActual>(_ => new ModoFijo());
         var politica = politicaClaves ?? new PoliticaClaves();
         services.AddSingleton(politica);
 
@@ -55,6 +58,8 @@ public static class DependencyInjection
         services.AddScoped<ServicioStock>();
         services.AddScoped<ServicioMigracion>();
         services.AddScoped<ServicioClientes>();
+        services.AddScoped<ServicioVentas>();
+        services.AddScoped<ServicioModos>();
         services.AddScoped<ServicioClasificaciones<Rubro>>();
         services.AddScoped<ServicioClasificaciones<Familia>>();
         services.AddScoped<ServicioClasificaciones<Marca>>();

@@ -3,10 +3,12 @@ using ErpRepuestos.Api.Clientes;
 using ErpRepuestos.Api.Configuracion;
 using ErpRepuestos.Api.Inventario;
 using ErpRepuestos.Api.Seguridad;
+using ErpRepuestos.Api.Ventas;
 using ErpRepuestos.Infrastructure;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Persistencia;
 using ErpRepuestos.Infrastructure.Seguridad;
+using ErpRepuestos.Infrastructure.Ventas;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,10 +19,12 @@ if (string.IsNullOrWhiteSpace(cadenaConexion))
 }
 
 var politicaClaves = builder.Configuration.GetSection(PoliticaClaves.Seccion).Get<PoliticaClaves>() ?? new PoliticaClaves();
-builder.Services.AgregarInfraestructura(cadenaConexion, politicaClaves);
+var opcionesVentas = builder.Configuration.GetSection(OpcionesVentas.Seccion).Get<OpcionesVentas>() ?? new OpcionesVentas();
+builder.Services.AgregarInfraestructura(cadenaConexion, politicaClaves, opcionesVentas);
 
 builder.Services.AgregarSeguridad();
 builder.Services.AddScoped<IUsuarioActual, UsuarioActualHttp>();
+builder.Services.AddScoped<IModoActual, ModoActualHttp>();
 
 builder.Services.AddHealthChecks().AddDbContextCheck<ErpDbContext>("base-de-datos");
 
@@ -45,6 +49,7 @@ app.MapearAuditoria();
 app.MapearArticulos();
 app.MapearStock();
 app.MapearClientes();
+app.MapearVentas();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 
 app.Run();

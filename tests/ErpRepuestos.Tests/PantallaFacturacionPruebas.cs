@@ -1,0 +1,158 @@
+using System.Net;
+using System.Net.Http.Json;
+using ErpRepuestos.Client.Servicios;
+using ErpRepuestos.Client.VistaModelos;
+using ErpRepuestos.Contratos.Articulos;
+using ErpRepuestos.Contratos.Clientes;
+using ErpRepuestos.Contratos.Ventas;
+using ErpRepuestos.Domain.Seguridad;
+using ErpRepuestos.Domain.Ventas;
+
+namespace ErpRepuestos.Tests;
+
+/// <summary>La pantalla de facturación (F4) y el cambio de modo (Ctrl+2) contra la API real, con datos inventados.</summary>
+public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeDatosDePrueba>, IAsyncLifetime
+{
+    private static readonly Sesion Admin = new("admin", "Administrador", false, [RolesPredefinidos.Administrador], Permisos.Todos);
+
+    private ApiDePrueba api = null!;
+    private HttpClient http = null!;
+    private ClienteApi cliente = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        api = new ApiDePrueba(bd.CadenaConexion);
+        http = await api.ComoAdminAsync();
+        cliente = new ClienteApi(http);
+    }
+
+    public async ValueTask DisposeAsync() => await api.DisposeAsync();
+
+    [Fact]
+    public async Task Factura_de_mostrador_con_el_teclado_y_cobro_en_efectivo()
+    {
+        var consumidor = await ClienteAsync("Consumidor final de prueba");
+        var articulo = await ArticuloAsync("BUJIA PANTALLA PRUEBA", 1000, 100); // público: $ 2.000 + IVA = $ 2.420
+
+        var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
+        var focos = new List<string>();
+        vm.FocoPedido += focos.Add;
+
+        vm.CodigoCliente = consumidor.Codigo;
+        await vm.BuscarClientePorCodigoAsync();
+        Assert.Equal("B", vm.Letra);
+
+        vm.CodigoArticulo = articulo.Codigo;
+        await vm.BuscarArticuloPorCodigoAsync();
+        Assert.Equal(2420m, vm.Precio);
+        vm.Cantidad = 2;
+        vm.Bonificacion = 10;
+        vm.AgregarRenglon();
+
+        Assert.Single(vm.Renglones);
+        Assert.Equal(4356m, vm.Total);
+        Assert.Equal(["Codigo", "Cantidad", "Codigo"], focos); // cliente → artículo → cantidad → renglón siguiente
+
+        // Enter con el código vacío pasa a confirmar; Enter en un monto vacío carga lo que falta.
+        await vm.BuscarArticuloPorCodigoAsync();
+        Assert.True(vm.MostrarCobro);
+        vm.Completar("Efectivo");
+        Assert.Equal(0m, vm.Diferencia);
+        await vm.CerrarComprobanteAsync();
+
+        Assert.Null(vm.Error);
+        Assert.Equal("Factura", vm.UltimoComprobante!.Nombre);
+        Assert.Equal(4356m, vm.UltimoComprobante.Total);
+        Assert.Empty(vm.Renglones);
+        Assert.Contains("grabado", vm.Mensaje);
+    }
+
+    [Fact]
+    public async Task No_cierra_si_falta_asignar_parte_del_total()
+    {
+        var consumidor = await ClienteAsync("Consumidor parcial de prueba");
+        var articulo = await ArticuloAsync("FILTRO PANTALLA PRUEBA", 500, 100);
+        var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
+
+        vm.CodigoCliente = consumidor.Codigo;
+        await vm.BuscarClientePorCodigoAsync();
+        vm.CodigoArticulo = articulo.Codigo;
+        await vm.BuscarArticuloPorCodigoAsync();
+        await vm.ConfirmarAsync();
+        vm.Efectivo = 100;
+        await vm.CerrarComprobanteAsync();
+
+        Assert.Contains("Falta asignar", vm.Error);
+        Assert.Null(vm.UltimoComprobante);
+    }
+
+    [Fact]
+    public async Task Ctrl2_pasa_a_negro_con_la_clave_y_F4_abre_presupuesto()
+    {
+        var guardado = await cliente.GuardarClavesModoAsync(new ClavesModoDto("negro-prueba", "gris-prueba"));
+        Assert.True(guardado.Correcto, guardado.Error);
+
+        var principal = new VentanaPrincipalViewModel(Admin, cliente, cliente, cliente, cliente, cliente, cliente, cliente, cliente);
+        principal.AbrirFacturacionCommand.Execute(null);
+        Assert.IsType<FacturacionViewModel>(principal.PestanaSeleccionada);
+        Assert.Equal("Factura", principal.PestanaSeleccionada!.Titulo);
+
+        principal.PedirCambioModoCommand.Execute(null);
+        Assert.Equal(ModoTrabajo.Negro, principal.ModoElegido!.Modo);
+        principal.ClaveModo = "equivocada";
+        await principal.CambiarModoCommand.ExecuteAsync(null);
+        Assert.NotNull(principal.ErrorModo);
+        Assert.Equal(ModoTrabajo.Blanco, principal.Modo);
+
+        principal.ClaveModo = "negro-prueba";
+        await principal.CambiarModoCommand.ExecuteAsync(null);
+        Assert.Equal(ModoTrabajo.Negro, principal.Modo);
+        Assert.False(principal.MostrarCambioModo);
+        Assert.DoesNotContain(principal.Pestanas, p => p is FacturacionViewModel); // la factura a medio hacer se cierra
+
+        principal.AbrirFacturacionCommand.Execute(null);
+        var presupuesto = Assert.IsType<FacturacionViewModel>(principal.PestanaSeleccionada);
+        Assert.Equal("Presupuesto", presupuesto.Titulo);
+        Assert.True(presupuesto.EsNegro);
+
+        // Volver a blanco no pide clave.
+        principal.PedirCambioModoCommand.Execute(null);
+        Assert.False(principal.PideClave);
+        await principal.CambiarModoCommand.ExecuteAsync(null);
+        Assert.Equal(ModoTrabajo.Blanco, principal.Modo);
+    }
+
+    [Fact]
+    public async Task Presupuesto_desde_el_menu_en_blanco_pide_el_modo_primero()
+    {
+        await cliente.GuardarClavesModoAsync(new ClavesModoDto("negro-menu", null));
+        var principal = new VentanaPrincipalViewModel(Admin, cliente, cliente, cliente, cliente, cliente, cliente, cliente, cliente);
+
+        principal.AbrirCommand.Execute(Titulos.Presupuesto);
+        Assert.True(principal.MostrarCambioModo);
+        Assert.Equal(ModoTrabajo.Negro, principal.ModoElegido!.Modo);
+
+        principal.ClaveModo = "negro-menu";
+        await principal.CambiarModoCommand.ExecuteAsync(null);
+        Assert.Equal("Presupuesto", principal.PestanaSeleccionada!.Titulo);
+    }
+
+    private async Task<ClienteDto> ClienteAsync(string razonSocial)
+    {
+        var datos = new GuardarClienteDto(null, razonSocial, null, null, "ConsumidorFinal",
+            null, null, null, null, null, null, "Publico", 0, 0, false, null, null);
+        var respuesta = await http.PostAsJsonAsync("/clientes", datos, Ct);
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        return (await respuesta.Content.ReadFromJsonAsync<ClienteDto>(Ct))!;
+    }
+
+    private async Task<ArticuloDto> ArticuloAsync(string descripcion, decimal costo, decimal publico)
+    {
+        var datos = new GuardarArticuloDto(null, descripcion, null, null, null, "Pesos", costo, publico, null, "General", null, null, null, 0, null);
+        var respuesta = await http.PostAsJsonAsync("/articulos", datos, Ct);
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        return (await respuesta.Content.ReadFromJsonAsync<ArticuloDto>(Ct))!;
+    }
+}

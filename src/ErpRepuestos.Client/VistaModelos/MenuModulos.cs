@@ -39,14 +39,14 @@ public static class MenuModulos
             [
                 ("Facturas", "Icono.Facturas",
                 [
-                    ("Factura", Permisos.FacturasCrear),
-                    ("Nota de crédito", Permisos.FacturasCrear),
+                    (Titulos.Factura, Permisos.FacturasCrear),
+                    (Titulos.NotaCredito, Permisos.FacturasCrear),
                     ("Nota de débito", Permisos.FacturasCrear),
                     ("Comprobantes emitidos", Permisos.FacturasCrear),
                 ]),
                 ("Pedidos", "Icono.Pedidos",
                 [
-                    ("Presupuesto", Permisos.PresupuestosCrear),
+                    (Titulos.Presupuesto, Permisos.PresupuestosCrear),
                     ("Nota de pedido", Permisos.PedidosCrear),
                     ("Pedidos web", Permisos.PedidosCrear),
                     ("Pedidos pendientes", Permisos.PedidosCrear),
@@ -128,6 +128,7 @@ public static class MenuModulos
                     ("Depósitos", Permisos.ConfiguracionEmpresa),
                     ("Puntos de venta", Permisos.ConfiguracionEmpresa),
                     (Titulos.Cotizacion, Permisos.ConfiguracionEmpresa),
+                    (Titulos.ClavesModo, Permisos.ConfiguracionEmpresa),
                 ]),
             ]),
         };

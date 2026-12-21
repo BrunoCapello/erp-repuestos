@@ -7,12 +7,69 @@ using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Clientes;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Inventario;
+using ErpRepuestos.Contratos.Ventas;
 
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock, IApiClientes
+public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock, IApiClientes, IApiVentas
 {
+    public async Task<ResultadoApi<ClienteDto?>> ObtenerClientePorCodigoAsync(string codigo) =>
+        await ObtenerOpcionalAsync<ClienteDto>($"/clientes/codigo/{Uri.EscapeDataString(codigo.Trim())}");
+
+    public Task<ResultadoApi<PaginaDto<ClienteResumenDto>>> BuscarClientesVentaAsync(string texto) =>
+        EnviarAsync<PaginaDto<ClienteResumenDto>>(() => http.GetAsync($"/clientes?texto={Uri.EscapeDataString(texto)}&tamano=30"));
+
+    public Task<ResultadoApi<ClienteDto>> ObtenerClienteVentaAsync(Guid id) =>
+        EnviarAsync<ClienteDto>(() => http.GetAsync($"/clientes/{id}"));
+
+    public Task<ResultadoApi<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId) =>
+        EnviarAsync<IReadOnlyList<ArticuloVentaDto>>(() => http.GetAsync($"/ventas/articulos?texto={Uri.EscapeDataString(texto)}&clienteId={clienteId}"));
+
+    public async Task<ResultadoApi<ArticuloVentaDto?>> ArticuloVentaPorCodigoAsync(string codigo, Guid clienteId) =>
+        await ObtenerOpcionalAsync<ArticuloVentaDto>($"/ventas/articulos/codigo/{Uri.EscapeDataString(codigo.Trim())}?clienteId={clienteId}");
+
+    public Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido) =>
+        EnviarAsync<ComprobanteDto>(() => http.PostAsJsonAsync("/comprobantes", pedido));
+
+    public Task<ResultadoApi<Sesion>> CambiarModoAsync(string modo, string? clave) =>
+        ObtenerTokenYSesionAsync(() => http.PostAsJsonAsync("/auth/modo", new CambioModoDto(modo, clave)));
+
+    public Task<ResultadoApi<EstadoClavesModoDto>> EstadoClavesModoAsync() =>
+        EnviarAsync<EstadoClavesModoDto>(() => http.GetAsync("/configuracion/claves-modo"));
+
+    public Task<ResultadoApi<EstadoClavesModoDto>> GuardarClavesModoAsync(ClavesModoDto claves) =>
+        EnviarAsync<EstadoClavesModoDto>(() => http.PutAsJsonAsync("/configuracion/claves-modo", claves));
+
+    /// <summary>GET que devuelve null si el servidor contesta 404 (no existe).</summary>
+    private async Task<ResultadoApi<T?>> ObtenerOpcionalAsync<T>(string ruta)
+        where T : class
+    {
+        try
+        {
+            using var respuesta = await http.GetAsync(ruta);
+            if (respuesta.StatusCode == HttpStatusCode.NotFound)
+            {
+                return ResultadoApi<T?>.Ok(null);
+            }
+
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                return ResultadoApi<T?>.Falla(await LeerErrorAsync(respuesta));
+            }
+
+            return ResultadoApi<T?>.Ok(await respuesta.Content.ReadFromJsonAsync<T>());
+        }
+        catch (HttpRequestException)
+        {
+            return ResultadoApi<T?>.Falla($"No se pudo conectar con el servidor ({http.BaseAddress}).");
+        }
+        catch (TaskCanceledException)
+        {
+            return ResultadoApi<T?>.Falla("El servidor tardó demasiado en responder.");
+        }
+    }
+
     public async Task<ResultadoApi<Sesion>> IngresarAsync(string usuario, string clave)
     {
         CerrarSesion();

@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Infrastructure.Seguridad;
+using ErpRepuestos.Infrastructure.Ventas;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 
@@ -11,7 +13,8 @@ public static class EndpointsAuth
 
     public sealed record SolicitudCambioClave(string ClaveActual, string ClaveNueva);
 
-    public sealed record Sesion(string Usuario, string NombreCompleto, bool DebeCambiarClave, IReadOnlyList<string> Roles, IReadOnlyList<string> Permisos);
+    public sealed record Sesion(string Usuario, string NombreCompleto, bool DebeCambiarClave, IReadOnlyList<string> Roles, IReadOnlyList<string> Permisos,
+        string Modo = "Blanco");
 
     public static void MapearAuth(this IEndpointRouteBuilder app)
     {
@@ -41,7 +44,8 @@ public static class EndpointsAuth
             usuario.FindFirstValue(ClaimsErp.NombreCompleto) ?? "",
             usuario.HasClaim(ClaimsErp.DebeCambiarClave, "true"),
             usuario.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList(),
-            usuario.FindAll(ClaimsErp.Permiso).Select(c => c.Value).Distinct().Order().ToList())))
+            usuario.FindAll(ClaimsErp.Permiso).Select(c => c.Value).Distinct().Order().ToList(),
+            usuario.FindFirstValue(ClaimsErp.Modo) ?? "Blanco")))
             .RequireAuthorization(Politicas.SoloAutenticado);
 
         // Si sale bien devuelve un token nuevo, ya sin la marca de "debe cambiar la clave".
@@ -66,5 +70,27 @@ public static class EndpointsAuth
 
             return TypedResults.SignIn(await fabrica.CreateAsync(usuario), authenticationScheme: IdentityConstants.BearerScheme);
         }).RequireAuthorization(Politicas.SoloAutenticado);
+
+        // Ctrl+2: cambia el modo de trabajo con la clave del modo. Devuelve un token nuevo que lleva el modo.
+        grupo.MapPost("/modo", async Task<Results<SignInHttpResult, ValidationProblem, UnauthorizedHttpResult>> (
+            CambioModoDto pedido, ClaimsPrincipal principal, UserManager<Usuario> usuarios, ServicioModos modos,
+            IUserClaimsPrincipalFactory<Usuario> fabrica) =>
+        {
+            var usuario = await usuarios.GetUserAsync(principal);
+            if (usuario is null || !usuario.Activo)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            var resultado = await modos.ValidarAsync(pedido);
+            if (!resultado.Correcto)
+            {
+                return TypedResults.ValidationProblem(resultado.Errores.ToDictionary());
+            }
+
+            var nuevo = await fabrica.CreateAsync(usuario);
+            ((ClaimsIdentity)nuevo.Identity!).AddClaim(new Claim(ClaimsErp.Modo, resultado.Valor.ToString()));
+            return TypedResults.SignIn(nuevo, authenticationScheme: IdentityConstants.BearerScheme);
+        }).RequireAuthorization();
     }
 }

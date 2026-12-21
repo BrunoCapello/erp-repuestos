@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Domain.Seguridad;
+using ErpRepuestos.Domain.Ventas;
 
 namespace ErpRepuestos.Client.VistaModelos;
 
@@ -20,14 +21,21 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly IClienteApi? apiSesion;
     private readonly IApiStock? apiStock;
     private readonly IApiClientes? apiClientes;
+    private readonly IApiVentas? apiVentas;
+
+    /// <summary>Lo que se abre después de cambiar de modo (ej. elegir "Presupuesto" estando en blanco).</summary>
+    private TipoComprobante? abrirAlCambiarModo;
 
     /// <param name="apiSesion">Para cambiar la clave propia; sin ella el botón no se muestra.</param>
     /// <param name="apiStock">Para las pantallas de stock; sin ella quedan "en construcción".</param>
     /// <param name="apiClientes">Para el maestro de clientes; sin ella queda "en construcción".</param>
+    /// <param name="apiVentas">Para facturar, hacer presupuestos y cambiar de modo (Ctrl+2).</param>
     public VentanaPrincipalViewModel(
         Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos,
-        IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null)
+        IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null, IApiVentas? apiVentas = null)
     {
+        this.apiVentas = apiVentas;
+        modo = Enum.TryParse<ModoTrabajo>(sesion.Modo, out var m) ? m : ModoTrabajo.Blanco;
         this.apiClientes = apiClientes;
         this.apiStock = apiStock;
         this.apiSesion = apiSesion;
@@ -68,6 +76,13 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     [RelayCommand]
     private void Abrir(string titulo)
     {
+        if (apiVentas is not null && titulo is Titulos.Factura or Titulos.NotaCredito or Titulos.Presupuesto)
+        {
+            AbrirComprobante(titulo == Titulos.NotaCredito ? TipoComprobante.NotaCredito : TipoComprobante.Factura,
+                titulo == Titulos.Presupuesto);
+            return;
+        }
+
         var existente = Pestanas.FirstOrDefault(p => p.Titulo == titulo);
         if (existente is null)
         {
@@ -127,6 +142,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar));
                 _ = clientes.IniciarAsync();
                 return clientes;
+            case Titulos.ClavesModo when apiVentas is not null:
+                var claves = new ClavesModoViewModel(apiVentas);
+                _ = claves.IniciarAsync();
+                return claves;
             case Titulos.MiClave when apiSesion is not null:
                 var miClave = new MiClaveViewModel(apiSesion, Sesion);
                 _ = miClave.IniciarAsync();
@@ -143,6 +162,156 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(PuedeCambiarClave))]
     private void AbrirMiClave() => Abrir(Titulos.MiClave);
 
+    // ---------- Comprobantes y modos ----------
+
+    /// <summary>Blanco: facturas. Negro: presupuestos (fondo oscuro). Gris: solo consulta.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoModo), nameof(EsModoNegro), nameof(EsModoGris), nameof(EsModoBlanco))]
+    private ModoTrabajo modo;
+
+    public string TextoModo => Modo switch
+    {
+        ModoTrabajo.Negro => "Modo negro · presupuestos",
+        ModoTrabajo.Gris => "Modo gris · consulta",
+        _ => "Modo blanco · facturas",
+    };
+
+    public bool EsModoBlanco => Modo == ModoTrabajo.Blanco;
+
+    public bool EsModoNegro => Modo == ModoTrabajo.Negro;
+
+    public bool EsModoGris => Modo == ModoTrabajo.Gris;
+
+    public bool PuedeCambiarModo => apiVentas is not null;
+
+    public static IReadOnlyList<OpcionModo> Modos { get; } =
+    [
+        new(ModoTrabajo.Blanco, "Blanco (facturas)"),
+        new(ModoTrabajo.Negro, "Negro (presupuestos)"),
+        new(ModoTrabajo.Gris, "Gris (solo consulta)"),
+    ];
+
+    [ObservableProperty]
+    private bool mostrarCambioModo;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PideClave))]
+    private OpcionModo? modoElegido;
+
+    /// <summary>Volver a blanco no pide clave.</summary>
+    public bool PideClave => ModoElegido is { Modo: not ModoTrabajo.Blanco };
+
+    [ObservableProperty]
+    private string claveModo = "";
+
+    [ObservableProperty]
+    private string? errorModo;
+
+    /// <summary>Se dispara al abrir el cambio de modo, para que la vista lleve el foco a la clave.</summary>
+    public event Action? CambioModoAbierto;
+
+    /// <summary>F4: factura en blanco, presupuesto en negro.</summary>
+    [RelayCommand(CanExecute = nameof(PuedeCambiarModo))]
+    private void AbrirFacturacion() => AbrirComprobante(TipoComprobante.Factura, false);
+
+    /// <summary>Ctrl+2: elegir el modo y escribir su clave.</summary>
+    [RelayCommand(CanExecute = nameof(PuedeCambiarModo))]
+    private void PedirCambioModo() => PedirModo(Modo == ModoTrabajo.Blanco ? ModoTrabajo.Negro : ModoTrabajo.Blanco, null);
+
+    [RelayCommand]
+    private void CancelarCambioModo()
+    {
+        MostrarCambioModo = false;
+        abrirAlCambiarModo = null;
+    }
+
+    [RelayCommand]
+    private async Task CambiarModoAsync()
+    {
+        if (apiVentas is null || ModoElegido is null)
+        {
+            return;
+        }
+
+        ErrorModo = null;
+        if (ModoElegido.Modo == Modo)
+        {
+            MostrarCambioModo = false;
+            AbrirPendiente();
+            return;
+        }
+
+        var r = await apiVentas.CambiarModoAsync(ModoElegido.Modo.ToString(), PideClave ? ClaveModo : null);
+        if (!r.Correcto)
+        {
+            ErrorModo = r.Error;
+            ClaveModo = "";
+            return;
+        }
+
+        Modo = Enum.Parse<ModoTrabajo>(r.Valor!.Modo);
+        ClaveModo = "";
+        MostrarCambioModo = false;
+
+        // Los comprobantes a medio cargar eran del modo anterior.
+        foreach (var abierta in Pestanas.OfType<FacturacionViewModel>().ToList())
+        {
+            Pestanas.Remove(abierta);
+        }
+
+        PestanaSeleccionada ??= Pestanas.LastOrDefault();
+        AbrirPendiente();
+    }
+
+    private void AbrirPendiente()
+    {
+        if (abrirAlCambiarModo is { } tipo)
+        {
+            abrirAlCambiarModo = null;
+            AbrirComprobante(tipo, false);
+        }
+    }
+
+    private void PedirModo(ModoTrabajo sugerido, TipoComprobante? despues)
+    {
+        abrirAlCambiarModo = despues;
+        ModoElegido = Modos.First(m => m.Modo == sugerido);
+        ClaveModo = "";
+        ErrorModo = null;
+        MostrarCambioModo = true;
+        CambioModoAbierto?.Invoke();
+    }
+
+    /// <param name="pidePresupuesto">"Presupuesto" del menú: si no se está en negro, primero pide el cambio de modo.</param>
+    private void AbrirComprobante(TipoComprobante tipo, bool pidePresupuesto)
+    {
+        if (apiVentas is null)
+        {
+            return;
+        }
+
+        if (pidePresupuesto && Modo != ModoTrabajo.Negro)
+        {
+            PedirModo(ModoTrabajo.Negro, tipo);
+            return;
+        }
+
+        var titulo = FacturacionViewModel.TituloPara(Modo, tipo);
+        var existente = Pestanas.FirstOrDefault(p => p.Titulo == titulo);
+        if (existente is null)
+        {
+            var permiso = Modo == ModoTrabajo.Negro ? Permisos.PresupuestosCrear : Permisos.FacturasCrear;
+            existente = Modo == ModoTrabajo.Gris
+                ? new PestanaViewModel(titulo, "En modo gris no se hacen comprobantes. Cambiá de modo con Ctrl+2.")
+                : !Sesion.TienePermiso(permiso)
+                    ? new PestanaViewModel(titulo, "Tu usuario no tiene permiso para hacer este comprobante.")
+                    : new FacturacionViewModel(apiVentas, Sesion, Modo, tipo, apiArticulos);
+            Pestanas.Add(existente);
+        }
+
+        PestanaSeleccionada = existente;
+    }
+
     [RelayCommand]
     private void CerrarSesion() => SesionCerrada?.Invoke();
 
@@ -158,3 +327,6 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         PestanaSeleccionada ??= Pestanas.LastOrDefault();
     }
 }
+
+/// <summary>Una opción del cambio de modo (Ctrl+2).</summary>
+public sealed record OpcionModo(ModoTrabajo Modo, string Nombre);

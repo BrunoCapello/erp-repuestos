@@ -1,0 +1,146 @@
+namespace ErpRepuestos.Contratos.Ventas;
+
+/// <summary>Cambio de modo (Ctrl+2). Modo: "Blanco", "Negro" o "Gris". Volver a blanco no pide clave.</summary>
+public sealed record CambioModoDto(string Modo, string? Clave);
+
+/// <summary>Claves de los modos (las carga el administrador). Vacío: no se cambia la que estaba.</summary>
+public sealed record ClavesModoDto(string? ClaveNegro, string? ClaveGris);
+
+/// <summary>Qué modos tienen clave cargada (las claves nunca se devuelven).</summary>
+public sealed record EstadoClavesModoDto(bool NegroConfigurado, bool GrisConfigurado);
+
+/// <summary>
+/// Un artículo para elegir en la venta, con el precio de la lista del cliente (ya con su descuento o recargo).
+/// </summary>
+/// <param name="PrecioConIva">Precio final de la lista del cliente.</param>
+/// <param name="PrecioNeto">El mismo precio sin IVA.</param>
+/// <param name="DescuentoMaximo">Tope de descuento del artículo para la lista del cliente. Vacío: sin tope.</param>
+public sealed record ArticuloVentaDto(
+    Guid Id,
+    string Codigo,
+    string Descripcion,
+    string? Marca,
+    string? Ubicacion,
+    decimal Stock,
+    decimal PrecioNeto,
+    decimal PrecioConIva,
+    string AlicuotaIva,
+    decimal? DescuentoMaximo,
+    bool PermiteStockNegativo);
+
+/// <summary>
+/// Un renglón del comprobante. Precio: el que se ve en pantalla (sin IVA en factura A; con IVA en factura B y
+/// presupuesto). Vacío: el de la lista del cliente. En las notas de crédito la cantidad va en negativo.
+/// </summary>
+public sealed record NuevoItemDto(
+    Guid? ArticuloId,
+    decimal Cantidad,
+    decimal? PrecioUnitario = null,
+    decimal Bonificacion = 0,
+    string? Descripcion = null);
+
+/// <summary>
+/// Medio: "Efectivo", "Dolares", "Tarjeta", "Transferencia", "Cheque" o "CuentaCorriente".
+/// Importe en pesos (negativo en las notas de crédito). Dólares: MontoDolares y Cotizacion; el importe es su producto.
+/// Tarjeta: Detalle (tarjeta y plan), Cuotas y Numero (cupón). Transferencia: Detalle (cuenta).
+/// Cheque: Detalle (banco), Numero y Fecha.
+/// </summary>
+public sealed record NuevoPagoDto(
+    string Medio,
+    decimal Importe,
+    string? Detalle = null,
+    string? Numero = null,
+    int? Cuotas = null,
+    decimal? MontoDolares = null,
+    decimal? Cotizacion = null,
+    DateOnly? Fecha = null);
+
+/// <summary>Tipo: "Factura", "NotaCredito" o "NotaDebito". En modo negro, la factura es un presupuesto.</summary>
+public sealed record NuevoComprobanteDto(
+    string Tipo,
+    Guid ClienteId,
+    IReadOnlyList<NuevoItemDto> Items,
+    IReadOnlyList<NuevoPagoDto> Pagos,
+    decimal DescuentoPorcentaje = 0,
+    Guid? DepositoId = null,
+    string? Vendedor = null,
+    Guid? ComprobanteAsociadoId = null,
+    string? Observaciones = null,
+    DateOnly? Fecha = null);
+
+public sealed record ItemComprobanteDto(
+    int Linea,
+    Guid? ArticuloId,
+    string? Codigo,
+    string Descripcion,
+    decimal Cantidad,
+    decimal PrecioUnitario,
+    decimal Bonificacion,
+    decimal Total,
+    string AlicuotaIva);
+
+public sealed record PagoComprobanteDto(
+    string Medio,
+    decimal Importe,
+    string? Detalle,
+    string? Numero,
+    int? Cuotas,
+    decimal? MontoDolares,
+    decimal? Cotizacion,
+    DateOnly? Fecha);
+
+/// <param name="Nombre">"Factura", "Presupuesto", "Nota de crédito"...</param>
+/// <param name="NumeroCompleto">Ej. "FB 0005-00000123".</param>
+/// <param name="PreciosConIva">Si los precios de los ítems incluyen IVA (factura B y presupuesto).</param>
+public sealed record ComprobanteDto(
+    Guid Id,
+    string Circuito,
+    string Tipo,
+    string Nombre,
+    string Letra,
+    int PuntoVenta,
+    long Numero,
+    string NumeroCompleto,
+    DateOnly Fecha,
+    DateTimeOffset RegistradoEn,
+    string Usuario,
+    string Vendedor,
+    Guid ClienteId,
+    string ClienteCodigo,
+    string RazonSocial,
+    string? Cuit,
+    string CondicionIva,
+    string Lista,
+    bool PreciosConIva,
+    decimal DescuentoPorcentaje,
+    decimal Subtotal,
+    decimal Neto,
+    decimal Iva21,
+    decimal Iva105,
+    decimal Exento,
+    decimal Total,
+    decimal ImporteCuentaCorriente,
+    Guid? ComprobanteAsociadoId,
+    string? Observaciones,
+    string? Cae,
+    IReadOnlyList<ItemComprobanteDto> Items,
+    IReadOnlyList<PagoComprobanteDto> Pagos);
+
+public sealed record ComprobanteResumenDto(
+    Guid Id,
+    string Nombre,
+    string NumeroCompleto,
+    DateOnly Fecha,
+    string ClienteCodigo,
+    string RazonSocial,
+    decimal Total,
+    string Vendedor);
+
+/// <param name="Tipo">"Factura", "NotaCredito" o "NotaDebito". Vacío: todos.</param>
+public sealed record FiltroComprobantesDto(
+    DateOnly? Desde = null,
+    DateOnly? Hasta = null,
+    Guid? ClienteId = null,
+    string? Tipo = null,
+    int Pagina = 1,
+    int TamanoPagina = 50);

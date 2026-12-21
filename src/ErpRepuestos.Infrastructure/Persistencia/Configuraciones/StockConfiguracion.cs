@@ -35,5 +35,6 @@ internal sealed class MovimientoStockConfiguracion : IEntityTypeConfiguration<Mo
         builder.HasOne<Articulo>().WithMany().HasForeignKey(m => m.ArticuloId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Deposito>().WithMany().HasForeignKey(m => m.DepositoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(m => new { m.ArticuloId, m.RegistradoEn });
+        builder.HasOne<Domain.Ventas.Comprobante>().WithMany().HasForeignKey(m => m.ComprobanteId).OnDelete(DeleteBehavior.Restrict);
     }
 }
