@@ -246,18 +246,20 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
     }
 
     [Fact]
-    public async Task La_busqueda_de_articulos_usa_porcentaje_como_comodin()
+    public async Task La_busqueda_de_articulos_va_por_palabras_sueltas_y_acepta_porcentaje()
     {
         var cliente = await ClienteAsync("Cliente búsqueda", "ConsumidorFinal", "Publico");
         await ArticuloAsync("CAMARA 225/250X16 PRUEBA", costo: 10, publico: 0);
         await ArticuloAsync("CAMARA 300X17 PRUEBA", costo: 10, publico: 0);
         await ArticuloAsync("CUBIERTA CAMARA 250 PRUEBA", costo: 10, publico: 0);
 
+        var palabras = await BuscarAsync("250 cam", cliente.Id);
         var comodin = await BuscarAsync("%CAM%250", cliente.Id);
-        var empieza = await BuscarAsync("CAMARA", cliente.Id);
+        var empiezaPrimero = await BuscarAsync("camara prueba", cliente.Id);
 
+        Assert.Equal(["CAMARA 225/250X16 PRUEBA", "CUBIERTA CAMARA 250 PRUEBA"], palabras);
         Assert.Equal(["CAMARA 225/250X16 PRUEBA", "CUBIERTA CAMARA 250 PRUEBA"], comodin);
-        Assert.Equal(["CAMARA 225/250X16 PRUEBA", "CAMARA 300X17 PRUEBA"], empieza);
+        Assert.Equal(["CAMARA 225/250X16 PRUEBA", "CAMARA 300X17 PRUEBA", "CUBIERTA CAMARA 250 PRUEBA"], empiezaPrimero);
     }
 
     // ---------- Ayudas ----------

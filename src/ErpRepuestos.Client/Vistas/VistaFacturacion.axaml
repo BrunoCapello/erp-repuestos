@@ -157,7 +157,7 @@
                    ToolTip.Tip="Código y Enter. Tab: buscar por descripción. Enter con el código vacío: confirmar." />
           <TextBlock Grid.Column="2" Classes="rotulo" Text="Artículo" />
           <TextBox Grid.Column="2" Grid.Row="1" x:Name="DescripcionArticulo" Text="{Binding DescripcionArticulo}"
-                   PlaceholderText="Descripción y Enter. % es comodín: %CAM%250" />
+                   PlaceholderText="Palabras de la descripción y Enter (ej. cam 250)" />
           <TextBlock Grid.Column="4" Classes="rotulo" Text="Cantidad" />
           <NumericUpDown Grid.Column="4" Grid.Row="1" x:Name="Cantidad" Value="{Binding Cantidad}" FormatString="#,0.###" />
           <TextBlock Grid.Column="6" Classes="rotulo" Text="% Bon." />

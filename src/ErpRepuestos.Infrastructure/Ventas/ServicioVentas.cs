@@ -30,8 +30,9 @@ public sealed class ServicioVentas(
     private const decimal Tolerancia = 0.01m;
 
     /// <summary>
-    /// Busca artículos para vender. Con "%" funciona como en el sistema anterior: "%CAM%250" trae lo que tenga
-    /// "CAM" y después "250". Sin "%", la descripción tiene que empezar con el texto. Un código exacto sale primero.
+    /// Busca artículos para vender por palabras sueltas, en cualquier orden: "cam 250" trae lo que tenga "cam" y "250"
+    /// en algún lugar de la descripción. Un código exacto sale primero y después lo que empieza con el texto.
+    /// Con "%" funciona como en el sistema anterior ("%CAM%250": "CAM" y después "250"), para quien tenga la costumbre.
     /// </summary>
     public async Task<Resultado<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosAsync(
         string? texto, Guid clienteId, Guid? depositoId = null, CancellationToken ct = default)
@@ -48,11 +49,25 @@ public sealed class ServicioVentas(
             return Resultado<IReadOnlyList<ArticuloVentaDto>>.Ok([]);
         }
 
-        var patron = PatronDescripcion(limpio);
-        var consulta = contexto.Articulos.AsNoTracking().Where(a => a.Activo);
-        consulta = consulta.Where(a => a.Codigo == limpio || EF.Functions.ILike(a.Descripcion, patron, "\\"));
-        var articulos = await consulta
-            .OrderBy(a => a.Codigo == limpio ? 0 : 1)
+        var porDescripcion = contexto.Articulos.AsNoTracking().Where(a => a.Activo);
+        if (limpio.Contains('%'))
+        {
+            var patron = Escapar(limpio);
+            porDescripcion = porDescripcion.Where(a => EF.Functions.ILike(a.Descripcion, patron.EndsWith('%') ? patron : patron + "%", "\\"));
+        }
+        else
+        {
+            foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct().Take(8))
+            {
+                var patron = "%" + Escapar(palabra) + "%";
+                porDescripcion = porDescripcion.Where(a => EF.Functions.ILike(a.Descripcion, patron, "\\"));
+            }
+        }
+
+        var empieza = Escapar(limpio) + "%";
+        var articulos = await contexto.Articulos.AsNoTracking()
+            .Where(a => a.Activo && (a.Codigo == limpio || porDescripcion.Select(p => p.Id).Contains(a.Id)))
+            .OrderBy(a => a.Codigo == limpio ? 0 : EF.Functions.ILike(a.Descripcion, empieza, "\\") ? 1 : 2)
             .ThenBy(a => a.Descripcion)
             .Take(MaximoResultados)
             .Include(a => a.Marca)
@@ -574,12 +589,8 @@ public sealed class ServicioVentas(
             c.Pagos.Select(p => new PagoComprobanteDto(p.Medio.ToString(), p.Importe, p.Detalle, p.Numero, p.Cuotas, p.MontoDolares, p.Cotizacion, p.Fecha)).ToList());
     }
 
-    /// <summary>"%CAM%250" se usa tal cual (con "%" al final); sin "%", empieza con el texto.</summary>
-    private static string PatronDescripcion(string texto)
-    {
-        var escapado = texto.Replace("\\", "\\\\").Replace("_", "\\_");
-        return escapado.EndsWith('%') ? escapado : escapado + "%";
-    }
+    /// <summary>"_" y "\\" se buscan como letras; "%" queda como comodín.</summary>
+    private static string Escapar(string texto) => texto.Replace("\\", "\\\\").Replace("_", "\\_");
 
     private static bool CodigoValidoComoNumero(string texto, out long numero)
     {

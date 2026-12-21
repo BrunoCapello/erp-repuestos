@@ -418,7 +418,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         UsarArticulo(resultado.Valor);
     }
 
-    /// <summary>Enter en la descripción: abre "Selección de artículos". Con % funciona como comodín (%CAM%250).</summary>
+    /// <summary>Enter en la descripción: abre "Selección de artículos". Busca por palabras sueltas, en cualquier orden (cam 250).</summary>
     [RelayCommand]
     public async Task BuscarArticuloPorDescripcionAsync()
     {
@@ -449,7 +449,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
         if (ResultadosArticulos.Count == 0)
         {
-            Error = $"Ningún artículo coincide con \"{texto}\". Usá % como comodín: %CAM%250.";
+            Error = $"Ningún artículo coincide con \"{texto}\". Probá con menos palabras o más cortas (ej. cam 250).";
             return;
         }
 
