@@ -1,3 +1,4 @@
+using ErpRepuestos.Contratos.Inventario;
 using ErpRepuestos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,8 +6,6 @@ namespace ErpRepuestos.Api.Inventario;
 
 public static class EndpointsDepositos
 {
-    public sealed record DepositoDto(Guid Id, string Nombre, string? Direccion);
-
     public static void MapearDepositos(this IEndpointRouteBuilder app)
     {
         // Cualquier usuario logueado (con la clave ya cambiada) puede ver los depósitos.

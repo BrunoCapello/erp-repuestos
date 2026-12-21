@@ -1,0 +1,213 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:a="using:ErpRepuestos.Contratos.Articulos"
+             xmlns:i="using:ErpRepuestos.Contratos.Inventario"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaAjusteStock"
+             x:DataType="vm:AjusteStockViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GrabarCommand}" />
+  </UserControl.KeyBindings>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.etiqueta">
+      <Setter Property="Foreground" Value="#555" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="HeaderedContentControl">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="12,8,12,12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{TemplateBinding Header}" FontWeight="SemiBold" />
+              <ContentPresenter Content="{TemplateBinding Content}" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TextBox.lectura">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="Background" Value="#F5F5F5" />
+      <Setter Property="HorizontalContentAlignment" Value="Right" />
+    </Style>
+    <Style Selector="NumericUpDown">
+      <Setter Property="ShowButtonSpinner" Value="False" />
+      <Setter Property="FormatString" Value="#,0.###" />
+      <Setter Property="HorizontalContentAlignment" Value="Right" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel Margin="12" c:Teclado.EnterAvanza="True">
+    <!-- 1. Primero el artículo: código + Enter, o la descripción con su desplegable. A la derecha, la fecha. -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="110,12,*,24,150" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
+      <TextBlock Classes="etiqueta" Text="Código" />
+      <TextBox Grid.Row="1" x:Name="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Escribí el código y Enter. Enter pasa al campo siguiente; Ctrl+S graba.">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding BuscarCodigoCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+      <TextBlock Grid.Column="2" Classes="etiqueta" Text="Descripción" />
+      <AutoCompleteBox Grid.Column="2" Grid.Row="1" x:Name="Descripcion" SelectedItem="{Binding Articulo}"
+                       MinimumPrefixLength="2" MinimumPopulateDelay="0:0:0.25" FilterMode="None"
+                       ValueMemberBinding="{Binding Descripcion, x:DataType=a:ArticuloResumenDto}"
+                       PlaceholderText="Escribí parte de la descripción">
+        <AutoCompleteBox.ItemTemplate>
+          <DataTemplate x:DataType="a:ArticuloResumenDto">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="{Binding Codigo}" Width="60" Foreground="#555" />
+              <TextBlock Text="{Binding Descripcion}" />
+            </StackPanel>
+          </DataTemplate>
+        </AutoCompleteBox.ItemTemplate>
+      </AutoCompleteBox>
+      <TextBlock Grid.Column="4" Classes="etiqueta" Text="Fecha" />
+      <CalendarDatePicker Grid.Column="4" Grid.Row="1" SelectedDate="{Binding Fecha}" HorizontalAlignment="Stretch" />
+    </Grid>
+
+    <!-- Pie: grabar y mensajes -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <Button DockPanel.Dock="Left" Classes="accent" Command="{Binding GrabarCommand}" ToolTip.Tip="Ctrl+S">
+        <StackPanel>
+          <PathIcon Data="{StaticResource Icono.Guardar}" />
+          <TextBlock Text="Grabar ajuste" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Abajo: stock en cada depósito y últimos movimientos del artículo -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="300,16,*" Height="150" Margin="0,12,0,0">
+      <HeaderedContentControl Header="Stock por depósito">
+        <ItemsControl ItemsSource="{Binding StockPorDeposito}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="i:StockEnDepositoDto">
+              <DockPanel Margin="0,2">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Cantidad, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Deposito}" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </HeaderedContentControl>
+      <HeaderedContentControl Grid.Column="2" Header="Últimos movimientos">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="90,110,120,80,80,*">
+            <Grid.Styles>
+              <Style Selector="TextBlock">
+                <Setter Property="Foreground" Value="#555" />
+              </Style>
+            </Grid.Styles>
+            <TextBlock Text="Fecha" />
+            <TextBlock Grid.Column="1" Text="Tipo" />
+            <TextBlock Grid.Column="2" Text="Motivo" />
+            <TextBlock Grid.Column="3" Text="Cantidad" HorizontalAlignment="Right" Margin="0,0,8,0" />
+            <TextBlock Grid.Column="4" Text="Quedó" HorizontalAlignment="Right" Margin="0,0,8,0" />
+            <TextBlock Grid.Column="5" Text="Usuario · observaciones" Margin="8,0,0,0" />
+          </Grid>
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Movimientos}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="i:MovimientoStockDto">
+                  <Grid ColumnDefinitions="90,110,120,80,80,*" Margin="0,2">
+                    <TextBlock Text="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Tipo}" />
+                    <TextBlock Grid.Column="2" Text="{Binding Motivo, Converter={x:Static vm:AjusteStockViewModel.TextoMotivo}}" />
+                    <TextBlock Grid.Column="3" Text="{Binding Cantidad, StringFormat='{}{0:+#,0.###;-#,0.###}'}" HorizontalAlignment="Right" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="4" Text="{Binding StockNuevo, StringFormat='{}{0:#,0.###}'}" HorizontalAlignment="Right" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="5" Margin="8,0,0,0" TextTrimming="CharacterEllipsis">
+                      <Run Text="{Binding Usuario}" />
+                      <Run Text="{Binding Observaciones, StringFormat=' · {0}', TargetNullValue=''}" Foreground="#555" />
+                    </TextBlock>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </HeaderedContentControl>
+    </Grid>
+
+    <!-- 2. Depósito y cantidades (en solapas), y a la derecha el stock actual y cómo queda -->
+    <Grid ColumnDefinitions="*,16,260" IsEnabled="{Binding HayArticulo}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+          <TextBlock Classes="etiqueta" Text="Depósito" />
+          <ComboBox ItemsSource="{Binding Depositos}" SelectedItem="{Binding Deposito}" Width="260">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="i:DepositoDto">
+                <TextBlock Text="{Binding Nombre}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <TextBox DockPanel.Dock="Bottom" Text="{Binding Observaciones}" PlaceholderText="Observaciones (opcional)" Height="48"
+                 AcceptsReturn="True" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <TabControl SelectedIndex="{Binding Solapa}" Padding="0,8,0,0">
+          <TabItem Header="Ingreso / Egreso">
+            <Grid ColumnDefinitions="*,16,*">
+              <HeaderedContentControl Header="Ingreso (suma)">
+                <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,8,Auto">
+                  <TextBlock Classes="etiqueta" Text="Cantidad" />
+                  <NumericUpDown Grid.Column="1" x:Name="CantidadIngreso" Value="{Binding CantidadIngreso}" Minimum="0" />
+                  <TextBlock Grid.Row="2" Classes="etiqueta" Text="Motivo" />
+                  <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{x:Static vm:AjusteStockViewModel.Motivos}"
+                            SelectedItem="{Binding MotivoIngreso}" HorizontalAlignment="Stretch" />
+                </Grid>
+              </HeaderedContentControl>
+              <HeaderedContentControl Grid.Column="2" Header="Egreso (resta)">
+                <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,8,Auto">
+                  <TextBlock Classes="etiqueta" Text="Cantidad" />
+                  <NumericUpDown Grid.Column="1" Value="{Binding CantidadEgreso}" Minimum="0" />
+                  <TextBlock Grid.Row="2" Classes="etiqueta" Text="Motivo" />
+                  <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{x:Static vm:AjusteStockViewModel.Motivos}"
+                            SelectedItem="{Binding MotivoEgreso}" HorizontalAlignment="Stretch" />
+                </Grid>
+              </HeaderedContentControl>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Ajuste por conteo">
+            <Grid ColumnDefinitions="*,16,*">
+              <HeaderedContentControl Header="Lo que se contó en el depósito">
+                <Grid ColumnDefinitions="135,*" RowDefinitions="Auto,8,Auto">
+                  <TextBlock Classes="etiqueta" Text="Cantidad contada" />
+                  <NumericUpDown Grid.Column="1" x:Name="CantidadContada" Value="{Binding CantidadContada}" Minimum="0" />
+                  <TextBlock Grid.Row="2" Classes="etiqueta" Text="Motivo" />
+                  <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{x:Static vm:AjusteStockViewModel.Motivos}"
+                            SelectedItem="{Binding MotivoConteo}" HorizontalAlignment="Stretch" />
+                </Grid>
+              </HeaderedContentControl>
+              <TextBlock Grid.Column="2" VerticalAlignment="Center" Foreground="#555" TextWrapping="Wrap"
+                         Text="El stock del depósito pasa a ser lo contado. La diferencia queda registrada como un movimiento, con el usuario y la fecha." />
+            </Grid>
+          </TabItem>
+        </TabControl>
+      </DockPanel>
+
+      <StackPanel Grid.Column="2" Spacing="12">
+        <HeaderedContentControl Header="Stock del depósito">
+          <Grid ColumnDefinitions="90,*" RowDefinitions="Auto,6,Auto">
+            <TextBlock Classes="etiqueta" Text="Actual" />
+            <TextBox Grid.Column="1" Classes="lectura" Text="{Binding StockDeposito, StringFormat='{}{0:#,0.###}'}" />
+            <TextBlock Grid.Row="2" Classes="etiqueta" Text="Queda en" />
+            <TextBox Grid.Row="2" Grid.Column="1" Classes="lectura" FontWeight="Bold"
+                     Text="{Binding NuevoStockDeposito, StringFormat='{}{0:#,0.###}'}" />
+          </Grid>
+        </HeaderedContentControl>
+        <HeaderedContentControl Header="Stock total">
+          <Grid ColumnDefinitions="90,*" RowDefinitions="Auto,6,Auto">
+            <TextBlock Classes="etiqueta" Text="Actual" />
+            <TextBox Grid.Column="1" Classes="lectura" Text="{Binding StockTotal, StringFormat='{}{0:#,0.###}'}" />
+            <TextBlock Grid.Row="2" Classes="etiqueta" Text="Queda en" />
+            <TextBox Grid.Row="2" Grid.Column="1" Classes="lectura" FontWeight="Bold"
+                     Text="{Binding NuevoStockTotal, StringFormat='{}{0:#,0.###}'}" />
+          </Grid>
+        </HeaderedContentControl>
+        <TextBlock Classes="error" Text="Este artículo no permite stock negativo." IsVisible="{Binding QuedaNegativo}" />
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

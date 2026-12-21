@@ -448,6 +448,111 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("depositos", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Inventario.MovimientoStock", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("ArticuloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("articulo_id");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("cantidad");
+
+                    b.Property<Guid>("DepositoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deposito_id");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("observaciones");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<decimal>("StockAnterior")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("stock_anterior");
+
+                    b.Property<decimal>("StockNuevo")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("stock_nuevo");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("usuario");
+
+                    b.HasKey("Id")
+                        .HasName("pk_movimientos_stock");
+
+                    b.HasIndex("DepositoId")
+                        .HasDatabaseName("ix_movimientos_stock_deposito_id");
+
+                    b.HasIndex("ArticuloId", "RegistradoEn")
+                        .HasDatabaseName("ix_movimientos_stock_articulo_id_registrado_en");
+
+                    b.ToTable("movimientos_stock", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Inventario.StockDeposito", b =>
+                {
+                    b.Property<Guid>("ArticuloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("articulo_id");
+
+                    b.Property<Guid>("DepositoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deposito_id");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("cantidad");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("ArticuloId", "DepositoId")
+                        .HasName("pk_stock_depositos");
+
+                    b.HasIndex("DepositoId")
+                        .HasDatabaseName("ix_stock_depositos_deposito_id");
+
+                    b.ToTable("stock_depositos", (string)null);
+                });
+
             modelBuilder.Entity("ErpRepuestos.Infrastructure.Seguridad.Rol", b =>
                 {
                     b.Property<Guid>("Id")
@@ -733,6 +838,40 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.Navigation("Marca");
 
                     b.Navigation("Rubro");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Inventario.MovimientoStock", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Articulos.Articulo", null)
+                        .WithMany()
+                        .HasForeignKey("ArticuloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_movimientos_stock_articulos_articulo_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Inventario.Deposito", null)
+                        .WithMany()
+                        .HasForeignKey("DepositoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_movimientos_stock_depositos_deposito_id");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Inventario.StockDeposito", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Articulos.Articulo", null)
+                        .WithMany()
+                        .HasForeignKey("ArticuloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_depositos_articulos_articulo_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Inventario.Deposito", null)
+                        .WithMany()
+                        .HasForeignKey("DepositoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_depositos_depositos_deposito_id");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
