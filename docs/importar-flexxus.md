@@ -1,0 +1,48 @@
+# Importar los datos de Flexxus
+
+El importador (`src/ErpRepuestos.Importador`) lee la base de Flexxus y carga en el ERP:
+rubros, marcas, artículos (código, descripción, costo en pesos o dólares, margen público y mayorista de cada artículo,
+activo, permite stock negativo y stock mínimo), el stock actual en el depósito central y la cotización del dólar.
+Clientes y proveedores vienen en un paso posterior.
+
+Solo **lee** Flexxus: no le cambia nada. Se puede correr las veces que haga falta: la segunda vez actualiza lo que haya
+cambiado en Flexxus y no duplica nada.
+
+## 1. Preparar Flexxus (una sola vez)
+
+La base de Flexxus es Firebird 2.5 (archivo `.gdb`). Se levanta un Firebird 2.5 en Docker, apuntando a una **copia**
+del backup (nunca al archivo que está usando Flexxus):
+
+```powershell
+mkdir C:\flexxus-copia
+copy "D:\ruta\del\backup\DB-GBCMOTOS.gdb" C:\flexxus-copia\
+docker run -d --name flexxus-fb -p 3051:3050 -e ISC_PASSWORD=masterkey -v C:\flexxus-copia:/firebird/data jacobalberty/firebird:2.5.9-ss
+```
+
+## 2. Simular
+
+La base del ERP ya tiene que existir (la crea la API la primera vez que arranca). Sin `--aplicar` solo muestra
+qué haría:
+
+```powershell
+dotnet run --project src/ErpRepuestos.Importador -- `
+  --flexxus "DataSource=localhost;Port=3051;Database=/firebird/data/DB-GBCMOTOS.gdb;User=SYSDBA;Password=masterkey;Charset=WIN1252" `
+  --erp "Host=localhost;Port=5433;Database=erp;Username=erp;Password=erp"
+```
+
+El informe dice cuántos artículos son nuevos, cuáles cambian, cuántos ajustes de stock hace y los avisos.
+
+## 3. Grabar
+
+El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: si algo falla, no queda nada a medias.
+
+## Reglas
+
+- El código del ERP es el **código particular** de Flexxus (el que se ve en las pantallas, ej. 2832).
+- Si dos artículos tienen el mismo número escrito distinto (`09940` y `9940`), el que está sin cero conserva el número;
+  el otro recibe el siguiente código libre y su código original queda como código alternativo, así se lo encuentra igual.
+- Cada artículo conserva su margen de Flexxus como margen propio, así los precios no cambian. Con `--tramos`
+  no se copian y mandan los tramos de la tabla de precios.
+- El stock queda igual al de Flexxus, con un movimiento "Saldo inicial" por artículo (se ve en Ajustes de stock).
+- La cotización del dólar se carga solo si el ERP todavía no tiene ninguna.
+- IVA: Flexxus no lo tiene cargado por artículo, así que todos entran con 21 %.

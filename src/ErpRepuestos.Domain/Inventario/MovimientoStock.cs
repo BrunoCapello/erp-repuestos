@@ -50,4 +50,7 @@ public enum MotivoMovimientoStock
 {
     AjusteManual = 1,
     Inventario = 2,
+
+    /// <summary>Stock inicial traído del sistema anterior al migrar.</summary>
+    SaldoInicial = 3,
 }
