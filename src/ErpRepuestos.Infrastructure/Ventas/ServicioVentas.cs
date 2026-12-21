@@ -611,6 +611,10 @@ public sealed class ServicioVentas(
         return null;
     }
 
+    /// <summary>Lo que debe el cliente en la cuenta corriente del circuito actual (en gris, de los dos).</summary>
+    public async Task<decimal> SaldoCuentaCorrienteAsync(Guid clienteId, CancellationToken ct = default) =>
+        await Visibles().Where(c => c.ClienteId == clienteId).SumAsync(c => (decimal?)c.ImporteCuentaCorriente, ct) ?? 0;
+
     /// <summary>Notas de pedido y remitos del cliente con algo sin facturar, más viejos primero.</summary>
     public async Task<Resultado<IReadOnlyList<PendienteFacturarDto>>> PendientesAsync(Guid clienteId, CancellationToken ct = default)
     {

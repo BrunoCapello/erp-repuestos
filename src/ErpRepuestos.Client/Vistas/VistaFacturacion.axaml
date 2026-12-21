@@ -3,12 +3,13 @@
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
              xmlns:cl="using:ErpRepuestos.Contratos.Clientes"
              xmlns:ve="using:ErpRepuestos.Contratos.Ventas"
+             xmlns:cf="using:ErpRepuestos.Contratos.Configuracion"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaFacturacion"
              x:DataType="vm:FacturacionViewModel">
   <UserControl.KeyBindings>
     <KeyBinding Gesture="F12" Command="{Binding ConfirmarCommand}" />
-    <KeyBinding Gesture="F7" Command="{Binding TraerPendientesCommand}" />
+    <KeyBinding Gesture="F7" Command="{Binding TraerPendientesCommand}" CommandParameter="{x:Null}" />
   </UserControl.KeyBindings>
   <UserControl.Styles>
     <Style Selector="TextBlock.rotulo">
@@ -38,7 +39,7 @@
     <Style Selector="Border#Fondo.negro TextBlock.rotulo, Border#Fondo.negro TextBlock.dato, Border#Fondo.negro TextBlock.total">
       <Setter Property="Foreground" Value="#E8E8E8" />
     </Style>
-    <Style Selector="Border#Fondo.negro TextBox, Border#Fondo.negro NumericUpDown, Border#Fondo.negro Button:not(.accent)">
+    <Style Selector="Border#Fondo.negro TextBox, Border#Fondo.negro NumericUpDown, Border#Fondo.negro ComboBox, Border#Fondo.negro CalendarDatePicker, Border#Fondo.negro Button:not(.accent):not(.quitar)">
       <Setter Property="Background" Value="White" />
       <Setter Property="Foreground" Value="Black" />
     </Style>
@@ -61,59 +62,99 @@
   <Border x:Name="Fondo" Classes.negro="{Binding EsNegro}">
     <Panel>
       <DockPanel Margin="12">
-        <!-- Cabecera: cliente, letra y datos del comprobante -->
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="110,8,*,16,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,10">
-          <TextBlock Classes="rotulo" Text="Cliente" />
-          <TextBox Grid.Row="1" x:Name="CodigoCliente" Text="{Binding CodigoCliente}" PlaceholderText="Código"
-                   ToolTip.Tip="Código y Enter. Si no lo sabés, Tab y escribí la razón social." />
-          <TextBlock Grid.Column="2" Classes="rotulo" Text="Razón social" />
-          <TextBox Grid.Column="2" Grid.Row="1" x:Name="RazonSocial" Text="{Binding RazonSocial}"
-                   PlaceholderText="Escribí parte del nombre y Enter (ej. Cons)" />
+        <!-- Cabecera: cliente, comprobante, vendedor, lista y fechas -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,16,Auto" Margin="0,0,0,8">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="100,100,8,*,16,Auto,8,Auto">
+              <TextBlock Classes="rotulo" Text="Cliente" />
+              <TextBox Grid.Column="1" x:Name="CodigoCliente" Text="{Binding CodigoCliente}" PlaceholderText="Código"
+                       ToolTip.Tip="Código y Enter. Si no lo sabés, Tab y escribí la razón social." />
+              <TextBox Grid.Column="3" x:Name="RazonSocial" Text="{Binding RazonSocial}"
+                       PlaceholderText="Razón social: escribí parte del nombre y Enter (ej. Cons)" />
+              <TextBlock Grid.Column="5" Classes="rotulo" Text="Disp. a cta." />
+              <TextBlock Grid.Column="7" Classes="dato" Text="{Binding TextoDisponible}" />
+            </Grid>
 
-          <Border Grid.Column="4" Grid.RowSpan="3" Classes="panel" Padding="12,6" MinWidth="260">
+            <Grid ColumnDefinitions="100,260,16,Auto,8,70,6,200,16,Auto,8,130" RowDefinitions="Auto">
+              <TextBlock Classes="rotulo" Text="Comprobante" />
+              <ComboBox Grid.Column="1" x:Name="Condicion" ItemsSource="{Binding Condiciones}" SelectedItem="{Binding CondicionElegida}"
+                        IsEnabled="{Binding PuedeCuentaCorriente}" IsVisible="{Binding MuestraCondicion}" HorizontalAlignment="Stretch"
+                        ToolTip.Tip="Contado: se cobra al confirmar. Cuenta corriente: el total va a la cuenta del cliente, sin cobro. Bloqueado para consumidor final y clientes sin cuenta corriente." />
+              <TextBlock Grid.Column="1" Classes="dato" Text="{Binding Titulo}" IsVisible="{Binding !MuestraCondicion}" />
+              <TextBlock Grid.Column="3" Classes="rotulo" Text="Vendedor" />
+              <TextBox Grid.Column="5" x:Name="CodigoVendedor" Text="{Binding CodigoVendedor}" PlaceholderText="Código"
+                       ToolTip.Tip="Código del vendedor y Enter, o elegilo en la lista." />
+              <ComboBox Grid.Column="7" x:Name="Vendedor" ItemsSource="{Binding Vendedores}" SelectedItem="{Binding VendedorElegido}"
+                        HorizontalAlignment="Stretch" PlaceholderText="Vendedor">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="cf:VendedorDto">
+                    <TextBlock Text="{Binding Nombre}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Grid.Column="9" Classes="rotulo" Text="Lista" />
+              <ComboBox Grid.Column="11" x:Name="Lista" ItemsSource="{x:Static vm:FacturacionViewModel.Listas}" SelectedItem="{Binding ListaElegida}"
+                        HorizontalAlignment="Stretch" ToolTip.Tip="Viene la del cliente; si la cambiás, se recalculan los precios de los renglones." />
+            </Grid>
+
+            <Grid ColumnDefinitions="100,110,16,Auto,8,150,16,Auto,8,Auto,24,*" RowDefinitions="Auto">
+              <TextBlock Classes="rotulo" Text="Fecha" />
+              <TextBlock Grid.Column="1" Classes="dato" Text="{Binding Fecha}" />
+              <TextBlock Grid.Column="3" Classes="rotulo" Text="Vencimiento" />
+              <CalendarDatePicker Grid.Column="5" SelectedDate="{Binding Vencimiento}" PlaceholderText="dd/mm/aaaa" HorizontalAlignment="Stretch" />
+              <TextBlock Grid.Column="7" Classes="rotulo" Text="Cond. IVA" />
+              <TextBlock Grid.Column="9" Classes="dato" Text="{Binding TextoCondicionIva}" />
+              <StackPanel Grid.Column="11" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left" IsVisible="{Binding PuedeTraerPendientes}">
+                <Button Command="{Binding TraerPendientesCommand}" CommandParameter="NotaPedido" ToolTip.Tip="Trae lo que falta facturar de una nota de pedido del cliente.">
+                  <TextBlock Text="Pedidos" />
+                </Button>
+                <Button Command="{Binding TraerPendientesCommand}" CommandParameter="Remito" ToolTip.Tip="Trae lo que falta facturar de un remito del cliente.">
+                  <TextBlock Text="Remitos" />
+                </Button>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+
+          <Border Grid.Column="2" Classes="panel" Padding="12,6" MinWidth="250" VerticalAlignment="Top">
             <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,Auto,Auto">
               <Border Grid.RowSpan="3" BorderBrush="#333" BorderThickness="2" Width="54" Height="54" VerticalAlignment="Top">
                 <TextBlock Text="{Binding Letra}" FontSize="30" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#222" />
               </Border>
               <TextBlock Grid.Column="2" Text="{Binding Titulo}" FontSize="16" FontWeight="SemiBold" Foreground="#222" />
-              <TextBlock Grid.Column="2" Grid.Row="1" Foreground="#555">
-                <Run Text="Fecha " /><Run Text="{Binding Fecha}" FontWeight="SemiBold" />
-              </TextBlock>
-              <TextBlock Grid.Column="2" Grid.Row="2" Foreground="#555">
-                <Run Text="Vendedor " /><Run Text="{Binding Usuario}" FontWeight="SemiBold" />
-              </TextBlock>
+              <TextBlock Grid.Column="2" Grid.Row="1" Foreground="#555" Text="{Binding TextoCliente}" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+              <TextBlock Grid.Column="2" Grid.Row="2" Foreground="#555" Text="{Binding TextoAjusteCliente, StringFormat='Ajuste del cliente: {0}'}"
+                         IsVisible="{Binding TextoAjusteCliente, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </Grid>
           </Border>
-
-          <WrapPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,6,0,0" IsVisible="{Binding Cliente, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Classes="rotulo" Text="Condición IVA:" Margin="0,0,4,0" />
-            <TextBlock Classes="dato" Text="{Binding TextoCondicionIva}" Margin="0,0,18,0" />
-            <TextBlock Classes="rotulo" Text="Lista:" Margin="0,0,4,0" />
-            <TextBlock Classes="dato" Text="{Binding TextoLista}" Margin="0,0,18,0" />
-            <TextBlock Classes="dato" Text="{Binding TextoCuentaCorriente}" />
-          </WrapPanel>
         </Grid>
 
-        <!-- Pie: confirmar, mensajes y totales -->
-        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="300,16,*,16,300" Margin="0,10,0,0">
-          <Border Classes="panel" Padding="10" VerticalAlignment="Stretch">
-            <StackPanel Spacing="3">
-              <TextBlock Text="Datos del artículo" FontWeight="SemiBold" Foreground="#222" />
-              <StackPanel Spacing="2" IsVisible="{Binding DatosArticulo, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Foreground="#333" TextWrapping="Wrap">
-                  <Run Text="{Binding DatosArticulo.Codigo}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding DatosArticulo.Descripcion}" />
-                </TextBlock>
-                <TextBlock Foreground="#333"><Run Text="Ubicación: " /><Run Text="{Binding DatosArticulo.Ubicacion, TargetNullValue='—'}" FontWeight="SemiBold" FontSize="15" /></TextBlock>
-                <TextBlock Foreground="#333"><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /><Run Text="  ·  comprometido: " /><Run Text="{Binding DatosArticulo.Comprometido, StringFormat='{}{0:#,0.###}'}" /></TextBlock>
-                <TextBlock Foreground="#333"><Run Text="Marca: " /><Run Text="{Binding DatosArticulo.Marca, TargetNullValue='—'}" /></TextBlock>
-                <TextBlock Foreground="#333"><Run Text="Descuento máximo: " /><Run Text="{Binding DatosArticulo.DescuentoMaximo, StringFormat='{}{0:0.##} %', TargetNullValue='sin tope'}" /></TextBlock>
-              </StackPanel>
-            </StackPanel>
+        <!-- Pie: solapas, confirmar, mensajes y totales -->
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="400,16,*,16,300" Margin="0,8,0,0">
+          <Border Classes="panel" Padding="6" Height="185">
+            <TabControl Padding="4,2">
+              <TabItem Header="Comentarios" FontSize="13">
+                <TextBox Text="{Binding Observaciones}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Sale impreso en el comprobante" />
+              </TabItem>
+              <TabItem Header="Datos del artículo" FontSize="13" IsSelected="True">
+                <StackPanel Spacing="2" IsVisible="{Binding DatosArticulo, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Foreground="#333" TextWrapping="Wrap">
+                    <Run Text="{Binding DatosArticulo.Codigo}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding DatosArticulo.Descripcion}" />
+                  </TextBlock>
+                  <TextBlock Foreground="#333"><Run Text="Ubicación: " /><Run Text="{Binding DatosArticulo.Ubicacion, TargetNullValue='—'}" FontWeight="SemiBold" FontSize="15" /></TextBlock>
+                  <TextBlock Foreground="#333"><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /><Run Text="  ·  comprometido: " /><Run Text="{Binding DatosArticulo.Comprometido, StringFormat='{}{0:#,0.###}'}" /></TextBlock>
+                  <TextBlock Foreground="#333"><Run Text="Marca: " /><Run Text="{Binding DatosArticulo.Marca, TargetNullValue='—'}" /></TextBlock>
+                  <TextBlock Foreground="#333"><Run Text="Descuento máximo: " /><Run Text="{Binding DatosArticulo.DescuentoMaximo, StringFormat='{}{0:0.##} %', TargetNullValue='sin tope'}" /></TextBlock>
+                </StackPanel>
+              </TabItem>
+              <TabItem Header="Obs. cliente" FontSize="13">
+                <TextBlock Text="{Binding ObservacionesCliente, TargetNullValue='Sin observaciones'}" TextWrapping="Wrap" Foreground="#333" />
+              </TabItem>
+            </TabControl>
           </Border>
 
           <DockPanel Grid.Column="2" LastChildFill="False">
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8">
-              <Button Classes="accent" Command="{Binding ConfirmarCommand}" ToolTip.Tip="F12. Abre el cobro (la nota de pedido y el remito se graban directo).">
+              <Button Classes="accent" Command="{Binding ConfirmarCommand}" ToolTip.Tip="F12. En contado abre el cobro; la cuenta corriente, la nota de pedido y el remito se graban directo.">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Data="{StaticResource Icono.Guardar}" />
                   <TextBlock Text="Confirmar" VerticalAlignment="Center" />
@@ -122,10 +163,11 @@
               <Button Command="{Binding NuevoCommand}" ToolTip.Tip="Empezar de nuevo (borra lo cargado)">
                 <TextBlock Text="Nuevo" />
               </Button>
-              <Button Command="{Binding TraerPendientesCommand}" IsVisible="{Binding PuedeTraerPendientes}"
-                      ToolTip.Tip="F7. Trae lo que falta facturar de una nota de pedido o un remito del cliente.">
-                <TextBlock Text="Traer pedido o remito" />
-              </Button>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding PuedeGenerarRemito}">
+              <CheckBox IsChecked="{Binding GeneraRemito}" Content="Genera remito" />
+              <TextBlock Classes="rotulo" Text="Bultos" IsVisible="{Binding GeneraRemito}" />
+              <NumericUpDown Value="{Binding Bultos}" FormatString="0" Minimum="0" Maximum="9999" Width="80" IsVisible="{Binding GeneraRemito}" />
             </StackPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="4">
               <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -139,17 +181,19 @@
           </DockPanel>
 
           <Border Grid.Column="4" Classes="panel" Padding="12,8">
-            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
-              <TextBlock Text="Descuento %" VerticalAlignment="Center" Foreground="#333" />
-              <NumericUpDown Grid.Column="1" x:Name="Descuento" Value="{Binding DescuentoPorcentaje}" Minimum="0" Maximum="100"
-                             FormatString="0.##" Width="90" PlaceholderText="0" />
-              <TextBlock Grid.Row="1" Text="Subtotal" Foreground="#333" Margin="0,6,0,0" />
-              <TextBlock Grid.Row="1" Grid.Column="1" Classes="num" Text="{Binding Subtotal, StringFormat='{}{0:C2}'}" Margin="0,6,0,0" />
-              <TextBlock Grid.Row="2" Text="Neto" Foreground="#333" IsVisible="{Binding MuestraIva}" />
-              <TextBlock Grid.Row="2" Grid.Column="1" Classes="num" Text="{Binding Neto, StringFormat='{}{0:C2}'}" IsVisible="{Binding MuestraIva}" />
-              <TextBlock Grid.Row="3" Text="{Binding TextoIva}" Foreground="#333" IsVisible="{Binding MuestraIva}" />
-              <TextBlock Grid.Row="3" Grid.Column="1" Classes="num" Text="{Binding Iva, StringFormat='{}{0:C2}'}" IsVisible="{Binding MuestraIva}" />
-              <Border Grid.Row="4" Grid.ColumnSpan="2" BorderBrush="#222" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+              <TextBlock Text="Flete" VerticalAlignment="Center" Foreground="#333" />
+              <NumericUpDown Grid.Column="1" x:Name="Flete" Value="{Binding Flete}" Minimum="0" FormatString="N2" Width="110" PlaceholderText="0,00" />
+              <TextBlock Grid.Row="1" Text="Descuento %" VerticalAlignment="Center" Foreground="#333" />
+              <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="Descuento" Value="{Binding DescuentoPorcentaje}" Minimum="0" Maximum="100"
+                             FormatString="0.##" Width="110" PlaceholderText="0" Margin="0,4,0,0" />
+              <TextBlock Grid.Row="2" Text="Subtotal" Foreground="#333" Margin="0,6,0,0" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Classes="num" Text="{Binding Subtotal, StringFormat='{}{0:C2}'}" Margin="0,6,0,0" />
+              <TextBlock Grid.Row="3" Text="Neto" Foreground="#333" IsVisible="{Binding MuestraIva}" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="num" Text="{Binding Neto, StringFormat='{}{0:C2}'}" IsVisible="{Binding MuestraIva}" />
+              <TextBlock Grid.Row="4" Text="{Binding TextoIva}" Foreground="#333" IsVisible="{Binding MuestraIva}" />
+              <TextBlock Grid.Row="4" Grid.Column="1" Classes="num" Text="{Binding Iva, StringFormat='{}{0:C2}'}" IsVisible="{Binding MuestraIva}" />
+              <Border Grid.Row="5" Grid.ColumnSpan="2" BorderBrush="#222" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="0,6,0,0">
                 <DockPanel>
                   <TextBlock DockPanel.Dock="Right" Text="{Binding Total, StringFormat='{}{0:C2}'}" FontSize="22" FontWeight="Bold" Foreground="#0F5FB8" />
                   <TextBlock Text="Total" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#222" />
@@ -159,58 +203,70 @@
           </Border>
         </Grid>
 
-        <!-- Línea de carga: código, descripción, cantidad, bonificación y precio -->
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="110,8,*,8,90,8,80,8,130" RowDefinitions="Auto,Auto" Margin="0,0,0,6">
-          <TextBlock Classes="rotulo" Text="Código" />
-          <TextBox Grid.Row="1" x:Name="CodigoArticulo" Text="{Binding CodigoArticulo}"
-                   ToolTip.Tip="Código y Enter. Tab: buscar por descripción. Enter con el código vacío: confirmar." />
-          <TextBlock Grid.Column="2" Classes="rotulo" Text="Artículo" />
-          <TextBox Grid.Column="2" Grid.Row="1" x:Name="DescripcionArticulo" Text="{Binding DescripcionArticulo}"
-                   PlaceholderText="Palabras de la descripción y Enter (ej. cam 250)" />
-          <TextBlock Grid.Column="4" Classes="rotulo" Text="Cantidad" />
-          <NumericUpDown Grid.Column="4" Grid.Row="1" x:Name="Cantidad" Value="{Binding Cantidad}" FormatString="#,0.###" />
-          <TextBlock Grid.Column="6" Classes="rotulo" Text="% Bon." />
-          <NumericUpDown Grid.Column="6" Grid.Row="1" x:Name="Bonificacion" Value="{Binding Bonificacion}" Minimum="0" Maximum="100" FormatString="0.##" PlaceholderText="0" />
-          <TextBlock Grid.Column="8" Classes="rotulo" Text="Precio unitario" />
-          <NumericUpDown Grid.Column="8" Grid.Row="1" x:Name="Precio" Value="{Binding Precio}" Minimum="0" FormatString="N2"
-                         ToolTip.Tip="Se puede pisar a mano (por ejemplo, para redondear)." />
-        </Grid>
-
-        <!-- Renglones -->
+        <!-- Grilla: se carga directo en los renglones -->
         <Border Classes="panel">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="90,*,90,70,120,120" Margin="10,6">
-              <Grid.Styles>
-                <Style Selector="TextBlock">
-                  <Setter Property="Foreground" Value="#555" />
-                  <Setter Property="FontWeight" Value="SemiBold" />
-                </Style>
-              </Grid.Styles>
-              <TextBlock Text="Código" />
-              <TextBlock Grid.Column="1" Text="Artículo" />
-              <TextBlock Grid.Column="2" Text="Cantidad" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="3" Text="% Bon." HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="4" Text="Precio unitario" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="5" Text="Total" HorizontalAlignment="Right" />
-            </Grid>
-            <ListBox x:Name="Renglones" ItemsSource="{Binding Renglones}" SelectedItem="{Binding RenglonSeleccionado}"
-                     ToolTip.Tip="Supr quita el renglón; doble clic o Enter lo vuelve a la línea de carga.">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:RenglonVenta">
-                  <Grid ColumnDefinitions="90,*,90,70,120,120">
-                    <TextBlock Text="{Binding Codigo}" />
-                    <StackPanel Grid.Column="1">
-                      <TextBlock Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Text="{Binding Origen}" FontSize="11" Foreground="#6A7380" IsVisible="{Binding TieneOrigen}" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="2" Classes="num" Text="{Binding Cantidad, StringFormat='{}{0:#,0.###}'}" />
-                    <TextBlock Grid.Column="3" Classes="num" Text="{Binding Bonificacion, StringFormat='{}{0:0.##}'}" />
-                    <TextBlock Grid.Column="4" Classes="num" Text="{Binding PrecioUnitario, StringFormat='{}{0:N2}'}" />
-                    <TextBlock Grid.Column="5" Classes="num" Text="{Binding Total, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" />
-                  </Grid>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+            <Border DockPanel.Dock="Top" Background="#EEF1F5" BorderBrush="#D5DAE1" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="110,*,90,70,130,120,30" Margin="6,5">
+                <Grid.Styles>
+                  <Style Selector="TextBlock">
+                    <Setter Property="Foreground" Value="#444" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="Margin" Value="4,0" />
+                  </Style>
+                </Grid.Styles>
+                <TextBlock Text="Código" />
+                <TextBlock Grid.Column="1" Text="Artículo" />
+                <TextBlock Grid.Column="2" Text="Cantidad" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Text="% Bon." HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Text="Precio unitario" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="5" Text="Total" HorizontalAlignment="Right" />
+              </Grid>
+            </Border>
+            <ScrollViewer x:Name="Desplazamiento">
+              <ItemsControl x:Name="Grilla" ItemsSource="{Binding Renglones}">
+                <ItemsControl.Styles>
+                  <Style Selector="Grid.renglon TextBox, Grid.renglon NumericUpDown">
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="MinHeight" Value="28" />
+                    <Setter Property="CornerRadius" Value="0" />
+                  </Style>
+                  <Style Selector="Grid.renglon TextBox:focus-within, Grid.renglon NumericUpDown:focus-within">
+                    <Setter Property="Background" Value="#FFF8D6" />
+                  </Style>
+                  <Style Selector="Border.fila">
+                    <Setter Property="BorderBrush" Value="#E4E8EE" />
+                    <Setter Property="BorderThickness" Value="0,0,0,1" />
+                  </Style>
+                  <Style Selector="Border.fila:focus-within">
+                    <Setter Property="Background" Value="#EAF2FC" />
+                  </Style>
+                </ItemsControl.Styles>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RenglonVenta">
+                    <Border Classes="fila">
+                      <Grid Classes="renglon" ColumnDefinitions="110,*,90,70,130,120,30" Margin="6,0">
+                        <TextBox Tag="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Código y Enter. Tab: buscar por descripción. Enter con el renglón vacío: confirmar." />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <TextBox Tag="Descripcion" Text="{Binding Descripcion}" PlaceholderText="Palabras de la descripción y Enter (ej. cam 250)" />
+                          <TextBlock Text="{Binding Origen}" FontSize="11" Foreground="#6A7380" Margin="10,0,0,3" IsVisible="{Binding TieneOrigen}" />
+                        </StackPanel>
+                        <NumericUpDown Grid.Column="2" Tag="Cantidad" Value="{Binding Cantidad}" FormatString="#,0.###" IsVisible="{Binding Cargado}" />
+                        <NumericUpDown Grid.Column="3" Tag="Bonificacion" Value="{Binding Bonificacion}" Minimum="0" Maximum="100" FormatString="0.##" IsVisible="{Binding Cargado}" />
+                        <NumericUpDown Grid.Column="4" Tag="Precio" Value="{Binding PrecioUnitario}" Minimum="0" FormatString="N2" IsVisible="{Binding Cargado}"
+                                       ToolTip.Tip="Se puede pisar a mano (por ejemplo, para redondear)." />
+                        <TextBlock Grid.Column="5" Classes="num" Text="{Binding Total, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" Margin="0,0,6,0"
+                                   IsVisible="{Binding Cargado}" />
+                        <Button Grid.Column="6" Classes="quitar" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent"
+                                IsVisible="{Binding Cargado}" ToolTip.Tip="Quitar el renglón (Ctrl+Supr)"
+                                Command="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).QuitarFilaCommand}" CommandParameter="{Binding}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
           </DockPanel>
         </Border>
       </DockPanel>
@@ -310,46 +366,78 @@
 
             <Grid ColumnDefinitions="140,*,8,*,8,*,8,140" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" x:Name="Medios">
               <Grid.Styles>
+                <Style Selector="TextBlock.campo">
+                  <Setter Property="FontSize" Value="11" />
+                  <Setter Property="Foreground" Value="#6A7380" />
+                </Style>
                 <Style Selector="TextBlock.medio">
                   <Setter Property="VerticalAlignment" Value="Center" />
                   <Setter Property="FontWeight" Value="SemiBold" />
                 </Style>
                 <Style Selector="Grid#Medios > :is(Control)">
                   <Setter Property="Margin" Value="0,3" />
+                  <Setter Property="VerticalAlignment" Value="Bottom" />
+                </Style>
+                <Style Selector="Grid#Medios > TextBlock.medio">
+                  <Setter Property="Margin" Value="0,3,0,9" />
                 </Style>
               </Grid.Styles>
               <TextBlock Text="Medio" Foreground="#555" />
-              <TextBlock Grid.Column="1" Text="Detalle" Foreground="#555" />
+              
               <TextBlock Grid.Column="7" Text="Monto" Foreground="#555" HorizontalAlignment="Right" />
 
               <TextBlock Grid.Row="1" Classes="medio" Text="Efectivo" />
               <NumericUpDown Grid.Row="1" Grid.Column="7" x:Name="MontoEfectivo" Tag="Efectivo" Value="{Binding Efectivo}" FormatString="N2" />
 
               <TextBlock Grid.Row="2" Classes="medio" Text="Dólares" />
-              <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding Dolares}" FormatString="N2" PlaceholderText="US$" Tag="Dolares" x:Name="MontoDolares" />
-              <NumericUpDown Grid.Row="2" Grid.Column="3" Value="{Binding Cotizacion}" FormatString="N2" PlaceholderText="Cotización" />
+              <StackPanel Grid.Row="2" Grid.Column="1" Spacing="1">
+                <TextBlock Classes="campo" Text="Dólares (US$)" />
+                <NumericUpDown Value="{Binding Dolares}" FormatString="N2" PlaceholderText="US$" Tag="Dolares" x:Name="MontoDolares" />
+              </StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="3" Spacing="1">
+                <TextBlock Classes="campo" Text="Cotización" />
+                <NumericUpDown Value="{Binding Cotizacion}" FormatString="N2" PlaceholderText="Cotización" />
+              </StackPanel>
               <TextBlock Grid.Row="2" Grid.Column="7" Classes="num" Text="{Binding DolaresEnPesos, StringFormat='{}{0:N2}'}" Margin="0,0,10,0" />
 
               <TextBlock Grid.Row="3" Classes="medio" Text="Tarjeta" />
-              <AutoCompleteBox Grid.Row="3" Grid.Column="1" Text="{Binding TarjetaPlan}" ItemsSource="{x:Static vm:FacturacionViewModel.PlanesTarjeta}"
+              <StackPanel Grid.Row="3" Grid.Column="1" Spacing="1">
+                <TextBlock Classes="campo" Text="Tarjeta / plan" />
+                <AutoCompleteBox Text="{Binding TarjetaPlan}" ItemsSource="{x:Static vm:FacturacionViewModel.PlanesTarjeta}"
                                FilterMode="Contains" MinimumPrefixLength="0" PlaceholderText="Tarjeta / plan (ej. MERC)" />
-              <NumericUpDown Grid.Row="3" Grid.Column="3" Value="{Binding TarjetaCuotas}" FormatString="0" Minimum="1" Maximum="99" PlaceholderText="Cuotas" />
-              <TextBox Grid.Row="3" Grid.Column="5" Text="{Binding TarjetaCupon}" PlaceholderText="Cupón posnet" />
+              </StackPanel>
+              <StackPanel Grid.Row="3" Grid.Column="3" Spacing="1">
+                <TextBlock Classes="campo" Text="Cuotas" />
+                <NumericUpDown Value="{Binding TarjetaCuotas}" FormatString="0" Minimum="1" Maximum="99" PlaceholderText="Cuotas" />
+              </StackPanel>
+              <StackPanel Grid.Row="3" Grid.Column="5" Spacing="1">
+                <TextBlock Classes="campo" Text="N.º de cupón (posnet)" />
+                <TextBox Text="{Binding TarjetaCupon}" PlaceholderText="Cupón posnet" />
+              </StackPanel>
               <NumericUpDown Grid.Row="3" Grid.Column="7" x:Name="MontoTarjeta" Tag="Tarjeta" Value="{Binding TarjetaMonto}" FormatString="N2" />
 
               <TextBlock Grid.Row="4" Classes="medio" Text="Transferencia" />
-              <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="5" Text="{Binding TransferenciaCuenta}" PlaceholderText="Cuenta donde entró (banco o Mercado Pago)" />
+              <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="5" Spacing="1">
+                <TextBlock Classes="campo" Text="Cuenta donde entró" />
+                <TextBox Text="{Binding TransferenciaCuenta}" PlaceholderText="Cuenta donde entró (banco o Mercado Pago)" />
+              </StackPanel>
               <NumericUpDown Grid.Row="4" Grid.Column="7" x:Name="MontoTransferencia" Tag="Transferencia" Value="{Binding TransferenciaMonto}" FormatString="N2" />
 
               <TextBlock Grid.Row="5" Classes="medio" Text="Cheque" />
-              <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding ChequeBanco}" PlaceholderText="Banco" />
-              <TextBox Grid.Row="5" Grid.Column="3" Text="{Binding ChequeNumero}" PlaceholderText="Número" />
-              <CalendarDatePicker Grid.Row="5" Grid.Column="5" SelectedDate="{Binding ChequeFecha}" Watermark="Fecha de cobro" HorizontalAlignment="Stretch" />
+              <StackPanel Grid.Row="5" Grid.Column="1" Spacing="1">
+                <TextBlock Classes="campo" Text="Banco" />
+                <TextBox Text="{Binding ChequeBanco}" PlaceholderText="Banco" />
+              </StackPanel>
+              <StackPanel Grid.Row="5" Grid.Column="3" Spacing="1">
+                <TextBlock Classes="campo" Text="N.º de cheque" />
+                <TextBox Text="{Binding ChequeNumero}" PlaceholderText="Número" />
+              </StackPanel>
+              <StackPanel Grid.Row="5" Grid.Column="5" Spacing="1">
+                <TextBlock Classes="campo" Text="Fecha de cobro" />
+                <CalendarDatePicker SelectedDate="{Binding ChequeFecha}" PlaceholderText="Fecha de cobro" HorizontalAlignment="Stretch" />
+              </StackPanel>
               <NumericUpDown Grid.Row="5" Grid.Column="7" x:Name="MontoCheque" Tag="Cheque" Value="{Binding ChequeMonto}" FormatString="N2" />
 
-              <TextBlock Grid.Row="6" Classes="medio" Text="Cuenta corriente" />
-              <TextBlock Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="5" Text="{Binding TextoCuentaCorriente}" Foreground="#555" VerticalAlignment="Center" />
-              <NumericUpDown Grid.Row="6" Grid.Column="7" x:Name="MontoCuentaCorriente" Tag="CuentaCorriente" Value="{Binding CuentaCorriente}" FormatString="N2" />
             </Grid>
             <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
@@ -381,5 +469,5 @@
         </Grid>
       </Border>
     </Panel>
-  </Border>
+                </Border>
 </UserControl>

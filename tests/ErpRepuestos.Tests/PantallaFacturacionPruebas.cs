@@ -31,32 +31,36 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
     public async ValueTask DisposeAsync() => await api.DisposeAsync();
 
     [Fact]
-    public async Task Factura_de_mostrador_con_el_teclado_y_cobro_en_efectivo()
+    public async Task Factura_de_mostrador_en_la_grilla_y_cobro_en_efectivo()
     {
         var consumidor = await ClienteAsync("Consumidor final de prueba");
         var articulo = await ArticuloAsync("BUJIA PANTALLA PRUEBA", 1000, 100); // público: $ 2.000 + IVA = $ 2.420
 
         var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
+        await vm.IniciarAsync();
         var focos = new List<string>();
-        vm.FocoPedido += focos.Add;
+        vm.FocoPedido += (campo, _) => focos.Add(campo);
 
         vm.CodigoCliente = consumidor.Codigo;
         await vm.BuscarClientePorCodigoAsync();
         Assert.Equal("B", vm.Letra);
+        Assert.False(vm.PuedeCuentaCorriente); // consumidor final: el combo Comprobante queda bloqueado en contado
+        Assert.Equal("Factura contado", vm.CondicionElegida!.Texto);
 
-        vm.CodigoArticulo = articulo.Codigo;
-        await vm.BuscarArticuloPorCodigoAsync();
-        Assert.Equal(2420m, vm.Precio);
-        vm.Cantidad = 2;
-        vm.Bonificacion = 10;
-        vm.AgregarRenglon();
+        var fila = Assert.Single(vm.Renglones);
+        fila.Codigo = articulo.Codigo;
+        await vm.BuscarCodigoAsync(fila);
+        Assert.Equal(2420m, fila.PrecioUnitario);
+        Assert.Equal(2, vm.Renglones.Count); // siempre queda un renglón vacío al final
+        fila.Cantidad = 2;
+        fila.Bonificacion = 10;
+        vm.ConfirmarFila(fila);
 
-        Assert.Single(vm.Renglones);
         Assert.Equal(4356m, vm.Total);
         Assert.Equal(["Codigo", "Cantidad", "Codigo"], focos); // cliente → artículo → cantidad → renglón siguiente
 
-        // Enter con el código vacío pasa a confirmar; Enter en un monto vacío carga lo que falta.
-        await vm.BuscarArticuloPorCodigoAsync();
+        // Enter con el código vacío en el último renglón pasa a confirmar; Enter en un monto vacío carga lo que falta.
+        await vm.BuscarCodigoAsync(vm.Renglones.Last());
         Assert.True(vm.MostrarCobro);
         vm.Completar("Efectivo");
         Assert.Equal(0m, vm.Diferencia);
@@ -65,8 +69,33 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.Null(vm.Error);
         Assert.Equal("Factura", vm.UltimoComprobante!.Nombre);
         Assert.Equal(4356m, vm.UltimoComprobante.Total);
-        Assert.Empty(vm.Renglones);
+        Assert.Equal("Contado", vm.UltimoComprobante.CondicionVenta);
+        Assert.False(Assert.Single(vm.Renglones).Cargado);
         Assert.Contains("grabado", vm.Mensaje);
+    }
+
+    [Fact]
+    public async Task Factura_cuenta_corriente_se_graba_sin_cobro()
+    {
+        var taller = await ClienteAsync("Taller de pantalla con cuenta", "Monotributo", cuentaCorriente: true);
+        var articulo = await ArticuloAsync("CADENA PANTALLA PRUEBA", 1000, 100);
+        var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
+
+        vm.CodigoCliente = taller.Codigo;
+        await vm.BuscarClientePorCodigoAsync();
+        Assert.True(vm.PuedeCuentaCorriente);
+        vm.CondicionElegida = vm.Condiciones.Single(c => c.Valor == CondicionVenta.CuentaCorriente);
+        Assert.Equal("Factura cuenta corriente", vm.CondicionElegida.Texto);
+
+        var fila = vm.Renglones[0];
+        fila.Codigo = articulo.Codigo;
+        await vm.BuscarCodigoAsync(fila);
+        await vm.ConfirmarAsync();
+
+        Assert.False(vm.MostrarCobro);
+        Assert.Null(vm.Error);
+        Assert.Equal("CuentaCorriente", vm.UltimoComprobante!.CondicionVenta);
+        Assert.Equal(2420m, (await cliente.SaldoCuentaCorrienteAsync(taller.Id)).Valor);
     }
 
     [Fact]
@@ -78,8 +107,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
 
         vm.CodigoCliente = consumidor.Codigo;
         await vm.BuscarClientePorCodigoAsync();
-        vm.CodigoArticulo = articulo.Codigo;
-        await vm.BuscarArticuloPorCodigoAsync();
+        vm.Renglones[0].Codigo = articulo.Codigo;
+        await vm.BuscarCodigoAsync(vm.Renglones[0]);
         await vm.ConfirmarAsync();
         vm.Efectivo = 100;
         await vm.CerrarComprobanteAsync();
@@ -149,9 +178,9 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         np.CodigoCliente = consumidor.Codigo;
         await np.BuscarClientePorCodigoAsync();
         Assert.Equal("X", np.Letra);
-        np.CodigoArticulo = articulo.Codigo;
-        await np.BuscarArticuloPorCodigoAsync();
-        np.Cantidad = 3;
+        np.Renglones[0].Codigo = articulo.Codigo;
+        await np.BuscarCodigoAsync(np.Renglones[0]);
+        np.Renglones[0].Cantidad = 3;
         await np.ConfirmarAsync();
         Assert.False(np.MostrarCobro);
         Assert.Equal("Nota de pedido", np.UltimoComprobante!.Nombre);
@@ -159,18 +188,17 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         var fa = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
         fa.CodigoCliente = consumidor.Codigo;
         await fa.BuscarClientePorCodigoAsync();
-        await fa.TraerPendientesAsync();
+        await fa.TraerPendientesAsync("NotaPedido");
         Assert.True(fa.MostrarPendientes);
         fa.ElegirPendiente(null);
 
-        var renglon = Assert.Single(fa.Renglones);
+        var renglon = Assert.Single(fa.Renglones, r => r.Cargado);
         Assert.Equal((3m, 2420m), (renglon.Cantidad, renglon.PrecioUnitario));
         Assert.StartsWith("Nota de pedido NP ", renglon.Origen);
 
         // Se factura una parte: se corrige la cantidad y el renglón sigue atado a la nota de pedido.
-        fa.EditarRenglon(renglon);
-        fa.Cantidad = 2;
-        fa.AgregarRenglon();
+        renglon.Cantidad = 2;
+        fa.ConfirmarFila(renglon);
         await fa.ConfirmarAsync();
         fa.Completar("Efectivo");
         await fa.CerrarComprobanteAsync();
@@ -181,10 +209,10 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.Equal(1m, Assert.Single(Assert.Single(quedan.Valor!).Items).Pendiente);
     }
 
-    private async Task<ClienteDto> ClienteAsync(string razonSocial)
+    private async Task<ClienteDto> ClienteAsync(string razonSocial, string condicionIva = "ConsumidorFinal", bool cuentaCorriente = false)
     {
-        var datos = new GuardarClienteDto(null, razonSocial, null, null, "ConsumidorFinal",
-            null, null, null, null, null, null, "Publico", 0, 0, false, null, null);
+        var datos = new GuardarClienteDto(null, razonSocial, null, condicionIva == "ConsumidorFinal" ? null : "20123456786", condicionIva,
+            null, null, null, null, null, null, "Publico", 0, 0, cuentaCorriente, null, null);
         var respuesta = await http.PostAsJsonAsync("/clientes", datos, Ct);
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
         return (await respuesta.Content.ReadFromJsonAsync<ClienteDto>(Ct))!;

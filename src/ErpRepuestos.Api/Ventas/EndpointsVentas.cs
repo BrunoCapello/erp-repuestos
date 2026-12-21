@@ -22,6 +22,8 @@ public static class EndpointsVentas
 
         vender.MapGet("/articulos/codigo/{codigo}", async (string codigo, Guid clienteId, Guid? depositoId, ListaPrecio? lista, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
             PuedeVender(usuario) ? Responder(await servicio.ArticuloPorCodigoAsync(codigo, clienteId, depositoId, ct, lista)) : Results.Forbid());
+        vender.MapGet("/clientes/{id:guid}/saldo", async (Guid id, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            PuedeVender(usuario) ? Results.Ok(await servicio.SaldoCuentaCorrienteAsync(id, ct)) : Results.Forbid());
         vender.MapGet("/vendedores", async (ClaimsPrincipal usuario, ServicioUsuarios servicio, CancellationToken ct) =>
             PuedeVender(usuario) ? Results.Ok(await servicio.VendedoresAsync(ct)) : Results.Forbid());
 

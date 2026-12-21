@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cf="using:ErpRepuestos.Contratos.Configuracion"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
              xmlns:cl="using:ErpRepuestos.Contratos.Clientes"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
@@ -214,6 +215,15 @@
                 <TextBlock Classes="etiqueta" Text="Límite de crédito $" />
                 <NumericUpDown Value="{Binding LimiteCredito}" Minimum="0" FormatString="N2" ShowButtonSpinner="False"
                                IsReadOnly="{Binding SoloLectura}" Width="180" HorizontalAlignment="Left" PlaceholderText="Sin límite" />
+                <TextBlock Classes="etiqueta" Text="Vendedor" />
+                <ComboBox ItemsSource="{Binding Vendedores}" SelectedItem="{Binding Vendedor}" IsEnabled="{Binding Editando}"
+                          Width="260" PlaceholderText="Sin vendedor fijo">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="cf:VendedorDto">
+                      <TextBlock><Run Text="{Binding Codigo}" Foreground="#666" /><Run Text="  " /><Run Text="{Binding Nombre}" /></TextBlock>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
                 <TextBlock Classes="etiqueta" Text="Observaciones" />
                 <TextBox Text="{Binding Observaciones}" IsReadOnly="{Binding SoloLectura}" AcceptsReturn="True" TextWrapping="Wrap"
                          MinHeight="60" MaxLength="2000" />

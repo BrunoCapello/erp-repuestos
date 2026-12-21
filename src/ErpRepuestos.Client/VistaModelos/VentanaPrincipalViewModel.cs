@@ -94,6 +94,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         {
             existente = Crear(titulo);
             Pestanas.Add(existente);
+            if (existente is FacturacionViewModel nueva)
+            {
+                _ = nueva.IniciarAsync();
+            }
         }
 
         PestanaSeleccionada = existente;
@@ -145,7 +149,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 _ = ajusteStock.IniciarAsync();
                 return ajusteStock;
             case Titulos.Clientes when apiClientes is not null:
-                var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar));
+                var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar), apiVentas);
                 _ = clientes.IniciarAsync();
                 return clientes;
             case Titulos.ClavesModo when apiVentas is not null:
