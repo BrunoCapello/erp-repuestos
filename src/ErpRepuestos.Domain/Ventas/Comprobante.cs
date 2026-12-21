@@ -165,6 +165,12 @@ public class Comprobante
     /// <summary>Cantidad de bultos (remito).</summary>
     public int? Bultos { get; set; }
 
+    /// <summary>Moneda en la que se mostró el comprobante. Los importes se guardan siempre en pesos.</summary>
+    public Moneda Moneda { get; set; } = Moneda.Pesos;
+
+    /// <summary>Cotización del dólar usada cuando el comprobante va en dólares.</summary>
+    public decimal? Cotizacion { get; set; }
+
     /// <summary>Nota de pedido o remito anulado: lo que faltaba facturar ya no queda pendiente.</summary>
     public bool Anulado { get; set; }
 

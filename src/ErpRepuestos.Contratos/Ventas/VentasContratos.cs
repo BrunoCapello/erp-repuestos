@@ -61,6 +61,7 @@ public sealed record NuevoPagoDto(
 /// <param name="CondicionVenta">"Contado" (se cobra con Pagos) o "CuentaCorriente" (el total va a la cuenta; Pagos vacío).</param>
 /// <param name="Lista">Lista de precios para este comprobante; vacío: la del cliente.</param>
 /// <param name="Flete">Como se ve en pantalla (con IVA si los precios van con IVA).</param>
+/// <param name="Moneda">"Pesos" o "Dolares": cómo se muestra. Los importes van siempre en pesos; en dólares, Cotizacion es obligatoria.</param>
 /// <param name="GeneraRemito">Factura: hace también el remito, ya facturado, para acompañar la mercadería.</param>
 public sealed record NuevoComprobanteDto(
     string Tipo,
@@ -78,7 +79,9 @@ public sealed record NuevoComprobanteDto(
     decimal Flete = 0,
     DateOnly? FechaVencimiento = null,
     bool GeneraRemito = false,
-    int? Bultos = null);
+    int? Bultos = null,
+    string Moneda = "Pesos",
+    decimal? Cotizacion = null);
 
 public sealed record ItemComprobanteDto(
     int Linea,
@@ -143,7 +146,9 @@ public sealed record ComprobanteDto(
     decimal Flete = 0,
     DateOnly? FechaVencimiento = null,
     int? Bultos = null,
-    Guid? RemitoId = null);
+    Guid? RemitoId = null,
+    string Moneda = "Pesos",
+    decimal? Cotizacion = null);
 
 public sealed record ComprobanteResumenDto(
     Guid Id,

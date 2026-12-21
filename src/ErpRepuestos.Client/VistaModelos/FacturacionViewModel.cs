@@ -109,10 +109,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             Recalcular();
         };
         Renglones.Add(new RenglonVenta());
+        // El presupuesto también dice "Factura contado" o "Factura cuenta corriente", como en el sistema anterior.
+        var nombre = tipo == TipoComprobante.Factura ? "Factura" : Titulo;
         Condiciones = SinCobro ? [] :
         [
-            new(CondicionVenta.Contado, $"{Titulo} contado"),
-            new(CondicionVenta.CuentaCorriente, $"{Titulo} cuenta corriente"),
+            new(CondicionVenta.Contado, $"{nombre} contado"),
+            new(CondicionVenta.CuentaCorriente, $"{nombre} cuenta corriente"),
         ];
         condicionElegida = Condiciones.FirstOrDefault();
     }
@@ -168,6 +170,16 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         }
 
         VendedorElegido ??= Vendedores.FirstOrDefault(v => v.Usuario.Equals(Usuario, StringComparison.OrdinalIgnoreCase));
+        await CargarCotizacionAsync();
+    }
+
+    private async Task CargarCotizacionAsync()
+    {
+        if (Cotizacion is null && apiArticulos is not null)
+        {
+            var vigente = await apiArticulos.CotizacionVigenteAsync();
+            Cotizacion = vigente.Valor?.Valor;
+        }
     }
 
     // ---------- Cliente ----------
@@ -210,6 +222,13 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
     /// <summary>"Disp. a cta.": lo que le queda del límite de crédito.</summary>
     [ObservableProperty]
     private string textoDisponible = "";
+
+    /// <summary>Lo que el cliente todavía debe en cuenta corriente.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MuestraSaldo))]
+    private string textoSaldo = "";
+
+    public bool MuestraSaldo => TextoSaldo.Length > 0;
 
     // ---------- Comprobante (contado o cuenta corriente), vendedor y lista ----------
 
@@ -261,6 +280,62 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     [ObservableProperty]
     private int? bultos;
+
+    // ---------- Moneda ----------
+
+    public static IReadOnlyList<OpcionTexto> Monedas { get; } = [new(nameof(Moneda.Pesos), "Pesos"), new(nameof(Moneda.Dolares), "Dólares")];
+
+    /// <summary>Pesos o dólares: los precios, el flete y los totales se ven en esa moneda; se graba siempre en pesos.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EsDolares), nameof(SimboloMoneda))]
+    private OpcionTexto monedaElegida = Monedas[0];
+
+    public bool EsDolares => MonedaElegida.Valor == nameof(Moneda.Dolares);
+
+    public string SimboloMoneda => EsDolares ? "U$S" : "$";
+
+    /// <summary>Cotización con la que se convirtieron los precios que se ven en dólares.</summary>
+    private decimal? cotizacionAplicada;
+
+    partial void OnMonedaElegidaChanged(OpcionTexto value)
+    {
+        if (EsDolares && Cotizacion is not > 0)
+        {
+            Error = "Cargá la cotización del dólar para facturar en dólares.";
+            cotizacionAplicada = null;
+            MonedaElegida = Monedas[0];
+            return;
+        }
+
+        Convertir(EsDolares ? 1 / Cotizacion!.Value : cotizacionAplicada ?? 1);
+        cotizacionAplicada = EsDolares ? Cotizacion : null;
+    }
+
+    partial void OnCotizacionChanged(decimal? value)
+    {
+        if (EsDolares && value is > 0 && cotizacionAplicada is { } anterior && anterior != value)
+        {
+            Convertir(anterior / value.Value);
+            cotizacionAplicada = value;
+        }
+
+        Recalcular();
+    }
+
+    /// <summary>Pasa los precios y el flete de una moneda a la otra.</summary>
+    private void Convertir(decimal factor)
+    {
+        foreach (var fila in Cargados)
+        {
+            fila.PrecioUnitario = fila.PrecioUnitario * factor;
+        }
+
+        Flete = Flete * factor;
+        Recalcular();
+    }
+
+    /// <summary>Un importe de pantalla en pesos.</summary>
+    private decimal APesos(decimal importe) => EsDolares ? CalculadoraComprobante.Redondear(importe * (Cotizacion ?? 0)) : importe;
 
     // ---------- Renglones ----------
 
@@ -368,7 +443,14 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     public decimal Cargado => (Efectivo ?? 0) + DolaresEnPesos + (TarjetaMonto ?? 0) + (TransferenciaMonto ?? 0) + (ChequeMonto ?? 0);
 
-    public decimal Diferencia => Total - Cargado;
+    public decimal Diferencia => TotalACobrar - Cargado;
+
+    /// <summary>En dólares: lo que da el comprobante en pesos, que es lo que se graba y se cobra.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TotalACobrar), nameof(Diferencia))]
+    private decimal totalPesos;
+
+    public decimal TotalACobrar => EsDolares ? TotalPesos : Total;
 
     // ---------- Estado ----------
 
@@ -486,6 +568,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             return;
         }
 
+        if (Tipo == TipoComprobante.NotaPedido && (!elegido.CuentaCorriente || elegido.CondicionIva == nameof(CondicionIva.ConsumidorFinal)))
+        {
+            Error = $"{elegido.RazonSocial} no tiene cuenta corriente: la nota de pedido se hace solo a clientes con cuenta.";
+            return;
+        }
+
         if (Cargados.Any() && Cliente is not null && Cliente.Id != elegido.Id)
         {
             Error = "Ya hay artículos cargados con los precios de otro cliente. Borrá los renglones para cambiarlo.";
@@ -524,6 +612,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
     private async Task CalcularDisponibleAsync()
     {
         TextoDisponible = "";
+        TextoSaldo = "";
         if (Cliente is not { } c)
         {
             return;
@@ -535,14 +624,14 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             return;
         }
 
-        if (c.LimiteCredito is not { } limite)
+        var saldo = await api.SaldoCuentaCorrienteAsync(c.Id);
+        if (saldo.Correcto)
         {
-            TextoDisponible = "Sin límite";
-            return;
+            TextoSaldo = saldo.Valor.ToString("C2");
         }
 
-        var saldo = await api.SaldoCuentaCorrienteAsync(c.Id);
-        TextoDisponible = saldo.Correcto ? (limite - saldo.Valor).ToString("C2") : "";
+        TextoDisponible = c.LimiteCredito is not { } limite ? "Sin límite"
+            : saldo.Correcto ? (limite - saldo.Valor).ToString("C2") : "";
     }
 
     // ---------- Vendedor ----------
@@ -584,15 +673,30 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
     [ObservableProperty]
     private string? avisoPendientes;
 
+    /// <summary>El botón Pedidos aparece solo si el cliente tiene notas de pedido sin facturar.</summary>
+    [ObservableProperty]
+    private bool hayPedidos;
+
+    /// <summary>El botón Remitos aparece solo en blanco y si el cliente tiene remitos sin facturar.</summary>
+    [ObservableProperty]
+    private bool hayRemitos;
+
     private async Task AvisarPendientesAsync()
     {
         AvisoPendientes = null;
-        if (!PuedeTraerPendientes || Cliente is null)
+        HayPedidos = HayRemitos = false;
+        if (!PuedeTraerPendientes || Cliente is null || Cliente.CondicionIva == nameof(CondicionIva.ConsumidorFinal))
         {
             return;
         }
 
         var resultado = await api.PendientesAsync(Cliente.Id);
+        if (resultado.Correcto)
+        {
+            HayPedidos = resultado.Valor!.Any(p => p.Nombre == TipoComprobante.NotaPedido.Nombre(Circuito.Blanco));
+            HayRemitos = !EsNegro && resultado.Valor!.Any(p => p.Nombre == TipoComprobante.Remito.Nombre(Circuito.Blanco));
+        }
+
         if (resultado.Correcto && resultado.Valor!.Count > 0)
         {
             AvisoPendientes = resultado.Valor.Count == 1
@@ -966,12 +1070,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             return;
         }
 
-        if (Cotizacion is null && apiArticulos is not null)
-        {
-            var vigente = await apiArticulos.CotizacionVigenteAsync();
-            Cotizacion = vigente.Valor?.Valor;
-        }
-
+        await CargarCotizacionAsync();
         MostrarCobro = true;
         Pedir("Cobro");
     }
@@ -1035,17 +1134,19 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         var pedido = new NuevoComprobanteDto(
             Tipo.ToString(),
             Cliente.Id,
-            Cargados.Select(r => new NuevoItemDto(r.Articulo!.Id, r.Cantidad ?? 0, r.PrecioUnitario, r.Bonificacion ?? 0, ItemOrigenId: r.ItemOrigenId)).ToList(),
+            Cargados.Select(r => new NuevoItemDto(r.Articulo!.Id, r.Cantidad ?? 0, APesos(r.PrecioUnitario ?? 0), r.Bonificacion ?? 0, ItemOrigenId: r.ItemOrigenId)).ToList(),
             conCobro ? Pagos() : [],
             DescuentoPorcentaje ?? 0,
             Vendedor: VendedorElegido?.Usuario ?? Usuario,
             Observaciones: string.IsNullOrWhiteSpace(Observaciones) ? null : Observaciones.Trim(),
             CondicionVenta: (EsCuentaCorriente ? CondicionVenta.CuentaCorriente : CondicionVenta.Contado).ToString(),
             Lista: ListaDistinta,
-            Flete: Flete ?? 0,
+            Flete: APesos(Flete ?? 0),
             FechaVencimiento: Vencimiento is { } v ? DateOnly.FromDateTime(v) : null,
             GeneraRemito: PuedeGenerarRemito && GeneraRemito,
-            Bultos: PuedeGenerarRemito && GeneraRemito ? Bultos : null);
+            Bultos: PuedeGenerarRemito && GeneraRemito ? Bultos : null,
+            Moneda: MonedaElegida.Valor,
+            Cotizacion: EsDolares ? Cotizacion : null);
 
         Ocupado = true;
         try
@@ -1085,6 +1186,9 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         CodigoCliente = "";
         RazonSocial = "";
         TextoDisponible = "";
+        TextoSaldo = "";
+        HayPedidos = HayRemitos = false;
+        MonedaElegida = Monedas[0];
         DescuentoPorcentaje = null;
         Flete = null;
         Vencimiento = null;
@@ -1093,6 +1197,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         Bultos = null;
         VendedorElegido = Vendedores.FirstOrDefault(v => v.Usuario.Equals(Usuario, StringComparison.OrdinalIgnoreCase));
         Efectivo = Dolares = TarjetaMonto = TransferenciaMonto = ChequeMonto = null;
+        cotizacionAplicada = null;
         TarjetaPlan = TarjetaCupon = TransferenciaCuenta = ChequeBanco = ChequeNumero = "";
         TarjetaCuotas = 1;
         ChequeFecha = null;
@@ -1166,11 +1271,21 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         Neto = t.Neto + t.Exento;
         Iva = t.Iva21 + t.Iva105;
         Total = t.Total;
+        TotalPesos = !EsDolares ? t.Total : CalculadoraComprobante.Calcular(PreciosConIva,
+            Cargados.Select(r => new RenglonACalcular(r.Cantidad ?? 0, APesos(r.PrecioUnitario ?? 0), r.Bonificacion ?? 0,
+                Enum.Parse<AlicuotaIva>(r.Articulo!.AlicuotaIva))).ToList(),
+            DescuentoPorcentaje is >= 0 and <= 100 ? DescuentoPorcentaje.Value : 0,
+            Flete is > 0 ? APesos(Flete.Value) : 0).Total;
         OnPropertyChanged(nameof(TotalCantidad));
         OnPropertyChanged(nameof(Diferencia));
     }
 
-    private decimal PrecioDeLista(ArticuloVentaDto a) => PreciosConIva ? a.PrecioConIva : a.PrecioNeto;
+    /// <summary>Precio de lista en la moneda que se ve (en dólares, sin redondear, para que vuelva exacto a pesos).</summary>
+    private decimal PrecioDeLista(ArticuloVentaDto a)
+    {
+        var pesos = PreciosConIva ? a.PrecioConIva : a.PrecioNeto;
+        return EsDolares && Cotizacion is > 0 ? pesos / Cotizacion.Value : pesos;
+    }
 
     /// <summary>Avisa si el descuento pasa el tope del artículo (la API lo vuelve a controlar).</summary>
     private string? Tope(ArticuloVentaDto a, decimal precio, decimal bonificacion)

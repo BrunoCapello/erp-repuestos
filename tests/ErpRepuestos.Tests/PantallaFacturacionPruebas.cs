@@ -99,6 +99,32 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
     }
 
     [Fact]
+    public async Task En_dolares_se_ve_en_USD_y_se_graba_en_pesos()
+    {
+        var consumidor = await ClienteAsync("Consumidor en dolares de prueba");
+        var articulo = await ArticuloAsync("ESPEJO PANTALLA PRUEBA", 1000, 100); // $ 2.420 con IVA
+        var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura) { Cotizacion = 1210 };
+
+        vm.CodigoCliente = consumidor.Codigo;
+        await vm.BuscarClientePorCodigoAsync();
+        Assert.False(vm.HayPedidos || vm.HayRemitos); // consumidor final: sin botones Pedidos ni Remitos
+        var fila = vm.Renglones[0];
+        fila.Codigo = articulo.Codigo;
+        await vm.BuscarCodigoAsync(fila);
+        vm.MonedaElegida = FacturacionViewModel.Monedas[1];
+
+        Assert.Equal(2m, vm.Total);
+        Assert.Equal(2420m, vm.TotalPesos);
+        await vm.ConfirmarAsync();
+        Assert.Equal(2420m, vm.TotalACobrar);
+        vm.Completar("Efectivo");
+        await vm.CerrarComprobanteAsync();
+
+        Assert.Null(vm.Error);
+        Assert.Equal(("Dolares", 1210m, 2420m), (vm.UltimoComprobante!.Moneda, vm.UltimoComprobante.Cotizacion, vm.UltimoComprobante.Total));
+    }
+
+    [Fact]
     public async Task No_cierra_si_falta_asignar_parte_del_total()
     {
         var consumidor = await ClienteAsync("Consumidor parcial de prueba");
@@ -171,7 +197,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
     [Fact]
     public async Task Nota_de_pedido_se_graba_sin_cobro_y_la_factura_la_trae_con_F7()
     {
-        var consumidor = await ClienteAsync("Cliente de pedido en pantalla");
+        var consumidor = await ClienteAsync("Cliente de pedido en pantalla", "Monotributo", cuentaCorriente: true);
         var articulo = await ArticuloAsync("MANUBRIO PANTALLA PRUEBA", 1000, 100); // $ 2.420 con IVA
 
         var np = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.NotaPedido);
@@ -188,6 +214,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         var fa = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
         fa.CodigoCliente = consumidor.Codigo;
         await fa.BuscarClientePorCodigoAsync();
+        Assert.True(fa.HayPedidos); // el botón Pedidos aparece solo porque hay una nota de pedido sin facturar
+        Assert.False(fa.HayRemitos);
         await fa.TraerPendientesAsync("NotaPedido");
         Assert.True(fa.MostrarPendientes);
         fa.ElegirPendiente(null);

@@ -828,6 +828,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("condicion_venta");
 
+                    b.Property<decimal?>("Cotizacion")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("cotizacion");
+
                     b.Property<string>("Cuit")
                         .HasMaxLength(11)
                         .HasColumnType("character varying(11)")
@@ -891,6 +896,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("lista");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("moneda");
 
                     b.Property<decimal>("Neto")
                         .HasPrecision(18, 2)

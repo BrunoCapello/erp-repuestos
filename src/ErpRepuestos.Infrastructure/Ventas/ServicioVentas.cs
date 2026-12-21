@@ -181,6 +181,21 @@ public sealed class ServicioVentas(
             return Invalido("condicionVenta", "La condición de venta tiene que ser Contado o CuentaCorriente.");
         }
 
+        if (tipo == TipoComprobante.NotaPedido && (cliente.CondicionIva == CondicionIva.ConsumidorFinal || !cliente.CuentaCorriente))
+        {
+            return Invalido("clienteId", "La nota de pedido se hace solo a clientes con cuenta corriente.");
+        }
+
+        if (!Enum.TryParse<Moneda>(pedido.Moneda, ignoreCase: false, out var moneda) || !Enum.IsDefined(moneda))
+        {
+            return Invalido("moneda", "La moneda tiene que ser Pesos o Dolares.");
+        }
+
+        if (moneda == Moneda.Dolares && pedido.Cotizacion is not > 0)
+        {
+            return Invalido("cotizacion", "En dólares hace falta la cotización.");
+        }
+
         if (tipo.EsPendienteDeFacturar())
         {
             condicion = CondicionVenta.Contado; // no se cobran: la condición la define la factura
@@ -397,6 +412,8 @@ public sealed class ServicioVentas(
             CondicionVenta = condicion,
             Flete = flete,
             Bultos = pedido.Bultos is > 0 ? pedido.Bultos : null,
+            Moneda = moneda,
+            Cotizacion = moneda == Moneda.Dolares ? pedido.Cotizacion : null,
             RegistradoEn = reloj.GetUtcNow(),
             Usuario = usuarioActual.Nombre,
             Vendedor = vendedor.Length > 100 ? vendedor[..100] : vendedor,
@@ -832,7 +849,7 @@ public sealed class ServicioVentas(
                     i.Id, i.CantidadFacturada);
             }).ToList(),
             c.Pagos.Select(p => new PagoComprobanteDto(p.Medio.ToString(), p.Importe, p.Detalle, p.Numero, p.Cuotas, p.MontoDolares, p.Cotizacion, p.Fecha)).ToList(),
-            c.CondicionVenta.ToString(), c.Flete, c.FechaVencimiento, c.Bultos);
+            c.CondicionVenta.ToString(), c.Flete, c.FechaVencimiento, c.Bultos, Moneda: c.Moneda.ToString(), Cotizacion: c.Cotizacion);
     }
 
     /// <summary>"_" y "\\" se buscan como letras; "%" queda como comodín.</summary>

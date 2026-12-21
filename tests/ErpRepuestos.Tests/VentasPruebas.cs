@@ -265,11 +265,39 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
     // ---------- Nota de pedido y remito ----------
 
     [Fact]
+    public async Task La_nota_de_pedido_es_solo_para_clientes_con_cuenta_corriente()
+    {
+        var articulo = await ArticuloAsync("Corona pedido prueba", costo: 1000, publico: 100);
+        var consumidor = await ClienteAsync("Consumidor sin pedido", "ConsumidorFinal", "Publico");
+
+        var respuesta = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("NotaPedido", consumidor.Id, [new(articulo.Id, 1)], []), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        Assert.Contains("cuenta corriente", await respuesta.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task La_factura_en_dolares_guarda_la_cotizacion_y_los_importes_en_pesos()
+    {
+        var articulo = await ArticuloAsync("Faro dolar prueba", costo: 1000, publico: 100); // $ 2.420 con IVA
+        var cliente = await ClienteAsync("Cliente en dolares", "ConsumidorFinal", "Publico");
+
+        var sinCotizacion = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(2420)], Moneda: "Dolares"), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, sinCotizacion.StatusCode);
+
+        var factura = await ConfirmarAsync(
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(2420)], Moneda: "Dolares", Cotizacion: 1210));
+        Assert.Equal(("Dolares", 1210m, 2420m), (factura.Moneda, factura.Cotizacion, factura.Total));
+    }
+
+    [Fact]
     public async Task La_nota_de_pedido_no_cobra_ni_mueve_stock_compromete_y_se_factura_en_partes()
     {
         var articulo = await ArticuloAsync("Piñón pedido prueba", costo: 1000, publico: 100);
         await StockAsync(articulo.Id, 10);
-        var cliente = await ClienteAsync("Cliente pedido", "ConsumidorFinal", "Publico");
+        var cliente = await ClienteAsync("Cliente pedido", "Monotributo", "Publico", cuentaCorriente: true);
 
         var conPago = await admin.PostAsJsonAsync("/comprobantes",
             new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(articulo.Id, 4)], [Efectivo(9680)]), Ct);
