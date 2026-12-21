@@ -293,6 +293,40 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.True(conCambio!.CostoModificadoEn > articulo.CostoModificadoEn);
     }
 
+    [Fact]
+    public async Task Guarda_descuento_maximo_por_lista_y_descuento_comercial()
+    {
+        var datos = Datos("Kit de arrastre") with
+        {
+            DescuentoMaximoPublico = 17,
+            DescuentoMaximoMayorista = 3,
+            DescuentoComercial = 10,
+        };
+        var respuesta = await admin.PostAsJsonAsync("/articulos", datos, Ct);
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        var creado = (await respuesta.Content.ReadFromJsonAsync<ArticuloDto>(Ct))!;
+
+        var leido = (await admin.GetFromJsonAsync<ArticuloDto>($"/articulos/{creado.Id}", Ct))!;
+        Assert.Equal(17m, leido.DescuentoMaximoPublico);
+        Assert.Equal(3m, leido.DescuentoMaximoMayorista);
+        Assert.Null(leido.DescuentoMaximoMecanicos);
+        Assert.Equal(10m, leido.DescuentoComercial);
+        Assert.Null(leido.CostoPromedio);
+
+        var fueraDeRango = await admin.PutAsJsonAsync($"/articulos/{creado.Id}", datos with { Codigo = creado.Codigo, DescuentoMaximoMecanicos = 120 }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, fueraDeRango.StatusCode);
+    }
+
+    [Fact]
+    public void El_descuento_maximo_depende_de_la_lista()
+    {
+        var articulo = new Articulo { Descripcion = "x", DescuentoMaximoPublico = 17, DescuentoMaximoMayorista = 3 };
+
+        Assert.Equal(17m, articulo.DescuentoMaximo(ListaPrecio.Publico));
+        Assert.Equal(3m, articulo.DescuentoMaximo(ListaPrecio.Mayorista));
+        Assert.Null(articulo.DescuentoMaximo(ListaPrecio.Mecanicos));
+    }
+
     private static GuardarArticuloDto Datos(
         string descripcion, string? codigo = null, string moneda = "Pesos", decimal costo = 100, decimal margen = 40,
         string? aplicaciones = null, Guid? marcaId = null, IReadOnlyList<string>? alternativos = null) =>

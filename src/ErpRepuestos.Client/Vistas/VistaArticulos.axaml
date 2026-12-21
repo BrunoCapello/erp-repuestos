@@ -305,6 +305,26 @@
                                  Text="No hay cotización del dólar cargada: el precio en pesos da cero." />
                     </StackPanel>
                   </Border>
+
+                  <Grid ColumnDefinitions="*,8,*" Margin="0,12,0,0">
+                    <StackPanel ToolTip.Tip="Lo más que se puede descontar sobre el precio de esta lista. Vacío: sin tope.">
+                      <TextBlock Classes="etiqueta" Text="Descuento máximo %" Margin="0,0,0,2" />
+                      <NumericUpDown IsVisible="{Binding EsPublico}" Value="{Binding DescuentoMaximoPublico}" Minimum="0" Maximum="100"
+                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding SoloLectura}" PlaceholderText="Sin tope" />
+                      <NumericUpDown IsVisible="{Binding EsMayorista}" Value="{Binding DescuentoMaximoMayorista}" Minimum="0" Maximum="100"
+                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding SoloLectura}" PlaceholderText="Sin tope" />
+                      <NumericUpDown IsVisible="{Binding EsMecanicos}" Value="{Binding DescuentoMaximoMecanicos}" Minimum="0" Maximum="100"
+                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding SoloLectura}" PlaceholderText="Sin tope" />
+                      <TextBlock Text="de la lista elegida arriba" FontSize="11" Foreground="#777" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="Descuento comercial %" Margin="0,0,0,2" />
+                      <NumericUpDown Value="{Binding DescuentoComercial}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False"
+                                     IsReadOnly="{Binding SoloLectura}" PlaceholderText="0"
+                                     ToolTip.Tip="Bonificación que se propone sola al cargar este artículo en una venta." />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="{Binding TextoCostoPromedio}" Foreground="#555" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
                 </StackPanel>
               </ScrollViewer>
             </TabItem>

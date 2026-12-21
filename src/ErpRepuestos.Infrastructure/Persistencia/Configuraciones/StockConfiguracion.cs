@@ -30,6 +30,7 @@ internal sealed class MovimientoStockConfiguracion : IEntityTypeConfiguration<Mo
         builder.Property(m => m.Cantidad).HasPrecision(18, 3);
         builder.Property(m => m.StockAnterior).HasPrecision(18, 3);
         builder.Property(m => m.StockNuevo).HasPrecision(18, 3);
+        builder.Property(m => m.CostoUnitario).HasPrecision(18, 4);
         builder.Property(m => m.Observaciones).HasMaxLength(500);
         builder.HasOne<Articulo>().WithMany().HasForeignKey(m => m.ArticuloId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Deposito>().WithMany().HasForeignKey(m => m.DepositoId).OnDelete(DeleteBehavior.Restrict);

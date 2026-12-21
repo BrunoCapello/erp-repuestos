@@ -57,7 +57,12 @@ public sealed record ArticuloDto(
     bool DestacadoWeb = false,
     string? DescripcionWeb = null,
     string? Ubicacion = null,
-    decimal? MargenMecanicos = null);
+    decimal? MargenMecanicos = null,
+    decimal? DescuentoMaximoPublico = null,
+    decimal? DescuentoMaximoMayorista = null,
+    decimal? DescuentoMaximoMecanicos = null,
+    decimal DescuentoComercial = 0,
+    decimal? CostoPromedio = null);
 
 /// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Solo dígitos; los ceros adelante se respetan. Después no se cambia.</param>
 /// <param name="MargenPublico">Porcentaje propio para la lista pública; vacío usa el tramo de costo.</param>
@@ -84,7 +89,11 @@ public sealed record GuardarArticuloDto(
     bool DestacadoWeb = false,
     string? DescripcionWeb = null,
     string? Ubicacion = null,
-    decimal? MargenMecanicos = null);
+    decimal? MargenMecanicos = null,
+    decimal? DescuentoMaximoPublico = null,
+    decimal? DescuentoMaximoMayorista = null,
+    decimal? DescuentoMaximoMecanicos = null,
+    decimal DescuentoComercial = 0);
 
 /// <summary>
 /// Filtros del listado de artículos. Los vacíos no filtran. Las fechas de alta van con hora local:

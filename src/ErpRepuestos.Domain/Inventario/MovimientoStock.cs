@@ -31,6 +31,12 @@ public class MovimientoStock
 
     public decimal StockNuevo { get; set; }
 
+    /// <summary>
+    /// Costo unitario en pesos, sin IVA, al momento del movimiento (con la cotización vigente si el artículo está en dólares).
+    /// Lo toma el sistema solo; sirve para valorizar las diferencias de inventario.
+    /// </summary>
+    public decimal CostoUnitario { get; set; }
+
     public string? Observaciones { get; set; }
 }
 

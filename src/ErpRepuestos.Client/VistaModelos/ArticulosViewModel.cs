@@ -120,6 +120,11 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(MecanicosNeto), nameof(MecanicosFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista), nameof(TextoMargenMecanicos))] private decimal? margenPublico;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(MecanicosNeto), nameof(MecanicosFinal), nameof(TextoMargenPublico), nameof(TextoMargenMayorista), nameof(TextoMargenMecanicos))] private decimal? margenMayorista;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(MecanicosNeto), nameof(MecanicosFinal), nameof(TextoMargenMecanicos))] private decimal? margenMecanicos;
+    [ObservableProperty] private decimal? descuentoMaximoPublico;
+    [ObservableProperty] private decimal? descuentoMaximoMayorista;
+    [ObservableProperty] private decimal? descuentoMaximoMecanicos;
+    [ObservableProperty] private decimal? descuentoComercial;
+    [ObservableProperty] private string textoCostoPromedio = "";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoFinal), nameof(MayoristaFinal), nameof(MecanicosFinal))] private OpcionTexto alicuotaIva = Alicuotas[0];
     [ObservableProperty] private string codigoBarras = "";
     [ObservableProperty] private string codigosAlternativos = "";
@@ -383,7 +388,11 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             DestacadoWeb,
             DescripcionWeb,
             Ubicacion,
-            MargenMecanicos);
+            MargenMecanicos,
+            DescuentoMaximoPublico,
+            DescuentoMaximoMayorista,
+            DescuentoMaximoMecanicos,
+            DescuentoComercial ?? 0);
 
         Ocupado = true;
         try
@@ -616,6 +625,13 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         MargenPublico = a?.MargenPublico;
         MargenMayorista = a?.MargenMayorista;
         MargenMecanicos = a?.MargenMecanicos;
+        DescuentoMaximoPublico = a?.DescuentoMaximoPublico;
+        DescuentoMaximoMayorista = a?.DescuentoMaximoMayorista;
+        DescuentoMaximoMecanicos = a?.DescuentoMaximoMecanicos;
+        DescuentoComercial = a is null ? null : a.DescuentoComercial;
+        TextoCostoPromedio = a?.CostoPromedio is { } ppp
+            ? $"Costo PPP: {ppp:C2} (promedio ponderado de lo comprado, sin IVA)"
+            : "Costo PPP: se calcula con las compras que se carguen en el sistema.";
         AlicuotaIva = Alicuotas.FirstOrDefault(x => x.Valor == a?.AlicuotaIva) ?? Alicuotas[0];
         CodigoBarras = a?.CodigoBarras ?? "";
         CodigosAlternativos = a is null ? "" : string.Join(", ", a.CodigosAlternativos);

@@ -12,6 +12,8 @@ namespace ErpRepuestos.Importador;
 /// Listas de Flexxus: 1 = público, 2 = mecánicos y 3 = mayorista (MARGEN1, MARGEN2 y MARGEN3). La 4 no se migra como lista.
 /// Clientes: lista 1 → pública, 2 → mecánicos, 3 y 4 → mayorista.
 /// La ubicación es el subdepósito del artículo (SUBDEPOSITOS, ej. "10D").
+/// Descuento máximo por lista: DTOMAXIMO1 (público), DTOMAXIMO2 (mecánicos) y DTOMAXIMO3 (mayorista); descuento comercial: DESCUENTO.
+/// El PPP de Flexxus (PRECIOPPP) no se trae: no coincide con el costo actual y se recalcula con las compras.
 /// </summary>
 public sealed class LectorFlexxus(string cadenaConexion)
 {
@@ -29,7 +31,8 @@ public sealed class LectorFlexxus(string cadenaConexion)
             SELECT a.CODIGOPARTICULAR, a.DESCRIPCION, r.DESCRIPCION, m.DESCRIPCION, a.CODIGOMONEDA, a.PRECIOCOMPRA,
                    a.MARGEN1, a.MARGEN3, a.ACTIVO, a.PERMITESTOCKNEGATIVO, a.STOCKMINIMO,
                    (SELECT SUM(s.STOCKACTUAL) FROM STOCK s WHERE s.CODIGOARTICULO = a.CODIGOARTICULO),
-                   sd.DESCRIPCIONSUBDEPOSITO, a.MARGEN2
+                   sd.DESCRIPCIONSUBDEPOSITO, a.MARGEN2,
+                   a.DTOMAXIMO1, a.DTOMAXIMO3, a.DTOMAXIMO2, a.DESCUENTO
             FROM ARTICULOS a
             LEFT JOIN SUBDEPOSITOS sd ON sd.CODIGOSUBDEPOSITO = a.CODIGOSUBDEPOSITO
             LEFT JOIN RUBROS r ON r.CODIGORUBRO = a.CODIGORUBRO
@@ -55,7 +58,11 @@ public sealed class LectorFlexxus(string cadenaConexion)
                     Numero(lector, 10) ?? 0,
                     Numero(lector, 11) ?? 0,
                     Texto(lector, 12),
-                    Numero(lector, 13)));
+                    Numero(lector, 13),
+                    Numero(lector, 14),
+                    Numero(lector, 15),
+                    Numero(lector, 16),
+                    Numero(lector, 17) ?? 0));
             }
         }
 

@@ -75,6 +75,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("costo_modificado_en");
 
+                    b.Property<decimal?>("CostoPromedio")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("costo_promedio");
+
                     b.Property<DateTimeOffset>("CreadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
@@ -89,6 +94,26 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("descripcion_web");
+
+                    b.Property<decimal>("DescuentoComercial")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("descuento_comercial");
+
+                    b.Property<decimal?>("DescuentoMaximoMayorista")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("descuento_maximo_mayorista");
+
+                    b.Property<decimal?>("DescuentoMaximoMecanicos")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("descuento_maximo_mecanicos");
+
+                    b.Property<decimal?>("DescuentoMaximoPublico")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("descuento_maximo_publico");
 
                     b.Property<bool>("DestacadoWeb")
                         .HasColumnType("boolean")
@@ -626,6 +651,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("cantidad");
 
+                    b.Property<decimal>("CostoUnitario")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("costo_unitario");
+
                     b.Property<Guid>("DepositoId")
                         .HasColumnType("uuid")
                         .HasColumnName("deposito_id");
@@ -759,6 +789,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.Property<bool>("Activo")
                         .HasColumnType("boolean")
                         .HasColumnName("activo");
+
+                    b.Property<decimal?>("Comision")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("comision");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()

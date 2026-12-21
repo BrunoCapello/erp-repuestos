@@ -42,7 +42,7 @@ public sealed class ServicioUsuarios(
 
     public async Task<Resultado<UsuarioDto>> CrearAsync(CrearUsuarioDto datos)
     {
-        var validacion = await ValidarAsync(datos.NombreCompleto, datos.Rol, datos.TopeDescuento);
+        var validacion = await ValidarAsync(datos.NombreCompleto, datos.Rol, datos.TopeDescuento, datos.Comision);
         if (validacion is not null)
         {
             return validacion;
@@ -58,6 +58,7 @@ public sealed class ServicioUsuarios(
             UserName = datos.Usuario.Trim().ToLowerInvariant(),
             NombreCompleto = datos.NombreCompleto.Trim(),
             TopeDescuento = datos.TopeDescuento,
+            Comision = datos.Comision,
             DebeCambiarClave = true,
         };
 
@@ -75,6 +76,7 @@ public sealed class ServicioUsuarios(
             NombreCompleto = new { despues = usuario.NombreCompleto },
             Rol = new { despues = datos.Rol },
             TopeDescuento = new { despues = usuario.TopeDescuento },
+            Comision = new { despues = usuario.Comision },
         });
         await transaccion.CommitAsync();
 
@@ -89,7 +91,7 @@ public sealed class ServicioUsuarios(
             return Resultado<UsuarioDto>.NoEncontrado();
         }
 
-        var validacion = await ValidarAsync(datos.NombreCompleto, datos.Rol, datos.TopeDescuento);
+        var validacion = await ValidarAsync(datos.NombreCompleto, datos.Rol, datos.TopeDescuento, datos.Comision);
         if (validacion is not null)
         {
             return validacion;
@@ -106,10 +108,12 @@ public sealed class ServicioUsuarios(
         Registrar(cambios, "NombreCompleto", usuario.NombreCompleto, datos.NombreCompleto.Trim());
         Registrar(cambios, "Rol", rolAnterior, datos.Rol);
         Registrar(cambios, "TopeDescuento", usuario.TopeDescuento, datos.TopeDescuento);
+        Registrar(cambios, "Comision", usuario.Comision, datos.Comision);
 
         await using var transaccion = await contexto.Database.BeginTransactionAsync();
         usuario.NombreCompleto = datos.NombreCompleto.Trim();
         usuario.TopeDescuento = datos.TopeDescuento;
+        usuario.Comision = datos.Comision;
         await usuarios.UpdateAsync(usuario);
         if (rolAnterior != datos.Rol)
         {
@@ -234,7 +238,7 @@ public sealed class ServicioUsuarios(
         return Resultado<UsuarioDto>.Ok(ADto(usuario, rol, reloj.GetUtcNow()));
     }
 
-    private async Task<Resultado<UsuarioDto>?> ValidarAsync(string nombreCompleto, string rol, decimal? tope)
+    private async Task<Resultado<UsuarioDto>?> ValidarAsync(string nombreCompleto, string rol, decimal? tope, decimal? comision)
     {
         if (string.IsNullOrWhiteSpace(nombreCompleto) || nombreCompleto.Trim().Length > 100)
         {
@@ -249,6 +253,11 @@ public sealed class ServicioUsuarios(
         if (tope is < 0 or > 100)
         {
             return Resultado<UsuarioDto>.Invalido("topeDescuento", "El tope de descuento tiene que estar entre 0 y 100 %.");
+        }
+
+        if (comision is < 0 or > 100)
+        {
+            return Resultado<UsuarioDto>.Invalido("comision", "La comisión tiene que estar entre 0 y 100 %.");
         }
 
         return null;
@@ -293,5 +302,5 @@ public sealed class ServicioUsuarios(
     private static UsuarioDto ADto(Usuario u, string rol, DateTimeOffset ahora) => new(
         u.Id, u.UserName!, u.NombreCompleto, rol, u.Activo,
         Bloqueado: u.LockoutEnd is { } fin && fin > ahora,
-        u.DebeCambiarClave, u.TopeDescuento);
+        u.DebeCambiarClave, u.TopeDescuento, u.Comision);
 }

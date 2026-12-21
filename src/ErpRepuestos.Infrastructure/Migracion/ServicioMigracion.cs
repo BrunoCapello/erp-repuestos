@@ -14,6 +14,7 @@ namespace ErpRepuestos.Infrastructure.Migracion;
 /// <param name="Stock">Stock actual (todo en el depósito central).</param>
 /// <param name="Codigo">Tal como estaba escrito: "09940" y "9940" son dos artículos distintos.</param>
 /// <param name="Ubicacion">Estante o casillero donde se guarda (ej. "10D").</param>
+/// <param name="DescuentoMaximoPublico">Tope de descuento de la lista; 0 o vacío = sin tope.</param>
 public sealed record ArticuloOrigen(
     string Codigo,
     string Descripcion,
@@ -28,7 +29,11 @@ public sealed record ArticuloOrigen(
     decimal StockMinimo,
     decimal Stock,
     string? Ubicacion = null,
-    decimal? MargenMecanicos = null);
+    decimal? MargenMecanicos = null,
+    decimal? DescuentoMaximoPublico = null,
+    decimal? DescuentoMaximoMayorista = null,
+    decimal? DescuentoMaximoMecanicos = null,
+    decimal DescuentoComercial = 0);
 
 /// <summary>Un cliente tal como viene del sistema anterior, ya pasado a nuestros tipos.</summary>
 /// <param name="Codigo">Tal como estaba escrito: "0944" y "944" son dos clientes distintos.</param>
@@ -159,6 +164,10 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             articulo.PermiteStockNegativo = o.PermiteStockNegativo;
             articulo.StockMinimo = Math.Round(Math.Max(o.StockMinimo, 0), 3);
             articulo.Ubicacion = Ubicacion(o.Ubicacion);
+            articulo.DescuentoMaximoPublico = DescuentoMaximo(o.DescuentoMaximoPublico);
+            articulo.DescuentoMaximoMayorista = DescuentoMaximo(o.DescuentoMaximoMayorista);
+            articulo.DescuentoMaximoMecanicos = DescuentoMaximo(o.DescuentoMaximoMecanicos);
+            articulo.DescuentoComercial = DescuentoMaximo(o.DescuentoComercial) ?? 0;
             if (o.Activo)
             {
                 articulo.Reactivar();
@@ -211,6 +220,9 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             ?? await contexto.Depositos.OrderBy(d => d.Nombre).FirstAsync(d => d.Activo, ct);
         var actuales = await contexto.Stock.Where(s => s.DepositoId == deposito.Id).ToDictionaryAsync(s => s.ArticuloId, ct);
         var hoy = DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
+        var cotizacion = await contexto.CotizacionesDolar.OrderByDescending(c => c.Fecha).ThenByDescending(c => c.Id)
+            .Select(c => c.Valor).FirstOrDefaultAsync(ct);
+        var tabla = new TablaPrecios([], cotizacion);
         var ajustes = 0;
         foreach (var (articulo, o) in articulos)
         {
@@ -241,6 +253,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
                 Cantidad = objetivo - anterior,
                 StockAnterior = anterior,
                 StockNuevo = objetivo,
+                CostoUnitario = Math.Round(tabla.CostoEnPesos(articulo), 4, MidpointRounding.AwayFromZero),
                 Observaciones = "Stock traído del sistema anterior",
             });
             ajustes++;
@@ -365,6 +378,10 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
     private static decimal? Margen(decimal? margen) =>
         margen is { } m && m > -100 && m < 100_000 ? Math.Round(m, 4, MidpointRounding.AwayFromZero) : null;
 
+    /// <summary>Un porcentaje de descuento: 0, vacío o fuera de 0-100 se toma como que no hay.</summary>
+    private static decimal? DescuentoMaximo(decimal? porcentaje) =>
+        porcentaje is { } p && p > 0 && p <= 100 ? Math.Round(p, 2, MidpointRounding.AwayFromZero) : null;
+
     /// <summary>Vacío o "-" es sin ubicación.</summary>
     private static string? Ubicacion(string? texto) =>
         Limpiar(texto).ToUpperInvariant() is { Length: > 0 } u && u != "-"
@@ -376,5 +393,5 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
     /// <summary>Los datos que trae la migración, para saber si un artículo cambió (los decimales se comparan por valor, no por cantidad de ceros).</summary>
     private static object Huella(Articulo a) =>
         (a.Descripcion, a.RubroId, a.MarcaId, a.MonedaCosto, a.Costo, a.MargenPublico, a.MargenMayorista, a.MargenMecanicos, a.PermiteStockNegativo, a.StockMinimo, a.Activo,
-            a.Ubicacion);
+            a.Ubicacion, a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista, a.DescuentoMaximoMecanicos, a.DescuentoComercial);
 }
