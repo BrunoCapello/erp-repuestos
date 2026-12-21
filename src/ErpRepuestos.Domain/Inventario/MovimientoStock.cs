@@ -38,6 +38,9 @@ public class MovimientoStock
     public decimal CostoUnitario { get; set; }
 
     public string? Observaciones { get; set; }
+
+    /// <summary>Comprobante de venta que generó el movimiento (factura, presupuesto o nota de crédito).</summary>
+    public Guid? ComprobanteId { get; set; }
 }
 
 public enum TipoMovimientoStock
@@ -59,4 +62,10 @@ public enum MotivoMovimientoStock
 
     /// <summary>Stock inicial traído del sistema anterior al migrar.</summary>
     SaldoInicial = 3,
+
+    /// <summary>Salida por una factura o un presupuesto.</summary>
+    Venta = 4,
+
+    /// <summary>Entrada por una nota de crédito (devolución del cliente).</summary>
+    DevolucionVenta = 5,
 }

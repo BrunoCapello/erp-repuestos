@@ -1,0 +1,597 @@
+using System.Globalization;
+using ErpRepuestos.Contratos.Configuracion;
+using ErpRepuestos.Contratos.Ventas;
+using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Inventario;
+using ErpRepuestos.Domain.Ventas;
+using ErpRepuestos.Infrastructure.Articulos;
+using ErpRepuestos.Infrastructure.Auditoria;
+using ErpRepuestos.Infrastructure.Comun;
+using ErpRepuestos.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
+
+namespace ErpRepuestos.Infrastructure.Ventas;
+
+/// <summary>
+/// Facturas, presupuestos y notas de crédito y débito: el precio de cada artículo para el cliente, el control de
+/// descuentos, la numeración, el cobro y el movimiento de stock, todo en una sola transacción.
+/// </summary>
+public sealed class ServicioVentas(
+    ErpDbContext contexto,
+    ServicioTablaPrecios precios,
+    IUsuarioActual usuarioActual,
+    IModoActual modoActual,
+    OpcionesVentas opciones,
+    TimeProvider reloj)
+{
+    public const int MaximoResultados = 100;
+
+    private const decimal Tolerancia = 0.01m;
+
+    /// <summary>
+    /// Busca artículos para vender. Con "%" funciona como en el sistema anterior: "%CAM%250" trae lo que tenga
+    /// "CAM" y después "250". Sin "%", la descripción tiene que empezar con el texto. Un código exacto sale primero.
+    /// </summary>
+    public async Task<Resultado<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosAsync(
+        string? texto, Guid clienteId, Guid? depositoId = null, CancellationToken ct = default)
+    {
+        var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == clienteId, ct);
+        if (cliente is null)
+        {
+            return Resultado<IReadOnlyList<ArticuloVentaDto>>.Invalido("clienteId", "Elegí el cliente primero.");
+        }
+
+        var limpio = (texto ?? "").Trim();
+        if (limpio.Length == 0)
+        {
+            return Resultado<IReadOnlyList<ArticuloVentaDto>>.Ok([]);
+        }
+
+        var patron = PatronDescripcion(limpio);
+        var consulta = contexto.Articulos.AsNoTracking().Where(a => a.Activo);
+        consulta = consulta.Where(a => a.Codigo == limpio || EF.Functions.ILike(a.Descripcion, patron, "\\"));
+        var articulos = await consulta
+            .OrderBy(a => a.Codigo == limpio ? 0 : 1)
+            .ThenBy(a => a.Descripcion)
+            .Take(MaximoResultados)
+            .Include(a => a.Marca)
+            .ToListAsync(ct);
+        return Resultado<IReadOnlyList<ArticuloVentaDto>>.Ok(await ADtoVentaAsync(articulos, cliente, depositoId, ct));
+    }
+
+    /// <summary>Un artículo por su código, con el precio para el cliente. Como en Artículos, primero el código exacto.</summary>
+    public async Task<Resultado<ArticuloVentaDto>> ArticuloPorCodigoAsync(
+        string codigo, Guid clienteId, Guid? depositoId = null, CancellationToken ct = default)
+    {
+        var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == clienteId, ct);
+        if (cliente is null)
+        {
+            return Resultado<ArticuloVentaDto>.Invalido("clienteId", "Elegí el cliente primero.");
+        }
+
+        var limpio = codigo.Trim();
+        var articulo = await contexto.Articulos.AsNoTracking().Include(a => a.Marca)
+            .FirstOrDefaultAsync(a => a.Activo && a.Codigo == limpio, ct);
+        if (articulo is null && CodigoValidoComoNumero(limpio, out var numero))
+        {
+            var mismos = await contexto.Articulos.AsNoTracking().Include(a => a.Marca)
+                .Where(a => a.Activo && a.CodigoNumero == numero).Take(2).ToListAsync(ct);
+            articulo = mismos.Count == 1 ? mismos[0] : null;
+        }
+
+        if (articulo is null)
+        {
+            return Resultado<ArticuloVentaDto>.NoEncontrado();
+        }
+
+        return Resultado<ArticuloVentaDto>.Ok((await ADtoVentaAsync([articulo], cliente, depositoId, ct))[0]);
+    }
+
+    public async Task<Resultado<ComprobanteDto>> ConfirmarAsync(NuevoComprobanteDto pedido, CancellationToken ct = default)
+    {
+        var circuito = modoActual.Modo switch
+        {
+            ModoTrabajo.Blanco => Circuito.Blanco,
+            ModoTrabajo.Negro => Circuito.Negro,
+            _ => (Circuito?)null,
+        };
+        if (circuito is null)
+        {
+            return Invalido("modo", "En modo gris no se hacen comprobantes: solo se consultan.");
+        }
+
+        if (!Enum.TryParse<TipoComprobante>(pedido.Tipo, ignoreCase: false, out var tipo) || !Enum.IsDefined(tipo))
+        {
+            return Invalido("tipo", "El tipo tiene que ser Factura, NotaCredito o NotaDebito.");
+        }
+
+        var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == pedido.ClienteId, ct);
+        if (cliente is null)
+        {
+            return Invalido("clienteId", "Elegí el cliente.");
+        }
+
+        if (!cliente.Activo)
+        {
+            return Invalido("clienteId", "El cliente está dado de baja.");
+        }
+
+        if (pedido.Items is not { Count: > 0 })
+        {
+            return Invalido("items", "Cargá al menos un artículo.");
+        }
+
+        if (pedido.Items.Count > 500)
+        {
+            return Invalido("items", "Un comprobante admite hasta 500 renglones.");
+        }
+
+        if (pedido.DescuentoPorcentaje is < 0 or > 100)
+        {
+            return Invalido("descuentoPorcentaje", "El descuento tiene que estar entre 0 % y 100 %.");
+        }
+
+        var depositoId = pedido.DepositoId
+            ?? await contexto.Depositos.Where(d => d.Activo && d.Nombre == InicializadorDatos.DepositoCentral).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct)
+            ?? await contexto.Depositos.Where(d => d.Activo).OrderBy(d => d.Nombre).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct);
+        if (depositoId is null || !await contexto.Depositos.AnyAsync(d => d.Id == depositoId && d.Activo, ct))
+        {
+            return Invalido("depositoId", "Elegí un depósito.");
+        }
+
+        Comprobante? asociado = null;
+        if (pedido.ComprobanteAsociadoId is { } idAsociado)
+        {
+            asociado = await contexto.Comprobantes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == idAsociado, ct);
+            if (asociado is null || asociado.Circuito != circuito || asociado.ClienteId != cliente.Id)
+            {
+                return Invalido("comprobanteAsociadoId", "El comprobante asociado no existe o es de otro cliente.");
+            }
+        }
+
+        var letra = TipoComprobanteExtensiones.Letra(cliente.CondicionIva);
+        var conIva = CalculadoraComprobante.PreciosConIva(circuito.Value, letra);
+        var signo = tipo.Signo();
+        var tabla = await precios.ObtenerAsync(ct);
+
+        // Renglones: precio de lista del cliente y control de cantidades y descuentos.
+        var idsArticulos = pedido.Items.Where(i => i.ArticuloId is not null).Select(i => i.ArticuloId!.Value).Distinct().ToList();
+        var articulos = await contexto.Articulos.AsNoTracking().Where(a => idsArticulos.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
+        var vendedor = string.IsNullOrWhiteSpace(pedido.Vendedor) ? usuarioActual.Nombre : pedido.Vendedor.Trim().ToLowerInvariant();
+        var topeUsuario = await contexto.Users.Where(u => u.UserName == usuarioActual.Nombre).Select(u => u.TopeDescuento).FirstOrDefaultAsync(ct);
+
+        var renglones = new List<(NuevoItemDto Item, Articulo? Articulo, RenglonACalcular Calculo, decimal PrecioListaNeto, string Descripcion)>();
+        for (var n = 0; n < pedido.Items.Count; n++)
+        {
+            var item = pedido.Items[n];
+            var campo = $"items[{n}]";
+            if (item.Cantidad == 0 || Math.Sign(item.Cantidad) != signo)
+            {
+                return Invalido(campo, signo < 0
+                    ? "En una nota de crédito las cantidades van en negativo."
+                    : "La cantidad tiene que ser mayor a cero.");
+            }
+
+            if (decimal.Round(item.Cantidad, 3) != item.Cantidad || Math.Abs(item.Cantidad) > 1_000_000)
+            {
+                return Invalido(campo, "La cantidad admite hasta 3 decimales.");
+            }
+
+            if (item.Bonificacion is < 0 or > 100)
+            {
+                return Invalido(campo, "La bonificación tiene que estar entre 0 % y 100 %.");
+            }
+
+            if (item.PrecioUnitario is < 0 or > 1_000_000_000)
+            {
+                return Invalido(campo, "El precio no puede ser negativo.");
+            }
+
+            Articulo? articulo = null;
+            decimal precioListaNeto = 0;
+            var alicuota = AlicuotaIva.General;
+            string descripcion;
+            if (item.ArticuloId is { } idArticulo)
+            {
+                if (!articulos.TryGetValue(idArticulo, out articulo) || !articulo.Activo)
+                {
+                    return Invalido(campo, "El artículo no existe o está dado de baja.");
+                }
+
+                alicuota = articulo.AlicuotaIva;
+                precioListaNeto = PrecioNetoCliente(tabla, articulo, cliente);
+                descripcion = string.IsNullOrWhiteSpace(item.Descripcion) ? articulo.Descripcion : item.Descripcion.Trim();
+            }
+            else
+            {
+                if (tipo != TipoComprobante.NotaDebito || string.IsNullOrWhiteSpace(item.Descripcion) || item.PrecioUnitario is null)
+                {
+                    return Invalido(campo, "Elegí un artículo. Solo las notas de débito admiten conceptos libres, con descripción y precio.");
+                }
+
+                descripcion = item.Descripcion.Trim();
+            }
+
+            if (descripcion.Length > 300)
+            {
+                return Invalido(campo, "La descripción admite hasta 300 caracteres.");
+            }
+
+            var tasa = alicuota.Porcentaje() / 100m;
+            var precioMostrado = item.PrecioUnitario
+                ?? (conIva ? CalculadoraComprobante.Redondear(precioListaNeto * (1 + tasa)) : precioListaNeto);
+            renglones.Add((item, articulo, new RenglonACalcular(item.Cantidad, precioMostrado, item.Bonificacion, alicuota), precioListaNeto, descripcion));
+        }
+
+        var totales = CalculadoraComprobante.Calcular(conIva, renglones.Select(r => r.Calculo).ToList(), pedido.DescuentoPorcentaje);
+
+        // Tope de descuento: el menor entre el del usuario y el del artículo para la lista del cliente.
+        if (tipo == TipoComprobante.Factura)
+        {
+            for (var n = 0; n < renglones.Count; n++)
+            {
+                var (_, articulo, calculo, listaNeto, _) = renglones[n];
+                if (articulo is null)
+                {
+                    continue;
+                }
+
+                var tope = Minimo(articulo.DescuentoMaximo(cliente.Lista), topeUsuario);
+                var efectivo = CalculadoraComprobante.DescuentoEfectivo(listaNeto, totales.Renglones[n].PrecioUnitarioNeto, calculo.Bonificacion, pedido.DescuentoPorcentaje);
+                if (tope is { } t && efectivo > t + 0.01m)
+                {
+                    return Invalido($"items[{n}]",
+                        $"{articulo.Codigo}: el descuento queda en {efectivo.ToString("0.##", Cultura)} % y el máximo permitido es {t.ToString("0.##", Cultura)} %.");
+                }
+            }
+        }
+
+        // Cobro: la suma de los medios tiene que dar el total.
+        var pagos = new List<PagoComprobante>();
+        for (var n = 0; n < (pedido.Pagos?.Count ?? 0); n++)
+        {
+            var (pago, error) = Pago(pedido.Pagos![n], signo);
+            if (error is not null)
+            {
+                return Invalido($"pagos[{n}]", error);
+            }
+
+            pagos.Add(pago!);
+        }
+
+        var cargado = pagos.Sum(p => p.Importe);
+        if (Math.Abs(cargado - totales.Total) > Tolerancia)
+        {
+            return Invalido("pagos",
+                $"Lo cargado ({Pesos(cargado)}) no coincide con el total ({Pesos(totales.Total)}). Diferencia: {Pesos(totales.Total - cargado)}.");
+        }
+
+        var cuentaCorriente = pagos.Where(p => p.Medio == MedioPago.CuentaCorriente).Sum(p => p.Importe);
+        if (cuentaCorriente > 0)
+        {
+            if (!cliente.CuentaCorriente)
+            {
+                return Invalido("pagos", "El cliente no tiene cuenta corriente: cobrale con otro medio.");
+            }
+
+            if (cliente.LimiteCredito is { } limite)
+            {
+                var saldo = await contexto.Comprobantes.Where(c => c.ClienteId == cliente.Id && c.Circuito == circuito)
+                    .SumAsync(c => (decimal?)c.ImporteCuentaCorriente, ct) ?? 0;
+                if (saldo + cuentaCorriente > limite + Tolerancia)
+                {
+                    return Invalido("pagos",
+                        $"Supera el límite de crédito del cliente: debe {Pesos(saldo)} y el límite es {Pesos(limite)}.");
+                }
+            }
+        }
+
+        var comprobante = new Comprobante
+        {
+            Circuito = circuito.Value,
+            Tipo = tipo,
+            Letra = letra,
+            PuntoVenta = opciones.PuntoVenta(circuito.Value),
+            Fecha = pedido.Fecha ?? DateOnly.FromDateTime(reloj.GetLocalNow().DateTime),
+            RegistradoEn = reloj.GetUtcNow(),
+            Usuario = usuarioActual.Nombre,
+            Vendedor = vendedor.Length > 100 ? vendedor[..100] : vendedor,
+            ClienteId = cliente.Id,
+            ClienteCodigo = cliente.Codigo,
+            RazonSocial = cliente.RazonSocial,
+            Cuit = cliente.Cuit,
+            CondicionIva = cliente.CondicionIva,
+            Direccion = cliente.Direccion,
+            Lista = cliente.Lista,
+            DepositoId = depositoId.Value,
+            DescuentoPorcentaje = pedido.DescuentoPorcentaje,
+            Neto = totales.Neto,
+            Iva21 = totales.Iva21,
+            Iva105 = totales.Iva105,
+            Exento = totales.Exento,
+            Total = totales.Total,
+            ImporteCuentaCorriente = cuentaCorriente,
+            ComprobanteAsociadoId = asociado?.Id,
+            Observaciones = string.IsNullOrWhiteSpace(pedido.Observaciones) ? null : pedido.Observaciones.Trim(),
+            Pagos = pagos,
+        };
+        for (var n = 0; n < renglones.Count; n++)
+        {
+            var (_, articulo, calculo, listaNeto, descripcion) = renglones[n];
+            comprobante.Items.Add(new ItemComprobante
+            {
+                Linea = n + 1,
+                ArticuloId = articulo?.Id,
+                Codigo = articulo?.Codigo,
+                Descripcion = descripcion,
+                Cantidad = calculo.Cantidad,
+                PrecioUnitarioNeto = totales.Renglones[n].PrecioUnitarioNeto,
+                PrecioListaNeto = listaNeto,
+                Bonificacion = calculo.Bonificacion,
+                AlicuotaIva = calculo.AlicuotaIva,
+                TotalNeto = totales.Renglones[n].TotalNeto,
+            });
+        }
+
+        if (comprobante.Observaciones?.Length > 1000)
+        {
+            return Invalido("observaciones", "Las observaciones admiten hasta 1000 caracteres.");
+        }
+
+        await using var transaccion = await contexto.Database.BeginTransactionAsync(ct);
+        comprobante.Numero = await ProximoNumeroAsync(comprobante, ct);
+
+        // Stock: la factura y el presupuesto descuentan; la nota de crédito devuelve. La nota de débito no mueve stock.
+        if (tipo != TipoComprobante.NotaDebito)
+        {
+            var porArticulo = comprobante.Items.Where(i => i.ArticuloId is not null)
+                .GroupBy(i => i.ArticuloId!.Value)
+                .Select(g => (Id: g.Key, Cantidad: g.Sum(i => i.Cantidad)))
+                .OrderBy(x => x.Id); // siempre en el mismo orden, para no trabarse con otra venta simultánea
+            foreach (var (id, cantidad) in porArticulo)
+            {
+                var error = await MoverStockAsync(articulos[id], comprobante, -cantidad, tabla, ct);
+                if (error is not null)
+                {
+                    return Invalido("items", error);
+                }
+            }
+        }
+
+        contexto.Comprobantes.Add(comprobante);
+        await contexto.SaveChangesAsync(ct);
+        await transaccion.CommitAsync(ct);
+        contexto.ChangeTracker.Clear();
+        return Resultado<ComprobanteDto>.Ok(ADto(comprobante, totales.Subtotal));
+    }
+
+    public async Task<ComprobanteDto?> ObtenerAsync(Guid id, CancellationToken ct = default)
+    {
+        var c = await Visibles().AsNoTracking().Include(x => x.Items).Include(x => x.Pagos).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (c is null)
+        {
+            return null;
+        }
+
+        c.Items = c.Items.OrderBy(i => i.Linea).ToList();
+        var subtotal = CalculadoraComprobante.Calcular(
+            CalculadoraComprobante.PreciosConIva(c.Circuito, c.Letra),
+            c.Items.Select(i => new RenglonACalcular(i.Cantidad, PrecioMostrado(c, i), i.Bonificacion, i.AlicuotaIva)).ToList(),
+            c.DescuentoPorcentaje).Subtotal;
+        return ADto(c, subtotal);
+    }
+
+    public async Task<PaginaDto<ComprobanteResumenDto>> BuscarAsync(FiltroComprobantesDto filtro, CancellationToken ct = default)
+    {
+        var consulta = Visibles().AsNoTracking();
+        if (filtro.Desde is { } desde)
+        {
+            consulta = consulta.Where(c => c.Fecha >= desde);
+        }
+
+        if (filtro.Hasta is { } hasta)
+        {
+            consulta = consulta.Where(c => c.Fecha <= hasta);
+        }
+
+        if (filtro.ClienteId is { } cliente)
+        {
+            consulta = consulta.Where(c => c.ClienteId == cliente);
+        }
+
+        if (Enum.TryParse<TipoComprobante>(filtro.Tipo, out var tipo))
+        {
+            consulta = consulta.Where(c => c.Tipo == tipo);
+        }
+
+        var pagina = Math.Max(1, filtro.Pagina);
+        var tamano = Math.Clamp(filtro.TamanoPagina, 1, 200);
+        var total = await consulta.CountAsync(ct);
+        var filas = await consulta.OrderByDescending(c => c.Fecha).ThenByDescending(c => c.RegistradoEn)
+            .Skip((pagina - 1) * tamano).Take(tamano).ToListAsync(ct);
+        return new PaginaDto<ComprobanteResumenDto>(
+            filas.Select(c => new ComprobanteResumenDto(c.Id, c.Tipo.Nombre(c.Circuito), c.NumeroCompleto, c.Fecha, c.ClienteCodigo,
+                c.RazonSocial, c.Total, c.Vendedor)).ToList(),
+            total, pagina, tamano);
+    }
+
+    /// <summary>Lo que se puede ver según el modo: blanco y negro, cada uno lo suyo; gris, los dos.</summary>
+    private IQueryable<Comprobante> Visibles() => modoActual.Modo switch
+    {
+        ModoTrabajo.Blanco => contexto.Comprobantes.Where(c => c.Circuito == Circuito.Blanco),
+        ModoTrabajo.Negro => contexto.Comprobantes.Where(c => c.Circuito == Circuito.Negro),
+        _ => contexto.Comprobantes,
+    };
+
+    private async Task<long> ProximoNumeroAsync(Comprobante c, CancellationToken ct)
+    {
+        // La fila del numerador queda bloqueada hasta el final: dos ventas a la vez nunca toman el mismo número.
+        var circuito = c.Circuito.ToString();
+        var tipo = c.Tipo.ToString();
+        await contexto.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO numeradores (circuito, tipo, letra, punto_venta, ultimo) VALUES ({circuito}, {tipo}, {c.Letra}, {c.PuntoVenta}, 0) ON CONFLICT DO NOTHING", ct);
+        var numerador = await contexto.Numeradores
+            .FromSqlInterpolated($"SELECT * FROM numeradores WHERE circuito = {circuito} AND tipo = {tipo} AND letra = {c.Letra} AND punto_venta = {c.PuntoVenta} FOR UPDATE")
+            .SingleAsync(ct);
+        numerador.Ultimo++;
+        return numerador.Ultimo;
+    }
+
+    private async Task<string?> MoverStockAsync(Articulo articulo, Comprobante comprobante, decimal cantidad, TablaPrecios tabla, CancellationToken ct)
+    {
+        await contexto.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO stock_depositos (articulo_id, deposito_id, cantidad) VALUES ({articulo.Id}, {comprobante.DepositoId}, 0) ON CONFLICT DO NOTHING", ct);
+        var stock = await contexto.Stock
+            .FromSqlInterpolated($"SELECT *, xmin FROM stock_depositos WHERE articulo_id = {articulo.Id} AND deposito_id = {comprobante.DepositoId} FOR UPDATE")
+            .SingleAsync(ct);
+        var anterior = stock.Cantidad;
+        var nuevo = anterior + cantidad;
+        if (nuevo < 0 && cantidad < 0 && !articulo.PermiteStockNegativo)
+        {
+            return $"{articulo.Codigo} {articulo.Descripcion}: hay {anterior.ToString("0.###", Cultura)} en stock y este artículo no permite stock negativo.";
+        }
+
+        stock.Cantidad = nuevo;
+        contexto.MovimientosStock.Add(new MovimientoStock
+        {
+            ArticuloId = articulo.Id,
+            DepositoId = comprobante.DepositoId,
+            Fecha = comprobante.Fecha,
+            RegistradoEn = comprobante.RegistradoEn,
+            Usuario = comprobante.Usuario,
+            Tipo = cantidad > 0 ? TipoMovimientoStock.Ingreso : TipoMovimientoStock.Egreso,
+            Motivo = comprobante.Tipo == TipoComprobante.NotaCredito ? MotivoMovimientoStock.DevolucionVenta : MotivoMovimientoStock.Venta,
+            Cantidad = cantidad,
+            StockAnterior = anterior,
+            StockNuevo = nuevo,
+            CostoUnitario = Math.Round(tabla.CostoEnPesos(articulo), 4, MidpointRounding.AwayFromZero),
+            ComprobanteId = comprobante.Id,
+        });
+        return null;
+    }
+
+    private static (PagoComprobante? Pago, string? Error) Pago(NuevoPagoDto p, int signo)
+    {
+        if (!Enum.TryParse<MedioPago>(p.Medio, ignoreCase: false, out var medio) || !Enum.IsDefined(medio))
+        {
+            return (null, "El medio tiene que ser Efectivo, Dolares, Tarjeta, Transferencia, Cheque o CuentaCorriente.");
+        }
+
+        var importe = p.Importe;
+        if (medio == MedioPago.Dolares)
+        {
+            if (p.MontoDolares is not { } usd || usd == 0 || p.Cotizacion is not > 0)
+            {
+                return (null, "Para cobrar en dólares cargá el monto en dólares y la cotización.");
+            }
+
+            importe = CalculadoraComprobante.Redondear(usd * p.Cotizacion.Value);
+        }
+
+        if (importe == 0 || Math.Sign(importe) != signo)
+        {
+            return (null, signo < 0 ? "En una devolución los importes van en negativo." : "El importe tiene que ser mayor a cero.");
+        }
+
+        if (decimal.Round(importe, 2) != importe)
+        {
+            return (null, "El importe admite hasta 2 decimales.");
+        }
+
+        string? Texto(string? t, int largo) => string.IsNullOrWhiteSpace(t) ? null : t.Trim().Length > largo ? t.Trim()[..largo] : t.Trim();
+        var detalle = Texto(p.Detalle, 100);
+        var numero = Texto(p.Numero, 50);
+        switch (medio)
+        {
+            case MedioPago.Tarjeta when detalle is null:
+                return (null, "Elegí la tarjeta y el plan.");
+            case MedioPago.Tarjeta when numero is null:
+                return (null, signo < 0 ? "Cargá el número de cupón de la venta original." : "Cargá el número de cupón del posnet.");
+            case MedioPago.Tarjeta when p.Cuotas is < 1 or > 99:
+                return (null, "Las cuotas tienen que estar entre 1 y 99.");
+            case MedioPago.Transferencia when detalle is null:
+                return (null, "Elegí la cuenta donde entró la transferencia.");
+            case MedioPago.Cheque when detalle is null || numero is null || p.Fecha is null:
+                return (null, "Del cheque cargá el banco, el número y la fecha de cobro.");
+        }
+
+        return (new PagoComprobante
+        {
+            Medio = medio,
+            Importe = importe,
+            Detalle = detalle,
+            Numero = numero,
+            Cuotas = medio == MedioPago.Tarjeta ? p.Cuotas ?? 1 : null,
+            MontoDolares = medio == MedioPago.Dolares ? p.MontoDolares : null,
+            Cotizacion = medio == MedioPago.Dolares ? p.Cotizacion : null,
+            Fecha = medio == MedioPago.Cheque ? p.Fecha : null,
+        }, null);
+    }
+
+    private async Task<IReadOnlyList<ArticuloVentaDto>> ADtoVentaAsync(List<Articulo> articulos, Cliente cliente, Guid? depositoId, CancellationToken ct)
+    {
+        var tabla = await precios.ObtenerAsync(ct);
+        var ids = articulos.Select(a => a.Id).ToList();
+        var stock = await contexto.Stock.AsNoTracking()
+            .Where(s => ids.Contains(s.ArticuloId) && (depositoId == null || s.DepositoId == depositoId))
+            .GroupBy(s => s.ArticuloId)
+            .Select(g => new { Id = g.Key, Cantidad = g.Sum(s => s.Cantidad) })
+            .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
+        return articulos.Select(a =>
+            {
+                var neto = PrecioNetoCliente(tabla, a, cliente);
+                return new ArticuloVentaDto(a.Id, a.Codigo, a.Descripcion, a.Marca?.Nombre, a.Ubicacion, stock.GetValueOrDefault(a.Id),
+                    neto, CalculadoraComprobante.Redondear(neto * (1 + a.AlicuotaIva.Porcentaje() / 100m)), a.AlicuotaIva.ToString(),
+                    a.DescuentoMaximo(cliente.Lista), a.PermiteStockNegativo);
+            })
+            .ToList();
+    }
+
+    /// <summary>Precio sin IVA de la lista del cliente, con su descuento o recargo.</summary>
+    private static decimal PrecioNetoCliente(TablaPrecios tabla, Articulo articulo, Cliente cliente) =>
+        CalculadoraComprobante.Redondear(tabla.PrecioNeto(articulo, cliente.Lista) * cliente.Coeficiente);
+
+    private static decimal PrecioMostrado(Comprobante c, ItemComprobante i) =>
+        CalculadoraComprobante.PreciosConIva(c.Circuito, c.Letra)
+            ? CalculadoraComprobante.Redondear(i.PrecioUnitarioNeto * (1 + i.AlicuotaIva.Porcentaje() / 100m))
+            : i.PrecioUnitarioNeto;
+
+    private static ComprobanteDto ADto(Comprobante c, decimal subtotal)
+    {
+        var conIva = CalculadoraComprobante.PreciosConIva(c.Circuito, c.Letra);
+        return new ComprobanteDto(
+            c.Id, c.Circuito.ToString(), c.Tipo.ToString(), c.Tipo.Nombre(c.Circuito), c.Letra, c.PuntoVenta, c.Numero, c.NumeroCompleto,
+            c.Fecha, c.RegistradoEn, c.Usuario, c.Vendedor, c.ClienteId, c.ClienteCodigo, c.RazonSocial, c.Cuit, c.CondicionIva.ToString(),
+            c.Lista.ToString(), conIva, c.DescuentoPorcentaje, subtotal, c.Neto, c.Iva21, c.Iva105, c.Exento, c.Total, c.ImporteCuentaCorriente,
+            c.ComprobanteAsociadoId, c.Observaciones, c.Cae,
+            c.Items.OrderBy(i => i.Linea).Select(i =>
+            {
+                var precio = PrecioMostrado(c, i);
+                return new ItemComprobanteDto(i.Linea, i.ArticuloId, i.Codigo, i.Descripcion, i.Cantidad, precio, i.Bonificacion,
+                    CalculadoraComprobante.Redondear(i.Cantidad * precio * (1 - i.Bonificacion / 100m)), i.AlicuotaIva.ToString());
+            }).ToList(),
+            c.Pagos.Select(p => new PagoComprobanteDto(p.Medio.ToString(), p.Importe, p.Detalle, p.Numero, p.Cuotas, p.MontoDolares, p.Cotizacion, p.Fecha)).ToList());
+    }
+
+    /// <summary>"%CAM%250" se usa tal cual (con "%" al final); sin "%", empieza con el texto.</summary>
+    private static string PatronDescripcion(string texto)
+    {
+        var escapado = texto.Replace("\\", "\\\\").Replace("_", "\\_");
+        return escapado.EndsWith('%') ? escapado : escapado + "%";
+    }
+
+    private static bool CodigoValidoComoNumero(string texto, out long numero)
+    {
+        numero = 0;
+        return Articulo.CodigoValido(texto) && long.TryParse(texto, out numero);
+    }
+
+    private static decimal? Minimo(decimal? a, decimal? b) => a is null ? b : b is null ? a : Math.Min(a.Value, b.Value);
+
+    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
+
+    private static string Pesos(decimal importe) => importe.ToString("C2", Cultura);
+
+    private static Resultado<ComprobanteDto> Invalido(string campo, string mensaje) => Resultado<ComprobanteDto>.Invalido(campo, mensaje);
+}

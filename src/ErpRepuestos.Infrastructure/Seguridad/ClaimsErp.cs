@@ -8,4 +8,7 @@ public static class ClaimsErp
 
     /// <summary>"true" mientras el usuario no haya cambiado la clave inicial o reseteada.</summary>
     public const string DebeCambiarClave = "debe_cambiar_clave";
+
+    /// <summary>Modo de trabajo (Blanco, Negro o Gris). Sin el claim es Blanco.</summary>
+    public const string Modo = "modo";
 }

@@ -2,6 +2,7 @@ using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Auditoria;
 using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Inventario;
+using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Seguridad;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -33,6 +34,12 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
     public DbSet<CotizacionDolar> CotizacionesDolar => Set<CotizacionDolar>();
 
     public DbSet<TramoPrecio> TramosPrecio => Set<TramoPrecio>();
+
+    public DbSet<Comprobante> Comprobantes => Set<Comprobante>();
+
+    public DbSet<Numerador> Numeradores => Set<Numerador>();
+
+    public DbSet<ClaveModo> ClavesModo => Set<ClaveModo>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
