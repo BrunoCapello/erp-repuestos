@@ -49,6 +49,25 @@ public class Articulo : Entidad
     public decimal StockMinimo { get; set; }
 
     public string? Observaciones { get; set; }
+
+    /// <summary>Si se puede vender aunque el stock quede negativo. Por defecto sí, como estaba en el sistema anterior.</summary>
+    public bool PermiteStockNegativo { get; set; } = true;
+
+    /// <summary>Cuándo se cambió el costo por última vez (a mano o por actualización masiva).</summary>
+    public DateTimeOffset? CostoModificadoEn { get; set; }
+
+    /// <summary>Si el artículo se publica en la web de clientes.</summary>
+    public bool PublicarWeb { get; set; }
+
+    /// <summary>Si aparece entre los destacados de la web.</summary>
+    public bool DestacadoWeb { get; set; }
+
+    /// <summary>Texto largo para la web. Vacío: se usa la descripción.</summary>
+    public string? DescripcionWeb { get; set; }
+
+    /// <summary>Anota que el costo cambió ahora. Se recorta a microsegundos, la precisión con la que lo guarda la base.</summary>
+    public void MarcarCambioDeCosto(DateTimeOffset ahora) =>
+        CostoModificadoEn = new DateTimeOffset(ahora.UtcTicks - ahora.UtcTicks % 10, TimeSpan.Zero);
 }
 
 public enum Moneda

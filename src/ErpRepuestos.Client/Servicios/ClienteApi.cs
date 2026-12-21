@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -111,35 +112,29 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
         return EnviarAsync<PaginaDto<RegistroAuditoriaDto>>(() => http.GetAsync("/auditoria?" + string.Join("&", parametros)));
     }
 
-    public Task<ResultadoApi<PaginaDto<ArticuloResumenDto>>> BuscarArticulosAsync(
-        string? texto, Guid? rubro, Guid? familia, Guid? marca, bool inactivos, int pagina, int tamano)
+    public Task<ResultadoApi<PaginaDto<ArticuloResumenDto>>> BuscarArticulosAsync(FiltroArticulosDto filtro)
     {
-        var parametros = new List<string> { $"pagina={pagina}", $"tamano={tamano}" };
-        if (!string.IsNullOrWhiteSpace(texto))
+        var parametros = new List<string>();
+        void Agregar(string nombre, string? valor)
         {
-            parametros.Add($"texto={Uri.EscapeDataString(texto)}");
+            if (!string.IsNullOrWhiteSpace(valor))
+            {
+                parametros.Add($"{nombre}={Uri.EscapeDataString(valor)}");
+            }
         }
 
-        if (rubro is { } r)
-        {
-            parametros.Add($"rubro={r}");
-        }
-
-        if (familia is { } f)
-        {
-            parametros.Add($"familia={f}");
-        }
-
-        if (marca is { } m)
-        {
-            parametros.Add($"marca={m}");
-        }
-
-        if (inactivos)
-        {
-            parametros.Add("inactivos=true");
-        }
-
+        Agregar("texto", filtro.Texto);
+        Agregar("rubro", filtro.Rubro?.ToString());
+        Agregar("familia", filtro.Familia?.ToString());
+        Agregar("marca", filtro.Marca?.ToString());
+        Agregar("inactivos", filtro.Inactivos == true ? "true" : null);
+        Agregar("codigoDesde", filtro.CodigoDesde?.ToString(CultureInfo.InvariantCulture));
+        Agregar("codigoHasta", filtro.CodigoHasta?.ToString(CultureInfo.InvariantCulture));
+        Agregar("altaDesde", filtro.AltaDesde?.ToString("O"));
+        Agregar("altaHasta", filtro.AltaHasta?.ToString("O"));
+        Agregar("soloWeb", filtro.SoloWeb == true ? "true" : null);
+        Agregar("pagina", filtro.Pagina?.ToString(CultureInfo.InvariantCulture));
+        Agregar("tamano", filtro.Tamano?.ToString(CultureInfo.InvariantCulture));
         return EnviarAsync<PaginaDto<ArticuloResumenDto>>(() => http.GetAsync("/articulos?" + string.Join("&", parametros)));
     }
 

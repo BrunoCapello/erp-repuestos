@@ -10,7 +10,9 @@ public sealed record ArticuloResumenDto(
     string MonedaCosto,
     decimal Costo,
     PreciosDto Precios,
-    bool Activo);
+    bool Activo,
+    bool PublicarWeb = false,
+    bool PermiteStockNegativo = true);
 
 /// <summary>
 /// Precios de venta en pesos de las dos listas, sin y con IVA, y el porcentaje que se aplicó a cada una
@@ -44,11 +46,18 @@ public sealed record ArticuloDto(
     string? Observaciones,
     bool Activo,
     PreciosDto Precios,
-    decimal? CotizacionDolar);
+    decimal? CotizacionDolar,
+    DateTimeOffset CreadoEn = default,
+    DateTimeOffset? CostoModificadoEn = null,
+    bool PermiteStockNegativo = true,
+    bool PublicarWeb = false,
+    bool DestacadoWeb = false,
+    string? DescripcionWeb = null);
 
 /// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Después no se cambia.</param>
 /// <param name="MargenPublico">Porcentaje propio para la lista pública; vacío usa el tramo de costo.</param>
 /// <param name="MargenMayorista">Porcentaje propio para la lista mayorista; vacío usa el tramo de costo.</param>
+/// <param name="DescripcionWeb">Texto largo para la web; vacío usa la descripción.</param>
 public sealed record GuardarArticuloDto(
     int? Codigo,
     string Descripcion,
@@ -64,7 +73,32 @@ public sealed record GuardarArticuloDto(
     IReadOnlyList<string>? CodigosAlternativos,
     string? Aplicaciones,
     decimal StockMinimo,
-    string? Observaciones);
+    string? Observaciones,
+    bool PermiteStockNegativo = true,
+    bool PublicarWeb = false,
+    bool DestacadoWeb = false,
+    string? DescripcionWeb = null);
+
+/// <summary>
+/// Filtros del listado de artículos. Los vacíos no filtran. Las fechas de alta van con hora local:
+/// <paramref name="AltaHasta"/> no se incluye (para "hasta el 15" se manda el 16 a las 0 h).
+/// </summary>
+/// <param name="Texto">Palabras a buscar en código, descripción, aplicaciones, marca y códigos alternativos.</param>
+/// <param name="Inactivos">Incluir los dados de baja.</param>
+/// <param name="SoloWeb">Solo los publicados en la web.</param>
+public sealed record FiltroArticulosDto(
+    string? Texto = null,
+    Guid? Rubro = null,
+    Guid? Familia = null,
+    Guid? Marca = null,
+    bool? Inactivos = null,
+    int? CodigoDesde = null,
+    int? CodigoHasta = null,
+    DateTimeOffset? AltaDesde = null,
+    DateTimeOffset? AltaHasta = null,
+    bool? SoloWeb = null,
+    int? Pagina = null,
+    int? Tamano = null);
 
 /// <summary>Rubro, familia o marca.</summary>
 public sealed record ClasificacionDto(Guid Id, string Nombre, bool Activo);

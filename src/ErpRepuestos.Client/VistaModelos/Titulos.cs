@@ -12,4 +12,5 @@ public static class Titulos
     public const string Cotizacion = "Cotización del dólar";
     public const string ActualizacionCostos = "Actualización de costos";
     public const string ListasPrecios = "Listas de precios";
+    public const string MiClave = "Cambiar mi clave";
 }

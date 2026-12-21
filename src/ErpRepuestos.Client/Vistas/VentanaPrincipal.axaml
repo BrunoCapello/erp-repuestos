@@ -14,6 +14,9 @@
     <DataTemplate DataType="vm:UsuariosViewModel">
       <v:VistaUsuarios />
     </DataTemplate>
+    <DataTemplate DataType="vm:MiClaveViewModel">
+      <v:VistaMiClave />
+    </DataTemplate>
     <DataTemplate DataType="vm:RolesViewModel">
       <v:VistaRoles />
     </DataTemplate>
@@ -54,7 +57,11 @@
         <DockPanel Margin="8,6,8,0">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
             <TextBlock Text="{Binding Sesion.NombreCompleto}" VerticalAlignment="Center" Foreground="#555" />
-            <Button Classes="icono" ToolTip.Tip="Cerrar sesión" Command="{Binding CerrarSesionCommand}">
+            <Button Classes="icono" ToolTip.Tip="Cambiar mi clave" Command="{Binding AbrirMiClaveCommand}"
+                    IsVisible="{Binding PuedeCambiarClave}">
+              <PathIcon Data="{StaticResource Icono.ResetearClave}" />
+            </Button>
+            <Button Classes="icono" ToolTip.Tip="Cerrar sesión o cambiar de usuario" Command="{Binding CerrarSesionCommand}">
               <PathIcon Data="{StaticResource Icono.CerrarSesion}" />
             </Button>
           </StackPanel>

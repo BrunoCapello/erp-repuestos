@@ -67,6 +67,26 @@ public sealed class LoginClientePruebas
         Assert.Equal(0, api.LlamadasCambioClave);
     }
 
+    [Fact]
+    public async Task Cambio_de_clave_voluntario_limpia_los_campos_y_avisa()
+    {
+        var api = new ApiFalsa();
+        var vm = new MiClaveViewModel(api, SesionNueva);
+        await vm.IniciarAsync();
+        Assert.Equal("Mínimo 4 caracteres.", vm.Formulario.Reglas);
+        Assert.StartsWith("Usuario: ana.", vm.Formulario.Mensaje);
+
+        vm.Formulario.ClaveActual = "1234";
+        vm.Formulario.ClaveNueva = "4321";
+        vm.Formulario.RepetirClave = "4321";
+        await vm.Formulario.CambiarCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, api.LlamadasCambioClave);
+        Assert.Equal("", vm.Formulario.ClaveActual);
+        Assert.Equal("", vm.Formulario.RepetirClave);
+        Assert.StartsWith("Clave cambiada.", vm.Mensaje);
+    }
+
     private sealed class ApiFalsa : IClienteApi
     {
         public ResultadoApi<Sesion> Ingreso { get; init; } = ResultadoApi<Sesion>.Falla("sin configurar");

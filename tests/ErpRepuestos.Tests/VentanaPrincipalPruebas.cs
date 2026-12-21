@@ -59,6 +59,19 @@ public sealed class VentanaPrincipalPruebas
     }
 
     [Fact]
+    public void Cualquier_usuario_puede_abrir_el_cambio_de_su_clave()
+    {
+        var consulta = new Sesion("gris", "Consulta", false, [RolesPredefinidos.Consulta],
+            RolesPredefinidos.PermisosIniciales[RolesPredefinidos.Consulta]);
+
+        var vm = new VentanaPrincipalViewModel(consulta, SinApi, SinApi, SinApi, SinApi, SinApi);
+        vm.AbrirMiClaveCommand.Execute(null);
+
+        Assert.IsType<MiClaveViewModel>(vm.PestanaSeleccionada);
+        Assert.False(new VentanaPrincipalViewModel(consulta, SinApi, SinApi, SinApi, SinApi).AbrirMiClaveCommand.CanExecute(null));
+    }
+
+    [Fact]
     public void Un_grupo_con_una_sola_opcion_la_abre_directo()
     {
         var vm = new VentanaPrincipalViewModel(Admin, SinApi, SinApi, SinApi, SinApi);

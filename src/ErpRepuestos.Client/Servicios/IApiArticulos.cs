@@ -6,8 +6,7 @@ namespace ErpRepuestos.Client.Servicios;
 /// <summary>Artículos, sus clasificaciones (rubros, familias, marcas) y la cotización del dólar.</summary>
 public interface IApiArticulos
 {
-    Task<ResultadoApi<PaginaDto<ArticuloResumenDto>>> BuscarArticulosAsync(
-        string? texto, Guid? rubro, Guid? familia, Guid? marca, bool inactivos, int pagina, int tamano);
+    Task<ResultadoApi<PaginaDto<ArticuloResumenDto>>> BuscarArticulosAsync(FiltroArticulosDto filtro);
 
     Task<ResultadoApi<ArticuloDto>> ObtenerArticuloAsync(Guid id);
 

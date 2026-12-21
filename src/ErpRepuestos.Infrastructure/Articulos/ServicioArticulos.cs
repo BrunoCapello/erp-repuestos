@@ -20,40 +20,60 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
     /// Busca por cada palabra del texto en descripción, aplicaciones, marca, códigos alternativos y código de barras.
     /// Todas las palabras tienen que aparecer. Si el texto es un número, el artículo con ese código sale primero.
     /// </summary>
-    public async Task<PaginaDto<ArticuloResumenDto>> BuscarAsync(
-        string? texto,
-        Guid? rubroId,
-        Guid? familiaId,
-        Guid? marcaId,
-        bool incluirInactivos,
-        int pagina,
-        int tamano,
-        CancellationToken ct = default)
+    public async Task<PaginaDto<ArticuloResumenDto>> BuscarAsync(FiltroArticulosDto filtro, CancellationToken ct = default)
     {
-        pagina = Math.Max(1, pagina);
-        tamano = Math.Clamp(tamano, 1, TamanoMaximo);
+        var pagina = Math.Max(1, filtro.Pagina ?? 1);
+        var tamano = Math.Clamp(filtro.Tamano ?? 50, 1, TamanoMaximo);
 
         var consulta = contexto.Articulos.AsNoTracking();
-        if (!incluirInactivos)
+        if (filtro.Inactivos != true)
         {
             consulta = consulta.Where(a => a.Activo);
         }
 
-        if (rubroId is { } r)
+        if (filtro.Rubro is { } r)
         {
             consulta = consulta.Where(a => a.RubroId == r);
         }
 
-        if (familiaId is { } f)
+        if (filtro.Familia is { } f)
         {
             consulta = consulta.Where(a => a.FamiliaId == f);
         }
 
-        if (marcaId is { } m)
+        if (filtro.Marca is { } m)
         {
             consulta = consulta.Where(a => a.MarcaId == m);
         }
 
+        if (filtro.CodigoDesde is { } cd)
+        {
+            consulta = consulta.Where(a => a.Codigo >= cd);
+        }
+
+        if (filtro.CodigoHasta is { } ch)
+        {
+            consulta = consulta.Where(a => a.Codigo <= ch);
+        }
+
+        if (filtro.AltaDesde is { } ad)
+        {
+            var desde = ad.ToUniversalTime();
+            consulta = consulta.Where(a => a.CreadoEn >= desde);
+        }
+
+        if (filtro.AltaHasta is { } ah)
+        {
+            var hasta = ah.ToUniversalTime();
+            consulta = consulta.Where(a => a.CreadoEn < hasta);
+        }
+
+        if (filtro.SoloWeb == true)
+        {
+            consulta = consulta.Where(a => a.PublicarWeb);
+        }
+
+        var texto = filtro.Texto;
         var limpio = texto?.Trim() ?? "";
         int? codigoExacto = int.TryParse(limpio, out var n) ? n : null;
         foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -93,7 +113,9 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
                 f.Articulo.MonedaCosto.ToString(),
                 f.Articulo.Costo,
                 Precios(f.Articulo, tabla),
-                f.Articulo.Activo))
+                f.Articulo.Activo,
+                f.Articulo.PublicarWeb,
+                f.Articulo.PermiteStockNegativo))
             .ToList();
         return new PaginaDto<ArticuloResumenDto>(items, total, pagina, tamano);
     }
@@ -135,7 +157,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         for (var intento = 0; ; intento++)
         {
             var articulo = new Articulo { Descripcion = "" };
-            Aplicar(articulo, datos);
+            Aplicar(articulo, datos, nuevo: true);
             articulo.Codigo = datos.Codigo ?? (await contexto.Articulos.MaxAsync(a => (int?)a.Codigo) ?? 0) + 1;
             contexto.Articulos.Add(articulo);
             try
@@ -174,7 +196,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return Resultado<ArticuloDto>.Invalido("codigo", "El código de un artículo no se cambia.");
         }
 
-        Aplicar(articulo, datos);
+        Aplicar(articulo, datos, nuevo: false);
         await contexto.SaveChangesAsync();
         return Resultado<ArticuloDto>.Ok(ADto(articulo, await precios.ObtenerAsync()));
     }
@@ -232,6 +254,11 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return Resultado<ArticuloDto>.Invalido("margenMayorista", "El porcentaje tiene que estar entre -100 % y 10.000 %.");
         }
 
+        if (d.DescripcionWeb?.Trim().Length > 4000)
+        {
+            return Resultado<ArticuloDto>.Invalido("descripcionWeb", "La descripción para la web admite hasta 4.000 caracteres.");
+        }
+
         if (d.StockMinimo < 0)
         {
             return Resultado<ArticuloDto>.Invalido("stockMinimo", "El stock mínimo no puede ser negativo.");
@@ -262,13 +289,19 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         return null;
     }
 
-    private static void Aplicar(Articulo a, GuardarArticuloDto d)
+    private static void Aplicar(Articulo a, GuardarArticuloDto d, bool nuevo)
     {
         a.Descripcion = d.Descripcion.Trim();
         a.RubroId = d.RubroId;
         a.FamiliaId = d.FamiliaId;
         a.MarcaId = d.MarcaId;
-        a.MonedaCosto = Enum.Parse<Moneda>(d.MonedaCosto);
+        var moneda = Enum.Parse<Moneda>(d.MonedaCosto);
+        if (nuevo || a.Costo != d.Costo || a.MonedaCosto != moneda)
+        {
+            a.MarcarCambioDeCosto(DateTimeOffset.UtcNow);
+        }
+
+        a.MonedaCosto = moneda;
         a.Costo = d.Costo;
         a.MargenPublico = d.MargenPublico;
         a.MargenMayorista = d.MargenMayorista;
@@ -277,6 +310,10 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.Aplicaciones = string.IsNullOrWhiteSpace(d.Aplicaciones) ? null : d.Aplicaciones.Trim();
         a.StockMinimo = d.StockMinimo;
         a.Observaciones = string.IsNullOrWhiteSpace(d.Observaciones) ? null : d.Observaciones.Trim();
+        a.PermiteStockNegativo = d.PermiteStockNegativo;
+        a.PublicarWeb = d.PublicarWeb;
+        a.DestacadoWeb = d.DestacadoWeb;
+        a.DescripcionWeb = string.IsNullOrWhiteSpace(d.DescripcionWeb) ? null : d.DescripcionWeb.Trim();
 
         var alternativos = (d.CodigosAlternativos ?? [])
             .Select(c => c.Trim()).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -300,7 +337,8 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.Id, a.Codigo, a.Descripcion, a.RubroId, a.FamiliaId, a.MarcaId,
         a.MonedaCosto.ToString(), a.Costo, a.MargenPublico, a.MargenMayorista, a.AlicuotaIva.ToString(),
         a.CodigoBarras, a.CodigosAlternativos, a.Aplicaciones, a.StockMinimo, a.Observaciones, a.Activo,
-        Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar);
+        Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar,
+        a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb);
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);
