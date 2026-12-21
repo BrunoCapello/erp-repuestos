@@ -3,6 +3,7 @@
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
              xmlns:a="using:ErpRepuestos.Contratos.Articulos"
              xmlns:i="using:ErpRepuestos.Contratos.Inventario"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaAjusteStock"
              x:DataType="vm:AjusteStockViewModel">
   <UserControl.KeyBindings>
@@ -37,11 +38,11 @@
     </Style>
   </UserControl.Styles>
 
-  <DockPanel Margin="12">
+  <DockPanel Margin="12" c:Teclado.EnterAvanza="True">
     <!-- 1. Primero el artículo: código + Enter, o la descripción con su desplegable. A la derecha, la fecha. -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="110,12,*,24,150" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
       <TextBlock Classes="etiqueta" Text="Código" />
-      <TextBox Grid.Row="1" x:Name="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Escribí el código y Enter">
+      <TextBox Grid.Row="1" x:Name="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Escribí el código y Enter. Enter pasa al campo siguiente; Ctrl+S graba.">
         <TextBox.KeyBindings>
           <KeyBinding Gesture="Enter" Command="{Binding BuscarCodigoCommand}" />
         </TextBox.KeyBindings>
@@ -151,7 +152,7 @@
               <HeaderedContentControl Header="Ingreso (suma)">
                 <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,8,Auto">
                   <TextBlock Classes="etiqueta" Text="Cantidad" />
-                  <NumericUpDown Grid.Column="1" Value="{Binding CantidadIngreso}" Minimum="0" />
+                  <NumericUpDown Grid.Column="1" x:Name="CantidadIngreso" Value="{Binding CantidadIngreso}" Minimum="0" />
                   <TextBlock Grid.Row="2" Classes="etiqueta" Text="Motivo" />
                   <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{x:Static vm:AjusteStockViewModel.Motivos}"
                             SelectedItem="{Binding MotivoIngreso}" HorizontalAlignment="Stretch" />
@@ -173,7 +174,7 @@
               <HeaderedContentControl Header="Lo que se contó en el depósito">
                 <Grid ColumnDefinitions="135,*" RowDefinitions="Auto,8,Auto">
                   <TextBlock Classes="etiqueta" Text="Cantidad contada" />
-                  <NumericUpDown Grid.Column="1" Value="{Binding CantidadContada}" Minimum="0" />
+                  <NumericUpDown Grid.Column="1" x:Name="CantidadContada" Value="{Binding CantidadContada}" Minimum="0" />
                   <TextBlock Grid.Row="2" Classes="etiqueta" Text="Motivo" />
                   <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{x:Static vm:AjusteStockViewModel.Motivos}"
                             SelectedItem="{Binding MotivoConteo}" HorizontalAlignment="Stretch" />

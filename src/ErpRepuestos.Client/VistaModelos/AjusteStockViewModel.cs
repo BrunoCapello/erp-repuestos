@@ -86,6 +86,9 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
 
     public bool HayArticulo => Articulo is not null;
 
+    /// <summary>Pide a la vista que lleve el cursor a un campo: "Cantidad" al elegir el artículo, "Codigo" después de grabar.</summary>
+    public event Action<string>? FocoPedido;
+
     public decimal? StockDeposito => Detalle is null || Deposito is null
         ? null
         : Detalle.Depositos.FirstOrDefault(d => d.DepositoId == Deposito.Id)?.Cantidad ?? 0;
@@ -175,6 +178,7 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
 
         Codigo = value.Codigo.ToString();
         await RecargarAsync(value.Id);
+        FocoPedido?.Invoke("Cantidad");
     }
 
     [RelayCommand(CanExecute = nameof(PuedeGrabar))]
@@ -209,6 +213,7 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
             CantidadContada = null;
             Observaciones = null;
             await RecargarAsync(elegido.Id);
+            FocoPedido?.Invoke("Codigo");
             Mensaje = $"Ajuste grabado. {elegido.Codigo} · {elegido.Descripcion}: en {dep.Nombre} pasó de {anterior:#,0.###} a {StockDeposito:#,0.###}.";
         }
         finally
