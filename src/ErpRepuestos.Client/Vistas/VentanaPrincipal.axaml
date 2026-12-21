@@ -32,6 +32,9 @@
     <DataTemplate DataType="vm:ArticulosViewModel">
       <v:VistaArticulos />
     </DataTemplate>
+    <DataTemplate DataType="vm:ClientesViewModel">
+      <v:VistaClientes />
+    </DataTemplate>
     <DataTemplate DataType="vm:ClasificacionesViewModel">
       <v:VistaClasificaciones />
     </DataTemplate>

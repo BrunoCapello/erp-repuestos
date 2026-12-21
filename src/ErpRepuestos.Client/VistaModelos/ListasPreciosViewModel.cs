@@ -13,7 +13,7 @@ public partial class FilaTramo : ObservableObject
     public Guid? Id { get; init; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EjemploPublico), nameof(EjemploMayorista))]
+    [NotifyPropertyChangedFor(nameof(EjemploPublico), nameof(EjemploMayorista), nameof(EjemploMecanicos))]
     private decimal? costoDesde;
 
     [ObservableProperty]
@@ -24,14 +24,20 @@ public partial class FilaTramo : ObservableObject
     [NotifyPropertyChangedFor(nameof(EjemploMayorista))]
     private decimal? margenMayorista;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EjemploMecanicos))]
+    private decimal? margenMecanicos;
+
     /// <summary>Precio sin IVA de un artículo que cuesta exactamente el inicio del tramo, para controlar el porcentaje.</summary>
     public decimal EjemploPublico => Math.Round((CostoDesde ?? 0) * (1 + (MargenPublico ?? 0) / 100m), 2);
 
     public decimal EjemploMayorista => Math.Round((CostoDesde ?? 0) * (1 + (MargenMayorista ?? 0) / 100m), 2);
+
+    public decimal EjemploMecanicos => Math.Round((CostoDesde ?? 0) * (1 + (MargenMecanicos ?? 0) / 100m), 2);
 }
 
 /// <summary>
-/// Tabla de precios: tramos de costo con el porcentaje que se suma para la lista pública y la mayorista.
+/// Tabla de precios: tramos de costo con el porcentaje que se suma para la lista pública, la de mecánicos y la mayorista.
 /// Se edita como una planilla y se guarda entera.
 /// </summary>
 public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
@@ -86,7 +92,7 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
         try
         {
             var tramos = Filas
-                .Select(f => new TramoPrecioEditadoDto(f.Id, f.CostoDesde ?? 0, f.MargenPublico ?? 0, f.MargenMayorista ?? 0))
+                .Select(f => new TramoPrecioEditadoDto(f.Id, f.CostoDesde ?? 0, f.MargenPublico ?? 0, f.MargenMayorista ?? 0, f.MargenMecanicos ?? 0))
                 .ToList();
             var resultado = await api.GuardarTramosAsync(tramos);
             Error = resultado.Error;
@@ -121,7 +127,7 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
         Filas.Clear();
         foreach (var t in tramos)
         {
-            Agregar(new FilaTramo { Id = t.Id, CostoDesde = t.CostoDesde, MargenPublico = t.MargenPublico, MargenMayorista = t.MargenMayorista });
+            Agregar(new FilaTramo { Id = t.Id, CostoDesde = t.CostoDesde, MargenPublico = t.MargenPublico, MargenMayorista = t.MargenMayorista, MargenMecanicos = t.MargenMecanicos });
         }
 
         Modificado = false;

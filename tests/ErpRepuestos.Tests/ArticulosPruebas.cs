@@ -34,6 +34,18 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.Equal(1105m, tabla.PrecioFinal(reducido, ListaPrecio.Publico));
     }
 
+    [Fact]
+    public void La_lista_de_mecanicos_usa_su_tramo_o_el_margen_propio()
+    {
+        var tabla = new TablaPrecios([new TramoPrecio { CostoDesde = 0, MargenPublico = 100, MargenMayorista = 50, MargenMecanicos = 80 }], 1000);
+        var tramo = new Articulo { Descripcion = "x", Costo = 100 };
+        var propio = new Articulo { Descripcion = "x", Costo = 100, MargenMecanicos = 60, MargenMayorista = 40 };
+
+        Assert.Equal(180m, tabla.PrecioNeto(tramo, ListaPrecio.Mecanicos));
+        Assert.Equal(160m, tabla.PrecioNeto(propio, ListaPrecio.Mecanicos));
+        Assert.Equal(140m, tabla.PrecioNeto(propio, ListaPrecio.Mayorista));
+    }
+
     [Theory]
     [InlineData(50, 300, 70)] // menor al primer tramo: usa el primero
     [InlineData(100, 300, 70)]
@@ -195,7 +207,7 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.Equal([0m, 1000m], tramos.Select(t => t.CostoDesde));
 
         var conTabla = (await admin.GetFromJsonAsync<ArticuloDto>($"/articulos/{sinMargen.Id}", Ct))!;
-        Assert.Equal(new PreciosDto(200, 6000, 7260, 65, 3300, 3993), conTabla.Precios);
+        Assert.Equal(new PreciosDto(200, 6000, 7260, 65, 3300, 3993, 0, 2000, 2420), conTabla.Precios);
 
         // Se cambia un porcentaje y se quita el otro tramo: queda uno solo para todos los costos.
         await admin.PutAsJsonAsync("/tramos-precio", new GuardarTramosDto([new(tramos[1].Id, 1000, 250, 65)]), Ct);

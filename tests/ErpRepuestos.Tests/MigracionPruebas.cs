@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure;
 using ErpRepuestos.Infrastructure.Auditoria;
@@ -39,7 +40,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
 
     private static ArticuloOrigen A(string codigo, string descripcion, decimal stock = 0, string? ubicacion = null, bool activo = true,
         Moneda moneda = Moneda.Pesos, decimal costo = 100, decimal? margen = 50) =>
-        new(codigo, descripcion, "FRENOS", "MARCA UNO", moneda, costo, margen, margen / 2, activo, true, 0, stock, ubicacion);
+        new(codigo, descripcion, "FRENOS", "MARCA UNO", moneda, costo, margen, margen / 2, activo, true, 0, stock, ubicacion, margen * 0.8m);
 
     [Fact]
     public async Task Importa_articulos_clasificaciones_stock_y_cotizacion_y_se_puede_repetir()
@@ -66,7 +67,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
             var contexto = Contexto(alcance);
             var cubierta = await contexto.Articulos.Include(a => a.Rubro).Include(a => a.Marca).SingleAsync(a => a.Codigo == "7001", Ct);
             Assert.Equal("Cubierta delantera 2.75-18", cubierta.Descripcion);
-            Assert.Equal(("FRENOS", "MARCA UNO", 50m, 25m), (cubierta.Rubro!.Nombre, cubierta.Marca!.Nombre, cubierta.MargenPublico!.Value, cubierta.MargenMayorista!.Value));
+            Assert.Equal(("FRENOS", "MARCA UNO", 50m, 25m, 40m), (cubierta.Rubro!.Nombre, cubierta.Marca!.Nombre, cubierta.MargenPublico!.Value, cubierta.MargenMayorista!.Value, cubierta.MargenMecanicos!.Value));
             var camara = await contexto.Articulos.SingleAsync(a => a.Codigo == "7002", Ct);
             Assert.Equal((Moneda.Dolares, 1.2346m), (camara.MonedaCosto, camara.Costo));
             Assert.False((await contexto.Articulos.SingleAsync(a => a.Codigo == "7003", Ct)).Activo);
@@ -116,6 +117,38 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     }
 
     [Fact]
+    public async Task Importa_clientes_con_ceros_adelante_cuit_y_lista()
+    {
+        ClienteOrigen C(string codigo, string razon, string? cuit, ListaPrecio lista, decimal recargo = 0) =>
+            new(codigo, razon, null, cuit, CondicionIva.Monotributo, "Calle 1", "Ciudad", "Provincia", "1000", "11 0000-0000", null,
+                lista, 0, recargo, true, 50_000, null, true);
+        var datos = new DatosOrigen([], null,
+        [
+            C("0944", "Taller con cero", "20-12345678-6", ListaPrecio.Mayorista),
+            C("944", "Taller sin cero", "20123456787", ListaPrecio.Mayorista, recargo: 5),
+            C("945", "Mostrador", null, ListaPrecio.Publico),
+            C("946", "Taller mecánico", null, ListaPrecio.Mecanicos),
+        ]);
+
+        var informe = await Importar(datos, new OpcionesMigracion());
+
+        Assert.Equal(4, informe.ClientesNuevos);
+        Assert.Contains(informe.Avisos, a => a.Contains("CUIT del cliente 944"));
+        await using (var alcance = servicios.CreateAsyncScope())
+        {
+            var contexto = Contexto(alcance);
+            var conCero = await contexto.Clientes.SingleAsync(c => c.Codigo == "0944", Ct);
+            var sinCero = await contexto.Clientes.SingleAsync(c => c.Codigo == "944", Ct);
+            Assert.Equal(("20123456786", ListaPrecio.Mayorista, 50_000m), (conCero.Cuit, conCero.Lista, conCero.LimiteCredito));
+            Assert.Equal((null, 5m), (sinCero.Cuit, sinCero.Recargo));
+            Assert.Equal(ListaPrecio.Mecanicos, (await contexto.Clientes.SingleAsync(c => c.Codigo == "946", Ct)).Lista);
+        }
+
+        var repetido = await Importar(datos, new OpcionesMigracion());
+        Assert.Equal((0, 0, 4), (repetido.ClientesNuevos, repetido.ClientesActualizados, repetido.ClientesSinCambios));
+    }
+
+    [Fact]
     public async Task Con_tramos_no_copia_los_margenes()
     {
         await Importar(new DatosOrigen([A("9001", "Sin margen propio", margen: 80)], null), new OpcionesMigracion(UsarMargenesDeOrigen: false));
@@ -124,6 +157,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         var articulo = await Contexto(alcance).Articulos.SingleAsync(a => a.Codigo == "9001", Ct);
         Assert.Null(articulo.MargenPublico);
         Assert.Null(articulo.MargenMayorista);
+        Assert.Null(articulo.MargenMecanicos);
     }
 
     private async Task<InformeMigracion> Importar(DatosOrigen datos, OpcionesMigracion opciones)

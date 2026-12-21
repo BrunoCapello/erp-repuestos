@@ -288,6 +288,11 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return Resultado<ArticuloDto>.Invalido("margenMayorista", "El porcentaje tiene que estar entre -100 % y 10.000 %.");
         }
 
+        if (d.MargenMecanicos is < -100 or > 10_000)
+        {
+            return Resultado<ArticuloDto>.Invalido("margenMecanicos", "El porcentaje tiene que estar entre -100 % y 10.000 %.");
+        }
+
         if (d.Ubicacion?.Trim().Length > Articulo.LargoMaximoUbicacion)
         {
             return Resultado<ArticuloDto>.Invalido("ubicacion", $"La ubicación admite hasta {Articulo.LargoMaximoUbicacion} letras.");
@@ -344,6 +349,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.Costo = d.Costo;
         a.MargenPublico = d.MargenPublico;
         a.MargenMayorista = d.MargenMayorista;
+        a.MargenMecanicos = d.MargenMecanicos;
         a.AlicuotaIva = Enum.Parse<AlicuotaIva>(d.AlicuotaIva);
         a.CodigoBarras = string.IsNullOrWhiteSpace(d.CodigoBarras) ? null : d.CodigoBarras.Trim();
         a.Aplicaciones = string.IsNullOrWhiteSpace(d.Aplicaciones) ? null : d.Aplicaciones.Trim();
@@ -371,14 +377,17 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         tabla.PrecioFinal(a, ListaPrecio.Publico),
         tabla.Margen(a, ListaPrecio.Mayorista),
         tabla.PrecioNeto(a, ListaPrecio.Mayorista),
-        tabla.PrecioFinal(a, ListaPrecio.Mayorista));
+        tabla.PrecioFinal(a, ListaPrecio.Mayorista),
+        tabla.Margen(a, ListaPrecio.Mecanicos),
+        tabla.PrecioNeto(a, ListaPrecio.Mecanicos),
+        tabla.PrecioFinal(a, ListaPrecio.Mecanicos));
 
     private static ArticuloDto ADto(Articulo a, TablaPrecios tabla) => new(
         a.Id, a.Codigo, a.Descripcion, a.RubroId, a.FamiliaId, a.MarcaId,
         a.MonedaCosto.ToString(), a.Costo, a.MargenPublico, a.MargenMayorista, a.AlicuotaIva.ToString(),
         a.CodigoBarras, a.CodigosAlternativos, a.Aplicaciones, a.StockMinimo, a.Observaciones, a.Activo,
         Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar,
-        a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb, a.Ubicacion);
+        a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb, a.Ubicacion, a.MargenMecanicos);
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);

@@ -1,4 +1,5 @@
 using ErpRepuestos.Api.Articulos;
+using ErpRepuestos.Api.Clientes;
 using ErpRepuestos.Api.Configuracion;
 using ErpRepuestos.Api.Inventario;
 using ErpRepuestos.Api.Seguridad;
@@ -43,6 +44,7 @@ app.MapearRoles();
 app.MapearAuditoria();
 app.MapearArticulos();
 app.MapearStock();
+app.MapearClientes();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 
 app.Run();
