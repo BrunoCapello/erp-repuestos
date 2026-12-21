@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaClavesModo"
+             x:DataType="vm:ClavesModoViewModel">
+  <StackPanel Margin="24" Spacing="10" Width="420" HorizontalAlignment="Left">
+    <TextBlock Text="Claves de modo" FontSize="20" FontWeight="SemiBold" />
+    <TextBlock TextWrapping="Wrap" Opacity="0.7"
+               Text="Con Ctrl+2 cualquier usuario cambia de modo escribiendo la clave. Negro: presupuestos, fondo oscuro. Gris: solo ve los totales de ventas, no hace comprobantes. Volver a blanco no pide clave." />
+    <TextBlock Text="{Binding Estado}" TextWrapping="Wrap" />
+    <TextBlock Text="Clave nueva del modo negro" />
+    <TextBox Text="{Binding ClaveNegro}" PasswordChar="•" />
+    <TextBlock Text="Clave nueva del modo gris" />
+    <TextBox Text="{Binding ClaveGris}" PasswordChar="•">
+      <TextBox.KeyBindings>
+        <KeyBinding Gesture="Enter" Command="{Binding GuardarCommand}" />
+      </TextBox.KeyBindings>
+    </TextBox>
+    <TextBlock Opacity="0.7" Text="La que dejes vacía queda como está." />
+    <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap"
+               IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap"
+               IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding GuardarCommand}">
+      <StackPanel>
+        <PathIcon Data="{StaticResource Icono.Guardar}" />
+        <TextBlock Text="Guardar claves" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+  </StackPanel>
+</UserControl>

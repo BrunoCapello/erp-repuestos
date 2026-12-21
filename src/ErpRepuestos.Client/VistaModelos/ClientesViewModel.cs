@@ -42,6 +42,10 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar)
     /// <summary>"20123456786" → "20-12345678-6".</summary>
     public static FuncValueConverter<string?, string?> TextoCuit { get; } = new(FormatoCuit);
 
+    public static string NombreLista(string valor) => Listas.FirstOrDefault(l => l.Valor == valor)?.Texto ?? valor;
+
+    public static string NombreCondicion(string valor) => Condiciones.FirstOrDefault(c => c.Valor == valor)?.Texto ?? valor;
+
     public static string? FormatoCuit(string? cuit) => cuit is { Length: 11 } n ? $"{n[..2]}-{n[2..10]}-{n[10]}" : cuit;
 
     public bool PuedeEditarClientes { get; } = puedeEditar;

@@ -1,0 +1,31 @@
+using ErpRepuestos.Contratos.Clientes;
+using ErpRepuestos.Contratos.Configuracion;
+using ErpRepuestos.Contratos.Ventas;
+
+namespace ErpRepuestos.Client.Servicios;
+
+/// <summary>Facturación, presupuestos y cambio de modo.</summary>
+public interface IApiVentas
+{
+    /// <summary>Cliente por su código exacto (con los ceros adelante); null si no existe.</summary>
+    Task<ResultadoApi<ClienteDto?>> ObtenerClientePorCodigoAsync(string codigo);
+
+    /// <summary>Clientes cuya razón social o nombre de fantasía contiene el texto.</summary>
+    Task<ResultadoApi<PaginaDto<ClienteResumenDto>>> BuscarClientesVentaAsync(string texto);
+
+    Task<ResultadoApi<ClienteDto>> ObtenerClienteVentaAsync(Guid id);
+
+    Task<ResultadoApi<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId);
+
+    /// <summary>null si no hay un artículo con ese código.</summary>
+    Task<ResultadoApi<ArticuloVentaDto?>> ArticuloVentaPorCodigoAsync(string codigo, Guid clienteId);
+
+    Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido);
+
+    /// <summary>Cambia de modo (Ctrl+2). Si sale bien, la sesión queda con el modo nuevo.</summary>
+    Task<ResultadoApi<Sesion>> CambiarModoAsync(string modo, string? clave);
+
+    Task<ResultadoApi<EstadoClavesModoDto>> EstadoClavesModoAsync();
+
+    Task<ResultadoApi<EstadoClavesModoDto>> GuardarClavesModoAsync(ClavesModoDto claves);
+}

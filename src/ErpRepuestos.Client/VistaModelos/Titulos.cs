@@ -16,4 +16,8 @@ public static class Titulos
     public const string ConsultaStock = "Consulta de stock";
     public const string AjustesStock = "Ajustes de stock";
     public const string Clientes = "Clientes";
+    public const string Factura = "Factura";
+    public const string NotaCredito = "Nota de crédito";
+    public const string Presupuesto = "Presupuesto";
+    public const string ClavesModo = "Claves de modo";
 }

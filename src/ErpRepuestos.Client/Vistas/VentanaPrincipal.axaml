@@ -9,6 +9,23 @@
         Title="{Binding Titulo}"
         Width="1200" Height="760"
         WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <Style Selector="Button.modo">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="#C5CBD3" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.modo.negro">
+      <Setter Property="Background" Value="#1E2228" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.modo.gris">
+      <Setter Property="Background" Value="#9AA0A8" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+  </Window.Styles>
   <Window.DataTemplates>
     <!-- El primero que coincide gana: las pantallas concretas van antes que la genérica. -->
     <DataTemplate DataType="vm:UsuariosViewModel">
@@ -47,6 +64,12 @@
     <DataTemplate DataType="vm:ActualizacionCostosViewModel">
       <v:VistaActualizacionCostos />
     </DataTemplate>
+    <DataTemplate DataType="vm:FacturacionViewModel">
+      <v:VistaFacturacion />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ClavesModoViewModel">
+      <v:VistaClavesModo />
+    </DataTemplate>
     <DataTemplate DataType="vm:PestanaViewModel">
       <StackPanel Margin="24" Spacing="8">
         <TextBlock Text="{Binding Titulo}" FontSize="22" FontWeight="SemiBold" />
@@ -55,6 +78,7 @@
     </DataTemplate>
   </Window.DataTemplates>
 
+  <Grid>
   <DockPanel>
     <!--
       Menú propio en dos niveles:
@@ -65,6 +89,11 @@
       <StackPanel>
         <DockPanel Margin="8,6,8,0">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button Classes="modo" Classes.negro="{Binding EsModoNegro}" Classes.gris="{Binding EsModoGris}"
+                    IsVisible="{Binding PuedeCambiarModo}" Command="{Binding PedirCambioModoCommand}"
+                    ToolTip.Tip="Cambiar de modo (Ctrl+2)">
+              <TextBlock Text="{Binding TextoModo}" />
+            </Button>
             <TextBlock Text="{Binding Sesion.NombreCompleto}" VerticalAlignment="Center" Foreground="#555" />
             <Button Classes="icono" ToolTip.Tip="Cambiar mi clave" Command="{Binding AbrirMiClaveCommand}"
                     IsVisible="{Binding PuedeCambiarClave}">
@@ -152,7 +181,40 @@
     </TabControl>
   </DockPanel>
 
+  <!-- Cambio de modo (Ctrl+2): cualquiera puede, con la clave fija del modo. -->
+  <Border Background="#66000000" IsVisible="{Binding MostrarCambioModo}">
+    <Border Background="White" CornerRadius="6" Padding="18" Width="360" HorizontalAlignment="Center" VerticalAlignment="Center"
+            BoxShadow="0 6 24 0 #55000000">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Cambiar de modo" FontSize="18" FontWeight="SemiBold" />
+        <ComboBox x:Name="ComboModo" ItemsSource="{Binding Modos}" SelectedItem="{Binding ModoElegido}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:OpcionModo">
+              <TextBlock Text="{Binding Nombre}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Text="Clave" IsVisible="{Binding PideClave}" />
+        <TextBox x:Name="ClaveModo" Text="{Binding ClaveModo}" PasswordChar="•" IsVisible="{Binding PideClave}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding CambiarModoCommand}" />
+            <KeyBinding Gesture="Escape" Command="{Binding CancelarCambioModoCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <TextBlock Classes="error" Text="{Binding ErrorModo}" TextWrapping="Wrap"
+                   IsVisible="{Binding ErrorModo, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Content="Cancelar" Command="{Binding CancelarCambioModoCommand}" />
+          <Button Classes="accent" Content="Cambiar" Command="{Binding CambiarModoCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+  </Grid>
+
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+F10" Command="{Binding AbrirConsultaVentasCommand}" />
+    <KeyBinding Gesture="F4" Command="{Binding AbrirFacturacionCommand}" />
+    <KeyBinding Gesture="Ctrl+D2" Command="{Binding PedirCambioModoCommand}" />
   </Window.KeyBindings>
 </Window>

@@ -24,7 +24,13 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
 
     /// <summary>"AjusteManual" → "Ajuste manual", para el historial de movimientos.</summary>
     public static FuncValueConverter<string?, string?> TextoMotivo { get; } =
-        new(m => m == "SaldoInicial" ? "Saldo inicial" : Motivos.FirstOrDefault(o => o.Valor == m)?.Texto ?? m);
+        new(m => m switch
+        {
+            "SaldoInicial" => "Saldo inicial",
+            "Venta" => "Venta",
+            "DevolucionVenta" => "Devolución de venta",
+            _ => null,
+        } ?? Motivos.FirstOrDefault(o => o.Valor == m)?.Texto ?? m);
 
     public ObservableCollection<DepositoDto> Depositos { get; } = [];
     public ObservableCollection<StockEnDepositoDto> StockPorDeposito { get; } = [];
