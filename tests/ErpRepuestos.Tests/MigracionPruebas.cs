@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure;
 using ErpRepuestos.Infrastructure.Auditoria;
@@ -113,6 +114,36 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
 
         var repetido = await Importar(datos, new OpcionesMigracion());
         Assert.Equal((0, 2), (repetido.ArticulosNuevos, repetido.ArticulosSinCambios));
+    }
+
+    [Fact]
+    public async Task Importa_clientes_con_ceros_adelante_cuit_y_lista()
+    {
+        ClienteOrigen C(string codigo, string razon, string? cuit, ListaPrecio lista, decimal recargo = 0) =>
+            new(codigo, razon, null, cuit, CondicionIva.Monotributo, "Calle 1", "Ciudad", "Provincia", "1000", "11 0000-0000", null,
+                lista, 0, recargo, true, 50_000, null, true);
+        var datos = new DatosOrigen([], null,
+        [
+            C("0944", "Taller con cero", "20-12345678-6", ListaPrecio.Mayorista),
+            C("944", "Taller sin cero", "20123456787", ListaPrecio.Mayorista, recargo: 5),
+            C("945", "Mostrador", null, ListaPrecio.Publico),
+        ]);
+
+        var informe = await Importar(datos, new OpcionesMigracion());
+
+        Assert.Equal(3, informe.ClientesNuevos);
+        Assert.Contains(informe.Avisos, a => a.Contains("CUIT del cliente 944"));
+        await using (var alcance = servicios.CreateAsyncScope())
+        {
+            var contexto = Contexto(alcance);
+            var conCero = await contexto.Clientes.SingleAsync(c => c.Codigo == "0944", Ct);
+            var sinCero = await contexto.Clientes.SingleAsync(c => c.Codigo == "944", Ct);
+            Assert.Equal(("20123456786", ListaPrecio.Mayorista, 50_000m), (conCero.Cuit, conCero.Lista, conCero.LimiteCredito));
+            Assert.Equal((null, 5m), (sinCero.Cuit, sinCero.Recargo));
+        }
+
+        var repetido = await Importar(datos, new OpcionesMigracion());
+        Assert.Equal((0, 0, 3), (repetido.ClientesNuevos, repetido.ClientesActualizados, repetido.ClientesSinCambios));
     }
 
     [Fact]

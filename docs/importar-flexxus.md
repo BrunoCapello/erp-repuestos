@@ -48,3 +48,11 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 - La cotización del dólar se carga solo si el ERP todavía no tiene ninguna.
 - La ubicación (subdepósito, ej. `10D`) pasa a la ficha del artículo, solapa Stock.
 - IVA: Flexxus no lo tiene cargado por artículo, así que todos entran con 21 %.
+
+## Clientes
+
+- Se importan junto con los artículos, buscándolos por código tal cual (`0944` y `944` son distintos).
+- Lista 1 de Flexxus → pública. Listas 2, 3 y 4 → mayorista. Los de la lista 2 (mecánicos) llevan el recargo que
+  se indique con `--recargo-lista2 N` (por defecto 0). Ese recargo queda en la ficha de cada cliente y se puede cambiar.
+- Condición de IVA: RI, MO, EX y CF. El CUIT se guarda sin guiones; si no es válido queda vacío y sale un aviso.
+- La bonificación de Flexxus pasa como descuento. Cuenta corriente y límite de crédito se copian (límite 0 = sin límite).

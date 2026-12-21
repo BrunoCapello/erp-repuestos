@@ -1,4 +1,7 @@
 using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Comun;
+using ErpRepuestos.Infrastructure.Clientes;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Persistencia;
@@ -26,7 +29,30 @@ public sealed record ArticuloOrigen(
     decimal Stock,
     string? Ubicacion = null);
 
-public sealed record DatosOrigen(IReadOnlyList<ArticuloOrigen> Articulos, decimal? CotizacionDolar);
+/// <summary>Un cliente tal como viene del sistema anterior, ya pasado a nuestros tipos.</summary>
+/// <param name="Codigo">Tal como estaba escrito: "0944" y "944" son dos clientes distintos.</param>
+/// <param name="Cuit">Como venga escrito; si no es válido se descarta con un aviso.</param>
+public sealed record ClienteOrigen(
+    string Codigo,
+    string RazonSocial,
+    string? NombreFantasia,
+    string? Cuit,
+    CondicionIva CondicionIva,
+    string? Direccion,
+    string? Localidad,
+    string? Provincia,
+    string? CodigoPostal,
+    string? Telefono,
+    string? Email,
+    ListaPrecio Lista,
+    decimal Descuento,
+    decimal Recargo,
+    bool CuentaCorriente,
+    decimal? LimiteCredito,
+    string? Observaciones,
+    bool Activo);
+
+public sealed record DatosOrigen(IReadOnlyList<ArticuloOrigen> Articulos, decimal? CotizacionDolar, IReadOnlyList<ClienteOrigen>? Clientes = null);
 
 /// <param name="UsarMargenesDeOrigen">Si cada artículo conserva su % del sistema anterior como margen propio; si no, mandan los tramos.</param>
 /// <param name="Simular">Hace todo y al final lo deshace: sirve para ver el informe sin cambiar la base.</param>
@@ -41,10 +67,13 @@ public sealed record InformeMigracion(
     int AjustesDeStock,
     bool CotizacionCargada,
     IReadOnlyList<string> Avisos,
-    bool Simulado);
+    bool Simulado,
+    int ClientesNuevos = 0,
+    int ClientesActualizados = 0,
+    int ClientesSinCambios = 0);
 
 /// <summary>
-/// Pasa los artículos del sistema anterior a esta base. Se puede correr varias veces: los artículos se buscan por código
+/// Pasa los artículos y los clientes del sistema anterior a esta base. Se puede correr varias veces: los artículos se buscan por código
 /// (letra por letra, así "09940" y "9940" quedan separados)
 /// y se actualizan; el stock solo se toca si es distinto, con un movimiento "Saldo inicial". Todo va en una transacción:
 /// o entra todo o nada.
@@ -156,6 +185,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
 
         await contexto.SaveChangesAsync(ct);
         var ajustes = await StockAsync(articulos, ct);
+        var (clientesNuevos, clientesActualizados, clientesIguales) = await ClientesAsync(origen.Clientes ?? [], avisos, ct);
         await contexto.SaveChangesAsync(ct);
 
         if (opciones.Simular)
@@ -168,7 +198,8 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         }
 
         contexto.ChangeTracker.Clear();
-        return new InformeMigracion(nuevos, actualizados, iguales, rubrosNuevos, marcasNuevas, ajustes, cotizacionCargada, avisos, opciones.Simular);
+        return new InformeMigracion(nuevos, actualizados, iguales, rubrosNuevos, marcasNuevas, ajustes, cotizacionCargada, avisos, opciones.Simular,
+            clientesNuevos, clientesActualizados, clientesIguales);
     }
 
     /// <summary>Deja el stock del depósito central igual al del origen, con un movimiento por cada diferencia.</summary>
@@ -215,6 +246,94 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
 
         return ajustes;
     }
+
+    /// <summary>Los clientes se buscan por código (letra por letra) y se actualizan.</summary>
+    private async Task<(int Nuevos, int Actualizados, int Iguales)> ClientesAsync(IReadOnlyList<ClienteOrigen> origen, List<string> avisos, CancellationToken ct)
+    {
+        if (origen.Count == 0)
+        {
+            return (0, 0, 0);
+        }
+
+        var existentes = await contexto.Clientes.ToDictionaryAsync(c => c.Codigo, ct);
+        var vistos = new HashSet<string>(StringComparer.Ordinal);
+        int nuevos = 0, actualizados = 0, iguales = 0;
+        foreach (var leido in origen)
+        {
+            var o = leido with { Codigo = leido.Codigo.Trim() };
+            var razon = Limpiar(o.RazonSocial);
+            if (!CodigoVisible.Valido(o.Codigo) || !vistos.Add(o.Codigo))
+            {
+                avisos.Add($"Se salteó el cliente \"{razon}\": el código \"{o.Codigo}\" no es válido o está repetido.");
+                continue;
+            }
+
+            if (razon.Length == 0)
+            {
+                razon = "Sin razón social";
+                avisos.Add($"El cliente {o.Codigo} no tiene razón social: se cargó como \"{razon}\".");
+            }
+
+            var cuit = ServicioClientes.NormalizarCuit(o.Cuit);
+            if (cuit is not null && !ServicioClientes.CuitValido(cuit))
+            {
+                avisos.Add($"El CUIT del cliente {o.Codigo} no es válido (\"{o.Cuit?.Trim()}\"): quedó vacío.");
+                cuit = null;
+            }
+
+            var nuevo = !existentes.TryGetValue(o.Codigo, out var cliente);
+            cliente ??= new Cliente { Codigo = o.Codigo, RazonSocial = razon };
+            var antes = nuevo ? null : Huella(cliente);
+            cliente.RazonSocial = Cortar(razon, 200)!;
+            cliente.NombreFantasia = Cortar(o.NombreFantasia, 200);
+            cliente.Cuit = cuit;
+            cliente.CondicionIva = o.CondicionIva;
+            cliente.Direccion = Cortar(o.Direccion, 200);
+            cliente.Localidad = Cortar(o.Localidad, 100);
+            cliente.Provincia = Cortar(o.Provincia, 100);
+            cliente.CodigoPostal = Cortar(o.CodigoPostal, 20);
+            cliente.Telefono = Cortar(o.Telefono, 100);
+            cliente.Email = Cortar(o.Email, 200);
+            cliente.Lista = o.Lista;
+            cliente.Descuento = Math.Clamp(Math.Round(o.Descuento, 4), 0, 100);
+            cliente.Recargo = Math.Max(Math.Round(o.Recargo, 4), 0);
+            cliente.CuentaCorriente = o.CuentaCorriente;
+            cliente.LimiteCredito = o.LimiteCredito is > 0 and var l ? Math.Round(l, 2) : null;
+            cliente.Observaciones = Cortar(o.Observaciones, 2000);
+            if (o.Activo)
+            {
+                cliente.Reactivar();
+            }
+            else
+            {
+                cliente.DarDeBaja();
+            }
+
+            if (nuevo)
+            {
+                contexto.Clientes.Add(cliente);
+                existentes[o.Codigo] = cliente;
+                nuevos++;
+            }
+            else if (!Equals(antes, Huella(cliente)))
+            {
+                actualizados++;
+            }
+            else
+            {
+                iguales++;
+            }
+        }
+
+        return (nuevos, actualizados, iguales);
+    }
+
+    private static string? Cortar(string? texto, int largo) =>
+        Limpiar(texto) is { Length: > 0 } t ? t.Length > largo ? t[..largo] : t : null;
+
+    private static object Huella(Cliente c) =>
+        (c.RazonSocial, c.NombreFantasia, c.Cuit, c.CondicionIva, c.Direccion, c.Localidad, c.Provincia, c.CodigoPostal,
+            (c.Telefono, c.Email, c.Lista, c.Descuento, c.Recargo, c.CuentaCorriente, c.LimiteCredito, c.Observaciones, c.Activo));
 
     private static async Task<(Dictionary<string, Guid> PorNombre, int Nuevas)> ClasificacionesAsync<T>(
         DbSet<T> tabla, IEnumerable<string?> nombres, Func<string, T> crear, CancellationToken ct)

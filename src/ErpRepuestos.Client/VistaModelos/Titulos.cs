@@ -15,4 +15,5 @@ public static class Titulos
     public const string MiClave = "Cambiar mi clave";
     public const string ConsultaStock = "Consulta de stock";
     public const string AjustesStock = "Ajustes de stock";
+    public const string Clientes = "Clientes";
 }
