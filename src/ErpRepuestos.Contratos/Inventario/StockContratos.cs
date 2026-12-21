@@ -19,7 +19,7 @@ public sealed record FiltroStockDto(
 /// <summary>Una fila de la consulta. El costo está en pesos (los de dólares se pasan con la cotización vigente) y sin IVA.</summary>
 public sealed record StockArticuloDto(
     Guid ArticuloId,
-    int Codigo,
+    string Codigo,
     string Descripcion,
     string? Rubro,
     decimal Stock,
@@ -39,7 +39,7 @@ public sealed record StockEnDepositoDto(Guid DepositoId, string Deposito, decima
 /// <summary>Stock de un artículo en cada depósito activo (los que nunca tuvieron movimientos figuran con cero).</summary>
 public sealed record StockArticuloDetalleDto(
     Guid ArticuloId,
-    int Codigo,
+    string Codigo,
     string Descripcion,
     bool PermiteStockNegativo,
     IReadOnlyList<StockEnDepositoDto> Depositos,

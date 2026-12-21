@@ -69,7 +69,7 @@ public sealed class PantallaStockPruebas(BaseDeDatosDePrueba bd) : IClassFixture
 
         var consulta = new ConsultaStockViewModel(cliente, cliente);
         await consulta.IniciarAsync();
-        var fila = Assert.Single(consulta.Filas, f => f.Dato.Codigo == 5001);
+        var fila = Assert.Single(consulta.Filas, f => f.Dato.Codigo == "5001");
         Assert.Equal(7, fila.Dato.Stock);
         Assert.Equal(7000m, fila.Dato.Valorizado);
     }
@@ -91,12 +91,12 @@ public sealed class PantallaStockPruebas(BaseDeDatosDePrueba bd) : IClassFixture
         vm.FiltroCodigo.Desde = "6001";
         vm.FiltroCodigo.Hasta = "6002";
         await vm.ActualizarCommand.ExecuteAsync(null);
-        Assert.Equal([6001], vm.Filas.Select(f => f.Dato.Codigo));
+        Assert.Equal(["6001"], vm.Filas.Select(f => f.Dato.Codigo));
         Assert.Equal(50m, vm.Resultado?.Total);
 
         vm.IgualACero = true;
         await vm.ActualizarCommand.ExecuteAsync(null);
-        Assert.Equal([6001, 6002], vm.Filas.Select(f => f.Dato.Codigo));
+        Assert.Equal(["6001", "6002"], vm.Filas.Select(f => f.Dato.Codigo));
         Assert.True(vm.Filas[1].SinCosto);
         Assert.Contains("1 sin costo", vm.TextoResumen);
 
@@ -131,7 +131,7 @@ public sealed class PantallaStockPruebas(BaseDeDatosDePrueba bd) : IClassFixture
     private async Task CrearAsync(int codigo, string descripcion, decimal costo)
     {
         var respuesta = await admin.PostAsJsonAsync("/articulos", new GuardarArticuloDto(
-            codigo, descripcion, null, null, null, "Pesos", costo, null, null, "General", null, null, null, 0, null), Ct);
+            codigo.ToString(), descripcion, null, null, null, "Pesos", costo, null, null, "General", null, null, null, 0, null), Ct);
         respuesta.EnsureSuccessStatusCode();
     }
 }

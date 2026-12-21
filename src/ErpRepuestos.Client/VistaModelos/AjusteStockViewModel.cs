@@ -137,25 +137,28 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
     private async Task BuscarCodigoAsync()
     {
         Mensaje = null;
-        if (!int.TryParse(Codigo.Trim(), out var numero))
+        var codigo = Codigo.Trim();
+        if (codigo.Length == 0 || !codigo.All(char.IsAsciiDigit))
         {
             Error = "Escribí el código del artículo (solo números).";
             return;
         }
 
-        var resultado = await apiArticulos.BuscarArticulosAsync(new FiltroArticulosDto(CodigoDesde: numero, CodigoHasta: numero, Tamano: 1));
+        var resultado = await apiArticulos.ObtenerArticuloPorCodigoAsync(codigo);
         if (!resultado.Correcto)
         {
             Error = resultado.Error;
             return;
         }
 
-        if (resultado.Valor!.Items.FirstOrDefault() is not { } encontrado)
+        if (resultado.Valor is not { Activo: true } a)
         {
-            Error = $"No hay ningún artículo activo con el código {numero}.";
+            Error = $"No hay ningún artículo activo con el código {codigo}.";
             return;
         }
 
+        var encontrado = new ArticuloResumenDto(a.Id, a.Codigo, a.Descripcion, null, null, a.MonedaCosto, a.Costo, a.Precios,
+            a.Activo, a.PublicarWeb, a.PermiteStockNegativo);
         Articulo = encontrado;
         await Carga;
     }
@@ -176,7 +179,7 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
             return;
         }
 
-        Codigo = value.Codigo.ToString();
+        Codigo = value.Codigo;
         await RecargarAsync(value.Id);
         FocoPedido?.Invoke("Cantidad");
     }

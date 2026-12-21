@@ -27,7 +27,7 @@ public sealed class StockPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
     [Fact]
     public async Task Un_articulo_sin_movimientos_tiene_stock_cero_en_cada_deposito()
     {
-        var articulo = await CrearAsync("Sin movimientos", 1001);
+        var articulo = await CrearAsync("Sin movimientos", "1001");
 
         var detalle = await admin.GetFromJsonAsync<StockArticuloDetalleDto>($"/stock/articulo/{articulo.Id}", Ct);
 
@@ -38,7 +38,7 @@ public sealed class StockPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
     [Fact]
     public async Task Ingreso_egreso_y_conteo_cambian_el_stock_y_dejan_el_movimiento()
     {
-        var articulo = await CrearAsync("Cámara de prueba", 1002);
+        var articulo = await CrearAsync("Cámara de prueba", "1002");
 
         var ingreso = await AjustarAsync(articulo.Id, "Ingreso", 10, "AjusteManual");
         var egreso = await AjustarAsync(articulo.Id, "Egreso", 2.5m, "AjusteManual");
@@ -59,8 +59,8 @@ public sealed class StockPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
     [Fact]
     public async Task No_deja_stock_negativo_si_el_articulo_no_lo_permite()
     {
-        var permite = await CrearAsync("Permite negativo", 1003);
-        var noPermite = await CrearAsync("No permite negativo", 1004, permiteNegativo: false);
+        var permite = await CrearAsync("Permite negativo", "1003");
+        var noPermite = await CrearAsync("No permite negativo", "1004", permiteNegativo: false);
 
         Assert.Equal(-3, (await Leer(await AjustarAsync(permite.Id, "Egreso", 3, "AjusteManual"))).Total);
         var rechazado = await AjustarAsync(noPermite.Id, "Egreso", 3, "AjusteManual");
@@ -89,7 +89,7 @@ public sealed class StockPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
     [Fact]
     public async Task Ajustes_simultaneos_no_pierden_unidades()
     {
-        var articulo = await CrearAsync("Concurrencia", 1005);
+        var articulo = await CrearAsync("Concurrencia", "1005");
 
         var respuestas = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => AjustarAsync(articulo.Id, "Ingreso", 1, "AjusteManual")));
 
@@ -102,21 +102,21 @@ public sealed class StockPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
     public async Task La_consulta_filtra_por_signo_y_valoriza_al_costo_en_pesos()
     {
         await admin.PostAsJsonAsync("/cotizacion-dolar", new NuevaCotizacionDto(1000), Ct);
-        var pesos = await CrearAsync("Valorizado pesos", 2001, costo: 50);
-        var dolares = await CrearAsync("Valorizado dólares", 2002, costo: 2, moneda: "Dolares");
-        var negativo = await CrearAsync("Valorizado negativo", 2003, costo: 10);
-        await CrearAsync("Valorizado cero", 2004, costo: 10);
+        var pesos = await CrearAsync("Valorizado pesos", "2001", costo: 50);
+        var dolares = await CrearAsync("Valorizado dólares", "2002", costo: 2, moneda: "Dolares");
+        var negativo = await CrearAsync("Valorizado negativo", "2003", costo: 10);
+        await CrearAsync("Valorizado cero", "2004", costo: 10);
         await AjustarAsync(pesos.Id, "Ingreso", 4, "AjusteManual");
         await AjustarAsync(dolares.Id, "Ingreso", 3, "AjusteManual");
         await AjustarAsync(negativo.Id, "Egreso", 1, "AjusteManual");
 
         var mayores = await ConsultarAsync("codigoDesde=2001&codigoHasta=2004&mayorACero=true");
-        Assert.Equal([2001, 2002], mayores.Items.Select(i => i.Codigo));
+        Assert.Equal(["2001", "2002"], mayores.Items.Select(i => i.Codigo));
         Assert.Equal(2000m, mayores.Items[1].CostoUnitario);
         Assert.Equal(200m + 6000m, mayores.Total);
 
         var otros = await ConsultarAsync("codigoDesde=2001&codigoHasta=2004&menorACero=true&igualACero=true");
-        Assert.Equal([2003, 2004], otros.Items.Select(i => i.Codigo));
+        Assert.Equal(["2003", "2004"], otros.Items.Select(i => i.Codigo));
         Assert.Equal(-10m, otros.Total);
 
         var todos = await ConsultarAsync($"codigoDesde=2001&codigoHasta=2004&deposito={deposito}");
@@ -126,7 +126,7 @@ public sealed class StockPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
     [Fact]
     public async Task Consulta_puede_ver_stock_pero_no_ajustarlo()
     {
-        var articulo = await CrearAsync("Permisos", 3001);
+        var articulo = await CrearAsync("Permisos", "3001");
         await admin.PostAsJsonAsync("/usuarios", new CrearUsuarioDto("gris", "Gris", RolesPredefinidos.Consulta, "1234", null), Ct);
         var http = await api.ComoAsync("gris", "1234");
         await http.PostAsJsonAsync("/auth/cambiar-clave", new { claveActual = "1234", claveNueva = "4321" }, Ct);
@@ -150,7 +150,7 @@ public sealed class StockPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
         (await admin.GetFromJsonAsync<ConsultaStockDto>($"/stock?{query}", Ct))!;
 
     private async Task<ArticuloDto> CrearAsync(
-        string descripcion, int? codigo = null, decimal costo = 100, string moneda = "Pesos", bool permiteNegativo = true)
+        string descripcion, string? codigo = null, decimal costo = 100, string moneda = "Pesos", bool permiteNegativo = true)
     {
         var respuesta = await admin.PostAsJsonAsync("/articulos", new GuardarArticuloDto(
             codigo, descripcion, null, null, null, moneda, costo, null, null, "General", null, null, null, 0, null,

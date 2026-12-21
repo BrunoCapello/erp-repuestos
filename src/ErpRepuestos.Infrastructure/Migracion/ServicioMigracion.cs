@@ -1,4 +1,3 @@
-using System.Globalization;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure.Auditoria;
@@ -10,9 +9,10 @@ namespace ErpRepuestos.Infrastructure.Migracion;
 /// <summary>Un artículo tal como viene del sistema anterior, ya pasado a nuestros tipos.</summary>
 /// <param name="MargenPublico">% sobre el costo de la lista pública en el sistema anterior.</param>
 /// <param name="Stock">Stock actual (todo en el depósito central).</param>
-/// <param name="CodigoOriginal">El código tal como estaba escrito (ej. "09940"), para distinguir "09940" de "9940".</param>
+/// <param name="Codigo">Tal como estaba escrito: "09940" y "9940" son dos artículos distintos.</param>
+/// <param name="Ubicacion">Estante o casillero donde se guarda (ej. "10D").</param>
 public sealed record ArticuloOrigen(
-    int Codigo,
+    string Codigo,
     string Descripcion,
     string? Rubro,
     string? Marca,
@@ -24,7 +24,7 @@ public sealed record ArticuloOrigen(
     bool PermiteStockNegativo,
     decimal StockMinimo,
     decimal Stock,
-    string? CodigoOriginal = null);
+    string? Ubicacion = null);
 
 public sealed record DatosOrigen(IReadOnlyList<ArticuloOrigen> Articulos, decimal? CotizacionDolar);
 
@@ -45,6 +45,7 @@ public sealed record InformeMigracion(
 
 /// <summary>
 /// Pasa los artículos del sistema anterior a esta base. Se puede correr varias veces: los artículos se buscan por código
+/// (letra por letra, así "09940" y "9940" quedan separados)
 /// y se actualizan; el stock solo se toca si es distinto, con un movimiento "Saldo inicial". Todo va en una transacción:
 /// o entra todo o nada.
 /// </summary>
@@ -70,11 +71,19 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         var existentes = await contexto.Articulos.ToDictionaryAsync(a => a.Codigo, ct);
         int nuevos = 0, actualizados = 0, iguales = 0;
         var articulos = new List<(Articulo Articulo, ArticuloOrigen Origen)>();
-        foreach (var o in Ordenar(origen.Articulos, existentes, avisos))
+        var vistos = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var leido in origen.Articulos)
         {
-            if (o.Codigo <= 0)
+            var o = leido with { Codigo = leido.Codigo.Trim() };
+            if (!Articulo.CodigoValido(o.Codigo) || o.Codigo.All(c => c == '0'))
             {
-                avisos.Add($"Se salteó \"{o.Descripcion.Trim()}\": el código \"{o.CodigoOriginal}\" no es un número válido.");
+                avisos.Add($"Se salteó \"{Limpiar(o.Descripcion)}\": el código \"{o.Codigo}\" no es un número válido.");
+                continue;
+            }
+
+            if (!vistos.Add(o.Codigo))
+            {
+                avisos.Add($"Se salteó \"{Limpiar(o.Descripcion)}\": el código {o.Codigo} está repetido en el origen.");
                 continue;
             }
 
@@ -97,11 +106,6 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
                 existentes[o.Codigo] = articulo;
             }
 
-            if (o.CodigoOriginal is { } original && original != o.Codigo.ToString(CultureInfo.InvariantCulture)
-                && !articulo.CodigosAlternativos.Contains(original))
-            {
-                articulo.CodigosAlternativos = [.. articulo.CodigosAlternativos, original];
-            }
             var costo = Math.Round(Math.Max(o.Costo, 0), 4, MidpointRounding.AwayFromZero);
             if (o.Costo < 0)
             {
@@ -123,6 +127,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             articulo.MargenMayorista = opciones.UsarMargenesDeOrigen ? Margen(o.MargenMayorista) : null;
             articulo.PermiteStockNegativo = o.PermiteStockNegativo;
             articulo.StockMinimo = Math.Round(Math.Max(o.StockMinimo, 0), 3);
+            articulo.Ubicacion = Ubicacion(o.Ubicacion);
             if (o.Activo)
             {
                 articulo.Reactivar();
@@ -211,34 +216,6 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         return ajustes;
     }
 
-    /// <summary>
-    /// Resuelve los códigos que en el origen se repiten como número ("09940" y "9940"): el que está escrito sin ceros
-    /// conserva el número y el otro recibe el siguiente libre, con el código original como alternativo para encontrarlo.
-    /// Al volver a importar, se lo reconoce por ese código alternativo y mantiene el número que se le dio.
-    /// </summary>
-    private static IEnumerable<ArticuloOrigen> Ordenar(IReadOnlyList<ArticuloOrigen> todos, Dictionary<int, Articulo> existentes, List<string> avisos)
-    {
-        var porAlternativo = existentes.Values
-            .SelectMany(a => a.CodigosAlternativos.Select(alt => (alt, a.Codigo)))
-            .GroupBy(x => x.alt).ToDictionary(g => g.Key, g => g.First().Codigo);
-        var proximo = Math.Max(existentes.Keys.DefaultIfEmpty(0).Max(), todos.Select(a => a.Codigo).DefaultIfEmpty(0).Max()) + 1;
-        foreach (var grupo in todos.GroupBy(a => a.Codigo))
-        {
-            var lista = grupo
-                .OrderBy(a => a.CodigoOriginal == grupo.Key.ToString(CultureInfo.InvariantCulture) ? 0 : 1)
-                .ThenBy(a => a.CodigoOriginal, StringComparer.Ordinal)
-                .ToList();
-            yield return lista[0];
-            foreach (var otro in lista.Skip(1))
-            {
-                var original = otro.CodigoOriginal ?? otro.Codigo.ToString(CultureInfo.InvariantCulture);
-                var codigo = porAlternativo.TryGetValue(original, out var anterior) ? anterior : proximo++;
-                avisos.Add($"El código {original} ({otro.Descripcion.Trim()}) choca con {lista[0].CodigoOriginal ?? grupo.Key.ToString(CultureInfo.InvariantCulture)}: quedó como {codigo}, y \"{original}\" como código alternativo.");
-                yield return otro with { Codigo = codigo, CodigoOriginal = original };
-            }
-        }
-    }
-
     private static async Task<(Dictionary<string, Guid> PorNombre, int Nuevas)> ClasificacionesAsync<T>(
         DbSet<T> tabla, IEnumerable<string?> nombres, Func<string, T> crear, CancellationToken ct)
         where T : class, IClasificacion
@@ -267,10 +244,16 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
     private static decimal? Margen(decimal? margen) =>
         margen is { } m && m > -100 && m < 100_000 ? Math.Round(m, 4, MidpointRounding.AwayFromZero) : null;
 
+    /// <summary>Vacío o "-" es sin ubicación.</summary>
+    private static string? Ubicacion(string? texto) =>
+        Limpiar(texto).ToUpperInvariant() is { Length: > 0 } u && u != "-"
+            ? u.Length > Articulo.LargoMaximoUbicacion ? u[..Articulo.LargoMaximoUbicacion] : u
+            : null;
+
     private static string Limpiar(string? texto) => string.Join(' ', (texto ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Los datos que trae la migración, para saber si un artículo cambió (los decimales se comparan por valor, no por cantidad de ceros).</summary>
     private static object Huella(Articulo a) =>
         (a.Descripcion, a.RubroId, a.MarcaId, a.MonedaCosto, a.Costo, a.MargenPublico, a.MargenMayorista, a.PermiteStockNegativo, a.StockMinimo, a.Activo,
-            string.Join('|', a.CodigosAlternativos));
+            a.Ubicacion);
 }

@@ -302,6 +302,12 @@
                 <TextBlock Classes="etiqueta" Text="Stock mínimo" />
                 <NumericUpDown Value="{Binding StockMinimo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
                                IsReadOnly="{Binding SoloLectura}" Width="140" HorizontalAlignment="Left" />
+                <TextBlock Classes="etiqueta" Text="Ubicación en el depósito" />
+                <AutoCompleteBox Text="{Binding Ubicacion}" ItemsSource="{Binding Ubicaciones}" FilterMode="StartsWith"
+                                 MinimumPrefixLength="0" MaxLength="20" IsEnabled="{Binding Editando}" Width="140"
+                                 HorizontalAlignment="Left" PlaceholderText="Ej. 10D" />
+                <TextBlock Text="Se elige de las que ya existen o se escribe una nueva. Sale en la nota de pedido." Foreground="#777"
+                           FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
                 <CheckBox Content="Permite vender sin stock (stock negativo)" IsChecked="{Binding PermiteStockNegativo}"
                           IsEnabled="{Binding Editando}" Margin="0,12,0,0" />
                 <TextBlock Text="El stock por depósito y sus movimientos se ven en Stock → Movimientos." Foreground="#777"

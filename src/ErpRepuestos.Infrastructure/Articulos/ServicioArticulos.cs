@@ -1,3 +1,4 @@
+using System.Globalization;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Domain.Articulos;
@@ -48,12 +49,12 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
 
         if (filtro.CodigoDesde is { } cd)
         {
-            consulta = consulta.Where(a => a.Codigo >= cd);
+            consulta = consulta.Where(a => a.CodigoNumero >= cd);
         }
 
         if (filtro.CodigoHasta is { } ch)
         {
-            consulta = consulta.Where(a => a.Codigo <= ch);
+            consulta = consulta.Where(a => a.CodigoNumero <= ch);
         }
 
         if (filtro.AltaDesde is { } ad)
@@ -87,13 +88,16 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
 
         var texto = filtro.Texto;
         var limpio = texto?.Trim() ?? "";
-        int? codigoExacto = int.TryParse(limpio, out var n) ? n : null;
+        // "9940" y "09940" pueden ser artículos distintos: el que coincide letra por letra va primero
+        // y después el que vale lo mismo como número.
+        var codigoExacto = limpio;
         foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var patron = $"%{EscaparLike(palabra)}%";
-            int? comoCodigo = int.TryParse(palabra, out var c) ? c : null;
+            long? comoNumero = Articulo.CodigoValido(palabra) && long.TryParse(palabra, out var c) ? c : null;
             consulta = consulta.Where(a =>
-                a.Codigo == comoCodigo
+                a.Codigo == palabra
+                || a.CodigoNumero == comoNumero
                 || EF.Functions.ILike(a.Descripcion, patron)
                 || (a.Aplicaciones != null && EF.Functions.ILike(a.Aplicaciones, patron))
                 || (a.Marca != null && EF.Functions.ILike(a.Marca.Nombre, patron))
@@ -105,6 +109,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         var filas = await consulta
             .OrderBy(a => a.Codigo == codigoExacto ? 0 : 1)
             .ThenBy(a => a.Descripcion)
+            .ThenBy(a => a.Codigo)
             .Skip((pagina - 1) * tamano)
             .Take(tamano)
             .Select(a => new
@@ -138,9 +143,24 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         return articulo is null ? null : ADto(articulo, await precios.ObtenerAsync(ct));
     }
 
-    public async Task<ArticuloDto?> ObtenerPorCodigoAsync(int codigo, CancellationToken ct = default)
+    /// <summary>Ubicaciones que ya usa algún artículo, para elegirlas de una lista.</summary>
+    public async Task<IReadOnlyList<string>> UbicacionesAsync(CancellationToken ct = default) =>
+        await contexto.Articulos.Where(a => a.Ubicacion != null).Select(a => a.Ubicacion!).Distinct().OrderBy(u => u).ToListAsync(ct);
+
+    /// <summary>
+    /// Busca por el código tal cual se escribió. Si no hay ninguno así y un solo artículo vale lo mismo como número
+    /// (se escribió "123" y el código es "0123"), devuelve ese.
+    /// </summary>
+    public async Task<ArticuloDto?> ObtenerPorCodigoAsync(string codigo, CancellationToken ct = default)
     {
+        codigo = codigo.Trim();
         var articulo = await contexto.Articulos.AsNoTracking().FirstOrDefaultAsync(a => a.Codigo == codigo, ct);
+        if (articulo is null && Articulo.CodigoValido(codigo) && long.TryParse(codigo, out var numero))
+        {
+            var mismos = await contexto.Articulos.AsNoTracking().Where(a => a.CodigoNumero == numero).Take(2).ToListAsync(ct);
+            articulo = mismos.Count == 1 ? mismos[0] : null;
+        }
+
         return articulo is null ? null : ADto(articulo, await precios.ObtenerAsync(ct));
     }
 
@@ -152,11 +172,13 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return error;
         }
 
-        if (datos.Codigo is { } pedido)
+        var pedido = string.IsNullOrWhiteSpace(datos.Codigo) ? null : datos.Codigo.Trim();
+        if (pedido is not null)
         {
-            if (pedido <= 0)
+            if (!Articulo.CodigoValido(pedido) || pedido.All(c => c == '0'))
             {
-                return Resultado<ArticuloDto>.Invalido("codigo", "El código tiene que ser un número mayor a cero.");
+                return Resultado<ArticuloDto>.Invalido("codigo",
+                    $"El código tiene que ser un número mayor a cero, de hasta {Articulo.LargoMaximoCodigo} dígitos.");
             }
 
             if (await contexto.Articulos.AnyAsync(a => a.Codigo == pedido))
@@ -170,14 +192,14 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         {
             var articulo = new Articulo { Descripcion = "" };
             Aplicar(articulo, datos, nuevo: true);
-            articulo.Codigo = datos.Codigo ?? (await contexto.Articulos.MaxAsync(a => (int?)a.Codigo) ?? 0) + 1;
+            articulo.Codigo = pedido ?? ((await contexto.Articulos.MaxAsync(a => (long?)a.CodigoNumero) ?? 0) + 1).ToString(CultureInfo.InvariantCulture);
             contexto.Articulos.Add(articulo);
             try
             {
                 await contexto.SaveChangesAsync();
                 return Resultado<ArticuloDto>.Ok(ADto(articulo, await precios.ObtenerAsync()));
             }
-            catch (DbUpdateException e) when (datos.Codigo is null && intento < 3
+            catch (DbUpdateException e) when (pedido is null && intento < 3
                 && e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
                 // Se descartan el artículo y el registro de auditoría que había preparado el interceptor.
@@ -203,7 +225,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return error;
         }
 
-        if (datos.Codigo is { } codigo && codigo != articulo.Codigo)
+        if (!string.IsNullOrWhiteSpace(datos.Codigo) && datos.Codigo.Trim() != articulo.Codigo)
         {
             return Resultado<ArticuloDto>.Invalido("codigo", "El código de un artículo no se cambia.");
         }
@@ -266,6 +288,11 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return Resultado<ArticuloDto>.Invalido("margenMayorista", "El porcentaje tiene que estar entre -100 % y 10.000 %.");
         }
 
+        if (d.Ubicacion?.Trim().Length > Articulo.LargoMaximoUbicacion)
+        {
+            return Resultado<ArticuloDto>.Invalido("ubicacion", $"La ubicación admite hasta {Articulo.LargoMaximoUbicacion} letras.");
+        }
+
         if (d.DescripcionWeb?.Trim().Length > 4000)
         {
             return Resultado<ArticuloDto>.Invalido("descripcionWeb", "La descripción para la web admite hasta 4.000 caracteres.");
@@ -326,6 +353,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.PublicarWeb = d.PublicarWeb;
         a.DestacadoWeb = d.DestacadoWeb;
         a.DescripcionWeb = string.IsNullOrWhiteSpace(d.DescripcionWeb) ? null : d.DescripcionWeb.Trim();
+        a.Ubicacion = string.IsNullOrWhiteSpace(d.Ubicacion) ? null : d.Ubicacion.Trim().ToUpperInvariant();
 
         var alternativos = (d.CodigosAlternativos ?? [])
             .Select(c => c.Trim()).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -350,7 +378,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.MonedaCosto.ToString(), a.Costo, a.MargenPublico, a.MargenMayorista, a.AlicuotaIva.ToString(),
         a.CodigoBarras, a.CodigosAlternativos, a.Aplicaciones, a.StockMinimo, a.Observaciones, a.Activo,
         Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar,
-        a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb);
+        a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb, a.Ubicacion);
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);

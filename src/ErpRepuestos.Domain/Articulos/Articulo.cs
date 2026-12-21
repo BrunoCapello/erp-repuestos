@@ -3,13 +3,41 @@ using ErpRepuestos.Domain.Comun;
 namespace ErpRepuestos.Domain.Articulos;
 
 /// <summary>
-/// Un artículo (repuesto). Se identifica ante el usuario por <see cref="Codigo"/>, un número visible:
-/// los migrados conservan el suyo y los nuevos toman el siguiente al mayor. El <see cref="Entidad.Id"/> es interno.
+/// Un artículo (repuesto). Se identifica ante el usuario por <see cref="Codigo"/>, un número visible que se guarda
+/// como texto para respetar los ceros adelante: "09940" y "9940" son artículos distintos (así vienen de Flexxus).
+/// Los migrados conservan el suyo y los nuevos toman el siguiente al mayor. El <see cref="Entidad.Id"/> es interno.
 /// El precio de venta no se guarda: lo calcula <see cref="TablaPrecios"/> a partir del costo y del porcentaje de cada lista.
 /// </summary>
 public class Articulo : Entidad
 {
-    public int Codigo { get; set; }
+    private string codigo = "";
+
+    /// <summary>Solo dígitos. Al asignarlo se recalcula <see cref="CodigoNumero"/>.</summary>
+    public string Codigo
+    {
+        get => codigo;
+        set
+        {
+            codigo = value;
+            CodigoNumero = Numero(value);
+        }
+    }
+
+    /// <summary>Valor numérico del código, para ordenar, filtrar por rango y calcular el próximo. No es único.</summary>
+    public long CodigoNumero { get; private set; }
+
+    /// <summary>Ubicación física en el depósito (estante o casillero, p. ej. "10D"). Sale en la nota de pedido.</summary>
+    public string? Ubicacion { get; set; }
+
+    public const int LargoMaximoCodigo = 15;
+
+    public const int LargoMaximoUbicacion = 20;
+
+    public static bool CodigoValido(string? valor) =>
+        !string.IsNullOrEmpty(valor) && valor.Length <= LargoMaximoCodigo && valor.All(char.IsAsciiDigit);
+
+    private static long Numero(string valor) =>
+        CodigoValido(valor) && long.TryParse(valor, out var n) ? n : 0;
 
     public required string Descripcion { get; set; }
 

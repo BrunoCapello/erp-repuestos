@@ -39,10 +39,12 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 ## Reglas
 
 - El código del ERP es el **código particular** de Flexxus (el que se ve en las pantallas, ej. 2832).
-- Si dos artículos tienen el mismo número escrito distinto (`09940` y `9940`), el que está sin cero conserva el número;
-  el otro recibe el siguiente código libre y su código original queda como código alternativo, así se lo encuentra igual.
-- Cada artículo conserva su margen de Flexxus como margen propio, así los precios no cambian. Con `--tramos`
+- El código se copia tal cual, con los ceros adelante: `09940` y `9940` son dos artículos distintos y cada uno se
+  busca por su código.
+- Listas: la 1 de Flexxus es la pública y la 3 la mayorista.
+- Cada artículo conserva su margen de Flexxus (lista 1 y lista 3) como margen propio, así los precios no cambian. Con `--tramos`
   no se copian y mandan los tramos de la tabla de precios.
 - El stock queda igual al de Flexxus, con un movimiento "Saldo inicial" por artículo (se ve en Ajustes de stock).
 - La cotización del dólar se carga solo si el ERP todavía no tiene ninguna.
+- La ubicación (subdepósito, ej. `10D`) pasa a la ficha del artículo, solapa Stock.
 - IVA: Flexxus no lo tiene cargado por artículo, así que todos entran con 21 %.

@@ -46,14 +46,20 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("aplicaciones");
 
-                    b.Property<int>("Codigo")
-                        .HasColumnType("integer")
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
                         .HasColumnName("codigo");
 
                     b.Property<string>("CodigoBarras")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("codigo_barras");
+
+                    b.Property<long>("CodigoNumero")
+                        .HasColumnType("bigint")
+                        .HasColumnName("codigo_numero");
 
                     b.PrimitiveCollection<List<string>>("CodigosAlternativos")
                         .IsRequired()
@@ -138,6 +144,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("stock_minimo");
 
+                    b.Property<string>("Ubicacion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ubicacion");
+
                     b.HasKey("Id")
                         .HasName("pk_articulos");
 
@@ -153,6 +164,9 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("CodigoBarras")
                         .HasDatabaseName("ix_articulos_codigo_barras");
+
+                    b.HasIndex("CodigoNumero")
+                        .HasDatabaseName("ix_articulos_codigo_numero");
 
                     b.HasIndex("CodigosAlternativos")
                         .HasDatabaseName("ix_articulos_codigos_alternativos");
@@ -173,6 +187,9 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("RubroId")
                         .HasDatabaseName("ix_articulos_rubro_id");
+
+                    b.HasIndex("Ubicacion")
+                        .HasDatabaseName("ix_articulos_ubicacion");
 
                     b.ToTable("articulos", (string)null);
                 });

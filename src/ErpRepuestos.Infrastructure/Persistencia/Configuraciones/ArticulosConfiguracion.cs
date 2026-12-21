@@ -9,7 +9,11 @@ internal sealed class ArticuloConfiguracion : IEntityTypeConfiguration<Articulo>
     public void Configure(EntityTypeBuilder<Articulo> builder)
     {
         builder.ToTable("articulos");
+        builder.Property(a => a.Codigo).HasMaxLength(Articulo.LargoMaximoCodigo);
         builder.HasIndex(a => a.Codigo).IsUnique();
+        builder.HasIndex(a => a.CodigoNumero);
+        builder.Property(a => a.Ubicacion).HasMaxLength(Articulo.LargoMaximoUbicacion);
+        builder.HasIndex(a => a.Ubicacion);
         builder.Property(a => a.Descripcion).HasMaxLength(200);
         builder.Property(a => a.MonedaCosto).HasConversion<string>().HasMaxLength(10);
         builder.Property(a => a.AlicuotaIva).HasConversion<string>().HasMaxLength(10);

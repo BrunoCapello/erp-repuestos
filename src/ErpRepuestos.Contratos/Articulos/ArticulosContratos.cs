@@ -3,7 +3,7 @@ namespace ErpRepuestos.Contratos.Articulos;
 /// <summary>Fila del listado / resultado de búsqueda.</summary>
 public sealed record ArticuloResumenDto(
     Guid Id,
-    int Codigo,
+    string Codigo,
     string Descripcion,
     string? Marca,
     string? Rubro,
@@ -29,7 +29,7 @@ public sealed record PreciosDto(
 /// <summary>Ficha completa. Moneda: "Pesos" o "Dolares". Alícuota: "General" (21 %), "Reducida" (10,5 %) o "Exento".</summary>
 public sealed record ArticuloDto(
     Guid Id,
-    int Codigo,
+    string Codigo,
     string Descripcion,
     Guid? RubroId,
     Guid? FamiliaId,
@@ -52,14 +52,15 @@ public sealed record ArticuloDto(
     bool PermiteStockNegativo = true,
     bool PublicarWeb = false,
     bool DestacadoWeb = false,
-    string? DescripcionWeb = null);
+    string? DescripcionWeb = null,
+    string? Ubicacion = null);
 
-/// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Después no se cambia.</param>
+/// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Solo dígitos; los ceros adelante se respetan. Después no se cambia.</param>
 /// <param name="MargenPublico">Porcentaje propio para la lista pública; vacío usa el tramo de costo.</param>
 /// <param name="MargenMayorista">Porcentaje propio para la lista mayorista; vacío usa el tramo de costo.</param>
 /// <param name="DescripcionWeb">Texto largo para la web; vacío usa la descripción.</param>
 public sealed record GuardarArticuloDto(
-    int? Codigo,
+    string? Codigo,
     string Descripcion,
     Guid? RubroId,
     Guid? FamiliaId,
@@ -77,7 +78,8 @@ public sealed record GuardarArticuloDto(
     bool PermiteStockNegativo = true,
     bool PublicarWeb = false,
     bool DestacadoWeb = false,
-    string? DescripcionWeb = null);
+    string? DescripcionWeb = null,
+    string? Ubicacion = null);
 
 /// <summary>
 /// Filtros del listado de artículos. Los vacíos no filtran. Las fechas de alta van con hora local:
@@ -128,7 +130,7 @@ public sealed record ActualizacionCostosDto(
     decimal Porcentaje,
     decimal RedondearA);
 
-public sealed record CambioCostoDto(Guid Id, int Codigo, string Descripcion, string MonedaCosto, decimal CostoActual, decimal CostoNuevo);
+public sealed record CambioCostoDto(Guid Id, string Codigo, string Descripcion, string MonedaCosto, decimal CostoActual, decimal CostoNuevo);
 
 /// <param name="Cantidad">Cuántos artículos cambiarían.</param>
 /// <param name="Muestra">Los primeros, por código, para controlar antes de aplicar.</param>

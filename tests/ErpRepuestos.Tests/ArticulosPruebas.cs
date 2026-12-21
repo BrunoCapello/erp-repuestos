@@ -75,12 +75,12 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     [Fact]
     public async Task Codigo_automatico_respeta_los_migrados_y_no_se_repite()
     {
-        var migrado = await CrearAsync("Junta tapa de cilindro", codigo: 90210);
+        var migrado = await CrearAsync("Junta tapa de cilindro", codigo: "90210");
         var nuevo = await CrearAsync("Bujía");
-        var repetido = await admin.PostAsJsonAsync("/articulos", Datos("Otro", codigo: 90210), Ct);
+        var repetido = await admin.PostAsJsonAsync("/articulos", Datos("Otro", codigo: "90210"), Ct);
 
-        Assert.Equal(90210, migrado.Codigo);
-        Assert.True(nuevo.Codigo > 90210);
+        Assert.Equal("90210", migrado.Codigo);
+        Assert.True(long.Parse(nuevo.Codigo) > 90210);
         Assert.Equal(HttpStatusCode.BadRequest, repetido.StatusCode);
     }
 
@@ -89,7 +89,7 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     {
         var articulo = await CrearAsync("Cadena 428");
 
-        var cambio = await admin.PutAsJsonAsync($"/articulos/{articulo.Id}", Datos("Cadena 428", codigo: articulo.Codigo + 1000), Ct);
+        var cambio = await admin.PutAsJsonAsync($"/articulos/{articulo.Id}", Datos("Cadena 428", codigo: (long.Parse(articulo.Codigo) + 1000).ToString()), Ct);
         var edicion = await admin.PutAsJsonAsync($"/articulos/{articulo.Id}", Datos("Cadena 428H reforzada"), Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, cambio.StatusCode);
@@ -229,11 +229,11 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     [Fact]
     public async Task Filtra_por_rango_de_codigo_fecha_de_alta_y_publicados_en_la_web()
     {
-        await CrearAsync("Rango uno", codigo: 70_001);
-        var dos = await CrearAsync("Rango dos", codigo: 70_002);
-        await CrearAsync("Rango tres", codigo: 70_003);
+        await CrearAsync("Rango uno", codigo: "70001");
+        var dos = await CrearAsync("Rango dos", codigo: "70002");
+        await CrearAsync("Rango tres", codigo: "70003");
         var web = await admin.PutAsJsonAsync($"/articulos/{dos.Id}",
-            Datos("Rango dos", codigo: 70_002) with { PublicarWeb = true, DestacadoWeb = true, DescripcionWeb = "Texto para la web" }, Ct);
+            Datos("Rango dos", codigo: "70002") with { PublicarWeb = true, DestacadoWeb = true, DescripcionWeb = "Texto para la web" }, Ct);
         Assert.Equal(HttpStatusCode.OK, web.StatusCode);
 
         Assert.Equal(2, (await BuscarAsync("rango", "&codigoDesde=70002&codigoHasta=70003")).Count);
@@ -282,12 +282,12 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     }
 
     private static GuardarArticuloDto Datos(
-        string descripcion, int? codigo = null, string moneda = "Pesos", decimal costo = 100, decimal margen = 40,
+        string descripcion, string? codigo = null, string moneda = "Pesos", decimal costo = 100, decimal margen = 40,
         string? aplicaciones = null, Guid? marcaId = null, IReadOnlyList<string>? alternativos = null) =>
         new(codigo, descripcion, null, null, marcaId, moneda, costo, margen, null, "General", null, alternativos, aplicaciones, 0, null);
 
     private async Task<ArticuloDto> CrearAsync(
-        string descripcion, int? codigo = null, string moneda = "Pesos", decimal costo = 100, decimal margen = 40,
+        string descripcion, string? codigo = null, string moneda = "Pesos", decimal costo = 100, decimal margen = 40,
         string? aplicaciones = null, Guid? marcaId = null, IReadOnlyList<string>? alternativos = null)
     {
         var respuesta = await admin.PostAsJsonAsync("/articulos",

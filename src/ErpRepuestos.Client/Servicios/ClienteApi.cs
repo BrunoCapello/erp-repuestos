@@ -144,6 +144,29 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
     public Task<ResultadoApi<ArticuloDto>> ObtenerArticuloAsync(Guid id) =>
         EnviarAsync<ArticuloDto>(() => http.GetAsync($"/articulos/{id}"));
 
+    public async Task<ResultadoApi<ArticuloDto?>> ObtenerArticuloPorCodigoAsync(string codigo)
+    {
+        try
+        {
+            using var respuesta = await http.GetAsync($"/articulos/codigo/{Uri.EscapeDataString(codigo)}");
+            if (respuesta.StatusCode == HttpStatusCode.NotFound)
+            {
+                return ResultadoApi<ArticuloDto?>.Ok(null);
+            }
+
+            return respuesta.IsSuccessStatusCode
+                ? ResultadoApi<ArticuloDto?>.Ok(await respuesta.Content.ReadFromJsonAsync<ArticuloDto>())
+                : ResultadoApi<ArticuloDto?>.Falla(await LeerErrorAsync(respuesta));
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return ResultadoApi<ArticuloDto?>.Falla($"No se pudo conectar con el servidor ({http.BaseAddress}).");
+        }
+    }
+
+    public async Task<ResultadoApi<IReadOnlyList<string>>> ListarUbicacionesAsync() =>
+        await EnviarAsync<IReadOnlyList<string>>(() => http.GetAsync("/articulos/ubicaciones"));
+
     public Task<ResultadoApi<ArticuloDto>> CrearArticuloAsync(GuardarArticuloDto datos) =>
         EnviarAsync<ArticuloDto>(() => http.PostAsJsonAsync("/articulos", datos));
 

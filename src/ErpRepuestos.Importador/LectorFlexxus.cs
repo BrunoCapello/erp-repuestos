@@ -8,6 +8,8 @@ namespace ErpRepuestos.Importador;
 /// <summary>
 /// Lee la base de Flexxus (Firebird). Solo lee: no cambia nada en el origen.
 /// El código visible del artículo es CODIGOPARTICULAR; CODIGOARTICULO es interno de Flexxus.
+/// Listas de Flexxus: 1 = público y 3 = mayorista (MARGEN1 y MARGEN3). La 2 (mecánicos) y la 4 no se migran como listas.
+/// La ubicación es el subdepósito del artículo (SUBDEPOSITOS, ej. "10D").
 /// </summary>
 public sealed class LectorFlexxus(string cadenaConexion)
 {
@@ -23,9 +25,11 @@ public sealed class LectorFlexxus(string cadenaConexion)
 
         const string sql = """
             SELECT a.CODIGOPARTICULAR, a.DESCRIPCION, r.DESCRIPCION, m.DESCRIPCION, a.CODIGOMONEDA, a.PRECIOCOMPRA,
-                   a.MARGEN1, a.MARGEN2, a.ACTIVO, a.PERMITESTOCKNEGATIVO, a.STOCKMINIMO,
-                   (SELECT SUM(s.STOCKACTUAL) FROM STOCK s WHERE s.CODIGOARTICULO = a.CODIGOARTICULO)
+                   a.MARGEN1, a.MARGEN3, a.ACTIVO, a.PERMITESTOCKNEGATIVO, a.STOCKMINIMO,
+                   (SELECT SUM(s.STOCKACTUAL) FROM STOCK s WHERE s.CODIGOARTICULO = a.CODIGOARTICULO),
+                   sd.DESCRIPCIONSUBDEPOSITO
             FROM ARTICULOS a
+            LEFT JOIN SUBDEPOSITOS sd ON sd.CODIGOSUBDEPOSITO = a.CODIGOSUBDEPOSITO
             LEFT JOIN RUBROS r ON r.CODIGORUBRO = a.CODIGORUBRO
             LEFT JOIN MARCAS m ON m.CODIGOMARCA = a.CODIGOMARCA
             """;
@@ -35,14 +39,8 @@ public sealed class LectorFlexxus(string cadenaConexion)
         {
             while (await lector.ReadAsync(ct))
             {
-                var codigoTexto = Texto(lector, 0);
-                if (!int.TryParse(codigoTexto, NumberStyles.None, CultureInfo.InvariantCulture, out var codigo))
-                {
-                    codigo = 0; // el servicio lo informa como aviso
-                }
-
                 articulos.Add(new ArticuloOrigen(
-                    codigo,
+                    Texto(lector, 0) ?? "",
                     Texto(lector, 1) ?? "",
                     Texto(lector, 2),
                     Texto(lector, 3),
@@ -54,7 +52,7 @@ public sealed class LectorFlexxus(string cadenaConexion)
                     (Numero(lector, 9) ?? 1) != 0,
                     Numero(lector, 10) ?? 0,
                     Numero(lector, 11) ?? 0,
-                    codigoTexto));
+                    Texto(lector, 12)));
             }
         }
 

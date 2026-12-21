@@ -19,12 +19,12 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
         var articulos = contexto.Articulos.AsNoTracking().Where(a => a.Activo);
         if (filtro.CodigoDesde is { } cd)
         {
-            articulos = articulos.Where(a => a.Codigo >= cd);
+            articulos = articulos.Where(a => a.CodigoNumero >= cd);
         }
 
         if (filtro.CodigoHasta is { } ch)
         {
-            articulos = articulos.Where(a => a.Codigo <= ch);
+            articulos = articulos.Where(a => a.CodigoNumero <= ch);
         }
 
         if (filtro.Marca is { } m)
@@ -59,7 +59,7 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
             filas = filas.Where(x => (menor && x.Stock < 0) || (igual && x.Stock == 0) || (mayor && x.Stock > 0));
         }
 
-        var lista = await filas.OrderBy(x => x.Articulo.Codigo).ToListAsync(ct);
+        var lista = await filas.OrderBy(x => x.Articulo.CodigoNumero).ThenBy(x => x.Articulo.Codigo).ToListAsync(ct);
         var tabla = await precios.ObtenerAsync(ct);
         var items = lista.Select(x =>
             {

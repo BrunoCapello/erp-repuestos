@@ -19,7 +19,9 @@ public static class EndpointsArticulos
         ver.MapGet("/{id:guid}", async (Guid id, ServicioArticulos servicio, CancellationToken ct) =>
             await servicio.ObtenerAsync(id, ct) is { } a ? Results.Ok(a) : Results.NotFound());
 
-        ver.MapGet("/codigo/{codigo:int}", async (int codigo, ServicioArticulos servicio, CancellationToken ct) =>
+        ver.MapGet("/ubicaciones", (ServicioArticulos servicio, CancellationToken ct) => servicio.UbicacionesAsync(ct));
+
+        ver.MapGet("/codigo/{codigo}", async (string codigo, ServicioArticulos servicio, CancellationToken ct) =>
             await servicio.ObtenerPorCodigoAsync(codigo, ct) is { } a ? Results.Ok(a) : Results.NotFound());
 
         editar.MapPost("/", async (GuardarArticuloDto datos, ServicioArticulos servicio) =>
