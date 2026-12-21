@@ -9,12 +9,11 @@ namespace ErpRepuestos.Importador;
 /// <summary>
 /// Lee la base de Flexxus (Firebird). Solo lee: no cambia nada en el origen.
 /// El código visible del artículo es CODIGOPARTICULAR; CODIGOARTICULO es interno de Flexxus.
-/// Listas de Flexxus: 1 = público y 3 = mayorista (MARGEN1 y MARGEN3). La 2 (mecánicos) y la 4 no se migran como listas.
-/// Clientes: los de la lista 1 van a la pública; los de la 2, 3 y 4 a la mayorista (los de la 2 con el recargo que se indique).
+/// Listas de Flexxus: 1 = público, 2 = mecánicos y 3 = mayorista (MARGEN1, MARGEN2 y MARGEN3). La 4 no se migra como lista.
+/// Clientes: lista 1 → pública, 2 → mecánicos, 3 y 4 → mayorista.
 /// La ubicación es el subdepósito del artículo (SUBDEPOSITOS, ej. "10D").
 /// </summary>
-/// <param name="recargoLista2">% sobre la mayorista para los clientes de la lista 2 (mecánicos).</param>
-public sealed class LectorFlexxus(string cadenaConexion, decimal recargoLista2 = 0)
+public sealed class LectorFlexxus(string cadenaConexion)
 {
     // Los textos de Flexxus vienen en la página de códigos de Windows (WIN1252), que .NET no trae cargada de fábrica.
     static LectorFlexxus() => System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
@@ -30,7 +29,7 @@ public sealed class LectorFlexxus(string cadenaConexion, decimal recargoLista2 =
             SELECT a.CODIGOPARTICULAR, a.DESCRIPCION, r.DESCRIPCION, m.DESCRIPCION, a.CODIGOMONEDA, a.PRECIOCOMPRA,
                    a.MARGEN1, a.MARGEN3, a.ACTIVO, a.PERMITESTOCKNEGATIVO, a.STOCKMINIMO,
                    (SELECT SUM(s.STOCKACTUAL) FROM STOCK s WHERE s.CODIGOARTICULO = a.CODIGOARTICULO),
-                   sd.DESCRIPCIONSUBDEPOSITO
+                   sd.DESCRIPCIONSUBDEPOSITO, a.MARGEN2
             FROM ARTICULOS a
             LEFT JOIN SUBDEPOSITOS sd ON sd.CODIGOSUBDEPOSITO = a.CODIGOSUBDEPOSITO
             LEFT JOIN RUBROS r ON r.CODIGORUBRO = a.CODIGORUBRO
@@ -55,7 +54,8 @@ public sealed class LectorFlexxus(string cadenaConexion, decimal recargoLista2 =
                     (Numero(lector, 9) ?? 1) != 0,
                     Numero(lector, 10) ?? 0,
                     Numero(lector, 11) ?? 0,
-                    Texto(lector, 12)));
+                    Texto(lector, 12),
+                    Numero(lector, 13)));
             }
         }
 
@@ -92,9 +92,9 @@ public sealed class LectorFlexxus(string cadenaConexion, decimal recargoLista2 =
                     Texto(lector, 8),
                     telefonos,
                     Texto(lector, 11),
-                    lista == 1 ? ListaPrecio.Publico : ListaPrecio.Mayorista,
+                    lista switch { 1 => ListaPrecio.Publico, 2 => ListaPrecio.Mecanicos, _ => ListaPrecio.Mayorista },
                     Numero(lector, 13) ?? 0,
-                    lista == 2 ? recargoLista2 : 0,
+                    0,
                     (Numero(lector, 14) ?? 0) != 0,
                     Numero(lector, 15),
                     Texto(lector, 16),

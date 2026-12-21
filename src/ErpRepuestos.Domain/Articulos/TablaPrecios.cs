@@ -6,6 +6,9 @@ public enum ListaPrecio
 {
     Publico = 1,
     Mayorista = 2,
+
+    /// <summary>Talleres y mecánicos que compran poco: entre la pública y la mayorista.</summary>
+    Mecanicos = 3,
 }
 
 /// <summary>
@@ -22,7 +25,15 @@ public class TramoPrecio : Entidad
     /// <summary>Porcentaje que se suma al costo para la lista mayorista.</summary>
     public decimal MargenMayorista { get; set; }
 
-    public decimal Margen(ListaPrecio lista) => lista == ListaPrecio.Mayorista ? MargenMayorista : MargenPublico;
+    /// <summary>Porcentaje que se suma al costo para la lista de mecánicos.</summary>
+    public decimal MargenMecanicos { get; set; }
+
+    public decimal Margen(ListaPrecio lista) => lista switch
+    {
+        ListaPrecio.Mayorista => MargenMayorista,
+        ListaPrecio.Mecanicos => MargenMecanicos,
+        _ => MargenPublico,
+    };
 }
 
 /// <summary>
@@ -52,7 +63,12 @@ public sealed class TablaPrecios
 
     public decimal Margen(Articulo a, ListaPrecio lista)
     {
-        var propio = lista == ListaPrecio.Mayorista ? a.MargenMayorista : a.MargenPublico;
+        var propio = lista switch
+        {
+            ListaPrecio.Mayorista => a.MargenMayorista,
+            ListaPrecio.Mecanicos => a.MargenMecanicos,
+            _ => a.MargenPublico,
+        };
         return propio ?? TramoPara(CostoEnPesos(a))?.Margen(lista) ?? 0;
     }
 

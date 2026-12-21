@@ -147,10 +147,12 @@
                   <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="2" Text="{Binding Marca}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="3" Text="{Binding Rubro}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="4" Text="{Binding Precios.PublicoNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding !$parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMayorista}" />
-                  <TextBlock Grid.Column="5" Text="{Binding Precios.PublicoFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding !$parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMayorista}" />
+                  <TextBlock Grid.Column="4" Text="{Binding Precios.PublicoNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsPublico}" />
+                  <TextBlock Grid.Column="5" Text="{Binding Precios.PublicoFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsPublico}" />
                   <TextBlock Grid.Column="4" Text="{Binding Precios.MayoristaNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMayorista}" />
                   <TextBlock Grid.Column="5" Text="{Binding Precios.MayoristaFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMayorista}" />
+                  <TextBlock Grid.Column="4" Text="{Binding Precios.MecanicosNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMecanicos}" />
+                  <TextBlock Grid.Column="5" Text="{Binding Precios.MecanicosFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMecanicos}" />
                   <PathIcon Grid.Column="6" Data="{StaticResource Icono.Confirmar}" Width="14" Height="14" HorizontalAlignment="Center"
                             Foreground="#2E7D32" IsVisible="{Binding PublicarWeb}" ToolTip.Tip="Publicado en la web" />
                 </Grid>
@@ -258,7 +260,7 @@
 
                   <Border Background="#F7F9FC" CornerRadius="4" Padding="10" Margin="0,12,0,0">
                     <StackPanel>
-                      <Grid ColumnDefinitions="82,100,*,*" RowDefinitions="Auto,Auto,Auto">
+                      <Grid ColumnDefinitions="82,100,*,*" RowDefinitions="Auto,Auto,Auto,Auto">
                         <Grid.Styles>
                           <Style Selector="TextBlock">
                             <Setter Property="VerticalAlignment" Value="Center" />
@@ -268,14 +270,14 @@
                         <TextBlock Grid.Column="2" Text="Sin IVA" Foreground="#555" HorizontalAlignment="Right" />
                         <TextBlock Grid.Column="3" Text="Con IVA" Foreground="#555" HorizontalAlignment="Right" />
 
-                        <TextBlock Grid.Row="1" IsVisible="{Binding !EsMayorista}" Text="Público" FontWeight="SemiBold" />
-                        <StackPanel Grid.Row="1" IsVisible="{Binding !EsMayorista}" Grid.Column="1" Margin="0,4,8,4">
+                        <TextBlock Grid.Row="1" IsVisible="{Binding EsPublico}" Text="Público" FontWeight="SemiBold" />
+                        <StackPanel Grid.Row="1" IsVisible="{Binding EsPublico}" Grid.Column="1" Margin="0,4,8,4">
                           <NumericUpDown Value="{Binding MargenPublico}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
                                          IsReadOnly="{Binding SoloLectura}" PlaceholderText="Tabla" />
                           <TextBlock Text="{Binding TextoMargenPublico}" FontSize="11" Foreground="#777" />
                         </StackPanel>
-                        <TextBlock Grid.Row="1" IsVisible="{Binding !EsMayorista}" Grid.Column="2" Text="{Binding PublicoNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" />
-                        <TextBlock Grid.Row="1" IsVisible="{Binding !EsMayorista}" Grid.Column="3" Text="{Binding PublicoFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
+                        <TextBlock Grid.Row="1" IsVisible="{Binding EsPublico}" Grid.Column="2" Text="{Binding PublicoNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Row="1" IsVisible="{Binding EsPublico}" Grid.Column="3" Text="{Binding PublicoFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
                                    FontWeight="SemiBold" Foreground="#0F5FB8" />
 
                         <TextBlock Grid.Row="2" IsVisible="{Binding EsMayorista}" Text="Mayorista" FontWeight="SemiBold" />
@@ -287,6 +289,16 @@
                         <TextBlock Grid.Row="2" IsVisible="{Binding EsMayorista}" Grid.Column="2" Text="{Binding MayoristaNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
                                    FontWeight="SemiBold" Foreground="#0F5FB8" />
                         <TextBlock Grid.Row="2" IsVisible="{Binding EsMayorista}" Grid.Column="3" Text="{Binding MayoristaFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" />
+
+                        <TextBlock Grid.Row="3" IsVisible="{Binding EsMecanicos}" Text="Mecánicos" FontWeight="SemiBold" />
+                        <StackPanel Grid.Row="3" IsVisible="{Binding EsMecanicos}" Grid.Column="1" Margin="0,4,8,4">
+                          <NumericUpDown Value="{Binding MargenMecanicos}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
+                                         IsReadOnly="{Binding SoloLectura}" PlaceholderText="Tabla" />
+                          <TextBlock Text="{Binding TextoMargenMecanicos}" FontSize="11" Foreground="#777" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="3" IsVisible="{Binding EsMecanicos}" Grid.Column="2" Text="{Binding MecanicosNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
+                                   FontWeight="SemiBold" Foreground="#0F5FB8" />
+                        <TextBlock Grid.Row="3" IsVisible="{Binding EsMecanicos}" Grid.Column="3" Text="{Binding MecanicosFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" />
                       </Grid>
                       <TextBlock Text="Vacío = usa la tabla de precios. Escribí un % solo si este artículo lleva otro margen." Foreground="#777" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
                       <TextBlock Classes="error" Margin="0,6,0,0" IsVisible="{Binding AvisoSinCotizacion}"

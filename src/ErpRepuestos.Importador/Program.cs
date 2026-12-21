@@ -5,7 +5,7 @@ using ErpRepuestos.Infrastructure.Migracion;
 using Microsoft.Extensions.DependencyInjection;
 
 // Uso:
-//   ErpRepuestos.Importador --flexxus "<conexión Firebird>" --erp "<conexión PostgreSQL>" [--tramos] [--recargo-lista2 N] [--aplicar]
+//   ErpRepuestos.Importador --flexxus "<conexión Firebird>" --erp "<conexión PostgreSQL>" [--tramos] [--aplicar]
 // Sin --aplicar solo simula: muestra qué haría y no cambia nada.
 // Con --tramos no se copian los márgenes de cada artículo (los precios salen de la tabla por tramos).
 
@@ -13,18 +13,17 @@ var opciones = Argumentos.Leer(args);
 if (opciones is null)
 {
     Console.Error.WriteLine("""
-        Uso: ErpRepuestos.Importador --flexxus "<conexión Firebird>" --erp "<conexión PostgreSQL>" [--tramos] [--recargo-lista2 N] [--aplicar]
+        Uso: ErpRepuestos.Importador --flexxus "<conexión Firebird>" --erp "<conexión PostgreSQL>" [--tramos] [--aplicar]
           --flexxus  ej. "DataSource=localhost;Port=3050;Database=/firebird/data/DB-GBCMOTOS.gdb;User=SYSDBA;Password=masterkey;Charset=WIN1252"
           --erp      ej. "Host=localhost;Port=5433;Database=erp;Username=erp;Password=erp"
           --tramos   no copia el margen de cada artículo: los precios salen de la tabla por tramos
-          --recargo-lista2  % de recargo sobre la mayorista para los clientes de la lista 2 (mecánicos); por defecto 0
           --aplicar  graba los cambios (sin esto, solo simula)
         """);
     return 1;
 }
 
 Console.WriteLine("Leyendo Flexxus...");
-var origen = await new LectorFlexxus(opciones.Flexxus, opciones.RecargoLista2).LeerAsync();
+var origen = await new LectorFlexxus(opciones.Flexxus).LeerAsync();
 Console.WriteLine($"  {origen.Articulos.Count} artículos, {origen.Clientes?.Count ?? 0} clientes, dólar {origen.CotizacionDolar}");
 
 var servicios = new ServiceCollection();
@@ -52,13 +51,12 @@ sealed class UsuarioMigracion : IUsuarioActual
     public string Nombre => "migracion";
 }
 
-sealed record Argumentos(string Flexxus, string Erp, bool Tramos, bool Aplicar, decimal RecargoLista2)
+sealed record Argumentos(string Flexxus, string Erp, bool Tramos, bool Aplicar)
 {
     public static Argumentos? Leer(string[] args)
     {
         string? flexxus = null, erp = null;
         bool tramos = false, aplicar = false;
-        decimal recargo = 0;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -67,13 +65,10 @@ sealed record Argumentos(string Flexxus, string Erp, bool Tramos, bool Aplicar, 
                 case "--erp" when i + 1 < args.Length: erp = args[++i]; break;
                 case "--tramos": tramos = true; break;
                 case "--aplicar": aplicar = true; break;
-                case "--recargo-lista2" when i + 1 < args.Length
-                    && decimal.TryParse(args[++i].Replace(',', '.'), System.Globalization.NumberStyles.Number,
-                        System.Globalization.CultureInfo.InvariantCulture, out recargo) && recargo >= 0: break;
                 default: return null;
             }
         }
 
-        return flexxus is null || erp is null ? null : new Argumentos(flexxus, erp, tramos, aplicar, recargo);
+        return flexxus is null || erp is null ? null : new Argumentos(flexxus, erp, tramos, aplicar);
     }
 }

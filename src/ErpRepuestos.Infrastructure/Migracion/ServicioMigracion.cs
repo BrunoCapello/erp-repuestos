@@ -27,7 +27,8 @@ public sealed record ArticuloOrigen(
     bool PermiteStockNegativo,
     decimal StockMinimo,
     decimal Stock,
-    string? Ubicacion = null);
+    string? Ubicacion = null,
+    decimal? MargenMecanicos = null);
 
 /// <summary>Un cliente tal como viene del sistema anterior, ya pasado a nuestros tipos.</summary>
 /// <param name="Codigo">Tal como estaba escrito: "0944" y "944" son dos clientes distintos.</param>
@@ -154,6 +155,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             articulo.Costo = costo;
             articulo.MargenPublico = opciones.UsarMargenesDeOrigen ? Margen(o.MargenPublico) : null;
             articulo.MargenMayorista = opciones.UsarMargenesDeOrigen ? Margen(o.MargenMayorista) : null;
+            articulo.MargenMecanicos = opciones.UsarMargenesDeOrigen ? Margen(o.MargenMecanicos) : null;
             articulo.PermiteStockNegativo = o.PermiteStockNegativo;
             articulo.StockMinimo = Math.Round(Math.Max(o.StockMinimo, 0), 3);
             articulo.Ubicacion = Ubicacion(o.Ubicacion);
@@ -373,6 +375,6 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
 
     /// <summary>Los datos que trae la migración, para saber si un artículo cambió (los decimales se comparan por valor, no por cantidad de ceros).</summary>
     private static object Huella(Articulo a) =>
-        (a.Descripcion, a.RubroId, a.MarcaId, a.MonedaCosto, a.Costo, a.MargenPublico, a.MargenMayorista, a.PermiteStockNegativo, a.StockMinimo, a.Activo,
+        (a.Descripcion, a.RubroId, a.MarcaId, a.MonedaCosto, a.Costo, a.MargenPublico, a.MargenMayorista, a.MargenMecanicos, a.PermiteStockNegativo, a.StockMinimo, a.Activo,
             a.Ubicacion);
 }

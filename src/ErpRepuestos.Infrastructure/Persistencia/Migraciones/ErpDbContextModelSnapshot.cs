@@ -107,6 +107,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(9,4)")
                         .HasColumnName("margen_mayorista");
 
+                    b.Property<decimal?>("MargenMecanicos")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("margen_mecanicos");
+
                     b.Property<decimal?>("MargenPublico")
                         .HasPrecision(9, 4)
                         .HasColumnType("numeric(9,4)")
@@ -356,6 +361,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasPrecision(9, 4)
                         .HasColumnType("numeric(9,4)")
                         .HasColumnName("margen_mayorista");
+
+                    b.Property<decimal>("MargenMecanicos")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("margen_mecanicos");
 
                     b.Property<decimal>("MargenPublico")
                         .HasPrecision(9, 4)

@@ -27,7 +27,7 @@ public sealed class PantallaClientesPruebas(BaseDeDatosDePrueba bd) : IClassFixt
         vm.RazonSocial = "Repuestos La Curva";
         vm.Cuit = "20-12345678-6";
         vm.CondicionIva = ClientesViewModel.Condiciones[1];
-        vm.Lista = ClientesViewModel.Listas[1];
+        vm.Lista = ClientesViewModel.Listas[2];
         vm.Descuento = 15;
         vm.Recargo = 3;
         Assert.Equal("Paga el 87.55 % del precio de la lista mayorista.", vm.TextoAjuste.Replace(',', '.'));

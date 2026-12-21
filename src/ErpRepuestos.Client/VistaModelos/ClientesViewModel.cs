@@ -28,7 +28,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar)
     ];
 
     public static IReadOnlyList<OpcionTexto> Listas { get; } =
-        [new(nameof(ListaPrecio.Publico), "Pública"), new(nameof(ListaPrecio.Mayorista), "Mayorista")];
+        [new(nameof(ListaPrecio.Publico), "Pública"), new(nameof(ListaPrecio.Mecanicos), "Mecánicos"), new(nameof(ListaPrecio.Mayorista), "Mayorista")];
 
     /// <summary>Filtros con "Todas" como primera opción (valor vacío).</summary>
     public static IReadOnlyList<OpcionTexto> FiltroCondiciones { get; } = [new("", "Todas"), .. Condiciones];
@@ -132,7 +132,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar)
         get
         {
             var coeficiente = new Cliente { RazonSocial = "", Descuento = Descuento ?? 0, Recargo = Recargo ?? 0 }.Coeficiente;
-            var nombre = Lista.Valor == nameof(ListaPrecio.Mayorista) ? "mayorista" : "pública";
+            var nombre = Lista.Texto.ToLowerInvariant();
             return coeficiente == 1
                 ? $"Paga el precio de la lista {nombre}, sin ajuste."
                 : $"Paga el {(coeficiente * 100).ToString("0.##", CultureInfo.CurrentCulture)} % del precio de la lista {nombre}.";

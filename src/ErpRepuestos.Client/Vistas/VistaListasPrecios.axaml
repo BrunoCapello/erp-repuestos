@@ -34,9 +34,9 @@
       <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
     </StackPanel>
 
-    <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" HorizontalAlignment="Left" Width="820">
+    <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" HorizontalAlignment="Left" Width="1080">
       <DockPanel>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="170,130,130,150,150,*" Background="#F5F5F5">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="160,125,125,125,135,135,135,*" Background="#F5F5F5">
           <Grid.Styles>
             <Style Selector="TextBlock">
               <Setter Property="FontWeight" Value="SemiBold" />
@@ -45,9 +45,11 @@
           </Grid.Styles>
           <TextBlock Text="Costo desde ($)" />
           <TextBlock Grid.Column="1" Text="% Público" />
-          <TextBlock Grid.Column="2" Text="% Mayorista" />
-          <TextBlock Grid.Column="3" Text="Ej. público" HorizontalAlignment="Right" ToolTip.Tip="Precio sin IVA de un artículo con ese costo" />
-          <TextBlock Grid.Column="4" Text="Ej. mayorista" HorizontalAlignment="Right" ToolTip.Tip="Precio sin IVA de un artículo con ese costo" />
+          <TextBlock Grid.Column="2" Text="% Mecánicos" />
+          <TextBlock Grid.Column="3" Text="% Mayorista" />
+          <TextBlock Grid.Column="4" Text="Ej. público" HorizontalAlignment="Right" ToolTip.Tip="Precio sin IVA de un artículo con ese costo" />
+          <TextBlock Grid.Column="5" Text="Ej. mecánicos" HorizontalAlignment="Right" ToolTip.Tip="Precio sin IVA de un artículo con ese costo" />
+          <TextBlock Grid.Column="6" Text="Ej. mayorista" HorizontalAlignment="Right" ToolTip.Tip="Precio sin IVA de un artículo con ese costo" />
         </Grid>
         <TextBlock DockPanel.Dock="Top" Margin="12" Foreground="#666" IsVisible="{Binding !Filas.Count}"
                    Text="Todavía no hay tramos: los artículos sin porcentaje propio se venden al costo." />
@@ -55,16 +57,19 @@
           <ItemsControl ItemsSource="{Binding Filas}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:FilaTramo">
-                <Grid ColumnDefinitions="170,130,130,150,150,*" Margin="0,2">
+                <Grid ColumnDefinitions="160,125,125,125,135,135,135,*" Margin="0,2">
                   <NumericUpDown Value="{Binding CostoDesde}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" Margin="8,0"
                                  IsReadOnly="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).SoloLectura}" />
                   <NumericUpDown Grid.Column="1" Value="{Binding MargenPublico}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,8,0"
                                  IsReadOnly="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).SoloLectura}" />
-                  <NumericUpDown Grid.Column="2" Value="{Binding MargenMayorista}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,8,0"
+                  <NumericUpDown Grid.Column="2" Value="{Binding MargenMecanicos}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,8,0"
                                  IsReadOnly="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).SoloLectura}" />
-                  <TextBlock Grid.Column="3" Text="{Binding EjemploPublico, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="4" Text="{Binding EjemploMayorista, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
-                  <Button Grid.Column="5" Classes="icono" HorizontalAlignment="Left" ToolTip.Tip="Quitar tramo"
+                  <NumericUpDown Grid.Column="3" Value="{Binding MargenMayorista}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,8,0"
+                                 IsReadOnly="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).SoloLectura}" />
+                  <TextBlock Grid.Column="4" Text="{Binding EjemploPublico, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="5" Text="{Binding EjemploMecanicos, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="6" Text="{Binding EjemploMayorista, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <Button Grid.Column="7" Classes="icono" HorizontalAlignment="Left" ToolTip.Tip="Quitar tramo"
                           Command="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).QuitarCommand}" CommandParameter="{Binding}"
                           IsVisible="{Binding $parent[UserControl].((vm:ListasPreciosViewModel)DataContext).PuedeEditarTabla}">
                     <PathIcon Data="{StaticResource Icono.Borrar}" />

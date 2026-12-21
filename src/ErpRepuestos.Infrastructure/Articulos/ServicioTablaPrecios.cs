@@ -18,7 +18,7 @@ public sealed class ServicioTablaPrecios(ErpDbContext contexto, ServicioCotizaci
         await contexto.TramosPrecio.AsNoTracking()
             .Where(t => t.Activo)
             .OrderBy(t => t.CostoDesde)
-            .Select(t => new TramoPrecioDto(t.Id, t.CostoDesde, t.MargenPublico, t.MargenMayorista))
+            .Select(t => new TramoPrecioDto(t.Id, t.CostoDesde, t.MargenPublico, t.MargenMayorista, t.MargenMecanicos))
             .ToListAsync(ct);
 
     /// <summary>La tabla vigente con la cotización del dólar, para calcular precios.</summary>
@@ -67,6 +67,11 @@ public sealed class ServicioTablaPrecios(ErpDbContext contexto, ServicioCotizaci
             {
                 tramo.MargenMayorista = pedido.MargenMayorista;
             }
+
+            if (tramo.MargenMecanicos != pedido.MargenMecanicos)
+            {
+                tramo.MargenMecanicos = pedido.MargenMecanicos;
+            }
         }
 
         var quedan = pedidos.Where(p => p.Id is not null).Select(p => p.Id!.Value).ToHashSet();
@@ -91,7 +96,7 @@ public sealed class ServicioTablaPrecios(ErpDbContext contexto, ServicioCotizaci
             return "El costo desde el que rige un tramo no puede ser negativo.";
         }
 
-        if (tramos.Any(t => t.MargenPublico is < -100 or > 10_000 || t.MargenMayorista is < -100 or > 10_000))
+        if (tramos.Any(t => t.MargenPublico is < -100 or > 10_000 || t.MargenMayorista is < -100 or > 10_000 || t.MargenMecanicos is < -100 or > 10_000))
         {
             return "Los porcentajes tienen que estar entre -100 % y 10.000 %.";
         }

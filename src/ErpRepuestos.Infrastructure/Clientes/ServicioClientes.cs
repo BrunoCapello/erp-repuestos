@@ -220,7 +220,7 @@ public sealed class ServicioClientes(ErpDbContext contexto)
 
         if (!Enum.GetNames<ListaPrecio>().Contains(d.Lista))
         {
-            return Resultado<ClienteDto>.Invalido("lista", "La lista tiene que ser Publico o Mayorista.");
+            return Resultado<ClienteDto>.Invalido("lista", "La lista tiene que ser Publico, Mayorista o Mecanicos.");
         }
 
         var cuit = NormalizarCuit(d.Cuit);

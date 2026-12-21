@@ -60,6 +60,9 @@ public class Articulo : Entidad
     /// <summary>Porcentaje propio para la lista mayorista. Vacío: se usa el del tramo de costo.</summary>
     public decimal? MargenMayorista { get; set; }
 
+    /// <summary>Porcentaje propio para la lista de mecánicos; null = usa el tramo de costo.</summary>
+    public decimal? MargenMecanicos { get; set; }
+
     public AlicuotaIva AlicuotaIva { get; set; } = AlicuotaIva.General;
 
     public string? CodigoBarras { get; set; }

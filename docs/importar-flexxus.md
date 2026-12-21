@@ -41,8 +41,8 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 - El código del ERP es el **código particular** de Flexxus (el que se ve en las pantallas, ej. 2832).
 - El código se copia tal cual, con los ceros adelante: `09940` y `9940` son dos artículos distintos y cada uno se
   busca por su código.
-- Listas: la 1 de Flexxus es la pública y la 3 la mayorista.
-- Cada artículo conserva su margen de Flexxus (lista 1 y lista 3) como margen propio, así los precios no cambian. Con `--tramos`
+- Listas: la 1 de Flexxus es la pública, la 2 la de mecánicos y la 3 la mayorista.
+- Cada artículo conserva su margen de Flexxus (listas 1, 2 y 3) como margen propio, así los precios no cambian. Con `--tramos`
   no se copian y mandan los tramos de la tabla de precios.
 - El stock queda igual al de Flexxus, con un movimiento "Saldo inicial" por artículo (se ve en Ajustes de stock).
 - La cotización del dólar se carga solo si el ERP todavía no tiene ninguna.
@@ -52,7 +52,6 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 ## Clientes
 
 - Se importan junto con los artículos, buscándolos por código tal cual (`0944` y `944` son distintos).
-- Lista 1 de Flexxus → pública. Listas 2, 3 y 4 → mayorista. Los de la lista 2 (mecánicos) llevan el recargo que
-  se indique con `--recargo-lista2 N` (por defecto 0). Ese recargo queda en la ficha de cada cliente y se puede cambiar.
+- Lista 1 de Flexxus → pública, lista 2 → mecánicos, listas 3 y 4 → mayorista.
 - Condición de IVA: RI, MO, EX y CF. El CUIT se guarda sin guiones; si no es válido queda vacío y sale un aviso.
 - La bonificación de Flexxus pasa como descuento. Cuenta corriente y límite de crédito se copian (límite 0 = sin límite).
