@@ -118,7 +118,7 @@ public sealed class ServicioVentas(
 
         if (!Enum.TryParse<TipoComprobante>(pedido.Tipo, ignoreCase: false, out var tipo) || !Enum.IsDefined(tipo))
         {
-            return Invalido("tipo", "El tipo tiene que ser Factura, NotaCredito o NotaDebito.");
+            return Invalido("tipo", "El tipo tiene que ser Factura, NotaCredito, NotaDebito, NotaPedido o Remito.");
         }
 
         var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == pedido.ClienteId, ct);
@@ -177,6 +177,11 @@ public sealed class ServicioVentas(
         var topeUsuario = await contexto.Users.Where(u => u.UserName == usuarioActual.Nombre).Select(u => u.TopeDescuento).FirstOrDefaultAsync(ct);
 
         var renglones = new List<(NuevoItemDto Item, Articulo? Articulo, RenglonACalcular Calculo, decimal PrecioListaNeto, string Descripcion)>();
+        if (tipo != TipoComprobante.Factura && pedido.Items.Any(i => i.ItemOrigenId is not null))
+        {
+            return Invalido("items", "Solo la factura trae renglones de una nota de pedido o de un remito.");
+        }
+
         for (var n = 0; n < pedido.Items.Count; n++)
         {
             var item = pedido.Items[n];
@@ -242,7 +247,7 @@ public sealed class ServicioVentas(
         var totales = CalculadoraComprobante.Calcular(conIva, renglones.Select(r => r.Calculo).ToList(), pedido.DescuentoPorcentaje);
 
         // Tope de descuento: el menor entre el del usuario y el del artículo para la lista del cliente.
-        if (tipo == TipoComprobante.Factura)
+        if (tipo is TipoComprobante.Factura or TipoComprobante.NotaPedido or TipoComprobante.Remito)
         {
             for (var n = 0; n < renglones.Count; n++)
             {
@@ -276,7 +281,14 @@ public sealed class ServicioVentas(
         }
 
         var cargado = pagos.Sum(p => p.Importe);
-        if (Math.Abs(cargado - totales.Total) > Tolerancia)
+        if (tipo.EsPendienteDeFacturar())
+        {
+            if (pagos.Count > 0)
+            {
+                return Invalido("pagos", "La nota de pedido y el remito no se cobran: se cobra la factura.");
+            }
+        }
+        else if (Math.Abs(cargado - totales.Total) > Tolerancia)
         {
             return Invalido("pagos",
                 $"Lo cargado ({Pesos(cargado)}) no coincide con el total ({Pesos(totales.Total)}). Diferencia: {Pesos(totales.Total - cargado)}.");
@@ -346,6 +358,7 @@ public sealed class ServicioVentas(
                 Bonificacion = calculo.Bonificacion,
                 AlicuotaIva = calculo.AlicuotaIva,
                 TotalNeto = totales.Renglones[n].TotalNeto,
+                ItemOrigenId = renglones[n].Item.ItemOrigenId,
             });
         }
 
@@ -355,10 +368,16 @@ public sealed class ServicioVentas(
         }
 
         await using var transaccion = await contexto.Database.BeginTransactionAsync(ct);
+        if (await MarcarFacturadoAsync(comprobante, ct) is { } errorOrigen)
+        {
+            return Invalido("items", errorOrigen);
+        }
+
         comprobante.Numero = await ProximoNumeroAsync(comprobante, ct);
 
-        // Stock: la factura y el presupuesto descuentan; la nota de crédito devuelve. La nota de débito no mueve stock.
-        if (tipo != TipoComprobante.NotaDebito)
+        // Stock: la factura y el presupuesto descuentan (también lo que viene de un remito); la nota de crédito devuelve.
+        // La nota de débito, la nota de pedido y el remito no mueven stock.
+        if (tipo is TipoComprobante.Factura or TipoComprobante.NotaCredito)
         {
             var porArticulo = comprobante.Items.Where(i => i.ArticuloId is not null)
                 .GroupBy(i => i.ArticuloId!.Value)
@@ -438,6 +457,112 @@ public sealed class ServicioVentas(
         ModoTrabajo.Negro => contexto.Comprobantes.Where(c => c.Circuito == Circuito.Negro),
         _ => contexto.Comprobantes,
     };
+
+    /// <summary>
+    /// Renglones de la factura que vienen de una nota de pedido o un remito: suma lo facturado en el original.
+    /// Las filas quedan bloqueadas hasta el final, así dos facturas no facturan dos veces lo mismo.
+    /// </summary>
+    private async Task<string?> MarcarFacturadoAsync(Comprobante factura, CancellationToken ct)
+    {
+        var porOrigen = factura.Items.Where(i => i.ItemOrigenId is not null)
+            .GroupBy(i => i.ItemOrigenId!.Value)
+            .ToDictionary(g => g.Key, g => (Cantidad: g.Sum(i => i.Cantidad), ArticuloId: g.First().ArticuloId));
+        if (porOrigen.Count == 0)
+        {
+            return null;
+        }
+
+        var ids = porOrigen.Keys.OrderBy(id => id).ToArray();
+        var originales = await contexto.Set<ItemComprobante>()
+            .FromSqlInterpolated($"SELECT * FROM items_comprobante WHERE id = ANY({ids}) ORDER BY id FOR UPDATE")
+            .ToListAsync(ct);
+        var idsComprobantes = originales.Select(i => i.ComprobanteId).Distinct().ToList();
+        var cabeceras = await contexto.Comprobantes.AsNoTracking().Where(c => idsComprobantes.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        foreach (var (id, (cantidad, articuloId)) in porOrigen)
+        {
+            var original = originales.FirstOrDefault(i => i.Id == id);
+            if (original is null || !cabeceras.TryGetValue(original.ComprobanteId, out var cabecera)
+                || !cabecera.Tipo.EsPendienteDeFacturar() || cabecera.Circuito != factura.Circuito || cabecera.ClienteId != factura.ClienteId)
+            {
+                return "Un renglón viene de una nota de pedido o un remito que no existe o es de otro cliente.";
+            }
+
+            var origen = $"{cabecera.Tipo.Nombre(cabecera.Circuito)} {cabecera.NumeroCompleto}";
+            if (cabecera.Anulado)
+            {
+                return $"{origen} está anulado.";
+            }
+
+            if (original.ArticuloId != articuloId)
+            {
+                return $"Un renglón no coincide con el artículo de {origen}.";
+            }
+
+            if (cantidad > original.Pendiente)
+            {
+                return $"{original.Codigo} {original.Descripcion}: de {origen} quedan {original.Pendiente.ToString("0.###", Cultura)} sin facturar.";
+            }
+
+            original.CantidadFacturada += cantidad;
+        }
+
+        return null;
+    }
+
+    /// <summary>Notas de pedido y remitos del cliente con algo sin facturar, más viejos primero.</summary>
+    public async Task<Resultado<IReadOnlyList<PendienteFacturarDto>>> PendientesAsync(Guid clienteId, CancellationToken ct = default)
+    {
+        var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == clienteId, ct);
+        if (cliente is null)
+        {
+            return Resultado<IReadOnlyList<PendienteFacturarDto>>.Invalido("clienteId", "Elegí el cliente primero.");
+        }
+
+        var circuito = modoActual.Modo == ModoTrabajo.Negro ? Circuito.Negro : Circuito.Blanco;
+        var comprobantes = await contexto.Comprobantes.AsNoTracking().Include(c => c.Items)
+            .Where(c => c.ClienteId == clienteId && c.Circuito == circuito && !c.Anulado
+                && (c.Tipo == TipoComprobante.NotaPedido || c.Tipo == TipoComprobante.Remito)
+                && c.Items.Any(i => i.CantidadFacturada < i.Cantidad))
+            .OrderBy(c => c.Fecha).ThenBy(c => c.Numero)
+            .Take(MaximoResultados)
+            .ToListAsync(ct);
+        var idsArticulos = comprobantes.SelectMany(c => c.Items).Where(i => i.ArticuloId is not null).Select(i => i.ArticuloId!.Value).Distinct().ToList();
+        var articulos = await contexto.Articulos.AsNoTracking().Include(a => a.Marca).Where(a => idsArticulos.Contains(a.Id)).ToListAsync(ct);
+        var porId = (await ADtoVentaAsync(articulos, cliente, null, ct)).ToDictionary(a => a.Id);
+        return Resultado<IReadOnlyList<PendienteFacturarDto>>.Ok(comprobantes.Select(c => new PendienteFacturarDto(
+                c.Id, c.Tipo.Nombre(c.Circuito), c.NumeroCompleto, c.Fecha, c.Total,
+                c.Items.Where(i => i.Pendiente > 0 && i.ArticuloId is not null && porId.ContainsKey(i.ArticuloId.Value))
+                    .OrderBy(i => i.Linea)
+                    .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(c, i), i.Bonificacion, porId[i.ArticuloId!.Value]))
+                    .ToList()))
+            .ToList());
+    }
+
+    /// <summary>Anula una nota de pedido o un remito: lo que faltaba facturar deja de estar pendiente. Lo facturado queda.</summary>
+    public async Task<Resultado<ComprobanteDto>> AnularAsync(Guid id, CancellationToken ct = default)
+    {
+        var c = await Visibles().Include(x => x.Items).Include(x => x.Pagos).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (c is null)
+        {
+            return Resultado<ComprobanteDto>.NoEncontrado();
+        }
+
+        if (!c.Tipo.EsPendienteDeFacturar())
+        {
+            return Invalido("id", "Solo se anulan notas de pedido y remitos. Una factura se corrige con una nota de crédito.");
+        }
+
+        if (modoActual.Modo == ModoTrabajo.Gris)
+        {
+            return Invalido("modo", "En modo gris no se modifican comprobantes.");
+        }
+
+        c.Anulado = true;
+        await contexto.SaveChangesAsync(ct);
+        var subtotal = CalculadoraComprobante.Calcular(CalculadoraComprobante.PreciosConIva(c.Circuito, c.Letra),
+            c.Items.Select(i => new RenglonACalcular(i.Cantidad, PrecioMostrado(c, i), i.Bonificacion, i.AlicuotaIva)).ToList(), c.DescuentoPorcentaje).Subtotal;
+        return Resultado<ComprobanteDto>.Ok(ADto(c, subtotal));
+    }
 
     private async Task<long> ProximoNumeroAsync(Comprobante c, CancellationToken ct)
     {
@@ -553,12 +678,21 @@ public sealed class ServicioVentas(
             .GroupBy(s => s.ArticuloId)
             .Select(g => new { Id = g.Key, Cantidad = g.Sum(s => s.Cantidad) })
             .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
+
+        // Comprometido: lo pedido en notas de pedido vigentes que todavía no se facturó.
+        var comprometido = await contexto.Comprobantes.AsNoTracking()
+            .Where(c => c.Tipo == TipoComprobante.NotaPedido && !c.Anulado)
+            .SelectMany(c => c.Items)
+            .Where(i => i.ArticuloId != null && ids.Contains(i.ArticuloId.Value) && i.CantidadFacturada < i.Cantidad)
+            .GroupBy(i => i.ArticuloId!.Value)
+            .Select(g => new { Id = g.Key, Cantidad = g.Sum(i => i.Cantidad - i.CantidadFacturada) })
+            .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
         return articulos.Select(a =>
             {
                 var neto = PrecioNetoCliente(tabla, a, cliente);
                 return new ArticuloVentaDto(a.Id, a.Codigo, a.Descripcion, a.Marca?.Nombre, a.Ubicacion, stock.GetValueOrDefault(a.Id),
                     neto, CalculadoraComprobante.Redondear(neto * (1 + a.AlicuotaIva.Porcentaje() / 100m)), a.AlicuotaIva.ToString(),
-                    a.DescuentoMaximo(cliente.Lista), a.PermiteStockNegativo);
+                    a.DescuentoMaximo(cliente.Lista), a.PermiteStockNegativo, comprometido.GetValueOrDefault(a.Id));
             })
             .ToList();
     }
@@ -584,7 +718,8 @@ public sealed class ServicioVentas(
             {
                 var precio = PrecioMostrado(c, i);
                 return new ItemComprobanteDto(i.Linea, i.ArticuloId, i.Codigo, i.Descripcion, i.Cantidad, precio, i.Bonificacion,
-                    CalculadoraComprobante.Redondear(i.Cantidad * precio * (1 - i.Bonificacion / 100m)), i.AlicuotaIva.ToString());
+                    CalculadoraComprobante.Redondear(i.Cantidad * precio * (1 - i.Bonificacion / 100m)), i.AlicuotaIva.ToString(),
+                    i.Id, i.CantidadFacturada);
             }).ToList(),
             c.Pagos.Select(p => new PagoComprobanteDto(p.Medio.ToString(), p.Importe, p.Detalle, p.Numero, p.Cuotas, p.MontoDolares, p.Cotizacion, p.Fecha)).ToList());
     }

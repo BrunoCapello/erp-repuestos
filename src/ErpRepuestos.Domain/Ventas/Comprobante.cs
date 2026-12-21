@@ -32,6 +32,12 @@ public enum TipoComprobante
     Factura = 1,
     NotaCredito = 2,
     NotaDebito = 3,
+
+    /// <summary>Lo que el cliente encargó. No cobra ni mueve stock: compromete lo que falta facturar.</summary>
+    NotaPedido = 4,
+
+    /// <summary>Mercadería entregada que se factura después. No cobra; el stock lo descuenta la factura.</summary>
+    Remito = 5,
 }
 
 public static class TipoComprobanteExtensiones
@@ -42,6 +48,8 @@ public static class TipoComprobanteExtensiones
     /// <summary>Nombre para mostrar e imprimir.</summary>
     public static string Nombre(this TipoComprobante tipo, Circuito circuito) => (circuito, tipo) switch
     {
+        (_, TipoComprobante.NotaPedido) => "Nota de pedido",
+        (_, TipoComprobante.Remito) => "Remito",
         (Circuito.Negro, TipoComprobante.Factura) => "Presupuesto",
         (Circuito.Negro, TipoComprobante.NotaCredito) => "Devolución de presupuesto",
         (Circuito.Negro, TipoComprobante.NotaDebito) => "Débito de presupuesto",
@@ -55,8 +63,13 @@ public static class TipoComprobanteExtensiones
     {
         TipoComprobante.NotaCredito => "NC" + letra,
         TipoComprobante.NotaDebito => "ND" + letra,
+        TipoComprobante.NotaPedido => "NP",
+        TipoComprobante.Remito => "RE",
         _ => "F" + letra,
     };
+
+    /// <summary>Nota de pedido y remito: no cobran ni van a la cuenta corriente; se facturan después.</summary>
+    public static bool EsPendienteDeFacturar(this TipoComprobante tipo) => tipo is TipoComprobante.NotaPedido or TipoComprobante.Remito;
 
     /// <summary>A para responsables inscriptos; B para el resto (consumidor final, monotributo, exento).</summary>
     public static string Letra(CondicionIva condicion) => condicion == CondicionIva.ResponsableInscripto ? "A" : "B";
@@ -76,7 +89,7 @@ public class Comprobante
 
     public TipoComprobante Tipo { get; set; }
 
-    /// <summary>"A" o "B".</summary>
+    /// <summary>"A" o "B" (en nota de pedido y remito, la del cliente, para calcular los precios).</summary>
     public required string Letra { get; set; }
 
     public int PuntoVenta { get; set; }
@@ -135,6 +148,9 @@ public class Comprobante
     /// <summary>Código de autorización de ARCA (Fase 3). Vacío: todavía no se autorizó.</summary>
     public string? Cae { get; set; }
 
+    /// <summary>Nota de pedido o remito anulado: lo que faltaba facturar ya no queda pendiente.</summary>
+    public bool Anulado { get; set; }
+
     public DateOnly? CaeVencimiento { get; set; }
 
     public List<ItemComprobante> Items { get; set; } = [];
@@ -176,6 +192,14 @@ public class ItemComprobante
 
     /// <summary>Cantidad × precio × (1 - bonificación), sin IVA y sin el descuento general.</summary>
     public decimal TotalNeto { get; set; }
+
+    /// <summary>En una factura: el renglón de la nota de pedido o del remito que factura.</summary>
+    public long? ItemOrigenId { get; set; }
+
+    /// <summary>En una nota de pedido o un remito: cuánto de este renglón ya se facturó.</summary>
+    public decimal CantidadFacturada { get; set; }
+
+    public decimal Pendiente => Cantidad - CantidadFacturada;
 }
 
 public enum MedioPago

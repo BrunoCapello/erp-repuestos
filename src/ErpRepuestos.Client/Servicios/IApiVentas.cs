@@ -22,6 +22,9 @@ public interface IApiVentas
 
     Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido);
 
+    /// <summary>Notas de pedido y remitos del cliente con algo sin facturar.</summary>
+    Task<ResultadoApi<IReadOnlyList<PendienteFacturarDto>>> PendientesAsync(Guid clienteId);
+
     /// <summary>Cambia de modo (Ctrl+2). Si sale bien, la sesión queda con el modo nuevo.</summary>
     Task<ResultadoApi<Sesion>> CambiarModoAsync(string modo, string? clave);
 

@@ -262,9 +262,82 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
         Assert.Equal(["CAMARA 225/250X16 PRUEBA", "CAMARA 300X17 PRUEBA", "CUBIERTA CAMARA 250 PRUEBA"], empiezaPrimero);
     }
 
+    // ---------- Nota de pedido y remito ----------
+
+    [Fact]
+    public async Task La_nota_de_pedido_no_cobra_ni_mueve_stock_compromete_y_se_factura_en_partes()
+    {
+        var articulo = await ArticuloAsync("Piñón pedido prueba", costo: 1000, publico: 100);
+        await StockAsync(articulo.Id, 10);
+        var cliente = await ClienteAsync("Cliente pedido", "ConsumidorFinal", "Publico");
+
+        var conPago = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(articulo.Id, 4)], [Efectivo(9680)]), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, conPago.StatusCode);
+
+        var pedido = await ConfirmarAsync(new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(articulo.Id, 4)], []));
+        Assert.Equal(("Nota de pedido", 9680m), (pedido.Nombre, pedido.Total));
+        Assert.StartsWith("NP 0001-", pedido.NumeroCompleto);
+
+        var enVenta = await ArticuloVentaAsync(articulo.Codigo, cliente.Id);
+        Assert.Equal((10m, 4m), (enVenta.Stock, enVenta.Comprometido));
+
+        var pendientes = await PendientesAsync(cliente.Id);
+        var item = Assert.Single(Assert.Single(pendientes).Items);
+        Assert.Equal((4m, 2420m), (item.Pendiente, item.PrecioUnitario));
+
+        // Se facturan 3 de los 4: el stock baja 3 y queda 1 comprometido.
+        await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id,
+            [new(articulo.Id, 3, item.PrecioUnitario, ItemOrigenId: item.ItemId)], [Efectivo(7260)]));
+        enVenta = await ArticuloVentaAsync(articulo.Codigo, cliente.Id);
+        Assert.Equal((7m, 1m), (enVenta.Stock, enVenta.Comprometido));
+        Assert.Equal(1m, Assert.Single(Assert.Single(await PendientesAsync(cliente.Id)).Items).Pendiente);
+
+        // No se puede facturar más de lo que queda.
+        var deMas = await admin.PostAsJsonAsync("/comprobantes", new NuevoComprobanteDto("Factura", cliente.Id,
+            [new(articulo.Id, 2, item.PrecioUnitario, ItemOrigenId: item.ItemId)], [Efectivo(4840)]), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, deMas.StatusCode);
+        Assert.Contains("sin facturar", await deMas.Content.ReadAsStringAsync(Ct));
+
+        // Anulado, deja de comprometer y de aparecer pendiente.
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/comprobantes/{pedido.Id}/anular", null, Ct)).StatusCode);
+        Assert.Equal(0m, (await ArticuloVentaAsync(articulo.Codigo, cliente.Id)).Comprometido);
+        Assert.Empty(await PendientesAsync(cliente.Id));
+    }
+
+    [Fact]
+    public async Task El_remito_se_factura_despues_y_el_stock_lo_baja_la_factura()
+    {
+        var articulo = await ArticuloAsync("Cadena remito prueba", costo: 1000, publico: 100);
+        await StockAsync(articulo.Id, 5);
+        var cliente = await ClienteAsync("Cliente remito", "ResponsableInscripto", "Publico", cuentaCorriente: true);
+        var otro = await ClienteAsync("Otro cliente remito", "ConsumidorFinal", "Publico");
+
+        var remito = await ConfirmarAsync(new NuevoComprobanteDto("Remito", cliente.Id, [new(articulo.Id, 2)], []));
+        Assert.StartsWith("RE 0001-", remito.NumeroCompleto);
+        Assert.Equal(5m, (await ArticuloVentaAsync(articulo.Codigo, cliente.Id)).Stock);
+
+        var item = Assert.Single(Assert.Single(await PendientesAsync(cliente.Id)).Items);
+        var aOtro = await admin.PostAsJsonAsync("/comprobantes", new NuevoComprobanteDto("Factura", otro.Id,
+            [new(articulo.Id, 2, ItemOrigenId: item.ItemId)], [Efectivo(4840)]), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, aOtro.StatusCode);
+
+        var factura = await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id,
+            [new(articulo.Id, 2, item.PrecioUnitario, ItemOrigenId: item.ItemId)], [new("CuentaCorriente", 4840)]));
+        Assert.Equal(4840m, factura.Total);
+        Assert.Equal(3m, (await ArticuloVentaAsync(articulo.Codigo, cliente.Id)).Stock);
+        Assert.Empty(await PendientesAsync(cliente.Id));
+
+        var anularFactura = await admin.PostAsync($"/comprobantes/{factura.Id}/anular", null, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, anularFactura.StatusCode);
+    }
+
     // ---------- Ayudas ----------
 
     private static NuevoPagoDto Efectivo(decimal importe) => new("Efectivo", importe);
+
+    private async Task<List<PendienteFacturarDto>> PendientesAsync(Guid cliente) =>
+        (await admin.GetFromJsonAsync<List<PendienteFacturarDto>>($"/comprobantes/pendientes?clienteId={cliente}", Ct))!;
 
     private async Task<HttpClient> EnModoAsync(string modo, string clave)
     {

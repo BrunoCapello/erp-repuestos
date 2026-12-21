@@ -8,6 +8,7 @@
              x:DataType="vm:FacturacionViewModel">
   <UserControl.KeyBindings>
     <KeyBinding Gesture="F12" Command="{Binding ConfirmarCommand}" />
+    <KeyBinding Gesture="F7" Command="{Binding TraerPendientesCommand}" />
   </UserControl.KeyBindings>
   <UserControl.Styles>
     <Style Selector="TextBlock.rotulo">
@@ -103,7 +104,7 @@
                   <Run Text="{Binding DatosArticulo.Codigo}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding DatosArticulo.Descripcion}" />
                 </TextBlock>
                 <TextBlock Foreground="#333"><Run Text="Ubicación: " /><Run Text="{Binding DatosArticulo.Ubicacion, TargetNullValue='—'}" FontWeight="SemiBold" FontSize="15" /></TextBlock>
-                <TextBlock Foreground="#333"><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /></TextBlock>
+                <TextBlock Foreground="#333"><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /><Run Text="  ·  comprometido: " /><Run Text="{Binding DatosArticulo.Comprometido, StringFormat='{}{0:#,0.###}'}" /></TextBlock>
                 <TextBlock Foreground="#333"><Run Text="Marca: " /><Run Text="{Binding DatosArticulo.Marca, TargetNullValue='—'}" /></TextBlock>
                 <TextBlock Foreground="#333"><Run Text="Descuento máximo: " /><Run Text="{Binding DatosArticulo.DescuentoMaximo, StringFormat='{}{0:0.##} %', TargetNullValue='sin tope'}" /></TextBlock>
               </StackPanel>
@@ -112,7 +113,7 @@
 
           <DockPanel Grid.Column="2" LastChildFill="False">
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8">
-              <Button Classes="accent" Command="{Binding ConfirmarCommand}" ToolTip.Tip="F12. Abre el cobro.">
+              <Button Classes="accent" Command="{Binding ConfirmarCommand}" ToolTip.Tip="F12. Abre el cobro (la nota de pedido y el remito se graban directo).">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <PathIcon Data="{StaticResource Icono.Guardar}" />
                   <TextBlock Text="Confirmar" VerticalAlignment="Center" />
@@ -121,10 +122,18 @@
               <Button Command="{Binding NuevoCommand}" ToolTip.Tip="Empezar de nuevo (borra lo cargado)">
                 <TextBlock Text="Nuevo" />
               </Button>
+              <Button Command="{Binding TraerPendientesCommand}" IsVisible="{Binding PuedeTraerPendientes}"
+                      ToolTip.Tip="F7. Trae lo que falta facturar de una nota de pedido o un remito del cliente.">
+                <TextBlock Text="Traer pedido o remito" />
+              </Button>
             </StackPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="4">
               <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Border Background="#FFF4D6" CornerRadius="4" Padding="8,4" HorizontalAlignment="Left"
+                      IsVisible="{Binding AvisoPendientes, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="{Binding AvisoPendientes}" Foreground="#6B4E00" TextWrapping="Wrap" />
+              </Border>
               <TextBlock Classes="rotulo" Text="{Binding TotalCantidad, StringFormat='Total cantidad: {0:#,0.###}'}" />
             </StackPanel>
           </DockPanel>
@@ -190,7 +199,10 @@
                 <DataTemplate x:DataType="vm:RenglonVenta">
                   <Grid ColumnDefinitions="90,*,90,70,120,120">
                     <TextBlock Text="{Binding Codigo}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Origen}" FontSize="11" Foreground="#6A7380" IsVisible="{Binding TieneOrigen}" />
+                    </StackPanel>
                     <TextBlock Grid.Column="2" Classes="num" Text="{Binding Cantidad, StringFormat='{}{0:#,0.###}'}" />
                     <TextBlock Grid.Column="3" Classes="num" Text="{Binding Bonificacion, StringFormat='{}{0:0.##}'}" />
                     <TextBlock Grid.Column="4" Classes="num" Text="{Binding PrecioUnitario, StringFormat='{}{0:N2}'}" />
@@ -228,7 +240,7 @@
             <TextBlock DockPanel.Dock="Right" Text="Flechas y Enter para elegir · Esc cancela" Foreground="#555" />
             <TextBlock Text="Selección de artículos" FontSize="16" FontWeight="SemiBold" />
           </DockPanel>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="80,*,140,80,90,120" Margin="10,0,10,4">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="80,*,140,80,90,110,120" Margin="10,0,10,4">
             <Grid.Styles>
               <Style Selector="TextBlock">
                 <Setter Property="Foreground" Value="#555" />
@@ -240,18 +252,45 @@
             <TextBlock Grid.Column="2" Text="Marca" />
             <TextBlock Grid.Column="3" Text="Ubicación" />
             <TextBlock Grid.Column="4" Text="Stock" HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="5" Text="Precio" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="5" Text="Comprometido" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="6" Text="Precio" HorizontalAlignment="Right" />
           </Grid>
           <ListBox x:Name="Seleccion" ItemsSource="{Binding ResultadosArticulos}" SelectedItem="{Binding ResultadoElegido}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="ve:ArticuloVentaDto">
-                <Grid ColumnDefinitions="80,*,140,80,90,120">
+                <Grid ColumnDefinitions="80,*,140,80,90,110,120">
                   <TextBlock Text="{Binding Codigo}" />
                   <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Text="{Binding Marca}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="3" Text="{Binding Ubicacion}" />
                   <TextBlock Grid.Column="4" Classes="num" Text="{Binding Stock, StringFormat='{}{0:#,0.###}'}" />
-                  <TextBlock Grid.Column="5" Classes="num" Text="{Binding PrecioConIva, StringFormat='{}{0:C2}'}" />
+                  <TextBlock Grid.Column="5" Classes="num" Text="{Binding Comprometido, StringFormat='{}{0:#,0.###}'}" />
+                  <TextBlock Grid.Column="6" Classes="num" Text="{Binding PrecioConIva, StringFormat='{}{0:C2}'}"
+                             IsVisible="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).PreciosConIva}" />
+                  <TextBlock Grid.Column="6" Classes="num" Text="{Binding PrecioNeto, StringFormat='{}{0:C2}'}"
+                             IsVisible="{Binding !$parent[UserControl].((vm:FacturacionViewModel)DataContext).PreciosConIva}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- Notas de pedido y remitos sin facturar (F7) -->
+      <Border Classes="modal" IsVisible="{Binding MostrarPendientes}" Margin="120,110,120,120">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock DockPanel.Dock="Right" Text="Flechas y Enter para traerlo · Esc cancela" Foreground="#555" />
+            <TextBlock Text="Pendiente de facturar" FontSize="16" FontWeight="SemiBold" />
+          </DockPanel>
+          <ListBox x:Name="ListaPendientes" ItemsSource="{Binding Pendientes}" SelectedItem="{Binding PendienteElegido}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="ve:PendienteFacturarDto">
+                <Grid ColumnDefinitions="130,*,100,130">
+                  <TextBlock Text="{Binding Nombre}" />
+                  <TextBlock Grid.Column="1" Text="{Binding NumeroCompleto}" />
+                  <TextBlock Grid.Column="2" Text="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" />
+                  <TextBlock Grid.Column="3" Classes="num" Text="{Binding Items.Count, StringFormat='Renglones: {0}'}" />
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>
