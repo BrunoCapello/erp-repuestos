@@ -35,6 +35,14 @@ public class Articulo : Entidad
 
     public static bool CodigoValido(string? valor) => CodigoVisible.Valido(valor);
 
+    /// <summary>El tope de descuento de la lista indicada; null = sin tope.</summary>
+    public decimal? DescuentoMaximo(ListaPrecio lista) => lista switch
+    {
+        ListaPrecio.Mayorista => DescuentoMaximoMayorista,
+        ListaPrecio.Mecanicos => DescuentoMaximoMecanicos,
+        _ => DescuentoMaximoPublico,
+    };
+
     public required string Descripcion { get; set; }
 
     public Guid? RubroId { get; set; }
@@ -62,6 +70,21 @@ public class Articulo : Entidad
 
     /// <summary>Porcentaje propio para la lista de mecánicos; null = usa el tramo de costo.</summary>
     public decimal? MargenMecanicos { get; set; }
+
+    /// <summary>Descuento máximo que se puede hacer sobre el precio de la lista pública (%). Vacío: sin tope.</summary>
+    public decimal? DescuentoMaximoPublico { get; set; }
+
+    /// <summary>Descuento máximo sobre el precio de la lista mayorista (%). Vacío: sin tope.</summary>
+    public decimal? DescuentoMaximoMayorista { get; set; }
+
+    /// <summary>Descuento máximo sobre el precio de la lista de mecánicos (%). Vacío: sin tope.</summary>
+    public decimal? DescuentoMaximoMecanicos { get; set; }
+
+    /// <summary>
+    /// Costo promedio ponderado (PPP), en pesos y sin IVA. No se carga a mano: lo recalcula cada compra
+    /// (Fase 4) con (stock × PPP anterior + cantidad comprada × costo de compra) / stock nuevo. Vacío: todavía no hubo compras.
+    /// </summary>
+    public decimal? CostoPromedio { get; set; }
 
     public AlicuotaIva AlicuotaIva { get; set; } = AlicuotaIva.General;
 

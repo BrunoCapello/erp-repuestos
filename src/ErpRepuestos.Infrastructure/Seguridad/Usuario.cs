@@ -16,4 +16,10 @@ public class Usuario : IdentityUser<Guid>
 
     /// <summary>Tope de descuento que puede aplicar en una venta (porcentaje). Null = sin tope.</summary>
     public decimal? TopeDescuento { get; set; }
+
+    /// <summary>
+    /// Porcentaje de comisión sobre lo que vende. Null = no cobra comisión (así quedan todos al crearse).
+    /// Se liquida cuando estén las ventas; mientras nadie la tenga cargada, el tema no aparece en ningún lado.
+    /// </summary>
+    public decimal? Comision { get; set; }
 }

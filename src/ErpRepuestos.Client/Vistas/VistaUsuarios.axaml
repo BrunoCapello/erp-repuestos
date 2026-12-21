@@ -106,6 +106,9 @@
           <TextBlock Classes="etiqueta" Text="Tope de descuento (%) — vacío = sin tope" />
           <NumericUpDown Value="{Binding TopeDescuento}" Minimum="0" Maximum="100" Increment="1"
                          FormatString="0.##" IsReadOnly="{Binding SoloLectura}" />
+          <TextBlock Classes="etiqueta" Text="Comisión sobre ventas (%) — vacío = no cobra" />
+          <NumericUpDown Value="{Binding Comision}" Minimum="0" Maximum="100" Increment="0.5"
+                         FormatString="0.##" IsReadOnly="{Binding SoloLectura}" />
           <StackPanel IsVisible="{Binding EsNuevo}">
             <TextBlock Classes="etiqueta" Text="Clave inicial (la cambia al entrar)" />
             <TextBox Text="{Binding ClaveInicial}" PasswordChar="•" />

@@ -106,7 +106,7 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
             .Take(Math.Clamp(cantidad, 1, 500))
             .Join(contexto.Depositos, m => m.DepositoId, d => d.Id, (m, d) => new MovimientoStockDto(
                 m.Id, m.Fecha, m.RegistradoEn, m.Usuario, d.Nombre, m.Tipo.ToString(), m.Motivo.ToString(),
-                m.Cantidad, m.StockAnterior, m.StockNuevo, m.Observaciones))
+                m.Cantidad, m.StockAnterior, m.StockNuevo, m.Observaciones, m.CostoUnitario))
             .ToListAsync(ct);
 
     public async Task<Resultado<StockArticuloDetalleDto>> AjustarAsync(NuevoAjusteStockDto pedido, CancellationToken ct = default)
@@ -141,7 +141,6 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
 
         var articulo = await contexto.Articulos.AsNoTracking()
             .Where(a => a.Id == pedido.ArticuloId)
-            .Select(a => new { a.Activo, a.PermiteStockNegativo })
             .FirstOrDefaultAsync(ct);
         if (articulo is null)
         {
@@ -158,6 +157,8 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
             return Resultado<StockArticuloDetalleDto>.Invalido("depositoId", "Elegí un depósito.");
         }
 
+        var tabla = await precios.ObtenerAsync(ct);
+        var costoUnitario = Math.Round(tabla.CostoEnPesos(articulo), 4, MidpointRounding.AwayFromZero);
         var fecha = pedido.Fecha ?? DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
 
         // La fila del stock se bloquea hasta terminar: si dos personas ajustan el mismo artículo a la vez,
@@ -203,6 +204,7 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
                 Cantidad = nuevo - anterior,
                 StockAnterior = anterior,
                 StockNuevo = nuevo,
+                CostoUnitario = costoUnitario,
                 Observaciones = observaciones,
             });
             await contexto.SaveChangesAsync(ct);

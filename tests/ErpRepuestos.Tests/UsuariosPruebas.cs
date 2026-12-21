@@ -57,6 +57,21 @@ public sealed class UsuariosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Base
     }
 
     [Fact]
+    public async Task La_comision_arranca_vacia_y_se_puede_cargar()
+    {
+        var creado = await CrearAsync("Comisionista", RolesPredefinidos.Vendedor, tope: null);
+        Assert.Null(creado.Comision);
+
+        var editado = await admin.PutAsJsonAsync($"/usuarios/{creado.Id}",
+            new EditarUsuarioDto(creado.NombreCompleto, RolesPredefinidos.Vendedor, null, 2.5m), Ct);
+        Assert.Equal(2.5m, (await editado.Content.ReadFromJsonAsync<UsuarioDto>(Ct))!.Comision);
+
+        var invalido = await admin.PutAsJsonAsync($"/usuarios/{creado.Id}",
+            new EditarUsuarioDto(creado.NombreCompleto, RolesPredefinidos.Vendedor, null, 101), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
+    }
+
+    [Fact]
     public async Task Usuario_duplicado_no_se_crea()
     {
         await CrearAsync("Maria", RolesPredefinidos.Vendedor);

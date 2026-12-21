@@ -69,4 +69,5 @@ public sealed record MovimientoStockDto(
     decimal Cantidad,
     decimal StockAnterior,
     decimal StockNuevo,
-    string? Observaciones);
+    string? Observaciones,
+    decimal CostoUnitario = 0);

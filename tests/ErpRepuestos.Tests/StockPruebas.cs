@@ -121,6 +121,10 @@ public sealed class StockPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
 
         var todos = await ConsultarAsync($"codigoDesde=2001&codigoHasta=2004&deposito={deposito}");
         Assert.Equal(4, todos.Items.Count);
+
+        // Cada ajuste guarda solo el costo en pesos del momento, para valorizar la diferencia.
+        var movimiento = (await admin.GetFromJsonAsync<List<MovimientoStockDto>>($"/stock/articulo/{dolares.Id}/movimientos", Ct))!.Single();
+        Assert.Equal(2000m, movimiento.CostoUnitario);
     }
 
     [Fact]

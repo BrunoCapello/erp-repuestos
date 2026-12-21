@@ -59,6 +59,9 @@ public partial class UsuariosViewModel(IApiUsuarios api)
     private decimal? topeDescuento;
 
     [ObservableProperty]
+    private decimal? comision;
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ResetearClaveCommand))]
     private string claveReseteo = "";
 
@@ -132,6 +135,7 @@ public partial class UsuariosViewModel(IApiUsuarios api)
         Rol = Roles.FirstOrDefault(r => r == "Vendedor") ?? Roles.FirstOrDefault();
         ClaveInicial = "";
         TopeDescuento = null;
+        Comision = null;
         Mensaje = null;
         Error = null;
         Editando = true;
@@ -170,8 +174,8 @@ public partial class UsuariosViewModel(IApiUsuarios api)
         try
         {
             var resultado = EsNuevo
-                ? await api.CrearUsuarioAsync(new CrearUsuarioDto(Usuario.Trim(), NombreCompleto.Trim(), Rol, ClaveInicial, TopeDescuento))
-                : await api.EditarUsuarioAsync(Seleccionado!.Id, new EditarUsuarioDto(NombreCompleto.Trim(), Rol, TopeDescuento));
+                ? await api.CrearUsuarioAsync(new CrearUsuarioDto(Usuario.Trim(), NombreCompleto.Trim(), Rol, ClaveInicial, TopeDescuento, Comision))
+                : await api.EditarUsuarioAsync(Seleccionado!.Id, new EditarUsuarioDto(NombreCompleto.Trim(), Rol, TopeDescuento, Comision));
 
             if (!resultado.Correcto)
             {
@@ -300,5 +304,6 @@ public partial class UsuariosViewModel(IApiUsuarios api)
         NombreCompleto = u?.NombreCompleto ?? "";
         Rol = u?.Rol;
         TopeDescuento = u?.TopeDescuento;
+        Comision = u?.Comision;
     }
 }
