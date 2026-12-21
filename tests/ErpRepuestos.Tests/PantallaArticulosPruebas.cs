@@ -121,6 +121,10 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
 
         vm.Costo = 500;
         Assert.Equal(850m, vm.MayoristaNeto);
+
+        Assert.False(vm.EsMayorista);
+        vm.Lista = ArticulosViewModel.Listas.Single(l => l.Valor == "Mayorista");
+        Assert.True(vm.EsMayorista);
     }
 
     [Fact]

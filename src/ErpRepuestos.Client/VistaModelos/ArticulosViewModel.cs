@@ -34,7 +34,17 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     public static IReadOnlyList<OpcionTexto> Alicuotas { get; } =
         [new(nameof(Domain.Articulos.AlicuotaIva.General), "21 %"), new(nameof(Domain.Articulos.AlicuotaIva.Reducida), "10,5 %"), new(nameof(Domain.Articulos.AlicuotaIva.Exento), "Exento")];
 
+    public static IReadOnlyList<OpcionTexto> Listas { get; } =
+        [new(nameof(ListaPrecio.Publico), "Consumidor final / minorista"), new(nameof(ListaPrecio.Mayorista), "Mayorista")];
+
     public bool PuedeEditarArticulos { get; } = puedeEditar;
+
+    /// <summary>Lista cuyos precios se muestran en el listado y en la ficha.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EsMayorista))]
+    private OpcionTexto lista = Listas[0];
+
+    public bool EsMayorista => Lista.Valor == nameof(ListaPrecio.Mayorista);
 
     public ObservableCollection<ArticuloResumenDto> Articulos { get; } = [];
 
