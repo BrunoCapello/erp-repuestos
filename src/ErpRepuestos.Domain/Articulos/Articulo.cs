@@ -80,9 +80,6 @@ public class Articulo : Entidad
     /// <summary>Descuento máximo sobre el precio de la lista de mecánicos (%). Vacío: sin tope.</summary>
     public decimal? DescuentoMaximoMecanicos { get; set; }
 
-    /// <summary>Descuento comercial del artículo (%): la bonificación que se propone en cada venta. 0 = ninguno.</summary>
-    public decimal DescuentoComercial { get; set; }
-
     /// <summary>
     /// Costo promedio ponderado (PPP), en pesos y sin IVA. No se carga a mano: lo recalcula cada compra
     /// (Fase 4) con (stock × PPP anterior + cantidad comprada × costo de compra) / stock nuevo. Vacío: todavía no hubo compras.

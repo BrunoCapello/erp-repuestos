@@ -36,15 +36,6 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                 nullable: true);
 
             migrationBuilder.AddColumn<decimal>(
-                name: "descuento_comercial",
-                table: "articulos",
-                type: "numeric(5,2)",
-                precision: 5,
-                scale: 2,
-                nullable: false,
-                defaultValue: 0m);
-
-            migrationBuilder.AddColumn<decimal>(
                 name: "descuento_maximo_mayorista",
                 table: "articulos",
                 type: "numeric(5,2)",
@@ -82,10 +73,6 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
             migrationBuilder.DropColumn(
                 name: "costo_promedio",
-                table: "articulos");
-
-            migrationBuilder.DropColumn(
-                name: "descuento_comercial",
                 table: "articulos");
 
             migrationBuilder.DropColumn(

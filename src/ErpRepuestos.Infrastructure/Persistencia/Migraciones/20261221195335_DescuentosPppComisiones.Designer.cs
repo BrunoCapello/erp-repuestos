@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 {
     [DbContext(typeof(ErpDbContext))]
-    [Migration("20261221193415_DescuentosPppComisiones")]
+    [Migration("20261221195335_DescuentosPppComisiones")]
     partial class DescuentosPppComisiones
     {
         /// <inheritdoc />
@@ -97,11 +97,6 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("descripcion_web");
-
-                    b.Property<decimal>("DescuentoComercial")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)")
-                        .HasColumnName("descuento_comercial");
 
                     b.Property<decimal?>("DescuentoMaximoMayorista")
                         .HasPrecision(5, 2)

@@ -95,11 +95,6 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("descripcion_web");
 
-                    b.Property<decimal>("DescuentoComercial")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)")
-                        .HasColumnName("descuento_comercial");
-
                     b.Property<decimal?>("DescuentoMaximoMayorista")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")

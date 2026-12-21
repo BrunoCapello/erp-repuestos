@@ -126,7 +126,6 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private decimal? descuentoMaximoPublico;
     [ObservableProperty] private decimal? descuentoMaximoMayorista;
     [ObservableProperty] private decimal? descuentoMaximoMecanicos;
-    [ObservableProperty] private decimal? descuentoComercial;
     [ObservableProperty] private string textoCostoPromedio = "";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PublicoFinal), nameof(MayoristaFinal), nameof(MecanicosFinal))] private OpcionTexto alicuotaIva = Alicuotas[0];
     [ObservableProperty] private string codigoBarras = "";
@@ -394,8 +393,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             MargenMecanicos,
             DescuentoMaximoPublico,
             DescuentoMaximoMayorista,
-            DescuentoMaximoMecanicos,
-            DescuentoComercial ?? 0);
+            DescuentoMaximoMecanicos);
 
         Ocupado = true;
         try
@@ -631,7 +629,6 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         DescuentoMaximoPublico = a?.DescuentoMaximoPublico;
         DescuentoMaximoMayorista = a?.DescuentoMaximoMayorista;
         DescuentoMaximoMecanicos = a?.DescuentoMaximoMecanicos;
-        DescuentoComercial = a is null ? null : a.DescuentoComercial;
         TextoCostoPromedio = a?.CostoPromedio is { } ppp
             ? $"Costo PPP: {ppp:C2} (promedio ponderado de lo comprado, sin IVA)"
             : "Costo PPP: se calcula con las compras que se carguen en el sistema.";

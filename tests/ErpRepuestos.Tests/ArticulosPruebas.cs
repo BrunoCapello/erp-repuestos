@@ -294,13 +294,12 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     }
 
     [Fact]
-    public async Task Guarda_descuento_maximo_por_lista_y_descuento_comercial()
+    public async Task Guarda_descuento_maximo_por_lista()
     {
         var datos = Datos("Kit de arrastre") with
         {
             DescuentoMaximoPublico = 17,
             DescuentoMaximoMayorista = 3,
-            DescuentoComercial = 10,
         };
         var respuesta = await admin.PostAsJsonAsync("/articulos", datos, Ct);
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
@@ -310,7 +309,6 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.Equal(17m, leido.DescuentoMaximoPublico);
         Assert.Equal(3m, leido.DescuentoMaximoMayorista);
         Assert.Null(leido.DescuentoMaximoMecanicos);
-        Assert.Equal(10m, leido.DescuentoComercial);
         Assert.Null(leido.CostoPromedio);
 
         var fueraDeRango = await admin.PutAsJsonAsync($"/articulos/{creado.Id}", datos with { Codigo = creado.Codigo, DescuentoMaximoMecanicos = 120 }, Ct);

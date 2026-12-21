@@ -61,7 +61,6 @@ public sealed record ArticuloDto(
     decimal? DescuentoMaximoPublico = null,
     decimal? DescuentoMaximoMayorista = null,
     decimal? DescuentoMaximoMecanicos = null,
-    decimal DescuentoComercial = 0,
     decimal? CostoPromedio = null);
 
 /// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Solo dígitos; los ceros adelante se respetan. Después no se cambia.</param>
@@ -92,8 +91,7 @@ public sealed record GuardarArticuloDto(
     decimal? MargenMecanicos = null,
     decimal? DescuentoMaximoPublico = null,
     decimal? DescuentoMaximoMayorista = null,
-    decimal? DescuentoMaximoMecanicos = null,
-    decimal DescuentoComercial = 0);
+    decimal? DescuentoMaximoMecanicos = null);
 
 /// <summary>
 /// Filtros del listado de artículos. Los vacíos no filtran. Las fechas de alta van con hora local:

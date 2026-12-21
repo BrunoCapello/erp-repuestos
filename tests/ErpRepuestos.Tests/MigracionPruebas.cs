@@ -49,7 +49,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         [
             A("7001", "Cubierta  delantera   2.75-18", stock: 12) with
             {
-                DescuentoMaximoPublico = 17, DescuentoMaximoMayorista = 3, DescuentoMaximoMecanicos = 0, DescuentoComercial = 5,
+                DescuentoMaximoPublico = 17, DescuentoMaximoMayorista = 3, DescuentoMaximoMecanicos = 0,
             },
             A("7002", "Cámara 300-17", stock: 4.5m, moneda: Moneda.Dolares, costo: 1.234567m, margen: 140),
             A("7003", "Artículo viejo", activo: false),
@@ -80,8 +80,8 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
             Assert.Equal(1851.9m, movimiento.CostoUnitario); // 1,2346 US$ × 1500
 
             // En Flexxus un tope en 0 es "sin tope": no se traba la venta.
-            Assert.Equal((17m, 3m, (decimal?)null, 5m),
-                (cubierta.DescuentoMaximoPublico, cubierta.DescuentoMaximoMayorista, cubierta.DescuentoMaximoMecanicos, cubierta.DescuentoComercial));
+            Assert.Equal((17m, 3m, (decimal?)null),
+                (cubierta.DescuentoMaximoPublico, cubierta.DescuentoMaximoMayorista, cubierta.DescuentoMaximoMecanicos));
         }
 
         // Volver a correrlo no cambia nada; si cambió el stock en el origen, se ajusta solo la diferencia.
