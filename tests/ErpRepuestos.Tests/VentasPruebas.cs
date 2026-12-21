@@ -332,6 +332,74 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
         Assert.Equal(HttpStatusCode.BadRequest, anularFactura.StatusCode);
     }
 
+    // ---------- Condición de venta, vendedor, lista, flete y remito ----------
+
+    [Fact]
+    public async Task Factura_en_cuenta_corriente_va_toda_a_la_cuenta_y_el_consumidor_final_no_puede()
+    {
+        var articulo = await ArticuloAsync("Espejo cta cte prueba", costo: 1000, publico: 100);
+        var taller = await ClienteAsync("Taller cta cte", "Monotributo", "Publico", cuentaCorriente: true, limite: 5000);
+        var consumidor = await ClienteAsync("Consumidor cta cte", "ConsumidorFinal", "Publico");
+
+        var factura = await ConfirmarAsync(new NuevoComprobanteDto("Factura", taller.Id, [new(articulo.Id, 1)], [], CondicionVenta: "CuentaCorriente"));
+        Assert.Equal(("CuentaCorriente", 2420m), (factura.CondicionVenta, factura.ImporteCuentaCorriente));
+        Assert.Equal("CuentaCorriente", Assert.Single(factura.Pagos).Medio);
+
+        var deMas = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", taller.Id, [new(articulo.Id, 2)], [], CondicionVenta: "CuentaCorriente"), Ct);
+        Assert.Contains("límite de crédito", await deMas.Content.ReadAsStringAsync(Ct));
+
+        var cf = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", consumidor.Id, [new(articulo.Id, 1)], [], CondicionVenta: "CuentaCorriente"), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, cf.StatusCode);
+        Assert.Contains("no tiene cuenta corriente", await cf.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task El_vendedor_tiene_codigo_y_la_factura_toma_el_del_cliente()
+    {
+        var creado = await admin.PostAsJsonAsync("/usuarios",
+            new CrearUsuarioDto("vendedorp", "Vendedor De Prueba", "Vendedor", "1234", null, EsVendedor: true), Ct);
+        var usuario = (await creado.Content.ReadFromJsonAsync<UsuarioDto>(Ct))!;
+        Assert.Matches("^\\d{5}$", usuario.CodigoVendedor!);
+
+        var vendedores = await admin.GetFromJsonAsync<List<VendedorDto>>("/ventas/vendedores", Ct);
+        Assert.Contains(vendedores!, v => v.Usuario == "vendedorp" && v.Codigo == usuario.CodigoVendedor);
+
+        var datos = new GuardarClienteDto(null, "Cliente con vendedor", null, null, "ConsumidorFinal",
+            null, null, null, null, null, null, "Publico", 0, 0, false, null, null, Vendedor: "vendedorp");
+        var cliente = (await (await admin.PostAsJsonAsync("/clientes", datos, Ct)).Content.ReadFromJsonAsync<ClienteDto>(Ct))!;
+        Assert.Equal("vendedorp", cliente.Vendedor);
+
+        var articulo = await ArticuloAsync("Faro vendedor prueba", costo: 1000, publico: 100);
+        var factura = await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(2420)]));
+        Assert.Equal("vendedorp", factura.Vendedor);
+
+        var inventado = await admin.PostAsJsonAsync("/comprobantes",
+            new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(2420)], Vendedor: "nadie"), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, inventado.StatusCode);
+    }
+
+    [Fact]
+    public async Task Otra_lista_flete_y_genera_remito()
+    {
+        var articulo = await ArticuloAsync("Guardabarro lista prueba", costo: 1000, publico: 100, mayorista: 50);
+        var cliente = await ClienteAsync("Cliente lista", "ConsumidorFinal", "Publico", descuento: 10);
+
+        var mayorista = (await admin.GetFromJsonAsync<ArticuloVentaDto>(
+            $"/ventas/articulos/codigo/{articulo.Codigo}?clienteId={cliente.Id}&lista=Mayorista", Ct))!;
+        Assert.Equal(1500m, mayorista.PrecioNeto); // en otra lista no va el descuento del cliente
+
+        var factura = await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(1815 + 121)],
+            Lista: "Mayorista", Flete: 121, GeneraRemito: true, Bultos: 2));
+        Assert.Equal((1936m, 1600m, 336m, 121m), (factura.Total, factura.Neto, factura.Iva21, factura.Flete));
+        Assert.Equal("Mayorista", factura.Lista);
+
+        var remito = await admin.GetFromJsonAsync<ComprobanteDto>($"/comprobantes/{factura.RemitoId}", Ct);
+        Assert.Equal(("Remito", 2, 1m), (remito!.Nombre, remito.Bultos, remito.Items[0].CantidadFacturada));
+        Assert.Empty(await PendientesAsync(cliente.Id));
+    }
+
     // ---------- Ayudas ----------
 
     private static NuevoPagoDto Efectivo(decimal importe) => new("Efectivo", importe);

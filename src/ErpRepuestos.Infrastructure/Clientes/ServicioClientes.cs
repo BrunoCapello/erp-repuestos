@@ -97,7 +97,7 @@ public sealed class ServicioClientes(ErpDbContext contexto)
 
     public async Task<Resultado<ClienteDto>> CrearAsync(GuardarClienteDto datos)
     {
-        if (Validar(datos) is { } error)
+        if ((Validar(datos) ?? await ValidarVendedorAsync(datos)) is { } error)
         {
             return error;
         }
@@ -148,7 +148,7 @@ public sealed class ServicioClientes(ErpDbContext contexto)
             return Resultado<ClienteDto>.NoEncontrado();
         }
 
-        if (Validar(datos) is { } error)
+        if ((Validar(datos) ?? await ValidarVendedorAsync(datos)) is { } error)
         {
             return error;
         }
@@ -252,6 +252,19 @@ public sealed class ServicioClientes(ErpDbContext contexto)
         return null;
     }
 
+    private async Task<Resultado<ClienteDto>?> ValidarVendedorAsync(GuardarClienteDto d)
+    {
+        if (string.IsNullOrWhiteSpace(d.Vendedor))
+        {
+            return null;
+        }
+
+        var vendedor = d.Vendedor.Trim().ToLowerInvariant();
+        return await contexto.Users.AnyAsync(u => u.UserName == vendedor && u.EsVendedor)
+            ? null
+            : Resultado<ClienteDto>.Invalido("vendedor", "El vendedor no existe o no está marcado como vendedor.");
+    }
+
     private static void Aplicar(Cliente c, GuardarClienteDto d)
     {
         c.RazonSocial = d.RazonSocial.Trim();
@@ -270,6 +283,7 @@ public sealed class ServicioClientes(ErpDbContext contexto)
         c.CuentaCorriente = d.CuentaCorriente;
         c.LimiteCredito = d.LimiteCredito is { } l ? Math.Round(l, 2) : null;
         c.Observaciones = Opcional(d.Observaciones, 2000);
+        c.Vendedor = string.IsNullOrWhiteSpace(d.Vendedor) ? null : d.Vendedor.Trim().ToLowerInvariant();
     }
 
     private static string? Opcional(string? texto, int largo) =>
@@ -278,7 +292,7 @@ public sealed class ServicioClientes(ErpDbContext contexto)
     private static ClienteDto ADto(Cliente c) => new(
         c.Id, c.Codigo, c.RazonSocial, c.NombreFantasia, c.Cuit, c.CondicionIva.ToString(), c.Direccion, c.Localidad, c.Provincia,
         c.CodigoPostal, c.Telefono, c.Email, c.Lista.ToString(), c.Descuento, c.Recargo, c.CuentaCorriente, c.LimiteCredito,
-        c.Observaciones, c.Activo, c.CreadoEn);
+        c.Observaciones, c.Activo, c.CreadoEn, c.Vendedor);
 
     private static string EscaparLike(string texto) =>
         texto.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");

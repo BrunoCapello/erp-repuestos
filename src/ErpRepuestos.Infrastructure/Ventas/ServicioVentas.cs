@@ -35,7 +35,7 @@ public sealed class ServicioVentas(
     /// Con "%" funciona como en el sistema anterior ("%CAM%250": "CAM" y después "250"), para quien tenga la costumbre.
     /// </summary>
     public async Task<Resultado<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosAsync(
-        string? texto, Guid clienteId, Guid? depositoId = null, CancellationToken ct = default)
+        string? texto, Guid clienteId, Guid? depositoId = null, CancellationToken ct = default, ListaPrecio? lista = null)
     {
         var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == clienteId, ct);
         if (cliente is null)
@@ -72,12 +72,12 @@ public sealed class ServicioVentas(
             .Take(MaximoResultados)
             .Include(a => a.Marca)
             .ToListAsync(ct);
-        return Resultado<IReadOnlyList<ArticuloVentaDto>>.Ok(await ADtoVentaAsync(articulos, cliente, depositoId, ct));
+        return Resultado<IReadOnlyList<ArticuloVentaDto>>.Ok(await ADtoVentaAsync(articulos, cliente, depositoId, ct, lista));
     }
 
     /// <summary>Un artículo por su código, con el precio para el cliente. Como en Artículos, primero el código exacto.</summary>
     public async Task<Resultado<ArticuloVentaDto>> ArticuloPorCodigoAsync(
-        string codigo, Guid clienteId, Guid? depositoId = null, CancellationToken ct = default)
+        string codigo, Guid clienteId, Guid? depositoId = null, CancellationToken ct = default, ListaPrecio? lista = null)
     {
         var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == clienteId, ct);
         if (cliente is null)
@@ -100,7 +100,7 @@ public sealed class ServicioVentas(
             return Resultado<ArticuloVentaDto>.NoEncontrado();
         }
 
-        return Resultado<ArticuloVentaDto>.Ok((await ADtoVentaAsync([articulo], cliente, depositoId, ct))[0]);
+        return Resultado<ArticuloVentaDto>.Ok((await ADtoVentaAsync([articulo], cliente, depositoId, ct, lista))[0]);
     }
 
     public async Task<Resultado<ComprobanteDto>> ConfirmarAsync(NuevoComprobanteDto pedido, CancellationToken ct = default)
@@ -165,6 +165,65 @@ public sealed class ServicioVentas(
             }
         }
 
+        ListaPrecio? lista = null;
+        if (!string.IsNullOrWhiteSpace(pedido.Lista))
+        {
+            if (!Enum.TryParse<ListaPrecio>(pedido.Lista, ignoreCase: false, out var l) || !Enum.IsDefined(l))
+            {
+                return Invalido("lista", "La lista tiene que ser Publico, Mecanicos o Mayorista.");
+            }
+
+            lista = l;
+        }
+
+        if (!Enum.TryParse<CondicionVenta>(pedido.CondicionVenta, ignoreCase: false, out var condicion) || !Enum.IsDefined(condicion))
+        {
+            return Invalido("condicionVenta", "La condición de venta tiene que ser Contado o CuentaCorriente.");
+        }
+
+        if (tipo.EsPendienteDeFacturar())
+        {
+            condicion = CondicionVenta.Contado; // no se cobran: la condición la define la factura
+        }
+        else if (condicion == CondicionVenta.CuentaCorriente)
+        {
+            if (cliente.CondicionIva == CondicionIva.ConsumidorFinal || !cliente.CuentaCorriente)
+            {
+                return Invalido("condicionVenta", "El cliente no tiene cuenta corriente: la factura va de contado.");
+            }
+
+            if (pedido.Pagos is { Count: > 0 })
+            {
+                return Invalido("pagos", "En cuenta corriente no se cargan medios de pago: el total va a la cuenta del cliente.");
+            }
+        }
+
+        if (pedido.Flete is < 0 or > 1_000_000_000)
+        {
+            return Invalido("flete", "El flete no puede ser negativo.");
+        }
+
+        if (pedido.Flete != 0 && tipo is TipoComprobante.NotaCredito)
+        {
+            return Invalido("flete", "La nota de crédito no lleva flete.");
+        }
+
+        var fecha = pedido.Fecha ?? DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
+        if (pedido.FechaVencimiento is { } vence && vence < fecha)
+        {
+            return Invalido("fechaVencimiento", "El vencimiento no puede ser anterior a la fecha del comprobante.");
+        }
+
+        if (pedido.Bultos is < 0 or > 9999)
+        {
+            return Invalido("bultos", "La cantidad de bultos tiene que estar entre 0 y 9999.");
+        }
+
+        if (pedido.GeneraRemito && tipo != TipoComprobante.Factura)
+        {
+            return Invalido("generaRemito", "Solo la factura genera remito.");
+        }
+
         var letra = TipoComprobanteExtensiones.Letra(cliente.CondicionIva);
         var conIva = CalculadoraComprobante.PreciosConIva(circuito.Value, letra);
         var signo = tipo.Signo();
@@ -173,7 +232,14 @@ public sealed class ServicioVentas(
         // Renglones: precio de lista del cliente y control de cantidades y descuentos.
         var idsArticulos = pedido.Items.Where(i => i.ArticuloId is not null).Select(i => i.ArticuloId!.Value).Distinct().ToList();
         var articulos = await contexto.Articulos.AsNoTracking().Where(a => idsArticulos.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
-        var vendedor = string.IsNullOrWhiteSpace(pedido.Vendedor) ? usuarioActual.Nombre : pedido.Vendedor.Trim().ToLowerInvariant();
+        // Vendedor: el elegido; si no, el del cliente; si no, el que factura.
+        var vendedor = !string.IsNullOrWhiteSpace(pedido.Vendedor) ? pedido.Vendedor.Trim().ToLowerInvariant()
+            : cliente.Vendedor ?? usuarioActual.Nombre;
+        if (vendedor != usuarioActual.Nombre && !await contexto.Users.AnyAsync(u => u.UserName == vendedor && u.EsVendedor && u.Activo, ct))
+        {
+            return Invalido("vendedor", "El vendedor no existe o no está marcado como vendedor.");
+        }
+
         var topeUsuario = await contexto.Users.Where(u => u.UserName == usuarioActual.Nombre).Select(u => u.TopeDescuento).FirstOrDefaultAsync(ct);
 
         var renglones = new List<(NuevoItemDto Item, Articulo? Articulo, RenglonACalcular Calculo, decimal PrecioListaNeto, string Descripcion)>();
@@ -220,7 +286,7 @@ public sealed class ServicioVentas(
                 }
 
                 alicuota = articulo.AlicuotaIva;
-                precioListaNeto = PrecioNetoCliente(tabla, articulo, cliente);
+                precioListaNeto = PrecioNetoCliente(tabla, articulo, cliente, lista);
                 descripcion = string.IsNullOrWhiteSpace(item.Descripcion) ? articulo.Descripcion : item.Descripcion.Trim();
             }
             else
@@ -244,7 +310,8 @@ public sealed class ServicioVentas(
             renglones.Add((item, articulo, new RenglonACalcular(item.Cantidad, precioMostrado, item.Bonificacion, alicuota), precioListaNeto, descripcion));
         }
 
-        var totales = CalculadoraComprobante.Calcular(conIva, renglones.Select(r => r.Calculo).ToList(), pedido.DescuentoPorcentaje);
+        var flete = CalculadoraComprobante.Redondear(pedido.Flete);
+        var totales = CalculadoraComprobante.Calcular(conIva, renglones.Select(r => r.Calculo).ToList(), pedido.DescuentoPorcentaje, flete);
 
         // Tope de descuento: el menor entre el del usuario y el del artículo para la lista del cliente.
         if (tipo is TipoComprobante.Factura or TipoComprobante.NotaPedido or TipoComprobante.Remito)
@@ -257,7 +324,7 @@ public sealed class ServicioVentas(
                     continue;
                 }
 
-                var tope = Minimo(articulo.DescuentoMaximo(cliente.Lista), topeUsuario);
+                var tope = Minimo(articulo.DescuentoMaximo(lista ?? cliente.Lista), topeUsuario);
                 var efectivo = CalculadoraComprobante.DescuentoEfectivo(listaNeto, totales.Renglones[n].PrecioUnitarioNeto, calculo.Bonificacion, pedido.DescuentoPorcentaje);
                 if (tope is { } t && efectivo > t + 0.01m)
                 {
@@ -278,6 +345,11 @@ public sealed class ServicioVentas(
             }
 
             pagos.Add(pago!);
+        }
+
+        if (condicion == CondicionVenta.CuentaCorriente)
+        {
+            pagos.Add(new PagoComprobante { Medio = MedioPago.CuentaCorriente, Importe = totales.Total });
         }
 
         var cargado = pagos.Sum(p => p.Importe);
@@ -320,7 +392,11 @@ public sealed class ServicioVentas(
             Tipo = tipo,
             Letra = letra,
             PuntoVenta = opciones.PuntoVenta(circuito.Value),
-            Fecha = pedido.Fecha ?? DateOnly.FromDateTime(reloj.GetLocalNow().DateTime),
+            Fecha = fecha,
+            FechaVencimiento = pedido.FechaVencimiento,
+            CondicionVenta = condicion,
+            Flete = flete,
+            Bultos = pedido.Bultos is > 0 ? pedido.Bultos : null,
             RegistradoEn = reloj.GetUtcNow(),
             Usuario = usuarioActual.Nombre,
             Vendedor = vendedor.Length > 100 ? vendedor[..100] : vendedor,
@@ -330,7 +406,7 @@ public sealed class ServicioVentas(
             Cuit = cliente.Cuit,
             CondicionIva = cliente.CondicionIva,
             Direccion = cliente.Direccion,
-            Lista = cliente.Lista,
+            Lista = lista ?? cliente.Lista,
             DepositoId = depositoId.Value,
             DescuentoPorcentaje = pedido.DescuentoPorcentaje,
             Neto = totales.Neto,
@@ -394,10 +470,36 @@ public sealed class ServicioVentas(
         }
 
         contexto.Comprobantes.Add(comprobante);
+
+        // "Genera remito": el remito que acompaña la mercadería, ya facturado (no queda pendiente ni mueve stock).
+        Comprobante? remito = null;
+        if (pedido.GeneraRemito)
+        {
+            remito = new Comprobante
+            {
+                Circuito = comprobante.Circuito, Tipo = TipoComprobante.Remito, Letra = comprobante.Letra, PuntoVenta = comprobante.PuntoVenta,
+                Fecha = comprobante.Fecha, RegistradoEn = comprobante.RegistradoEn, Usuario = comprobante.Usuario, Vendedor = comprobante.Vendedor,
+                ClienteId = comprobante.ClienteId, ClienteCodigo = comprobante.ClienteCodigo, RazonSocial = comprobante.RazonSocial,
+                Cuit = comprobante.Cuit, CondicionIva = comprobante.CondicionIva, Direccion = comprobante.Direccion, Lista = comprobante.Lista,
+                DepositoId = comprobante.DepositoId, DescuentoPorcentaje = comprobante.DescuentoPorcentaje, Neto = comprobante.Neto,
+                Iva21 = comprobante.Iva21, Iva105 = comprobante.Iva105, Exento = comprobante.Exento, Total = comprobante.Total,
+                Flete = comprobante.Flete, Bultos = comprobante.Bultos, ComprobanteAsociadoId = comprobante.Id,
+                Observaciones = comprobante.Observaciones,
+                Items = comprobante.Items.Select(i => new ItemComprobante
+                {
+                    Linea = i.Linea, ArticuloId = i.ArticuloId, Codigo = i.Codigo, Descripcion = i.Descripcion, Cantidad = i.Cantidad,
+                    PrecioUnitarioNeto = i.PrecioUnitarioNeto, PrecioListaNeto = i.PrecioListaNeto, Bonificacion = i.Bonificacion,
+                    AlicuotaIva = i.AlicuotaIva, TotalNeto = i.TotalNeto, CantidadFacturada = i.Cantidad,
+                }).ToList(),
+            };
+            remito.Numero = await ProximoNumeroAsync(remito, ct);
+            contexto.Comprobantes.Add(remito);
+        }
+
         await contexto.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         contexto.ChangeTracker.Clear();
-        return Resultado<ComprobanteDto>.Ok(ADto(comprobante, totales.Subtotal));
+        return Resultado<ComprobanteDto>.Ok(ADto(comprobante, totales.Subtotal) with { RemitoId = remito?.Id });
     }
 
     public async Task<ComprobanteDto?> ObtenerAsync(Guid id, CancellationToken ct = default)
@@ -669,7 +771,8 @@ public sealed class ServicioVentas(
         }, null);
     }
 
-    private async Task<IReadOnlyList<ArticuloVentaDto>> ADtoVentaAsync(List<Articulo> articulos, Cliente cliente, Guid? depositoId, CancellationToken ct)
+    private async Task<IReadOnlyList<ArticuloVentaDto>> ADtoVentaAsync(
+        List<Articulo> articulos, Cliente cliente, Guid? depositoId, CancellationToken ct, ListaPrecio? lista = null)
     {
         var tabla = await precios.ObtenerAsync(ct);
         var ids = articulos.Select(a => a.Id).ToList();
@@ -689,17 +792,20 @@ public sealed class ServicioVentas(
             .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
         return articulos.Select(a =>
             {
-                var neto = PrecioNetoCliente(tabla, a, cliente);
+                var neto = PrecioNetoCliente(tabla, a, cliente, lista);
                 return new ArticuloVentaDto(a.Id, a.Codigo, a.Descripcion, a.Marca?.Nombre, a.Ubicacion, stock.GetValueOrDefault(a.Id),
                     neto, CalculadoraComprobante.Redondear(neto * (1 + a.AlicuotaIva.Porcentaje() / 100m)), a.AlicuotaIva.ToString(),
-                    a.DescuentoMaximo(cliente.Lista), a.PermiteStockNegativo, comprometido.GetValueOrDefault(a.Id));
+                    a.DescuentoMaximo(lista ?? cliente.Lista), a.PermiteStockNegativo, comprometido.GetValueOrDefault(a.Id));
             })
             .ToList();
     }
 
     /// <summary>Precio sin IVA de la lista del cliente, con su descuento o recargo.</summary>
-    private static decimal PrecioNetoCliente(TablaPrecios tabla, Articulo articulo, Cliente cliente) =>
-        CalculadoraComprobante.Redondear(tabla.PrecioNeto(articulo, cliente.Lista) * cliente.Coeficiente);
+    /// <param name="lista">Otra lista para este comprobante: el descuento o recargo del cliente es de su lista, así que no se aplica.</param>
+    private static decimal PrecioNetoCliente(TablaPrecios tabla, Articulo articulo, Cliente cliente, ListaPrecio? lista = null) =>
+        lista is { } l && l != cliente.Lista
+            ? CalculadoraComprobante.Redondear(tabla.PrecioNeto(articulo, l))
+            : CalculadoraComprobante.Redondear(tabla.PrecioNeto(articulo, cliente.Lista) * cliente.Coeficiente);
 
     private static decimal PrecioMostrado(Comprobante c, ItemComprobante i) =>
         CalculadoraComprobante.PreciosConIva(c.Circuito, c.Letra)
@@ -721,7 +827,8 @@ public sealed class ServicioVentas(
                     CalculadoraComprobante.Redondear(i.Cantidad * precio * (1 - i.Bonificacion / 100m)), i.AlicuotaIva.ToString(),
                     i.Id, i.CantidadFacturada);
             }).ToList(),
-            c.Pagos.Select(p => new PagoComprobanteDto(p.Medio.ToString(), p.Importe, p.Detalle, p.Numero, p.Cuotas, p.MontoDolares, p.Cotizacion, p.Fecha)).ToList());
+            c.Pagos.Select(p => new PagoComprobanteDto(p.Medio.ToString(), p.Importe, p.Detalle, p.Numero, p.Cuotas, p.MontoDolares, p.Cotizacion, p.Fecha)).ToList(),
+            c.CondicionVenta.ToString(), c.Flete, c.FechaVencimiento, c.Bultos);
     }
 
     /// <summary>"_" y "\\" se buscan como letras; "%" queda como comodín.</summary>

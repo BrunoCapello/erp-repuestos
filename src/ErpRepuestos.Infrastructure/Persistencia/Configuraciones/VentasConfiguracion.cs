@@ -15,6 +15,8 @@ internal sealed class ComprobanteConfiguracion : IEntityTypeConfiguration<Compro
         builder.Property(c => c.Circuito).HasConversion<string>().HasMaxLength(10);
         builder.Property(c => c.Tipo).HasConversion<string>().HasMaxLength(20);
         builder.Property(c => c.Letra).HasMaxLength(1);
+        builder.Property(c => c.CondicionVenta).HasConversion<string>().HasMaxLength(20);
+        builder.Property(c => c.Flete).HasPrecision(18, 2);
         builder.HasIndex(c => new { c.Circuito, c.Tipo, c.Letra, c.PuntoVenta, c.Numero }).IsUnique();
         builder.Property(c => c.Usuario).HasMaxLength(100);
         builder.Property(c => c.Vendedor).HasMaxLength(100);

@@ -57,7 +57,11 @@ public sealed record NuevoPagoDto(
     decimal? Cotizacion = null,
     DateOnly? Fecha = null);
 
-/// <summary>Tipo: "Factura", "NotaCredito" o "NotaDebito". En modo negro, la factura es un presupuesto.</summary>
+/// <summary>Tipo: "Factura", "NotaCredito", "NotaDebito", "NotaPedido" o "Remito". En modo negro, la factura es un presupuesto.</summary>
+/// <param name="CondicionVenta">"Contado" (se cobra con Pagos) o "CuentaCorriente" (el total va a la cuenta; Pagos vacío).</param>
+/// <param name="Lista">Lista de precios para este comprobante; vacío: la del cliente.</param>
+/// <param name="Flete">Como se ve en pantalla (con IVA si los precios van con IVA).</param>
+/// <param name="GeneraRemito">Factura: hace también el remito, ya facturado, para acompañar la mercadería.</param>
 public sealed record NuevoComprobanteDto(
     string Tipo,
     Guid ClienteId,
@@ -68,7 +72,13 @@ public sealed record NuevoComprobanteDto(
     string? Vendedor = null,
     Guid? ComprobanteAsociadoId = null,
     string? Observaciones = null,
-    DateOnly? Fecha = null);
+    DateOnly? Fecha = null,
+    string CondicionVenta = "Contado",
+    string? Lista = null,
+    decimal Flete = 0,
+    DateOnly? FechaVencimiento = null,
+    bool GeneraRemito = false,
+    int? Bultos = null);
 
 public sealed record ItemComprobanteDto(
     int Linea,
@@ -128,7 +138,12 @@ public sealed record ComprobanteDto(
     string? Observaciones,
     string? Cae,
     IReadOnlyList<ItemComprobanteDto> Items,
-    IReadOnlyList<PagoComprobanteDto> Pagos);
+    IReadOnlyList<PagoComprobanteDto> Pagos,
+    string CondicionVenta = "Contado",
+    decimal Flete = 0,
+    DateOnly? FechaVencimiento = null,
+    int? Bultos = null,
+    Guid? RemitoId = null);
 
 public sealed record ComprobanteResumenDto(
     Guid Id,

@@ -64,6 +64,9 @@ public class Cliente : Entidad
 
     public string? Observaciones { get; set; }
 
+    /// <summary>Usuario (vendedor) que atiende al cliente; la factura lo propone. Null: el que factura.</summary>
+    public string? Vendedor { get; set; }
+
     /// <summary>Coeficiente que se aplica al precio de lista: descuento y recargo, uno después del otro.</summary>
     public decimal Coeficiente => (1 - Descuento / 100m) * (1 + Recargo / 100m);
 }

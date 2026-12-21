@@ -51,6 +51,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
         // Tablas de seguridad con nombres en castellano.
         builder.Entity<Usuario>().ToTable("usuarios");
         builder.Entity<Usuario>().Property(u => u.Comision).HasPrecision(5, 2);
+        builder.Entity<Usuario>().Property(u => u.CodigoVendedor).HasMaxLength(10);
+        builder.Entity<Usuario>().HasIndex(u => u.CodigoVendedor).IsUnique();
         builder.Entity<Rol>().ToTable("roles");
         builder.Entity<IdentityUserRole<Guid>>().ToTable("usuarios_roles");
         builder.Entity<IdentityRoleClaim<Guid>>().ToTable("roles_permisos");

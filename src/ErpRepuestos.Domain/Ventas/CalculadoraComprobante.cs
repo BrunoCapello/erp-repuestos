@@ -30,7 +30,8 @@ public static class CalculadoraComprobante
     /// <summary>Si los precios del comprobante se ven y se cargan con IVA incluido.</summary>
     public static bool PreciosConIva(Circuito circuito, string letra) => circuito == Circuito.Negro || letra != "A";
 
-    public static TotalesComprobante Calcular(bool preciosConIva, IReadOnlyList<RenglonACalcular> renglones, decimal descuentoPorcentaje)
+    /// <param name="flete">Como se ve en pantalla (con IVA si los precios van con IVA). Gravado al 21 %; el descuento no lo toca.</param>
+    public static TotalesComprobante Calcular(bool preciosConIva, IReadOnlyList<RenglonACalcular> renglones, decimal descuentoPorcentaje, decimal flete = 0)
     {
         var factorDescuento = 1 - descuentoPorcentaje / 100m;
         var calculados = new List<RenglonCalculado>(renglones.Count);
@@ -50,7 +51,7 @@ public static class CalculadoraComprobante
         decimal ConDescuento(AlicuotaIva a) => Redondear(mostradoPorAlicuota.GetValueOrDefault(a) * factorDescuento);
         if (preciosConIva)
         {
-            var bruto21 = ConDescuento(AlicuotaIva.General);
+            var bruto21 = ConDescuento(AlicuotaIva.General) + flete;
             var bruto105 = ConDescuento(AlicuotaIva.Reducida);
             exento = ConDescuento(AlicuotaIva.Exento);
             neto21 = Redondear(bruto21 / 1.21m);
@@ -60,7 +61,7 @@ public static class CalculadoraComprobante
         }
         else
         {
-            neto21 = ConDescuento(AlicuotaIva.General);
+            neto21 = ConDescuento(AlicuotaIva.General) + flete;
             neto105 = ConDescuento(AlicuotaIva.Reducida);
             exento = ConDescuento(AlicuotaIva.Exento);
             iva21 = Redondear(neto21 * 0.21m);
@@ -69,7 +70,7 @@ public static class CalculadoraComprobante
 
         var neto = neto21 + neto105;
         var total2 = neto + iva21 + iva105 + exento;
-        var descuento = preciosConIva ? subtotal - total2 : subtotal - (neto + exento);
+        var descuento = preciosConIva ? subtotal + flete - total2 : subtotal + flete - (neto + exento);
         return new TotalesComprobante(calculados, subtotal, descuento, neto, iva21, iva105, exento, total2);
     }
 
