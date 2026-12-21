@@ -1,0 +1,151 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaConsultaStock"
+             x:DataType="vm:ConsultaStockViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+  </UserControl.KeyBindings>
+
+  <DockPanel Margin="12">
+    <!-- Filtros: cada uno con su "Todos" al lado. Enter o F5 actualiza. -->
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+      <Grid ColumnDefinitions="Auto,32,Auto,*">
+        <Grid.Styles>
+          <Style Selector="TextBlock.filtro">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="#555" />
+            <Setter Property="Width" Value="100" />
+          </Style>
+          <Style Selector="CheckBox.todos">
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="MinWidth" Value="0" />
+          </Style>
+          <Style Selector="AutoCompleteBox">
+            <Setter Property="Width" Value="220" />
+          </Style>
+        </Grid.Styles>
+        <Grid.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding ActualizarCommand}" />
+        </Grid.KeyBindings>
+
+        <StackPanel Spacing="6">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="filtro" Text="Código desde" />
+            <TextBox Text="{Binding FiltroCodigo.Desde}" Width="95" />
+            <TextBlock Text="hasta" VerticalAlignment="Center" Foreground="#555" Margin="6,0" />
+            <TextBox Text="{Binding FiltroCodigo.Hasta}" Width="85" />
+            <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigo.Todos}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="filtro" Text="Marca" />
+            <AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}"
+                             FilterMode="StartsWith" MinimumPrefixLength="1" />
+            <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroMarca.Todos}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="filtro" Text="Familia" />
+            <AutoCompleteBox ItemsSource="{Binding FiltroFamilia.Nombres}" Text="{Binding FiltroFamilia.Texto}"
+                             FilterMode="StartsWith" MinimumPrefixLength="1" />
+            <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroFamilia.Todos}" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Spacing="6">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="filtro" Text="Rubro" />
+            <AutoCompleteBox ItemsSource="{Binding FiltroRubro.Nombres}" Text="{Binding FiltroRubro.Texto}"
+                             FilterMode="StartsWith" MinimumPrefixLength="1" />
+            <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroRubro.Todos}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="filtro" Text="Depósito" />
+            <AutoCompleteBox ItemsSource="{Binding FiltroDeposito.Nombres}" Text="{Binding FiltroDeposito.Texto}"
+                             FilterMode="StartsWith" MinimumPrefixLength="1"
+                             ToolTip.Tip="Vacío: suma todos los depósitos" />
+            <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroDeposito.Todos}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="14">
+            <TextBlock Classes="filtro" Text="Con stock" />
+            <CheckBox Content="Menor a cero" IsChecked="{Binding MenorACero}" MinWidth="0" />
+            <CheckBox Content="Igual a cero" IsChecked="{Binding IgualACero}" MinWidth="0" />
+            <CheckBox Content="Mayor a cero" IsChecked="{Binding MayorACero}" MinWidth="0" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Spacing="6">
+          <TextBlock Text="{Binding TextoCotizacion}" Foreground="#555" HorizontalAlignment="Right" />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button Classes="icono" ToolTip.Tip="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}">
+              <PathIcon Data="{StaticResource Icono.Cerrar}" />
+            </Button>
+            <Button Classes="accent" Command="{Binding ActualizarCommand}" ToolTip.Tip="Enter / F5">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource Icono.Actualizar}" />
+                <TextBlock Text="Actualizar" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Pie: total valorizado y referencia de colores -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="Total valorizado" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding TextoTotal}" FontSize="18" FontWeight="Bold" Foreground="#0F5FB8" />
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center" Spacing="2">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Text="{Binding TextoResumen}" Foreground="#555" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Border Width="10" Height="10" CornerRadius="2" Background="#C62828" VerticalAlignment="Center" />
+            <TextBlock Text="Sin costo cargado" Foreground="#555" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Listado -->
+    <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="80,*,160,110,130,150" Background="#F5F5F5">
+          <Grid.Styles>
+            <Style Selector="TextBlock">
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="Margin" Value="12,8,0,8" />
+            </Style>
+          </Grid.Styles>
+          <TextBlock Text="Código" />
+          <TextBlock Grid.Column="1" Text="Descripción" />
+          <TextBlock Grid.Column="2" Text="Rubro" />
+          <TextBlock Grid.Column="3" Text="Stock" HorizontalAlignment="Right" Margin="0,8,12,8" />
+          <TextBlock Grid.Column="4" Text="Costo unitario" HorizontalAlignment="Right" Margin="0,8,12,8" />
+          <TextBlock Grid.Column="5" Text="Valorizado" HorizontalAlignment="Right" Margin="0,8,24,8" />
+        </Grid>
+        <ListBox ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:FilaStock">
+              <Grid ColumnDefinitions="80,*,160,110,130,150" Classes.sinCosto="{Binding SinCosto}">
+                <Grid.Styles>
+                  <Style Selector="Grid.sinCosto TextBlock">
+                    <Setter Property="Foreground" Value="#C62828" />
+                  </Style>
+                </Grid.Styles>
+                <TextBlock Text="{Binding Dato.Codigo}" />
+                <TextBlock Grid.Column="1" Text="{Binding Dato.Descripcion}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="2" Text="{Binding Dato.Rubro}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3" Text="{Binding Dato.Stock, StringFormat='{}{0:#,0.###}'}" HorizontalAlignment="Right" Margin="0,0,12,0"
+                           FontWeight="SemiBold" />
+                <TextBlock Grid.Column="4" Text="{Binding Dato.CostoUnitario, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="5" Text="{Binding Dato.Valorizado, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</UserControl>

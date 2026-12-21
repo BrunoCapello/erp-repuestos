@@ -126,6 +126,11 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private bool destacadoWeb;
     [ObservableProperty] private string descripcionWeb = "";
 
+    [ObservableProperty] private string? ubicacion;
+
+    /// <summary>Ubicaciones que ya usa algún artículo, para elegir en la solapa Stock.</summary>
+    public ObservableCollection<string> Ubicaciones { get; } = [];
+
     [ObservableProperty] private string? mensaje;
     [ObservableProperty] private string? error;
 
@@ -334,16 +339,15 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     private async Task GuardarAsync()
     {
         Limpiar();
-        int? codigoPedido = null;
+        string? codigoPedido = null;
         if (EsNuevo && Codigo.Trim().Length > 0)
         {
-            if (!int.TryParse(Codigo.Trim(), out var n))
+            codigoPedido = Codigo.Trim();
+            if (!codigoPedido.All(char.IsAsciiDigit))
             {
                 Error = "El código tiene que ser un número (o dejalo vacío para que se asigne solo).";
                 return;
             }
-
-            codigoPedido = n;
         }
 
         var datos = new GuardarArticuloDto(
@@ -365,7 +369,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             PermiteStockNegativo,
             PublicarWeb,
             DestacadoWeb,
-            DescripcionWeb);
+            DescripcionWeb,
+            Ubicacion);
 
         Ocupado = true;
         try
@@ -384,6 +389,10 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             MostrarEnFicha(Ficha);
             ReemplazarEnLista(resultado.Valor!);
             Mensaje = nuevo ? $"Artículo {resultado.Valor!.Codigo} creado." : "Artículo guardado.";
+            if (resultado.Valor!.Ubicacion is { } u && !Ubicaciones.Contains(u))
+            {
+                await CargarUbicacionesAsync();
+            }
         }
         finally
         {
@@ -524,6 +533,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         await Llenar("rubros", Rubros, FiltroRubro);
         await Llenar("familias", Familias, FiltroFamilia);
         await Llenar("marcas", Marcas, FiltroMarca);
+        await CargarUbicacionesAsync();
 
         async Task Llenar(string tipo, ObservableCollection<Opcion> ficha, FiltroLista filtro)
         {
@@ -537,6 +547,16 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             }
 
             filtro.Cargar(opciones);
+        }
+    }
+
+    private async Task CargarUbicacionesAsync()
+    {
+        var lista = await api.ListarUbicacionesAsync();
+        Ubicaciones.Clear();
+        foreach (var u in lista.Valor ?? [])
+        {
+            Ubicaciones.Add(u);
         }
     }
 
@@ -573,7 +593,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     private void MostrarEnFicha(ArticuloDto? a)
     {
-        Codigo = a?.Codigo.ToString() ?? "";
+        Codigo = a?.Codigo ?? "";
         Descripcion = a?.Descripcion ?? "";
         Rubro = Rubros.FirstOrDefault(r => r.Id == a?.RubroId) ?? Rubros.FirstOrDefault();
         Familia = Familias.FirstOrDefault(f => f.Id == a?.FamiliaId) ?? Familias.FirstOrDefault();
@@ -592,6 +612,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         PublicarWeb = a?.PublicarWeb ?? false;
         DestacadoWeb = a?.DestacadoWeb ?? false;
         DescripcionWeb = a?.DescripcionWeb ?? "";
+        Ubicacion = a?.Ubicacion;
     }
 
     private static bool CodigoValido(string? texto, out int? codigo)

@@ -24,7 +24,7 @@ public sealed class ServicioActualizacionCostos(ErpDbContext contexto)
             return Resultado<VistaPreviaCostosDto>.Invalido(error.Campo, error.Mensaje);
         }
 
-        var articulos = await Filtrar(contexto.Articulos.AsNoTracking(), pedido).OrderBy(a => a.Codigo).ToListAsync(ct);
+        var articulos = await Filtrar(contexto.Articulos.AsNoTracking(), pedido).OrderBy(a => a.CodigoNumero).ThenBy(a => a.Codigo).ToListAsync(ct);
         var cambios = articulos
             .Select(a => new CambioCostoDto(a.Id, a.Codigo, a.Descripcion, a.MonedaCosto.ToString(), a.Costo,
                 CostoNuevo(a.Costo, pedido.Porcentaje, pedido.RedondearA)))

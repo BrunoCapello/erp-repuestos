@@ -10,6 +10,12 @@ public interface IApiArticulos
 
     Task<ResultadoApi<ArticuloDto>> ObtenerArticuloAsync(Guid id);
 
+    /// <summary>El artículo con ese código exacto ("09940" no es "9940"); null si no existe.</summary>
+    Task<ResultadoApi<ArticuloDto?>> ObtenerArticuloPorCodigoAsync(string codigo);
+
+    /// <summary>Ubicaciones que ya usa algún artículo.</summary>
+    Task<ResultadoApi<IReadOnlyList<string>>> ListarUbicacionesAsync();
+
     Task<ResultadoApi<ArticuloDto>> CrearArticuloAsync(GuardarArticuloDto datos);
 
     Task<ResultadoApi<ArticuloDto>> EditarArticuloAsync(Guid id, GuardarArticuloDto datos);

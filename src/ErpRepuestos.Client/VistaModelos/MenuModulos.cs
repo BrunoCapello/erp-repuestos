@@ -109,8 +109,8 @@ public static class MenuModulos
                 ]),
                 ("Movimientos", "Icono.Movimientos",
                 [
-                    ("Consulta de stock", Permisos.ArticulosVer),
-                    ("Ajustes de stock", Permisos.StockAjustar),
+                    (Titulos.ConsultaStock, Permisos.ArticulosVer),
+                    (Titulos.AjustesStock, Permisos.StockAjustar),
                 ]),
                 ("Etiquetas", "Icono.Etiquetas", [("Etiquetas", Permisos.ArticulosEditar)]),
             ]),

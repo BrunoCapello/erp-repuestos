@@ -4,6 +4,7 @@
     <Project Path="src/ErpRepuestos.Client/ErpRepuestos.Client.csproj" />
     <Project Path="src/ErpRepuestos.Contratos/ErpRepuestos.Contratos.csproj" />
     <Project Path="src/ErpRepuestos.Domain/ErpRepuestos.Domain.csproj" />
+    <Project Path="src/ErpRepuestos.Importador/ErpRepuestos.Importador.csproj" />
     <Project Path="src/ErpRepuestos.Infrastructure/ErpRepuestos.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -5,11 +5,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Configuracion;
+using ErpRepuestos.Contratos.Inventario;
 
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos
+public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock
 {
     public async Task<ResultadoApi<Sesion>> IngresarAsync(string usuario, string clave)
     {
@@ -143,6 +144,29 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
     public Task<ResultadoApi<ArticuloDto>> ObtenerArticuloAsync(Guid id) =>
         EnviarAsync<ArticuloDto>(() => http.GetAsync($"/articulos/{id}"));
 
+    public async Task<ResultadoApi<ArticuloDto?>> ObtenerArticuloPorCodigoAsync(string codigo)
+    {
+        try
+        {
+            using var respuesta = await http.GetAsync($"/articulos/codigo/{Uri.EscapeDataString(codigo)}");
+            if (respuesta.StatusCode == HttpStatusCode.NotFound)
+            {
+                return ResultadoApi<ArticuloDto?>.Ok(null);
+            }
+
+            return respuesta.IsSuccessStatusCode
+                ? ResultadoApi<ArticuloDto?>.Ok(await respuesta.Content.ReadFromJsonAsync<ArticuloDto>())
+                : ResultadoApi<ArticuloDto?>.Falla(await LeerErrorAsync(respuesta));
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return ResultadoApi<ArticuloDto?>.Falla($"No se pudo conectar con el servidor ({http.BaseAddress}).");
+        }
+    }
+
+    public async Task<ResultadoApi<IReadOnlyList<string>>> ListarUbicacionesAsync() =>
+        await EnviarAsync<IReadOnlyList<string>>(() => http.GetAsync("/articulos/ubicaciones"));
+
     public Task<ResultadoApi<ArticuloDto>> CrearArticuloAsync(GuardarArticuloDto datos) =>
         EnviarAsync<ArticuloDto>(() => http.PostAsJsonAsync("/articulos", datos));
 
@@ -203,6 +227,41 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
         EnviarAsync<CotizacionDto>(() => http.PostAsJsonAsync("/cotizacion-dolar", new NuevaCotizacionDto(valor)));
 
     /// <summary>Hace un pedido con el token de la sesión y devuelve el cuerpo, o un mensaje de error legible.</summary>
+    public async Task<ResultadoApi<IReadOnlyList<DepositoDto>>> ListarDepositosAsync() =>
+        await EnviarAsync<IReadOnlyList<DepositoDto>>(() => http.GetAsync("/depositos"));
+
+    public Task<ResultadoApi<ConsultaStockDto>> ConsultarStockAsync(FiltroStockDto filtro)
+    {
+        var parametros = new List<string>();
+        void Agregar(string nombre, string? valor)
+        {
+            if (!string.IsNullOrEmpty(valor))
+            {
+                parametros.Add($"{nombre}={Uri.EscapeDataString(valor)}");
+            }
+        }
+
+        Agregar("codigoDesde", filtro.CodigoDesde?.ToString(CultureInfo.InvariantCulture));
+        Agregar("codigoHasta", filtro.CodigoHasta?.ToString(CultureInfo.InvariantCulture));
+        Agregar("marca", filtro.Marca?.ToString());
+        Agregar("familia", filtro.Familia?.ToString());
+        Agregar("rubro", filtro.Rubro?.ToString());
+        Agregar("deposito", filtro.Deposito?.ToString());
+        Agregar("menorACero", filtro.MenorACero == true ? "true" : null);
+        Agregar("igualACero", filtro.IgualACero == true ? "true" : null);
+        Agregar("mayorACero", filtro.MayorACero == true ? "true" : null);
+        return EnviarAsync<ConsultaStockDto>(() => http.GetAsync("/stock?" + string.Join("&", parametros)));
+    }
+
+    public Task<ResultadoApi<StockArticuloDetalleDto>> StockDeArticuloAsync(Guid articuloId) =>
+        EnviarAsync<StockArticuloDetalleDto>(() => http.GetAsync($"/stock/articulo/{articuloId}"));
+
+    public async Task<ResultadoApi<IReadOnlyList<MovimientoStockDto>>> MovimientosStockAsync(Guid articuloId) =>
+        await EnviarAsync<IReadOnlyList<MovimientoStockDto>>(() => http.GetAsync($"/stock/articulo/{articuloId}/movimientos"));
+
+    public Task<ResultadoApi<StockArticuloDetalleDto>> AjustarStockAsync(NuevoAjusteStockDto ajuste) =>
+        EnviarAsync<StockArticuloDetalleDto>(() => http.PostAsJsonAsync("/stock/ajustes", ajuste));
+
     private async Task<ResultadoApi<T>> EnviarAsync<T>(Func<Task<HttpResponseMessage>> pedido)
     {
         try

@@ -1,0 +1,72 @@
+namespace ErpRepuestos.Contratos.Inventario;
+
+public sealed record DepositoDto(Guid Id, string Nombre, string? Direccion);
+
+/// <summary>Filtros de la consulta de stock. Vacío = sin filtrar por ese campo.</summary>
+/// <param name="Deposito">Si viene, el stock es el de ese depósito; si no, la suma de todos.</param>
+/// <param name="MenorACero">Junto con <paramref name="IgualACero"/> y <paramref name="MayorACero"/> eligen qué artículos se muestran según su stock. Si no se marca ninguno, se muestran todos.</param>
+public sealed record FiltroStockDto(
+    int? CodigoDesde = null,
+    int? CodigoHasta = null,
+    Guid? Marca = null,
+    Guid? Familia = null,
+    Guid? Rubro = null,
+    Guid? Deposito = null,
+    bool? MenorACero = null,
+    bool? IgualACero = null,
+    bool? MayorACero = null);
+
+/// <summary>Una fila de la consulta. El costo está en pesos (los de dólares se pasan con la cotización vigente) y sin IVA.</summary>
+public sealed record StockArticuloDto(
+    Guid ArticuloId,
+    string Codigo,
+    string Descripcion,
+    string? Rubro,
+    decimal Stock,
+    decimal CostoUnitario,
+    decimal Valorizado);
+
+/// <param name="Total">Suma de lo valorizado (stock por costo) de todas las filas.</param>
+/// <param name="SinCosto">Cuántas filas tienen costo cero: su valorizado no suma.</param>
+public sealed record ConsultaStockDto(
+    IReadOnlyList<StockArticuloDto> Items,
+    decimal Total,
+    int SinCosto,
+    decimal? CotizacionDolar);
+
+public sealed record StockEnDepositoDto(Guid DepositoId, string Deposito, decimal Cantidad);
+
+/// <summary>Stock de un artículo en cada depósito activo (los que nunca tuvieron movimientos figuran con cero).</summary>
+public sealed record StockArticuloDetalleDto(
+    Guid ArticuloId,
+    string Codigo,
+    string Descripcion,
+    bool PermiteStockNegativo,
+    IReadOnlyList<StockEnDepositoDto> Depositos,
+    decimal Total);
+
+/// <summary>Ajuste manual de stock.</summary>
+/// <param name="Tipo">"Ingreso" (suma), "Egreso" (resta) o "Conteo" (el stock pasa a ser <paramref name="Cantidad"/>).</param>
+/// <param name="Motivo">"AjusteManual" o "Inventario".</param>
+/// <param name="Fecha">Día del ajuste. Vacío: hoy.</param>
+public sealed record NuevoAjusteStockDto(
+    Guid ArticuloId,
+    Guid DepositoId,
+    string Tipo,
+    decimal Cantidad,
+    string Motivo,
+    string? Observaciones = null,
+    DateOnly? Fecha = null);
+
+public sealed record MovimientoStockDto(
+    long Id,
+    DateOnly Fecha,
+    DateTimeOffset RegistradoEn,
+    string Usuario,
+    string Deposito,
+    string Tipo,
+    string Motivo,
+    decimal Cantidad,
+    decimal StockAnterior,
+    decimal StockNuevo,
+    string? Observaciones);
