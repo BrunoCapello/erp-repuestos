@@ -343,9 +343,9 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
     [Fact]
     public async Task En_la_planilla_se_confirma_lo_que_hay_y_se_corrigen_los_renglones()
     {
-        var camara = await ArticuloAsync("Camara planilla prueba", costo: 1000, publico: 100); // $ 2.420 con IVA
-        var bujia = await ArticuloAsync("Bujia planilla prueba", costo: 500, publico: 100);    // $ 1.210 con IVA
-        var filtro = await ArticuloAsync("Filtro planilla prueba", costo: 200, publico: 100);  // $ 484 con IVA
+        var camara = await ArticuloAsync("Neumatico planilla", costo: 1000, publico: 100); // $ 2.420 con IVA
+        var bujia = await ArticuloAsync("Bujia planilla", costo: 500, publico: 100);    // $ 1.210 con IVA
+        var filtro = await ArticuloAsync("Filtro planilla", costo: 200, publico: 100);  // $ 484 con IVA
         var cliente = await ClienteAsync("Taller planilla", "Monotributo", "Publico", cuentaCorriente: true);
         var pedido = await ConfirmarAsync(new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(camara.Id, 10), new(bujia.Id, 2)], []));
         Assert.All(pedido.Items, i => Assert.Equal(0m, i.CantidadConfirmada));
