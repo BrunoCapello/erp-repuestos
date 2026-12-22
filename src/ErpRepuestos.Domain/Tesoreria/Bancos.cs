@@ -85,11 +85,18 @@ public class ChequePropio
     /// <summary>A quién se le dio.</summary>
     public required string Destinatario { get; set; }
 
+    /// <summary>Si salió con un pago a proveedor. Si se rechaza, se le debe de nuevo.</summary>
+    public Guid? ProveedorId { get; set; }
+
+    public Guid? PagoId { get; set; }
+
     public bool Electronico { get; set; }
 
     public string? Observaciones { get; set; }
 
     public string? MotivoBaja { get; set; }
+
+    public DateOnly? FechaRechazo { get; set; }
 
     public required string Usuario { get; set; }
 }

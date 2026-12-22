@@ -228,6 +228,14 @@ public sealed class ServicioCompras(
             }
         }
 
+        // El proveedor queda bloqueado: un pago que se esté grabando espera a que esto termine, y al revés.
+        // Va después de los artículos, en el mismo orden que al grabar.
+        await contexto.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM proveedores WHERE id = {compra.ProveedorId} FOR UPDATE", ct);
+        if (await contexto.AplicacionesPago.AnyAsync(a => a.CompraId == id && !a.Pago!.Anulado, ct))
+        {
+            return Mal("id", "Ya está en un pago: anulá primero ese pago.");
+        }
+
         compra.Anulado = true;
         compra.MotivoAnulacion = texto;
         compra.AnuladoPor = usuario.Nombre;

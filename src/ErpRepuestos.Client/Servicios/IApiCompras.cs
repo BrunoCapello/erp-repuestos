@@ -1,4 +1,5 @@
 using ErpRepuestos.Contratos.Compras;
+using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Inventario;
 using ErpRepuestos.Contratos.Ventas;
@@ -46,6 +47,12 @@ public interface IApiCompras
     Task<ResultadoApi<CompraDto>> GrabarCompraAsync(NuevaCompraDto datos);
 
     Task<ResultadoApi<CompraDto>> AnularCompraAsync(Guid id, string motivo);
+
+    // Con qué se le puede pagar a un proveedor.
+
+    Task<ResultadoApi<IReadOnlyList<ChequeDto>>> CarteraParaPagarAsync();
+
+    Task<ResultadoApi<IReadOnlyList<ChequeraDto>>> ChequerasParaPagarAsync();
 }
 
 /// <summary>Los proveedores activos, para el buscador de cuentas.</summary>

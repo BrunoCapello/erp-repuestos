@@ -26,9 +26,10 @@
           <StackPanel Orientation="Horizontal" Spacing="20" HorizontalAlignment="Right">
             <TextBlock><Run Text="Efectivo  " Foreground="#666" /><Run Text="{Binding Totales.Efectivo, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
             <TextBlock><Run Text="Dólares  " Foreground="#666" /><Run Text="{Binding Totales.Dolares, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
-            <TextBlock><Run Text="Tarjeta  " Foreground="#666" /><Run Text="{Binding Totales.Tarjeta, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
+            <TextBlock IsVisible="{Binding !Textos.DeProveedores}"><Run Text="Tarjeta  " Foreground="#666" /><Run Text="{Binding Totales.Tarjeta, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
             <TextBlock><Run Text="Transferencia  " Foreground="#666" /><Run Text="{Binding Totales.Transferencia, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
             <TextBlock><Run Text="Cheque  " Foreground="#666" /><Run Text="{Binding Totales.Cheque, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
+            <TextBlock IsVisible="{Binding Textos.DeProveedores}"><Run Text="Ch. propio  " Foreground="#666" /><Run Text="{Binding Totales.ChequePropio, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
             <TextBlock><Run Text="Retención  " Foreground="#666" /><Run Text="{Binding Totales.Retencion, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
             <TextBlock FontSize="17"><Run Text="Total  " Foreground="#666" /><Run Text="{Binding Totales.Total, StringFormat='{}{0:C2}'}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
           </StackPanel>
@@ -46,6 +47,7 @@
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Tarjeta" Binding="{Binding Tarjeta, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Transfer." Binding="{Binding Transferencia, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Cheque" Binding="{Binding Cheque, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Ch. propio" Binding="{Binding ChequePropio, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Retención" Binding="{Binding Retencion, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num total" />
         </DataGrid.Columns>
@@ -71,7 +73,7 @@
         <TextBlock Classes="error" Text="{Binding TextoEstado}" IsVisible="{Binding TextoEstado, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock FontSize="15"><Run Text="{Binding Detalle.Codigo}" Foreground="#666" /><Run Text="  " /><Run Text="{Binding Detalle.RazonSocial}" FontWeight="SemiBold" /><Run Text="   Cobrador " Foreground="#666" /><Run Text="{Binding Detalle.Cobrador, TargetNullValue='—'}" /><Run Text="   Cargó " Foreground="#666" /><Run Text="{Binding Detalle.Usuario}" /></TextBlock>
+        <TextBlock FontSize="15"><Run Text="{Binding Detalle.Codigo}" Foreground="#666" /><Run Text="  " /><Run Text="{Binding Detalle.RazonSocial}" FontWeight="SemiBold" /><Run Text="   " /><Run Text="{Binding Textos.Persona}" Foreground="#666" /><Run Text=" " /><Run Text="{Binding Detalle.Cobrador, TargetNullValue='—'}" /><Run Text="   Cargó " Foreground="#666" /><Run Text="{Binding Detalle.Usuario}" /></TextBlock>
         <TextBlock Text="{Binding Detalle.Observaciones}" Foreground="#555" TextWrapping="Wrap" IsVisible="{Binding Detalle.Observaciones, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
       <Border DockPanel.Dock="Bottom" Classes="panel" Padding="14,8" Margin="0,8,0,0">

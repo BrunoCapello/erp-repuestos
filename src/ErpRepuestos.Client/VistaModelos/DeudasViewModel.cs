@@ -6,7 +6,7 @@ using ErpRepuestos.Contratos.Tesoreria;
 namespace ErpRepuestos.Client.VistaModelos;
 
 /// <summary>Deudas totales: todos los que tienen saldo, separado por cuánto hace que venció.</summary>
-public sealed partial class DeudasViewModel(ICuentas cuentas) : PestanaViewModel(Titulos.DeudasClientes, ""), IExportable, IDependeDelModo
+public sealed partial class DeudasViewModel(ICuentas cuentas) : PestanaViewModel(cuentas.Textos.Deudas, ""), IExportable, IDependeDelModo
 {
     /// <summary>Doble clic: la ventana abre la cuenta corriente de ese cliente.</summary>
     public event Action<CuentaElegida>? CuentaPedida;
@@ -54,7 +54,7 @@ public sealed partial class DeudasViewModel(ICuentas cuentas) : PestanaViewModel
     }
 
     public TablaExportable Exportar() => new(Titulo,
-        ["Código", "Razón social", "Teléfono", "Vendedor", "Por vencer", "1 a 30", "31 a 60", "61 a 90", "Más de 90", "A favor", "Saldo", "Último cobro"],
+        ["Código", "Razón social", "Teléfono", "Vendedor", "Por vencer", "1 a 30", "31 a 60", "61 a 90", "Más de 90", "A favor", "Saldo", "Último pago"],
         Filas.Select(f => new object?[] { f.Codigo, f.RazonSocial, f.Telefono, f.Vendedor, f.PorVencer, f.Hasta30, f.Hasta60, f.Hasta90, f.Mas90, f.AFavor, f.Saldo, f.UltimoCobro }).ToList());
 
     TablaExportable? IExportable.Exportar() => Exportar();

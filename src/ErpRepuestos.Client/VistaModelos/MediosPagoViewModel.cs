@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErpRepuestos.Client.Servicios;
+using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Ventas;
 
@@ -25,12 +26,36 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
 
     public bool EsTransferencia => Medio == MedioPago.Transferencia;
 
-    public bool EsCheque => Medio == MedioPago.Cheque;
+    /// <summary>En un pago a proveedor: los cheques salen de la cartera y se pueden emitir propios.</summary>
+    public bool AProveedor { get; init; }
+
+    /// <summary>Uno que entrega el cliente: se cargan sus datos.</summary>
+    public bool EsCheque => Medio == MedioPago.Cheque && !AProveedor;
+
+    /// <summary>El renglón con el botón para elegir de la cartera; los elegidos van abajo, uno por renglón.</summary>
+    public bool EsElegirCartera => Medio == MedioPago.Cheque && AProveedor && Cartera is null;
+
+    public bool EsDeCartera => Cartera is not null;
+
+    public bool EsChequePropio => Medio == MedioPago.ChequePropio;
+
+    public ChequeDto? Cartera { get; init; }
+
+    public string TextoCartera => Cartera is { } c ? $"{c.Banco} {c.Numero} · {c.FechaCheque:dd/MM/yyyy} · {c.RazonSocial}" : "";
+
+    /// <summary>El de un cheque de la cartera no se cambia: se entrega entero.</summary>
+    public bool MontoFijo => EsDeCartera;
+
+    public string RotuloCuenta => AProveedor ? "Cuenta de la que sale" : "Cuenta donde entró";
+
+    /// <summary>De qué cuenta es el cheque propio.</summary>
+    [ObservableProperty]
+    private CuentaBancariaDto? cuentaCheque;
 
     public bool EsRetencion => Medio == MedioPago.Retencion;
 
     /// <summary>Efectivo y dólares van una sola vez; de los demás puede haber varios.</summary>
-    public bool SePuedeRepetir => Medio is not (MedioPago.Efectivo or MedioPago.Dolares);
+    public bool SePuedeRepetir => Medio is not (MedioPago.Efectivo or MedioPago.Dolares) && !(AProveedor && Medio == MedioPago.Cheque);
 
     /// <summary>Lo que se escribe: pesos, o dólares en el renglón de dólares.</summary>
     [ObservableProperty]
@@ -97,6 +122,8 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
     {
         MedioPago.Dolares => new(Medio.ToString(), Importe, MontoDolares: Monto, Cotizacion: Cotizacion),
         MedioPago.Tarjeta => new(Medio.ToString(), Importe, Detalle, Numero, Cuotas),
+        MedioPago.Cheque when Cartera is { } c => new(Medio.ToString(), Importe, ChequeId: c.Id),
+        MedioPago.ChequePropio => new(Medio.ToString(), Importe, Numero: Numero, Fecha: Dia(Fecha), CuentaId: CuentaCheque?.Id, Cheque: new DatosChequeDto(Electronico: Electronico)),
         MedioPago.Cheque => new(Medio.ToString(), Importe, Detalle, Numero, Fecha: Dia(Fecha),
             Cheque: new DatosChequeDto(Sucursal, Dia(FechaClearing), DelCliente, Electronico, CodigoElectronico, NoALaOrden, Cruzado, Cuit, NumeroCuenta, Titular)),
         MedioPago.Efectivo => new(Medio.ToString(), Importe),
@@ -106,17 +133,32 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
     private static DateOnly? Dia(DateTime? fecha) => fecha is { } f ? DateOnly.FromDateTime(f) : null;
 }
 
+/// <summary>Un cheque de la cartera, para tildarlo.</summary>
+public sealed partial class ChequeElegible(ChequeDto dato) : ObservableObject
+{
+    public ChequeDto Dato { get; } = dato;
+
+    [ObservableProperty]
+    private bool marcado;
+}
+
 /// <summary>
-/// "Movimientos de caja": con qué se paga. Lo comparten el cobro de una factura y la cobranza de cuenta corriente.
+/// "Movimientos de caja": con qué se paga. Lo comparten el cobro de una factura, la cobranza y el pago a proveedores.
 /// Enter en un monto vacío carga lo que falta; con "+" se agrega otra tarjeta, transferencia, cheque o retención.
 /// </summary>
 public sealed partial class MediosPagoViewModel : ObservableObject
 {
     private readonly bool retenciones;
 
-    public MediosPagoViewModel(bool retenciones = false)
+    private readonly bool aProveedor;
+    private IApiFondos? fondos;
+    private IApiCompras? compras;
+    private IReadOnlyList<ChequeraDto> chequeras = [];
+
+    public MediosPagoViewModel(bool retenciones = false, bool aProveedor = false)
     {
         this.retenciones = retenciones;
+        this.aProveedor = aProveedor;
         Reiniciar(0, null);
     }
 
@@ -133,10 +175,117 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     private IReadOnlyList<string> bancos = [];
 
     /// <summary>Trae las cuentas y los bancos que se ofrecen. Sin ellos igual se puede escribir.</summary>
-    public async Task CargarOpcionesAsync(IApiFondos api)
+    /// <param name="compras">Para pagarle a un proveedor: de ahí salen los cheques en cartera y las chequeras.</param>
+    public async Task CargarOpcionesAsync(IApiFondos api, IApiCompras? compras = null)
     {
-        Cuentas = (await api.CuentasBancariasAsync()).Valor?.Where(c => c.Moneda == "Pesos").Select(c => c.Nombre).ToList() ?? [];
+        fondos = api;
+        this.compras = compras;
+        var propias = (await api.CuentasBancariasAsync()).Valor ?? [];
+        Cuentas = propias.Where(c => c.Moneda == "Pesos").Select(c => c.Nombre).ToList();
+        CuentasCheque = propias.Where(c => c.EmiteCheques).ToList();
         Bancos = (await api.BancosAsync()).Valor?.Select(b => b.Nombre).ToList() ?? [];
+        if (compras is not null)
+        {
+            chequeras = (await compras.ChequerasParaPagarAsync()).Valor ?? [];
+            EnCartera = (await compras.CarteraParaPagarAsync()).Valor?.Select(c => new ChequeElegible(c)).ToList() ?? [];
+        }
+    }
+
+    /// <summary>Al pagar cambian la cartera y el próximo número de cheque: se leen de nuevo cada vez.</summary>
+    public Task RefrescarAsync() => fondos is null || compras is null ? Task.CompletedTask : CargarOpcionesAsync(fondos, compras);
+
+    // ---------- Cheques de la cartera (pago a proveedor) ----------
+
+    /// <summary>Las que emiten cheques.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<CuentaBancariaDto> cuentasCheque = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoCartera))]
+    private IReadOnlyList<ChequeElegible> enCartera = [];
+
+    [ObservableProperty]
+    private bool mostrarCartera;
+
+    public string TextoCartera => EnCartera.Count == 0 ? "No hay cheques en cartera" : $"Elegir de la cartera ({EnCartera.Count})";
+
+    public decimal TotalMarcado => EnCartera.Where(c => c.Marcado).Sum(c => c.Dato.Importe);
+
+    [RelayCommand]
+    public void ElegirCartera()
+    {
+        if (EnCartera.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var c in EnCartera)
+        {
+            c.PropertyChanged -= AlMarcarCheque;
+            c.Marcado = Renglones.Any(r => r.Cartera?.Id == c.Dato.Id);
+            c.PropertyChanged += AlMarcarCheque;
+        }
+
+        AlMarcarCheque(null, null);
+        MostrarCartera = true;
+    }
+
+    private void AlMarcarCheque(object? sender, PropertyChangedEventArgs? e) => OnPropertyChanged(nameof(TotalMarcado));
+
+    [RelayCommand]
+    public void CerrarCartera() => MostrarCartera = false;
+
+    /// <summary>Un renglón por cada cheque tildado, con su importe.</summary>
+    [RelayCommand]
+    public void AceptarCartera()
+    {
+        MostrarCartera = false;
+        foreach (var r in Renglones.Where(r => r.EsDeCartera).ToList())
+        {
+            Quitar(r);
+        }
+
+        var lugar = Renglones.IndexOf(Primero(MedioPago.Cheque));
+        foreach (var c in EnCartera.Where(c => c.Marcado))
+        {
+            Insertar(++lugar, new RenglonMedio(MedioPago.Cheque) { AProveedor = true, Cartera = c.Dato, Monto = c.Dato.Importe });
+        }
+
+        Avisar();
+    }
+
+    [RelayCommand]
+    public void Quitar(RenglonMedio renglon)
+    {
+        renglon.PropertyChanged -= AlCambiar;
+        Renglones.Remove(renglon);
+        Avisar();
+    }
+
+    // ---------- Cheques propios ----------
+
+    /// <summary>El primer número libre de la cuenta que no esté ya en otro renglón.</summary>
+    private void ProponerNumero(RenglonMedio renglon)
+    {
+        var usados = Renglones.Where(r => r != renglon && r.EsChequePropio && r.CuentaCheque?.Id == renglon.CuentaCheque?.Id)
+            .Select(r => long.TryParse(r.Numero, out var n) ? n : 0).ToHashSet();
+        foreach (var chequera in chequeras.Where(c => c.CuentaId == renglon.CuentaCheque?.Id && c.Proximo is not null).OrderBy(c => c.Desde))
+        {
+            var numero = chequera.Proximo!.Value;
+            while (usados.Contains(numero))
+            {
+                numero++;
+            }
+
+            if (numero <= chequera.Hasta)
+            {
+                renglon.Numero = numero.ToString();
+                renglon.Electronico = chequera.Electronica;
+                return;
+            }
+        }
+
+        renglon.Numero = "";
     }
 
     public ObservableCollection<RenglonMedio> Renglones { get; } = [];
@@ -162,10 +311,20 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         }
 
         Renglones.Clear();
-        MedioPago[] medios = [MedioPago.Efectivo, MedioPago.Dolares, MedioPago.Tarjeta, MedioPago.Transferencia, MedioPago.Cheque];
+        MostrarCartera = false;
+        MedioPago[] medios = aProveedor
+            ? [MedioPago.Efectivo, MedioPago.Dolares, MedioPago.Transferencia, MedioPago.Cheque, MedioPago.ChequePropio]
+            : [MedioPago.Efectivo, MedioPago.Dolares, MedioPago.Tarjeta, MedioPago.Transferencia, MedioPago.Cheque];
         foreach (var medio in retenciones ? [.. medios, MedioPago.Retencion] : medios)
         {
-            Insertar(Renglones.Count, new RenglonMedio(medio) { Cotizacion = medio == MedioPago.Dolares ? cotizacion : null });
+            Insertar(Renglones.Count, new RenglonMedio(medio) { AProveedor = aProveedor, Cotizacion = medio == MedioPago.Dolares ? cotizacion : null });
+        }
+
+        if (aProveedor && CuentasCheque.Count > 0)
+        {
+            var propio = Primero(MedioPago.ChequePropio);
+            propio.Fecha = DateTime.Today;
+            propio.CuentaCheque = CuentasCheque[0];
         }
 
         Total = total;
@@ -176,7 +335,15 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     public RenglonMedio Primero(MedioPago medio) => Renglones.First(r => r.Medio == medio);
 
     [RelayCommand]
-    public void Agregar(RenglonMedio renglon) => Insertar(Renglones.IndexOf(renglon) + 1, new RenglonMedio(renglon.Medio));
+    public void Agregar(RenglonMedio renglon)
+    {
+        var nuevo = new RenglonMedio(renglon.Medio) { AProveedor = aProveedor };
+        Insertar(Renglones.IndexOf(renglon) + 1, nuevo);
+        if (nuevo.EsChequePropio)
+        {
+            (nuevo.Fecha, nuevo.CuentaCheque) = (renglon.Fecha, renglon.CuentaCheque);
+        }
+    }
 
     /// <summary>El segundo Enter: con el monto vacío carga lo que falta; con todo asignado, cierra.</summary>
     /// <returns>false si no hizo nada (sigue al campo que viene).</returns>
@@ -227,6 +394,10 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         if (e.PropertyName == nameof(RenglonMedio.Importe))
         {
             Avisar();
+        }
+        else if (e.PropertyName == nameof(RenglonMedio.CuentaCheque))
+        {
+            ProponerNumero((RenglonMedio)sender!);
         }
     }
 

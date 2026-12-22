@@ -44,6 +44,12 @@ public partial class VistaCuentaCorriente : UserControl
                 return false;
             }
 
+            if (vm.Medios.MostrarCartera)
+            {
+                vm.Medios.CerrarCartera();
+                return true;
+            }
+
             vm.CancelarCobro();
             return true;
         });

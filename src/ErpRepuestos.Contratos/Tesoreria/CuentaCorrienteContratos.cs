@@ -2,8 +2,8 @@ using ErpRepuestos.Contratos.Ventas;
 
 namespace ErpRepuestos.Contratos.Tesoreria;
 
-/// <summary>Algo que el cliente debe (o tiene a favor, en negativo) en su cuenta corriente.</summary>
-/// <param name="Origen">"Comprobante", "Recibo" (lo que quedó a cuenta) o "Cheque" (rechazado). Con el Id identifica la partida.</param>
+/// <summary>Algo que el cliente debe, o que se le debe al proveedor (en negativo, a favor), en su cuenta corriente.</summary>
+/// <param name="Origen">"Comprobante", "Recibo" (lo que un recibo o un pago dejó a cuenta), "Cheque" o "ChequePropio" (rechazados). Con el Id identifica la partida.</param>
 /// <param name="Tipo">Abreviatura: "FA", "NCB", "R", "CHR", "RE"...</param>
 /// <param name="Pagado">Lo ya aplicado, con descuentos.</param>
 /// <param name="Deuda">Total menos pagado. Negativo: crédito a favor del cliente.</param>
@@ -24,7 +24,7 @@ public sealed record PartidaDto(
     string? Clase = null,
     bool Informativo = false);
 
-/// <summary>Un cheque del cliente que todavía no se cobró.</summary>
+/// <summary>Un cheque del cliente, o dado al proveedor, que todavía no se cobró.</summary>
 public sealed record ChequeCuentaDto(Guid Id, string Banco, string Numero, DateOnly FechaIngreso, DateOnly FechaCheque, decimal Importe, string Estado);
 
 /// <param name="DiasPonderados">Promedio de días al vencimiento, pesado por la deuda. Negativo: vencido.</param>
@@ -113,7 +113,8 @@ public sealed record ReciboResumenDto(
     decimal Retencion,
     decimal Total,
     decimal Descuento,
-    bool Anulado);
+    bool Anulado,
+    decimal ChequePropio = 0);
 
 /// <param name="Texto">Razón social (parte), código exacto del cliente o número del recibo.</param>
 public sealed record FiltroRecibosDto(DateOnly? Desde = null, DateOnly? Hasta = null, string? Texto = null, bool Anulados = false);

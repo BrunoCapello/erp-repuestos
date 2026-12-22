@@ -38,7 +38,7 @@
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="Más de 90" Binding="{Binding Mas90, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num rojo" />
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="A favor" Binding="{Binding AFavor, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="Saldo" Binding="{Binding Saldo, StringFormat='{}{0:N2}'}" Width="125" CellStyleClasses="num total" />
-        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Últ. cobro" Binding="{Binding UltimoCobro, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Últ. pago" Binding="{Binding UltimoCobro, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
       </DataGrid.Columns>
     </DataGrid>
   </DockPanel>

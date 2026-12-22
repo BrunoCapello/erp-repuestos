@@ -1,9 +1,11 @@
 using ErpRepuestos.Contratos.Compras;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Compras;
+using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Inventario;
 using ErpRepuestos.Infrastructure.Persistencia;
+using ErpRepuestos.Infrastructure.Tesoreria;
 using ErpRepuestos.Infrastructure.Ventas;
 using Microsoft.EntityFrameworkCore;
 
@@ -171,7 +173,20 @@ internal static class ExtensionesCompras
         _ => compras,
     };
 
-    /// <summary>Lo que se le debe, en pesos.</summary>
-    public static async Task<decimal> SaldoProveedorAsync(this ErpDbContext contexto, Guid proveedorId, ModoTrabajo modo, CancellationToken ct) =>
-        await contexto.Compras.Visibles(modo).Where(c => c.ProveedorId == proveedorId && !c.Anulado).SumAsync(c => (decimal?)c.ImporteCuentaCorriente, ct) ?? 0;
+    public static IQueryable<PagoProveedor> Visibles(this IQueryable<PagoProveedor> pagos, ModoTrabajo modo) => modo switch
+    {
+        ModoTrabajo.Blanco => pagos.Where(p => p.Circuito == Circuito.Blanco),
+        ModoTrabajo.Negro => pagos.Where(p => p.Circuito == Circuito.Negro),
+        _ => pagos,
+    };
+
+    /// <summary>Lo que se le debe, en pesos: comprobantes y cheques que volvieron rechazados, menos pagos.</summary>
+    public static async Task<decimal> SaldoProveedorAsync(this ErpDbContext contexto, Guid proveedorId, ModoTrabajo modo, CancellationToken ct)
+    {
+        var comprobantes = await contexto.Compras.Visibles(modo).Where(c => c.ProveedorId == proveedorId && !c.Anulado).SumAsync(c => (decimal?)c.ImporteCuentaCorriente, ct) ?? 0;
+        var pagado = await contexto.PagosProveedor.Visibles(modo).Where(p => p.ProveedorId == proveedorId && !p.Anulado).SumAsync(p => (decimal?)(p.Total + p.Descuento), ct) ?? 0;
+        var terceros = await contexto.Cheques.Visibles(modo).Where(c => c.ProveedorId == proveedorId && c.Estado == EstadoCheque.Rechazado).SumAsync(c => (decimal?)c.Importe, ct) ?? 0;
+        var propios = await contexto.ChequesPropios.Visibles(modo).Where(c => c.ProveedorId == proveedorId && c.Estado == EstadoChequePropio.Rechazado).SumAsync(c => (decimal?)c.Importe, ct) ?? 0;
+        return comprobantes - pagado + terceros + propios;
+    }
 }

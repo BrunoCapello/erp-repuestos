@@ -57,6 +57,8 @@ public sealed record NuevoItemDto(
 /// Importe en pesos (negativo en las notas de crédito). Dólares: MontoDolares y Cotizacion; el importe es su producto.
 /// Tarjeta: Detalle (tarjeta y plan), Cuotas y Numero (cupón). Transferencia: Detalle (cuenta).
 /// Cheque: Detalle (banco), Numero y Fecha.
+/// En un pago a proveedor, "Cheque" es uno de la cartera (ChequeId; el importe es el suyo) y "ChequePropio" se emite:
+/// CuentaId, Numero, Fecha y si es electrónico.
 /// </summary>
 public sealed record NuevoPagoDto(
     string Medio,
@@ -67,7 +69,9 @@ public sealed record NuevoPagoDto(
     decimal? MontoDolares = null,
     decimal? Cotizacion = null,
     DateOnly? Fecha = null,
-    DatosChequeDto? Cheque = null);
+    DatosChequeDto? Cheque = null,
+    Guid? ChequeId = null,
+    Guid? CuentaId = null);
 
 /// <summary>Los demás datos de un cheque recibido. Se pueden completar después, en la cartera.</summary>
 /// <param name="DelCliente">El cheque es del mismo cliente que lo entrega.</param>

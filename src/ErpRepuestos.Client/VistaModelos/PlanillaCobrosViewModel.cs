@@ -6,8 +6,10 @@ using ErpRepuestos.Contratos.Tesoreria;
 namespace ErpRepuestos.Client.VistaModelos;
 
 /// <summary>Planilla de cobros: los recibos con lo que entró por cada medio, su detalle y la anulación.</summary>
-public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puedeAnular) : PestanaViewModel(Titulos.PlanillaCobros, ""), IExportable, IDependeDelModo
+public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puedeAnular) : PestanaViewModel(cuentas.Textos.Planilla, ""), IExportable, IDependeDelModo
 {
+    public TextosCuentas Textos => cuentas.Textos;
+
     [ObservableProperty]
     private DateTime? desde = DateTime.Today.AddDays(-7);
 
@@ -39,8 +41,9 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
         get
         {
             var v = Filas.Where(f => !f.Anulado).ToList();
-            return new(Guid.Empty, $"{v.Count} recibo{(v.Count == 1 ? "" : "s")}", default, "", "", null, v.Sum(f => f.Efectivo), v.Sum(f => f.Dolares),
-                v.Sum(f => f.Tarjeta), v.Sum(f => f.Transferencia), v.Sum(f => f.Cheque), v.Sum(f => f.Retencion), v.Sum(f => f.Total), v.Sum(f => f.Descuento), false);
+            return new(Guid.Empty, $"{v.Count} {Textos.Recibo.ToLowerInvariant()}{(v.Count == 1 ? "" : "s")}", default, "", "", null, v.Sum(f => f.Efectivo), v.Sum(f => f.Dolares),
+                v.Sum(f => f.Tarjeta), v.Sum(f => f.Transferencia), v.Sum(f => f.Cheque), v.Sum(f => f.Retencion), v.Sum(f => f.Total), v.Sum(f => f.Descuento), false,
+                v.Sum(f => f.ChequePropio));
         }
     }
 
@@ -52,7 +55,7 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
 
     public bool PuedeAnular => puedeAnular && Detalle is { Anulado: false };
 
-    public string TextoTitulo => Detalle is not { } d ? "" : $"Recibo {d.NumeroCompleto} · {d.Fecha:dd/MM/yyyy}";
+    public string TextoTitulo => Detalle is not { } d ? "" : $"{Textos.Recibo} {d.NumeroCompleto} · {d.Fecha:dd/MM/yyyy}";
 
     public string? TextoEstado => Detalle is not { Anulado: true } d ? null
         : $"Anulado por {d.AnuladoPor} el {d.AnuladoEn?.ToLocalTime():dd/MM/yyyy HH:mm}: {d.MotivoAnulacion}";
@@ -127,9 +130,9 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
     }
 
     public TablaExportable Exportar() => new(Titulo,
-        ["Fecha", "Número", "Código", "Razón social", "Cobrador", "Efectivo", "Dólares", "Tarjeta", "Transferencia", "Cheque", "Retención", "Total", "Descuento", "Anulado"],
+        ["Fecha", "Número", "Código", "Razón social", Textos.Persona, "Efectivo", "Dólares", "Tarjeta", "Transferencia", "Cheque", "Cheque propio", "Retención", "Total", "Descuento", "Anulado"],
         Filas.Select(f => new object?[] { f.Fecha, f.NumeroCompleto, f.Codigo, f.RazonSocial, f.Cobrador, f.Efectivo, f.Dolares, f.Tarjeta, f.Transferencia, f.Cheque,
-            f.Retencion, f.Total, f.Descuento, f.Anulado ? "Sí" : "" }).ToList());
+            f.ChequePropio, f.Retencion, f.Total, f.Descuento, f.Anulado ? "Sí" : "" }).ToList());
 
     TablaExportable? IExportable.Exportar() => Exportar();
 }

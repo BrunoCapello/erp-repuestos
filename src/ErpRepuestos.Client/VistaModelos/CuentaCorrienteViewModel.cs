@@ -32,8 +32,8 @@ public sealed partial class RenglonDeuda(PartidaDto dato) : ObservableObject
 }
 
 /// <summary>
-/// Cuenta corriente con cobranza, como en el sistema anterior: se elige el cliente, se carga cuánto paga de cada
-/// comprobante (Enter en Pago vacío: todo) y el botón Cobro abre los medios de pago.
+/// Cuenta corriente con cobranza, como en el sistema anterior: se elige el cliente (o el proveedor), se carga cuánto se paga de
+/// cada comprobante (Enter en Pago vacío: todo) y el botón Cobro abre los medios de pago.
 /// </summary>
 public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExportable, IDependeDelModo
 {
@@ -42,11 +42,12 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
 
     /// <param name="cotizacion">La del dólar vigente, para cobrar en dólares.</param>
     public CuentaCorrienteViewModel(ICuentas cuentas, Func<Task<decimal?>> cotizacion, bool puedeCobrar)
-        : base(Titulos.CuentaCorriente, "")
+        : base(cuentas.Textos.Cuenta, "")
     {
         this.cuentas = cuentas;
         this.cotizacion = cotizacion;
         PuedeCobrar = puedeCobrar;
+        Medios = new MediosPagoViewModel(retenciones: true, aProveedor: Textos.DeProveedores);
         Buscador = new BuscadorCuentaViewModel(cuentas);
         Buscador.Cambio += async _ =>
         {
@@ -65,13 +66,13 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
 
     public bool PuedeCobrar { get; }
 
-    public string Rotulo => "Cliente";
+    public TextosCuentas Textos => cuentas.Textos;
 
-    public string TextoConfirmar => "Confirmar cobro";
+    public string TextoConfirmar => $"Confirmar {Textos.Boton.ToLowerInvariant()}";
 
     public BuscadorCuentaViewModel Buscador { get; }
 
-    public MediosPagoViewModel Medios { get; } = new(retenciones: true);
+    public MediosPagoViewModel Medios { get; }
 
     public ObservableCollection<RenglonDeuda> Renglones { get; } = [];
 
@@ -236,9 +237,21 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
             return;
         }
 
+        await Medios.RefrescarAsync();
         Medios.Reiniciar(TotalPago, await cotizacion());
         MostrarCobro = true;
         FocoPedido?.Invoke("Cobro", null);
+    }
+
+    /// <summary>Abre los medios de pago para un comprobante recién cargado (una factura de contado).</summary>
+    public async Task PagarComprobanteAsync(CuentaElegida titular, Guid comprobante)
+    {
+        await Buscador.ElegirAsync(titular);
+        if (Renglones.FirstOrDefault(r => r.Dato.Id == comprobante) is { SePaga: true } renglon)
+        {
+            renglon.PagarTodo();
+            await CobrarAsync();
+        }
     }
 
     [RelayCommand]

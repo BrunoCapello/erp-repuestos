@@ -11,11 +11,11 @@
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBlock Classes="rotulo" Text="Cuenta" Width="50" VerticalAlignment="Top" Margin="0,7,0,0" />
+        <TextBlock Classes="rotulo" Text="{Binding Rotulo}" Width="72" VerticalAlignment="Top" Margin="0,7,0,0" />
         <v:VistaBuscadorCuenta x:Name="Buscador" DataContext="{Binding Buscador}" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBlock Classes="rotulo" Text="Desde" Width="50" />
+        <TextBlock Classes="rotulo" Text="Desde" Width="72" />
         <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
         <TextBlock Classes="rotulo" Text="hasta" />
         <CalendarDatePicker SelectedDate="{Binding Hasta}" Width="130" PlaceholderText="dd/mm/aaaa" />
@@ -35,7 +35,7 @@
     <DataGrid Classes="listado" ItemsSource="{Binding Filas}">
       <DataGrid.Columns>
         <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="110" />
-        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Movimiento" Binding="{Binding Movimiento}" Width="190" />
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Movimiento" Binding="{Binding Movimiento}" Width="225" />
         <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Comprobante" Binding="{Binding Comprobante}" Width="*" />
         <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Moneda" Binding="{Binding Moneda}" Width="90" />
         <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Cotización" Binding="{Binding Cotizacion, StringFormat='{}{0:N2}'}" Width="110" CellStyleClasses="num" />

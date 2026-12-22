@@ -1,8 +1,10 @@
 using ErpRepuestos.Api.Tesoreria;
 using ErpRepuestos.Contratos.Compras;
+using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Infrastructure.Compras;
+using ErpRepuestos.Infrastructure.Tesoreria;
 
 namespace ErpRepuestos.Api.Compras;
 
@@ -27,5 +29,20 @@ public static class EndpointsCompras
         grupo.MapPost("/comprobantes", async (NuevaCompraDto datos, ServicioCompras s, CancellationToken ct) => Respuestas.De(await s.GrabarAsync(datos, ct)));
         grupo.MapPost("/comprobantes/{id:guid}/anular", async (Guid id, AnularDto? datos, ServicioCompras s, CancellationToken ct) =>
             Respuestas.De(await s.AnularAsync(id, datos?.Motivo, ct)));
+
+        grupo.MapGet("/cuentas/{id:guid}", async (Guid id, bool? todas, ServicioPagos s, CancellationToken ct) =>
+            await s.ObtenerAsync(id, todas ?? false, ct) is { } c ? Results.Ok(c) : Results.NotFound());
+        grupo.MapGet("/cuentas/{id:guid}/movimientos", (Guid id, DateOnly? desde, DateOnly? hasta, ServicioPagos s, CancellationToken ct) => s.MovimientosAsync(id, desde, hasta, ct));
+        grupo.MapGet("/deudas", (string? texto, bool? vencidas, ServicioPagos s, CancellationToken ct) => s.DeudasAsync(texto, vencidas ?? false, ct));
+
+        var pagos = grupo.MapGroup("/pagos");
+        pagos.MapGet("/", ([AsParameters] FiltroRecibosDto filtro, ServicioPagos s, CancellationToken ct) => s.PagosAsync(filtro, ct));
+        pagos.MapGet("/{id:guid}", async (Guid id, ServicioPagos s, CancellationToken ct) => await s.ObtenerPagoAsync(id, ct) is { } p ? Results.Ok(p) : Results.NotFound());
+        pagos.MapPost("/", async (NuevoReciboDto datos, ServicioPagos s, CancellationToken ct) => Respuestas.De(await s.PagarAsync(datos, ct)));
+        pagos.MapPost("/{id:guid}/anular", async (Guid id, AnularDto? datos, ServicioPagos s, CancellationToken ct) => Respuestas.De(await s.AnularAsync(id, datos?.Motivo, ct)));
+
+        // Con qué se puede pagar. Va acá porque el que paga no siempre tiene permiso sobre los bancos.
+        pagos.MapGet("/cartera", (ServicioCheques s, CancellationToken ct) => s.ListarAsync(new FiltroChequesDto("EnCartera"), ct));
+        pagos.MapGet("/chequeras", (ServicioBancos s, CancellationToken ct) => s.ChequerasAsync(false, ct));
     }
 }

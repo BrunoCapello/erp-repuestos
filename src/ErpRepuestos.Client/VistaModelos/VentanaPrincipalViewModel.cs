@@ -26,6 +26,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly ICuentas? cuentasClientes;
     private readonly IApiFondos? apiFondos;
     private readonly IApiCompras? apiCompras;
+    private readonly ICuentas? cuentasProveedores;
 
     /// <summary>Lo que se abre después de cambiar de modo (ej. elegir "Presupuesto" estando en blanco).</summary>
     private TipoComprobante? abrirAlCambiarModo;
@@ -37,12 +38,14 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     public VentanaPrincipalViewModel(
         Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos,
         IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null, IApiVentas? apiVentas = null,
-        ICuentas? cuentasClientes = null, IApiFondos? apiFondos = null, IApiCompras? apiCompras = null)
+        ICuentas? cuentasClientes = null, IApiFondos? apiFondos = null, IApiCompras? apiCompras = null,
+        ICuentas? cuentasProveedores = null)
     {
         this.apiVentas = apiVentas;
         this.cuentasClientes = cuentasClientes;
         this.apiFondos = apiFondos;
         this.apiCompras = apiCompras;
+        this.cuentasProveedores = cuentasProveedores;
         modo = Enum.TryParse<ModoTrabajo>(sesion.Modo, out var m) ? m : ModoTrabajo.Blanco;
         this.apiClientes = apiClientes;
         this.apiStock = apiStock;
@@ -169,6 +172,14 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                     Titulos.NotaDebitoProveedor => TipoCompra.NotaDebito,
                     _ => TipoCompra.Factura,
                 }, Modo, Sesion.NombreCompleto, CotizacionAsync);
+                compra.PagoPedido += c =>
+                {
+                    Abrir(Titulos.CuentaProveedores);
+                    if (PestanaSeleccionada is CuentaCorrienteViewModel pago)
+                    {
+                        _ = pago.PagarComprobanteAsync(new CuentaElegida(c.ProveedorId, c.ProveedorCodigo, c.RazonSocial, c.Cuit), c.Id);
+                    }
+                };
                 _ = compra.IniciarAsync();
                 return compra;
             case Titulos.OrdenCompra or Titulos.FacturaProveedor or Titulos.NotaCreditoProveedor or Titulos.NotaDebitoProveedor when apiCompras is not null:
@@ -205,20 +216,20 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 };
                 _ = emitidos.IniciarAsync();
                 return emitidos;
-            case Titulos.CuentaCorriente when cuentasClientes is not null:
-                var cuenta = new CuentaCorrienteViewModel(cuentasClientes, CotizacionAsync, PuedeCobrar);
-                cuenta.MovimientosPedidos += c => AbrirPara<MovimientosCuentaViewModel>(Titulos.MovimientosCuenta, m => m.Buscador, c);
-                OfrecerCuentas(cuenta.Medios);
+            case Titulos.CuentaCorriente or Titulos.CuentaProveedores when Cuentas(titulo) is { } cuentas:
+                var cuenta = new CuentaCorrienteViewModel(cuentas, CotizacionAsync, PuedeCobrar(cuentas));
+                cuenta.MovimientosPedidos += c => AbrirPara<MovimientosCuentaViewModel>(cuentas.Textos.Movimientos, m => m.Buscador, c);
+                OfrecerCuentas(cuenta.Medios, cuentas.Textos.DeProveedores);
                 return cuenta;
-            case Titulos.MovimientosCuenta when cuentasClientes is not null:
-                return new MovimientosCuentaViewModel(cuentasClientes);
-            case Titulos.DeudasClientes when cuentasClientes is not null:
-                var deudas = new DeudasViewModel(cuentasClientes);
-                deudas.CuentaPedida += c => AbrirPara<CuentaCorrienteViewModel>(Titulos.CuentaCorriente, m => m.Buscador, c);
+            case Titulos.MovimientosCuenta or Titulos.MovimientosProveedor when Cuentas(titulo) is { } cuentas:
+                return new MovimientosCuentaViewModel(cuentas);
+            case Titulos.DeudasClientes or Titulos.DeudasProveedores when Cuentas(titulo) is { } cuentas:
+                var deudas = new DeudasViewModel(cuentas);
+                deudas.CuentaPedida += c => AbrirPara<CuentaCorrienteViewModel>(cuentas.Textos.Cuenta, m => m.Buscador, c);
                 _ = deudas.BuscarAsync();
                 return deudas;
-            case Titulos.PlanillaCobros when cuentasClientes is not null:
-                var cobros = new PlanillaCobrosViewModel(cuentasClientes, PuedeCobrar);
+            case Titulos.PlanillaCobros or Titulos.PlanillaPagos when Cuentas(titulo) is { } cuentas:
+                var cobros = new PlanillaCobrosViewModel(cuentas, PuedeCobrar(cuentas));
                 _ = cobros.BuscarAsync();
                 return cobros;
             case Titulos.CarteraCheques or Titulos.ChequesRechazados when apiFondos is not null && cuentasClientes is not null:
@@ -254,14 +265,20 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         }
     }
 
-    private bool PuedeCobrar => Modo != ModoTrabajo.Gris
-        && (Sesion.TienePermiso(Permisos.FacturasCrear) || Sesion.TienePermiso(Permisos.PresupuestosCrear));
+    /// <summary>De quién son las cuentas de esa pantalla: de clientes o de proveedores.</summary>
+    private ICuentas? Cuentas(string titulo) =>
+        titulo is Titulos.CuentaProveedores or Titulos.MovimientosProveedor or Titulos.DeudasProveedores or Titulos.PlanillaPagos ? cuentasProveedores : cuentasClientes;
 
-    private void OfrecerCuentas(MediosPagoViewModel medios)
+    /// <summary>Registrar un cobro, o un pago si son cuentas de proveedores.</summary>
+    private bool PuedeCobrar(ICuentas cuentas) => Modo != ModoTrabajo.Gris
+        && (cuentas.Textos.DeProveedores ? Sesion.TienePermiso(Permisos.ComprasGestionar)
+            : Sesion.TienePermiso(Permisos.FacturasCrear) || Sesion.TienePermiso(Permisos.PresupuestosCrear));
+
+    private void OfrecerCuentas(MediosPagoViewModel medios, bool aProveedor = false)
     {
         if (apiFondos is not null)
         {
-            _ = medios.CargarOpcionesAsync(apiFondos);
+            _ = medios.CargarOpcionesAsync(apiFondos, aProveedor ? apiCompras : null);
         }
     }
 

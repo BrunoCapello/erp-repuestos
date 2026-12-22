@@ -11,7 +11,7 @@ public sealed partial class MovimientosCuentaViewModel : PestanaViewModel, IExpo
     private readonly ICuentas cuentas;
 
     public MovimientosCuentaViewModel(ICuentas cuentas)
-        : base(Titulos.MovimientosCuenta, "")
+        : base(cuentas.Textos.Movimientos, "")
     {
         this.cuentas = cuentas;
         Buscador = new BuscadorCuentaViewModel(cuentas);
@@ -19,6 +19,8 @@ public sealed partial class MovimientosCuentaViewModel : PestanaViewModel, IExpo
     }
 
     public BuscadorCuentaViewModel Buscador { get; }
+
+    public string Rotulo => cuentas.Textos.Titular;
 
     [ObservableProperty]
     private DateTime? desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-2);

@@ -238,6 +238,11 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
             return Invalido("id", "El cliente ya pagó este rechazo: anulá primero ese recibo.");
         }
 
+        if (await contexto.AplicacionesPago.AnyAsync(a => a.ChequeId == id && !a.Pago!.Anulado, ct))
+        {
+            return Invalido("id", "El rechazo ya se le pagó al proveedor: anulá primero ese pago.");
+        }
+
         cheque.Estado = cheque.CuentaBancariaId is not null ? EstadoCheque.Depositado : cheque.FechaEgreso is not null ? EstadoCheque.Entregado : EstadoCheque.EnCartera;
         cheque.FechaRechazo = null;
         cheque.MotivoRechazo = null;
