@@ -156,6 +156,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var planilla = new PlanillaPedidosViewModel(apiVentas);
                 _ = planilla.IniciarAsync();
                 return planilla;
+            case Titulos.Tablas when apiVentas is not null:
+                var tablas = new TablasViewModel(apiVentas);
+                _ = tablas.IniciarAsync();
+                return tablas;
             case Titulos.ClavesModo when apiVentas is not null:
                 var claves = new ClavesModoViewModel(apiVentas);
                 _ = claves.IniciarAsync();
@@ -327,6 +331,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                     ? new PestanaViewModel(titulo, "Tu usuario no tiene permiso para hacer este comprobante.")
                     : new FacturacionViewModel(apiVentas, Sesion, Modo, tipo, apiArticulos);
             Pestanas.Add(existente);
+            if (existente is FacturacionViewModel comprobante)
+            {
+                _ = comprobante.IniciarAsync(); // vendedores, cotización y opciones de los combos
+            }
         }
 
         PestanaSeleccionada = existente;

@@ -1,6 +1,7 @@
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Auditoria;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Seguridad;
@@ -38,6 +39,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
     public DbSet<Comprobante> Comprobantes => Set<Comprobante>();
 
     public DbSet<Numerador> Numeradores => Set<Numerador>();
+
+    public DbSet<ItemTabla> TablasAuxiliares => Set<ItemTabla>();
 
     public DbSet<ClaveModo> ClavesModo => Set<ClaveModo>();
 

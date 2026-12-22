@@ -8,6 +8,7 @@ using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Ventas;
 
 namespace ErpRepuestos.Client.VistaModelos;
@@ -57,6 +58,25 @@ public sealed partial class RenglonVenta : ObservableObject
 
     public decimal Total => Articulo is null ? 0
         : CalculadoraComprobante.Redondear((Cantidad ?? 0) * (PrecioUnitario ?? 0) * (1 - (Bonificacion ?? 0) / 100m));
+}
+
+/// <summary>"Otras cuentas": un importe que va a otra cuenta contable y se suma al total.</summary>
+public sealed partial class RenglonCuenta : ObservableObject
+{
+    [ObservableProperty]
+    private string cuenta = "";
+
+    [ObservableProperty]
+    private decimal? importe;
+}
+
+/// <summary>Un campo dinámico del comprobante: el nombre sale de las tablas auxiliares y acá se carga el valor.</summary>
+public sealed partial class ValorCampo(string nombre) : ObservableObject
+{
+    public string Nombre { get; } = nombre;
+
+    [ObservableProperty]
+    private string valor = "";
 }
 
 /// <summary>Opción del combo Comprobante: "Factura contado" o "Factura cuenta corriente".</summary>
@@ -170,8 +190,97 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         }
 
         VendedorElegido ??= Vendedores.FirstOrDefault(v => v.Usuario.Equals(Usuario, StringComparison.OrdinalIgnoreCase));
-        await CargarCotizacionAsync();
+        await Task.WhenAll(CargarCotizacionAsync(), CargarTablasAsync());
     }
+
+    // ---------- Clase, cuenta contable, transporte, otras cuentas y campos dinámicos (tablas auxiliares) ----------
+
+    public ObservableCollection<string> Clases { get; } = [];
+
+    public ObservableCollection<string> Cuentas { get; } = [];
+
+    public ObservableCollection<string> Transportes { get; } = [];
+
+    [ObservableProperty]
+    private string? claseElegida;
+
+    [ObservableProperty]
+    private string? cuentaElegida;
+
+    [ObservableProperty]
+    private string? transporteElegido;
+
+    private string? clasePorDefecto;
+    private string? cuentaPorDefecto;
+    private string? transportePorDefecto;
+
+    public ObservableCollection<ValorCampo> CamposDinamicos { get; } = [];
+
+    public bool HayCamposDinamicos => CamposDinamicos.Count > 0;
+
+    public ObservableCollection<RenglonCuenta> OtrasCuentas { get; } = [];
+
+    public decimal TotalOtrasCuentas => OtrasCuentas.Sum(o => o.Importe ?? 0);
+
+    private async Task CargarTablasAsync()
+    {
+        clasePorDefecto = await CargarTablaAsync(nameof(TipoTabla.ClaseComprobante), Clases);
+        cuentaPorDefecto = await CargarTablaAsync(nameof(TipoTabla.CuentaContable), Cuentas);
+        transportePorDefecto = await CargarTablaAsync(nameof(TipoTabla.Transporte), Transportes);
+        var campos = await api.ListarTablaAsync(nameof(TipoTabla.CampoDinamico));
+        CamposDinamicos.Clear();
+        foreach (var c in campos.Valor ?? [])
+        {
+            CamposDinamicos.Add(new ValorCampo(c.Nombre));
+        }
+
+        OnPropertyChanged(nameof(HayCamposDinamicos));
+        ClaseElegida ??= clasePorDefecto;
+        CuentaElegida ??= cuentaPorDefecto;
+        TransporteElegido ??= transportePorDefecto;
+    }
+
+    /// <summary>Llena el combo y devuelve la opción por defecto.</summary>
+    private async Task<string?> CargarTablaAsync(string tipo, ObservableCollection<string> destino)
+    {
+        var resultado = await api.ListarTablaAsync(tipo);
+        destino.Clear();
+        foreach (var o in resultado.Valor ?? [])
+        {
+            destino.Add(o.Nombre);
+        }
+
+        return resultado.Valor?.FirstOrDefault(o => o.PorDefecto)?.Nombre;
+    }
+
+    [RelayCommand]
+    public void AgregarCuenta()
+    {
+        var nueva = new RenglonCuenta();
+        nueva.PropertyChanged += (_, _) => Recalcular();
+        OtrasCuentas.Add(nueva);
+    }
+
+    [RelayCommand]
+    public void QuitarCuenta(RenglonCuenta? cuenta)
+    {
+        if (cuenta is not null && OtrasCuentas.Remove(cuenta))
+        {
+            Recalcular();
+        }
+    }
+
+    // ---------- Nota de pedido: entrega y prioridad ----------
+
+    public bool EsNotaPedido => Tipo == TipoComprobante.NotaPedido;
+
+    public bool MuestraVencimiento => !EsNotaPedido;
+
+    [ObservableProperty]
+    private DateTime? fechaEntrega;
+
+    [ObservableProperty]
+    private int? prioridad;
 
     private async Task CargarCotizacionAsync()
     {
@@ -192,7 +301,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Letra), nameof(PreciosConIva), nameof(TextoCliente), nameof(TextoCondicionIva),
-        nameof(TextoIva), nameof(MuestraIva), nameof(PuedeCuentaCorriente), nameof(ObservacionesCliente), nameof(TextoAjusteCliente))]
+        nameof(TextoIva), nameof(MuestraIva), nameof(PuedeCuentaCorriente), nameof(ObservacionesCliente), nameof(TextoAjusteCliente),
+        nameof(TextoDireccion), nameof(TextoTelefono), nameof(TextoCuit))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmarCommand))]
     private ClienteDto? cliente;
 
@@ -216,6 +326,14 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
     /// <summary>El descuento o recargo fijo del cliente, que ya va en los precios de su lista.</summary>
     public string TextoAjusteCliente => Cliente is null || (Cliente.Descuento == 0 && Cliente.Recargo == 0) ? ""
         : (Cliente.Descuento != 0 ? $"− {Cliente.Descuento:0.##} %" : "") + (Cliente.Recargo != 0 ? $" + {Cliente.Recargo:0.##} %" : "");
+
+    /// <summary>Dirección, localidad y provincia, para controlar que sea el cliente correcto.</summary>
+    public string TextoDireccion => Cliente is null ? ""
+        : string.Join(", ", new[] { Cliente.Direccion, Cliente.Localidad, Cliente.Provincia }.Where(t => !string.IsNullOrWhiteSpace(t)));
+
+    public string TextoTelefono => string.IsNullOrWhiteSpace(Cliente?.Telefono) ? "—" : Cliente.Telefono;
+
+    public string TextoCuit => string.IsNullOrWhiteSpace(Cliente?.Cuit) ? "—" : Cliente.Cuit;
 
     public string? ObservacionesCliente => Cliente?.Observaciones;
 
@@ -331,6 +449,11 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         }
 
         Flete = Flete * factor;
+        foreach (var cuenta in OtrasCuentas)
+        {
+            cuenta.Importe = cuenta.Importe * factor;
+        }
+
         Recalcular();
     }
 
@@ -343,10 +466,13 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     /// <summary>El renglón donde está el foco: sus datos se ven en "Datos del artículo".</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DatosArticulo))]
+    [NotifyPropertyChangedFor(nameof(DatosArticulo), nameof(PrecioActualizadoEl))]
     private RenglonVenta? renglonActual;
 
     public ArticuloVentaDto? DatosArticulo => RenglonActual?.Articulo;
+
+    /// <summary>Cuándo cambió por última vez el costo, que es lo que mueve el precio.</summary>
+    public string PrecioActualizadoEl => DatosArticulo?.CostoModificadoEn?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—";
 
     public ObservableCollection<ArticuloVentaDto> ResultadosArticulos { get; } = [];
 
@@ -377,6 +503,27 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     [ObservableProperty]
     private decimal iva;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MuestraInternos))]
+    private decimal impuestosInternos;
+
+    /// <summary>Lo que se descuenta en pesos por el descuento general, como se ve en pantalla.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MuestraDescuento), nameof(TextoDescuento))]
+    private decimal importeDescuento;
+
+    public bool MuestraDescuento => ImporteDescuento != 0;
+
+    public string TextoDescuento => $"Descuento {DescuentoPorcentaje:0.##} %";
+
+    public bool MuestraInternos => ImpuestosInternos != 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MuestraExento))]
+    private decimal exento;
+
+    public bool MuestraExento => Exento != 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Diferencia))]
@@ -927,6 +1074,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
         RenglonActual = fila;
         OnPropertyChanged(nameof(DatosArticulo));
+        OnPropertyChanged(nameof(PrecioActualizadoEl));
         Pedir("Cantidad", fila);
     }
 
@@ -1013,6 +1161,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         }
 
         OnPropertyChanged(nameof(DatosArticulo));
+        OnPropertyChanged(nameof(PrecioActualizadoEl));
     }
 
     // ---------- Confirmar y cobrar ----------
@@ -1056,6 +1205,18 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         if (Vencimiento is { } v && v.Date < FechaComprobante)
         {
             Error = "El vencimiento no puede ser anterior a la fecha.";
+            return;
+        }
+
+        if (FechaEntrega is { } entrega && entrega.Date < FechaComprobante)
+        {
+            Error = "La fecha de entrega no puede ser anterior a la fecha.";
+            return;
+        }
+
+        if (OtrasCuentas.FirstOrDefault(o => o.Importe is not (null or 0) && string.IsNullOrWhiteSpace(o.Cuenta)) is not null)
+        {
+            Error = "En otras cuentas falta elegir la cuenta.";
             return;
         }
 
@@ -1146,7 +1307,14 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             GeneraRemito: PuedeGenerarRemito && GeneraRemito,
             Bultos: PuedeGenerarRemito && GeneraRemito ? Bultos : null,
             Moneda: MonedaElegida.Valor,
-            Cotizacion: EsDolares ? Cotizacion : null);
+            Cotizacion: EsDolares ? Cotizacion : null,
+            ClaseComprobante: ClaseElegida,
+            CuentaContable: CuentaElegida,
+            Transporte: TransporteElegido,
+            OtrasCuentas: OtrasCuentas.Where(o => o.Importe is not (null or 0)).Select(o => new OtraCuentaDto(o.Cuenta.Trim(), APesos(o.Importe!.Value))).ToList(),
+            CamposDinamicos: CamposDinamicos.Where(c => !string.IsNullOrWhiteSpace(c.Valor)).Select(c => new CampoDinamicoDto(c.Nombre, c.Valor.Trim())).ToList(),
+            FechaEntrega: EsNotaPedido && FechaEntrega is { } fe ? DateOnly.FromDateTime(fe) : null,
+            Prioridad: EsNotaPedido ? Prioridad : null);
 
         Ocupado = true;
         try
@@ -1192,6 +1360,17 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         DescuentoPorcentaje = null;
         Flete = null;
         Vencimiento = null;
+        FechaEntrega = null;
+        Prioridad = null;
+        OtrasCuentas.Clear();
+        foreach (var campo in CamposDinamicos)
+        {
+            campo.Valor = "";
+        }
+
+        ClaseElegida = clasePorDefecto;
+        CuentaElegida = cuentaPorDefecto;
+        TransporteElegido = transportePorDefecto;
         Observaciones = "";
         GeneraRemito = false;
         Bultos = null;
@@ -1262,20 +1441,25 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     private void Recalcular()
     {
+        var otras = TotalOtrasCuentas;
         var t = CalculadoraComprobante.Calcular(PreciosConIva,
             Cargados.Select(r => new RenglonACalcular(r.Cantidad ?? 0, r.PrecioUnitario ?? 0, r.Bonificacion ?? 0,
-                Enum.Parse<AlicuotaIva>(r.Articulo!.AlicuotaIva))).ToList(),
+                Enum.Parse<AlicuotaIva>(r.Articulo!.AlicuotaIva), r.Articulo.ImpuestoInterno)).ToList(),
             DescuentoPorcentaje is >= 0 and <= 100 ? DescuentoPorcentaje.Value : 0,
-            Flete is > 0 ? Flete.Value : 0);
+            (Flete is > 0 ? Flete.Value : 0) + otras);
         Subtotal = t.Subtotal;
-        Neto = t.Neto + t.Exento;
+        ImporteDescuento = t.Descuento;
+        Neto = t.Neto;
+        Exento = t.Exento;
+        ImpuestosInternos = t.ImpuestosInternos;
         Iva = t.Iva21 + t.Iva105;
         Total = t.Total;
         TotalPesos = !EsDolares ? t.Total : CalculadoraComprobante.Calcular(PreciosConIva,
             Cargados.Select(r => new RenglonACalcular(r.Cantidad ?? 0, APesos(r.PrecioUnitario ?? 0), r.Bonificacion ?? 0,
-                Enum.Parse<AlicuotaIva>(r.Articulo!.AlicuotaIva))).ToList(),
+                Enum.Parse<AlicuotaIva>(r.Articulo!.AlicuotaIva), r.Articulo.ImpuestoInterno)).ToList(),
             DescuentoPorcentaje is >= 0 and <= 100 ? DescuentoPorcentaje.Value : 0,
-            Flete is > 0 ? APesos(Flete.Value) : 0).Total;
+            (Flete is > 0 ? APesos(Flete.Value) : 0) + OtrasCuentas.Sum(o => APesos(o.Importe ?? 0))).Total;
+        OnPropertyChanged(nameof(TotalOtrasCuentas));
         OnPropertyChanged(nameof(TotalCantidad));
         OnPropertyChanged(nameof(Diferencia));
     }

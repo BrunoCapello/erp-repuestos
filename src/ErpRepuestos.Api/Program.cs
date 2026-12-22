@@ -50,6 +50,7 @@ app.MapearArticulos();
 app.MapearStock();
 app.MapearClientes();
 app.MapearVentas();
+app.MapearTablas();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 
 app.Run();

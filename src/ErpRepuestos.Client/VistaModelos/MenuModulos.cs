@@ -128,6 +128,7 @@ public static class MenuModulos
                     ("Depósitos", Permisos.ConfiguracionEmpresa),
                     ("Puntos de venta", Permisos.ConfiguracionEmpresa),
                     (Titulos.Cotizacion, Permisos.ConfiguracionEmpresa),
+                    (Titulos.Tablas, Permisos.ConfiguracionEmpresa),
                     (Titulos.ClavesModo, Permisos.ConfiguracionEmpresa),
                 ]),
             ]),

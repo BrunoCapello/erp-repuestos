@@ -88,6 +88,12 @@ public class Articulo : Entidad
 
     public AlicuotaIva AlicuotaIva { get; set; } = AlicuotaIva.General;
 
+    /// <summary>Impuestos internos (%), sobre el importe sin IVA. Casi siempre 0.</summary>
+    public decimal ImpuestoInterno { get; set; }
+
+    /// <summary>Garantía que se da al venderlo, en meses. Vacío: sin garantía.</summary>
+    public int? GarantiaMeses { get; set; }
+
     public string? CodigoBarras { get; set; }
 
     /// <summary>Otros códigos con los que se busca el artículo (de fábrica, de proveedor, de origen).</summary>

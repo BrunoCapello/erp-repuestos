@@ -171,6 +171,28 @@ public class Comprobante
     /// <summary>Cotización del dólar usada cuando el comprobante va en dólares.</summary>
     public decimal? Cotizacion { get; set; }
 
+    /// <summary>Clase del comprobante (ej. "Bienes de cambio"). Sale de las tablas auxiliares.</summary>
+    public string? ClaseComprobante { get; set; }
+
+    /// <summary>Cuenta contable de la venta (ej. "Ventas").</summary>
+    public string? CuentaContable { get; set; }
+
+    public string? Transporte { get; set; }
+
+    /// <summary>Suma de los impuestos internos de los renglones; ya está en el total.</summary>
+    public decimal ImpuestosInternos { get; set; }
+
+    /// <summary>"Otras cuentas": importes que se suman aparte de los artículos, cada uno a su cuenta.</summary>
+    public List<OtraCuenta> OtrasCuentas { get; set; } = [];
+
+    public List<CampoDinamico> CamposDinamicos { get; set; } = [];
+
+    /// <summary>Nota de pedido: para cuándo se prometió.</summary>
+    public DateOnly? FechaEntrega { get; set; }
+
+    /// <summary>Nota de pedido: 1 es lo más urgente.</summary>
+    public int? Prioridad { get; set; }
+
     /// <summary>Nota de pedido o remito anulado: lo que faltaba facturar ya no queda pendiente.</summary>
     public bool Anulado { get; set; }
 
@@ -182,6 +204,22 @@ public class Comprobante
 
     /// <summary>Ej. "FB 0005-00000123".</summary>
     public string NumeroCompleto => $"{Tipo.Abreviatura(Letra)} {PuntoVenta:0000}-{Numero:00000000}";
+}
+
+/// <summary>Un importe que va a otra cuenta contable. Como se ve en pantalla (con IVA si los precios van con IVA), gravado al 21 %.</summary>
+public class OtraCuenta
+{
+    public required string Cuenta { get; set; }
+
+    public decimal Importe { get; set; }
+}
+
+/// <summary>Un dato propio del comercio cargado en el comprobante (el nombre sale de las tablas auxiliares).</summary>
+public class CampoDinamico
+{
+    public required string Nombre { get; set; }
+
+    public required string Valor { get; set; }
 }
 
 public class ItemComprobante
@@ -215,6 +253,12 @@ public class ItemComprobante
 
     /// <summary>Cantidad × precio × (1 - bonificación), sin IVA y sin el descuento general.</summary>
     public decimal TotalNeto { get; set; }
+
+    /// <summary>Impuestos internos del artículo al momento de la venta (%).</summary>
+    public decimal ImpuestoInterno { get; set; }
+
+    /// <summary>Garantía que se dio, en meses.</summary>
+    public int? GarantiaMeses { get; set; }
 
     /// <summary>En una factura: el renglón de la nota de pedido o del remito que factura.</summary>
     public long? ItemOrigenId { get; set; }
