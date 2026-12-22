@@ -156,8 +156,7 @@ public sealed class ServicioVentas(
         }
 
         var depositoId = pedido.DepositoId
-            ?? await contexto.Depositos.Where(d => d.Activo && d.Nombre == InicializadorDatos.DepositoCentral).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct)
-            ?? await contexto.Depositos.Where(d => d.Activo).OrderBy(d => d.Nombre).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct);
+            ?? await contexto.Depositos.Where(d => d.Activo).OrderByDescending(d => d.Principal).ThenBy(d => d.Nombre).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct);
         if (depositoId is null || !await contexto.Depositos.AnyAsync(d => d.Id == depositoId && d.Activo, ct))
         {
             return Invalido("depositoId", "Elegí un depósito.");
@@ -447,7 +446,7 @@ public sealed class ServicioVentas(
             Circuito = circuito.Value,
             Tipo = tipo,
             Letra = letra,
-            PuntoVenta = opciones.PuntoVenta(circuito.Value),
+            PuntoVenta = await contexto.PuntoVentaAsync(opciones, circuito.Value, ct),
             Fecha = fecha,
             FechaVencimiento = pedido.FechaVencimiento ?? (cuentaCorriente > 0 ? fecha.AddDays(opciones.DiasVencimiento) : null),
             CondicionVenta = condicion,
@@ -1028,27 +1027,9 @@ public sealed class ServicioVentas(
         return Resultado<ComprobanteDto>.Ok(ADto(c, subtotal));
     }
 
-    private async Task<long> ProximoNumeroAsync(Comprobante c, CancellationToken ct)
-    {
-        // La fila del numerador queda bloqueada hasta el final: dos ventas a la vez nunca toman el mismo número.
-        var circuito = c.Circuito.ToString();
-        var tipo = c.Tipo.ToString();
-
-        // La nota de pedido y el remito no muestran la letra: llevan una sola numeración, así no hay dos con el mismo número.
-        var letra = c.Tipo.EsPendienteDeFacturar() ? "X" : c.Letra;
-        await contexto.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            INSERT INTO numeradores (circuito, tipo, letra, punto_venta, ultimo)
-            SELECT {circuito}, {tipo}, {letra}, {c.PuntoVenta}, COALESCE(MAX(numero), 0) FROM comprobantes
-            WHERE circuito = {circuito} AND tipo = {tipo} AND punto_venta = {c.PuntoVenta} AND ({letra} = 'X' OR letra = {letra})
-            ON CONFLICT DO NOTHING
-            """, ct);
-        var numerador = await contexto.Numeradores
-            .FromSqlInterpolated($"SELECT * FROM numeradores WHERE circuito = {circuito} AND tipo = {tipo} AND letra = {letra} AND punto_venta = {c.PuntoVenta} FOR UPDATE")
-            .SingleAsync(ct);
-        numerador.Ultimo++;
-        return numerador.Ultimo;
-    }
+    // La nota de pedido y el remito no muestran la letra: llevan una sola numeración, así no hay dos con el mismo número.
+    private Task<long> ProximoNumeroAsync(Comprobante c, CancellationToken ct) =>
+        contexto.TomarNumeroAsync(c.Circuito, c.Tipo.ToString(), c.Tipo.EsPendienteDeFacturar() ? "X" : c.Letra, c.PuntoVenta, ct);
 
     private Task<string?> MoverStockAsync(Articulo articulo, Comprobante comprobante, decimal cantidad, TablaPrecios tabla, CancellationToken ct) =>
         contexto.MoverStockAsync(articulo, new MovimientoStock

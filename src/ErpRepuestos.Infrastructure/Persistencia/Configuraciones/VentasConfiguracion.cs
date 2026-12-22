@@ -97,7 +97,7 @@ internal sealed class NumeradorConfiguracion : IEntityTypeConfiguration<Numerado
         builder.ToTable("numeradores");
         builder.HasKey(n => new { n.Circuito, n.Tipo, n.Letra, n.PuntoVenta });
         builder.Property(n => n.Circuito).HasConversion<string>().HasMaxLength(10);
-        builder.Property(n => n.Tipo).HasConversion<string>().HasMaxLength(20);
+        builder.Property(n => n.Tipo).HasMaxLength(20);
         builder.Property(n => n.Letra).HasMaxLength(1);
     }
 }

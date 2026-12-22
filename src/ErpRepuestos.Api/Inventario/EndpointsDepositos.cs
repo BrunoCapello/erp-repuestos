@@ -12,7 +12,8 @@ public static class EndpointsDepositos
         app.MapGet("/depositos", async (ErpDbContext contexto, CancellationToken ct) =>
             await contexto.Depositos
                 .Where(d => d.Activo)
-                .OrderBy(d => d.Nombre)
+                .OrderByDescending(d => d.Principal)
+                .ThenBy(d => d.Nombre)
                 .Select(d => new DepositoDto(d.Id, d.Nombre, d.Direccion))
                 .ToListAsync(ct))
             .RequireAuthorization();

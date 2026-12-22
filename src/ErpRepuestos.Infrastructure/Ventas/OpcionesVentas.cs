@@ -7,7 +7,7 @@ public sealed class OpcionesVentas
 {
     public const string Seccion = "Erp:Ventas";
 
-    /// <summary>Punto de venta de las facturas (el habilitado en ARCA).</summary>
+    /// <summary>Punto de venta de las facturas (el habilitado en ARCA), mientras no se cargue en Configuración → Puntos de venta.</summary>
     public int PuntoVentaBlanco { get; set; } = 1;
 
     /// <summary>Punto de venta interno de los presupuestos. No va a ARCA: solo separa la numeración.</summary>

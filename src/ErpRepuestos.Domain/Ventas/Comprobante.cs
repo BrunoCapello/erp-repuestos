@@ -299,7 +299,8 @@ public class Numerador
 {
     public Circuito Circuito { get; set; }
 
-    public TipoComprobante Tipo { get; set; }
+    /// <summary>Un <see cref="TipoComprobante"/>, "Recibo" u "OrdenPago".</summary>
+    public required string Tipo { get; set; }
 
     public required string Letra { get; set; }
 

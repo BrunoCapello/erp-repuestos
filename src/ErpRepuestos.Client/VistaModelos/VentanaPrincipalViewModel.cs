@@ -136,6 +136,14 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var empresa = new EmpresaViewModel(apiEmpresa);
                 _ = empresa.IniciarAsync();
                 return empresa;
+            case Titulos.Depositos when apiEmpresa is not null:
+                var depositos = new DepositosViewModel(apiEmpresa);
+                _ = depositos.IniciarAsync();
+                return depositos;
+            case Titulos.PuntosVenta when apiEmpresa is not null:
+                var puntos = new PuntosVentaViewModel(apiEmpresa);
+                _ = puntos.IniciarAsync();
+                return puntos;
             case Titulos.Roles:
                 var roles = new RolesViewModel(apiRoles);
                 _ = roles.ActualizarAsync();

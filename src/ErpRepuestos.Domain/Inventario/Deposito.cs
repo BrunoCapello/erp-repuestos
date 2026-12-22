@@ -8,4 +8,7 @@ public class Deposito : Entidad
     public required string Nombre { get; set; }
 
     public string? Direccion { get; set; }
+
+    /// <summary>El que se propone en ventas y compras. Hay uno solo.</summary>
+    public bool Principal { get; set; }
 }

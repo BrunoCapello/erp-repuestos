@@ -53,7 +53,7 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
 
         if (!await contexto.Depositos.AnyAsync(ct))
         {
-            contexto.Depositos.Add(new Deposito { Nombre = DepositoCentral });
+            contexto.Depositos.Add(new Deposito { Nombre = DepositoCentral, Principal = true });
             await contexto.SaveChangesAsync(ct);
         }
 

@@ -27,6 +27,19 @@ public interface IApiEmpresa
     Task<ResultadoApi<EmpresaDto>> GuardarEmpresaAsync(EmpresaDto datos);
 
     Task<ResultadoApi<ParaImprimirDto>> ParaImprimirAsync(ClaseImpreso clase, Guid id);
+
+    /// <summary>Todos, también los dados de baja.</summary>
+    Task<ResultadoApi<IReadOnlyList<DepositoFichaDto>>> FichasDepositosAsync();
+
+    /// <param name="id">null: uno nuevo.</param>
+    Task<ResultadoApi<DepositoFichaDto>> GuardarDepositoAsync(Guid? id, GuardarDepositoDto datos);
+
+    Task<ResultadoApi<DepositoFichaDto>> CambiarActivoDepositoAsync(Guid id, bool activo);
+
+    /// <param name="numero">null: el punto de venta que está en uso.</param>
+    Task<ResultadoApi<PuntoVentaDto>> PuntoVentaAsync(string circuito, int? numero = null);
+
+    Task<ResultadoApi<PuntoVentaDto>> GuardarPuntoVentaAsync(string circuito, GuardarPuntoVentaDto datos);
 }
 
 public sealed partial class ClienteApi : IApiEmpresa
@@ -38,4 +51,21 @@ public sealed partial class ClienteApi : IApiEmpresa
 
     public Task<ResultadoApi<ParaImprimirDto>> ParaImprimirAsync(ClaseImpreso clase, Guid id) =>
         LeerAsync<ParaImprimirDto>($"/impresion/{clase.ToString().ToLowerInvariant()}/{id}");
+
+    public Task<ResultadoApi<IReadOnlyList<DepositoFichaDto>>> FichasDepositosAsync() =>
+        LeerAsync<IReadOnlyList<DepositoFichaDto>>("/configuracion/depositos");
+
+    public Task<ResultadoApi<DepositoFichaDto>> GuardarDepositoAsync(Guid? id, GuardarDepositoDto datos) =>
+        EnviarAsync<DepositoFichaDto>(() => id is null
+            ? http.PostAsJsonAsync("/configuracion/depositos", datos)
+            : http.PutAsJsonAsync($"/configuracion/depositos/{id}", datos));
+
+    public Task<ResultadoApi<DepositoFichaDto>> CambiarActivoDepositoAsync(Guid id, bool activo) =>
+        EnviarAsync<DepositoFichaDto>(() => http.PutAsync($"/configuracion/depositos/{id}/activo?valor={(activo ? "true" : "false")}", null));
+
+    public Task<ResultadoApi<PuntoVentaDto>> PuntoVentaAsync(string circuito, int? numero = null) =>
+        LeerAsync<PuntoVentaDto>($"/configuracion/puntos-venta/{circuito}{(numero is null ? "" : $"?numero={numero}")}");
+
+    public Task<ResultadoApi<PuntoVentaDto>> GuardarPuntoVentaAsync(string circuito, GuardarPuntoVentaDto datos) =>
+        EnviarAsync<PuntoVentaDto>(() => http.PutAsJsonAsync($"/configuracion/puntos-venta/{circuito}", datos));
 }
