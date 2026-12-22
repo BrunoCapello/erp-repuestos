@@ -179,8 +179,6 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     /// <summary>Los bultos van en el remito: el que se hace solo o el que genera la factura.</summary>
     public bool LlevaBultos => Tipo == TipoComprobante.Remito || (PuedeGenerarRemito && GeneraRemito);
 
-    public bool MuestraRemito => PuedeGenerarRemito || LlevaBultos;
-
     public DateTime FechaComprobante { get; } = DateTime.Today;
 
     public string Fecha => FechaComprobante.ToString("dd/MM/yyyy");
@@ -365,6 +363,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EsCuentaCorriente))]
+    [NotifyPropertyChangedFor(nameof(PuedeValidarCuenta))]
     private OpcionCondicion? condicionElegida;
 
     public bool EsCuentaCorriente => CondicionElegida?.Valor == CondicionVenta.CuentaCorriente;
@@ -372,6 +371,15 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     /// <summary>El combo se bloquea para el consumidor final y los clientes sin cuenta corriente.</summary>
     public bool PuedeCuentaCorriente => !SinCobro && Cliente is { CuentaCorriente: true } c
         && c.CondicionIva != nameof(CondicionIva.ConsumidorFinal);
+
+    /// <summary>"Valida cuenta corriente": sin la tilde, este comprobante se hace aunque el cliente supere su límite.</summary>
+    [ObservableProperty]
+    private bool validaCuentaCorriente = true;
+
+    public bool MuestraValidaCuenta => !EsNotaCredito;
+
+    /// <summary>De contado no hay nada que validar.</summary>
+    public bool PuedeValidarCuenta => SinCobro || EsCuentaCorriente;
 
     public ObservableCollection<VendedorDto> Vendedores { get; } = [];
 
@@ -928,6 +936,9 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         {
             DescuentoPorcentaje = elegido.DescuentoPorcentaje;
         }
+
+        // Si el pedido se autorizó pasado del límite, la factura no se frena por lo mismo.
+        ValidaCuentaCorriente &= elegido.ValidaCuentaCorriente;
 
         var origen = $"{elegido.Nombre} {elegido.NumeroCompleto}";
         var vacio = Renglones.IndexOf(Renglones.First(r => !r.Cargado));
@@ -1490,7 +1501,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             FechaEntrega: EsNotaPedido && FechaEntrega is { } fe ? DateOnly.FromDateTime(fe) : null,
             Prioridad: EsNotaPedido ? Prioridad : null,
             ComprobanteAsociadoId: Original?.Id,
-            DescuentoImporte: APesos(DescuentoImporte ?? 0));
+            DescuentoImporte: APesos(DescuentoImporte ?? 0),
+            ValidaCuentaCorriente: ValidaCuentaCorriente);
 
         Ocupado = true;
         try
@@ -1554,6 +1566,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         Observaciones = "";
         GeneraRemito = false;
         Bultos = null;
+        ValidaCuentaCorriente = true;
         VendedorElegido = Vendedores.FirstOrDefault(v => v.Usuario.Equals(Usuario, StringComparison.OrdinalIgnoreCase));
         Medios.Reiniciar(0, null);
         cotizacionAplicada = null;

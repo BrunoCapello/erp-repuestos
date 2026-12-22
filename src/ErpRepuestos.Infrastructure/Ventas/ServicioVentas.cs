@@ -441,16 +441,13 @@ public sealed class ServicioVentas(
                 return Invalido("pagos", "El cliente no tiene cuenta corriente: cobrale con otro medio.");
             }
 
-            if (cliente.LimiteCredito is { } limite)
-            {
-                var (debe, cheques) = await contexto.SaldoClienteAsync(cliente.Id, modoActual.Modo, fecha, ct);
-                var saldo = debe + cheques;
-                if (saldo + cuentaCorriente > limite + Tolerancia)
-                {
-                    return Invalido("pagos",
-                        $"Supera el límite de crédito del cliente: debe {Pesos(saldo)} y el límite es {Pesos(limite)}.");
-                }
-            }
+        }
+
+        // La nota de pedido y el remito todavía no son deuda, pero se controlan igual: si no, el problema recién salta al facturar.
+        var aCuenta = tipo.EsPendienteDeFacturar() ? totales.Total : cuentaCorriente;
+        if (pedido.ValidaCuentaCorriente && await ExcesoDeCreditoAsync(cliente, aCuenta, fecha, ct) is { } exceso)
+        {
+            return Invalido("validaCuentaCorriente", exceso);
         }
 
         var comprobante = new Comprobante
@@ -464,6 +461,7 @@ public sealed class ServicioVentas(
             CondicionVenta = condicion,
             Flete = flete,
             Bultos = pedido.Bultos is > 0 ? pedido.Bultos : null,
+            ValidaCuentaCorriente = pedido.ValidaCuentaCorriente,
             Moneda = moneda,
             Cotizacion = moneda == Moneda.Dolares ? pedido.Cotizacion : null,
             RegistradoEn = reloj.GetUtcNow(),
@@ -565,7 +563,8 @@ public sealed class ServicioVentas(
                 DepositoId = comprobante.DepositoId, DescuentoPorcentaje = comprobante.DescuentoPorcentaje,
                 DescuentoImporte = comprobante.DescuentoImporte, Neto = comprobante.Neto,
                 Iva21 = comprobante.Iva21, Iva105 = comprobante.Iva105, Exento = comprobante.Exento, Total = comprobante.Total,
-                Flete = comprobante.Flete, Bultos = comprobante.Bultos, ComprobanteAsociadoId = comprobante.Id,
+                Flete = comprobante.Flete, Bultos = comprobante.Bultos,
+                ValidaCuentaCorriente = comprobante.ValidaCuentaCorriente, ComprobanteAsociadoId = comprobante.Id,
                 Observaciones = comprobante.Observaciones, ClaseComprobante = comprobante.ClaseComprobante,
                 CuentaContable = comprobante.CuentaContable, Transporte = comprobante.Transporte,
                 ImpuestosInternos = comprobante.ImpuestosInternos,
@@ -755,7 +754,7 @@ public sealed class ServicioVentas(
                     .OrderBy(i => i.Linea)
                     .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(c, i), i.Bonificacion, porId[i.ArticuloId!.Value]))
                     .ToList(),
-                c.DescuentoPorcentaje))
+                c.DescuentoPorcentaje, c.ValidaCuentaCorriente))
             .ToList());
     }
 
@@ -856,6 +855,7 @@ public sealed class ServicioVentas(
             return Invalido("items", "La nota de pedido tiene que tener al menos un renglón. Para dejarla sin efecto, anulala.");
         }
 
+        var (totalAnterior, validabaAntes) = (c.Total, c.ValidaCuentaCorriente);
         if (datos.Cabecera is { } cabecera)
         {
             if (cabecera.FechaEntrega is { } entrega && entrega < c.Fecha)
@@ -877,6 +877,7 @@ public sealed class ServicioVentas(
             c.Prioridad = cabecera.Prioridad;
             c.Transporte = Limpio(cabecera.Transporte);
             c.Observaciones = Limpio(cabecera.Observaciones);
+            c.ValidaCuentaCorriente = cabecera.ValidaCuentaCorriente ?? c.ValidaCuentaCorriente;
         }
 
         var cliente = await contexto.Clientes.AsNoTracking().FirstAsync(x => x.Id == c.ClienteId, ct);
@@ -988,6 +989,19 @@ public sealed class ServicioVentas(
             item.Linea = n + 1;
             item.PrecioUnitarioNeto = totales.Renglones[n].PrecioUnitarioNeto;
             item.TotalNeto = totales.Renglones[n].TotalNeto;
+        }
+
+        // Solo si el pedido crece o se vuelve a tildar el control: cargar lo preparado no se frena por una deuda posterior.
+        if (c.ValidaCuentaCorriente && (totales.Total > totalAnterior || !validabaAntes))
+        {
+            // Lo ya facturado está en el saldo del cliente: se suma solo lo que falta.
+            var netoPedido = c.Items.Sum(i => i.TotalNeto);
+            var netoFacturado = c.Items.Sum(i => i.TotalNeto * i.CantidadFacturada / i.Cantidad);
+            var falta = netoPedido == 0 ? totales.Total : totales.Total * (1 - (netoFacturado / netoPedido));
+            if (await ExcesoDeCreditoAsync(cliente, falta, Hoy, ct) is { } exceso)
+            {
+                return Invalido("validaCuentaCorriente", exceso);
+            }
         }
 
         c.Neto = totales.Neto;
@@ -1129,7 +1143,25 @@ public sealed class ServicioVentas(
             OtrasCuentas: c.OtrasCuentas.Select(o => new OtraCuentaDto(o.Cuenta, o.Importe)).ToList(),
             CamposDinamicos: c.CamposDinamicos.Select(d => new CampoDinamicoDto(d.Nombre, d.Valor)).ToList(),
             FechaEntrega: c.FechaEntrega, Prioridad: c.Prioridad, Anulado: c.Anulado,
-            MotivoAnulacion: c.MotivoAnulacion, AnuladoPor: c.AnuladoPor, AnuladoEn: c.AnuladoEn, DescuentoImporte: c.DescuentoImporte);
+            MotivoAnulacion: c.MotivoAnulacion, AnuladoPor: c.AnuladoPor, AnuladoEn: c.AnuladoEn, DescuentoImporte: c.DescuentoImporte,
+            ValidaCuentaCorriente: c.ValidaCuentaCorriente);
+    }
+
+    /// <summary>
+    /// El aviso si <paramref name="importe"/> hace que el cliente supere su límite, o null si entra. Los cheques sin
+    /// cobrar ocupan límite. Los otros pedidos pendientes no se cuentan, igual que en "Disp. a cta.".
+    /// </summary>
+    private async Task<string?> ExcesoDeCreditoAsync(Cliente cliente, decimal importe, DateOnly fecha, CancellationToken ct)
+    {
+        if (importe <= 0 || !cliente.CuentaCorriente || cliente.LimiteCredito is not { } limite)
+        {
+            return null;
+        }
+
+        var (debe, cheques) = await contexto.SaldoClienteAsync(cliente.Id, modoActual.Modo, fecha, ct);
+        var saldo = debe + cheques;
+        return saldo + importe <= limite + Tolerancia ? null
+            : $"Supera el límite de crédito del cliente en {Pesos(saldo + importe - limite)}: debe {Pesos(saldo)}, esto suma {Pesos(importe)} y el límite es {Pesos(limite)}. Para hacerlo igual, destildá \"Valida cuenta corriente\".";
     }
 
     private static string? Limpio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();

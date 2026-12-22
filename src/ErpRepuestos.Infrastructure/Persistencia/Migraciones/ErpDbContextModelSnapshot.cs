@@ -2843,6 +2843,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(100)")
                         .HasColumnName("usuario");
 
+                    b.Property<bool>("ValidaCuentaCorriente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("valida_cuenta_corriente");
+
                     b.Property<string>("Vendedor")
                         .IsRequired()
                         .HasMaxLength(100)

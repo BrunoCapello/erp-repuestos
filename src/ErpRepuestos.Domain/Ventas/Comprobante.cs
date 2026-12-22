@@ -171,6 +171,12 @@ public class Comprobante
     /// <summary>Cantidad de bultos (remito).</summary>
     public int? Bultos { get; set; }
 
+    /// <summary>
+    /// "Valida cuenta corriente": si está, no se graba cuando el cliente supera su límite de crédito. Queda guardado
+    /// para saber qué comprobantes se hicieron sin el control.
+    /// </summary>
+    public bool ValidaCuentaCorriente { get; set; } = true;
+
     /// <summary>Moneda en la que se mostró el comprobante. Los importes se guardan siempre en pesos.</summary>
     public Moneda Moneda { get; set; } = Moneda.Pesos;
 
