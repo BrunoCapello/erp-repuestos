@@ -315,6 +315,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         nameof(TextoIva), nameof(MuestraIva), nameof(PuedeCuentaCorriente), nameof(ObservacionesCliente), nameof(TextoAjusteCliente),
         nameof(TextoDireccion), nameof(TextoTelefono), nameof(TextoCuit))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmarCommand))]
+    [NotifyPropertyChangedFor(nameof(AvisoCuenta), nameof(PuedeCambiarLista), nameof(PuedeCambiarVendedor), nameof(PuedeCambiarTransporte))]
     private ClienteDto? cliente;
 
     public ObservableCollection<ClienteResumenDto> Coincidencias { get; } = [];
@@ -372,11 +373,22 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     /// <summary>El combo se bloquea para el consumidor final y los clientes sin cuenta corriente.</summary>
     public bool PuedeCuentaCorriente => !SinCobro && Cliente is { CuentaCorriente: true } c
+        && (c.CuentaBloqueada is null || Tipo != TipoComprobante.Factura)
         && c.CondicionIva != nameof(CondicionIva.ConsumidorFinal);
 
     /// <summary>"Valida cuenta corriente": sin la tilde, este comprobante se hace aunque el cliente supere su límite.</summary>
     [ObservableProperty]
     private bool validaCuentaCorriente = true;
+
+    /// <summary>Por qué este cliente va solo de contado aunque tenga cuenta corriente (deshabilitada o con deuda muy vencida).</summary>
+    public string? AvisoCuenta => EsNotaCredito || Tipo == TipoComprobante.NotaDebito ? null : Cliente?.CuentaBloqueada;
+
+    /// <summary>"Fijo" en la ficha del cliente: en la factura no se cambia.</summary>
+    public bool PuedeCambiarLista => Cliente is not { ListaFija: true };
+
+    public bool PuedeCambiarVendedor => Cliente is not { VendedorFijo: true, Vendedor: not null };
+
+    public bool PuedeCambiarTransporte => Cliente is not { TransporteFijo: true, Transporte: not null };
 
     public bool MuestraValidaCuenta => !EsNotaCredito;
 
@@ -729,6 +741,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             return;
         }
 
+        if (!elegido.Facturable && (Tipo == TipoComprobante.Factura || SinCobro))
+        {
+            Error = $"{elegido.RazonSocial} está marcado como no facturable en su ficha.";
+            return;
+        }
+
         if (Tipo == TipoComprobante.NotaPedido && (!elegido.CuentaCorriente || elegido.CondicionIva == nameof(CondicionIva.ConsumidorFinal)))
         {
             Error = $"{elegido.RazonSocial} no tiene cuenta corriente: la nota de pedido se hace solo a clientes con cuenta.";
@@ -750,8 +768,13 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             CodigoCliente = elegido.Codigo;
             RazonSocial = elegido.RazonSocial;
             ListaElegida = Listas.FirstOrDefault(l => l.Valor == elegido.Lista) ?? Listas[0];
-            // Como en el sistema anterior: el que tiene cuenta corriente arranca en cuenta corriente.
-            CondicionElegida = CondicionDe(PuedeCuentaCorriente ? CondicionVenta.CuentaCorriente : CondicionVenta.Contado);
+            // Arranca con la condición de su ficha: cuenta corriente, salvo que se le haya puesto contado.
+            CondicionElegida = CondicionDe(PuedeCuentaCorriente && elegido.CondicionHabitual == nameof(CondicionVenta.CuentaCorriente)
+                ? CondicionVenta.CuentaCorriente : CondicionVenta.Contado);
+            if (EsNotaPedido)
+            {
+                Prioridad = elegido.PrioridadPedido;
+            }
 
             if (elegido.Vendedor is { } v && Vendedores.FirstOrDefault(x => x.Usuario.Equals(v, StringComparison.OrdinalIgnoreCase)) is { } delCliente)
             {
@@ -1274,6 +1297,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     {
         fila.EsConcepto = false;
         var eraNuevo = !fila.Cargado;
+        // Al cambiar el artículo se propone el descuento del nuevo, salvo que el del anterior se haya tocado a mano.
+        var sinTocar = (fila.Bonificacion ?? 0) == (fila.Articulo?.Bonificacion ?? 0);
         fila.Articulo = articulo;
         fila.Codigo = articulo.Codigo;
         fila.Descripcion = articulo.Descripcion;
@@ -1281,7 +1306,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         if (eraNuevo || fila.Cantidad is null)
         {
             fila.Cantidad = EsNotaCredito ? -1 : 1;
-            fila.Bonificacion = null;
+            sinTocar = true;
+        }
+
+        if (sinTocar)
+        {
+            fila.Bonificacion = articulo.Bonificacion == 0 ? null : articulo.Bonificacion;
         }
 
         if (eraNuevo && fila == Renglones.Last())

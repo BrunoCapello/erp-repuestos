@@ -32,6 +32,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<Cliente> Clientes => Set<Cliente>();
 
+    public DbSet<DescuentoCliente> DescuentosCliente => Set<DescuentoCliente>();
+
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
 
     public DbSet<ComprobanteCompra> Compras => Set<ComprobanteCompra>();

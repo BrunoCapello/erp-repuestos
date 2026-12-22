@@ -327,42 +327,8 @@ public sealed class ServicioCuentaCorriente(
     }
 
     /// <param name="clientes">null: todos.</param>
-    private async Task<List<Partida>> PartidasAsync(IReadOnlyCollection<Guid>? clientes, CancellationToken ct)
-    {
-        var aplicado = contexto.AplicacionesRecibo.Where(a => !a.Recibo!.Anulado);
-        var comprobantes = await contexto.Comprobantes.AsNoTracking().Visibles(Modo)
-            .Where(c => c.ImporteCuentaCorriente != 0 && (clientes == null || clientes.Contains(c.ClienteId)))
-            .Select(c => new
-            {
-                c.Id, c.ClienteId, c.Tipo, c.Circuito, c.Letra, c.PuntoVenta, c.Numero, c.Fecha, c.FechaVencimiento, c.ClaseComprobante,
-                Total = c.ImporteCuentaCorriente,
-                Pagado = aplicado.Where(a => a.ComprobanteId == c.Id).Sum(a => (decimal?)(a.Importe + a.Descuento)) ?? 0,
-            })
-            .ToListAsync(ct);
-        var recibos = await contexto.Recibos.AsNoTracking().Visibles(Modo)
-            .Where(r => !r.Anulado && r.ACuenta > 0 && (clientes == null || clientes.Contains(r.ClienteId)))
-            .Select(r => new
-            {
-                r.Id, r.ClienteId, r.PuntoVenta, r.Numero, r.Fecha, r.ACuenta,
-                Usado = aplicado.Where(a => a.ReciboOrigenId == r.Id).Sum(a => (decimal?)a.Importe) ?? 0,
-            })
-            .ToListAsync(ct);
-        var cheques = await contexto.Cheques.AsNoTracking().Visibles(Modo)
-            .Where(c => c.Estado == EstadoCheque.Rechazado && (clientes == null || clientes.Contains(c.ClienteId)))
-            .Select(c => new
-            {
-                c.Id, c.ClienteId, c.Banco, c.Numero, c.FechaRechazo, c.Importe,
-                Pagado = aplicado.Where(a => a.ChequeId == c.Id).Sum(a => (decimal?)(a.Importe + a.Descuento)) ?? 0,
-            })
-            .ToListAsync(ct);
-        return comprobantes.Select(c => new Partida(Partida.DeComprobante, c.Id, c.ClienteId, c.Tipo.Abreviatura(c.Letra), c.Tipo.Nombre(c.Circuito),
-                $"{c.PuntoVenta:0000}-{c.Numero:00000000}", c.Fecha, c.Total > 0 ? c.FechaVencimiento ?? c.Fecha : null, c.Total, c.Pagado, c.ClaseComprobante))
-            .Concat(recibos.Select(r => new Partida(Partida.DeRecibo, r.Id, r.ClienteId, "R", "Recibo a cuenta",
-                $"{r.PuntoVenta:0000}-{r.Numero:00000000}", r.Fecha, null, -r.ACuenta, r.Usado, null)))
-            .Concat(cheques.Select(c => new Partida(Partida.DeCheque, c.Id, c.ClienteId, "CHR", "Cheque rechazado",
-                $"{c.Banco} {c.Numero}", c.FechaRechazo!.Value, c.FechaRechazo, c.Importe, c.Pagado, null)))
-            .ToList();
-    }
+    private Task<List<Partida>> PartidasAsync(IReadOnlyCollection<Guid>? clientes, CancellationToken ct) =>
+        contexto.PartidasClientesAsync(clientes, Modo, ct);
 
     private async Task<List<PartidaDto>> RemitosAsync(Guid clienteId, CancellationToken ct)
     {
@@ -399,6 +365,72 @@ internal static class ExtensionesTesoreria
         ModoTrabajo.Negro => cheques.Where(c => c.Circuito == Circuito.Negro),
         _ => cheques,
     };
+
+    /// <summary>Lo que se debe y lo que quedó a cuenta, comprobante por comprobante.</summary>
+    internal static async Task<List<Partida>> PartidasClientesAsync(this ErpDbContext contexto, IReadOnlyCollection<Guid>? clientes, ModoTrabajo modo, CancellationToken ct)
+    {
+        var aplicado = contexto.AplicacionesRecibo.Where(a => !a.Recibo!.Anulado);
+        var comprobantes = await contexto.Comprobantes.AsNoTracking().Visibles(modo)
+            .Where(c => c.ImporteCuentaCorriente != 0 && (clientes == null || clientes.Contains(c.ClienteId)))
+            .Select(c => new
+            {
+                c.Id, c.ClienteId, c.Tipo, c.Circuito, c.Letra, c.PuntoVenta, c.Numero, c.Fecha, c.FechaVencimiento, c.ClaseComprobante,
+                Total = c.ImporteCuentaCorriente,
+                Pagado = aplicado.Where(a => a.ComprobanteId == c.Id).Sum(a => (decimal?)(a.Importe + a.Descuento)) ?? 0,
+            })
+            .ToListAsync(ct);
+        var recibos = await contexto.Recibos.AsNoTracking().Visibles(modo)
+            .Where(r => !r.Anulado && r.ACuenta > 0 && (clientes == null || clientes.Contains(r.ClienteId)))
+            .Select(r => new
+            {
+                r.Id, r.ClienteId, r.PuntoVenta, r.Numero, r.Fecha, r.ACuenta,
+                Usado = aplicado.Where(a => a.ReciboOrigenId == r.Id).Sum(a => (decimal?)a.Importe) ?? 0,
+            })
+            .ToListAsync(ct);
+        var cheques = await contexto.Cheques.AsNoTracking().Visibles(modo)
+            .Where(c => c.Estado == EstadoCheque.Rechazado && (clientes == null || clientes.Contains(c.ClienteId)))
+            .Select(c => new
+            {
+                c.Id, c.ClienteId, c.Banco, c.Numero, c.FechaRechazo, c.Importe,
+                Pagado = aplicado.Where(a => a.ChequeId == c.Id).Sum(a => (decimal?)(a.Importe + a.Descuento)) ?? 0,
+            })
+            .ToListAsync(ct);
+        return comprobantes.Select(c => new Partida(Partida.DeComprobante, c.Id, c.ClienteId, c.Tipo.Abreviatura(c.Letra), c.Tipo.Nombre(c.Circuito),
+                $"{c.PuntoVenta:0000}-{c.Numero:00000000}", c.Fecha, c.Total > 0 ? c.FechaVencimiento ?? c.Fecha : null, c.Total, c.Pagado, c.ClaseComprobante))
+            .Concat(recibos.Select(r => new Partida(Partida.DeRecibo, r.Id, r.ClienteId, "R", "Recibo a cuenta",
+                $"{r.PuntoVenta:0000}-{r.Numero:00000000}", r.Fecha, null, -r.ACuenta, r.Usado, null)))
+            .Concat(cheques.Select(c => new Partida(Partida.DeCheque, c.Id, c.ClienteId, "CHR", "Cheque rechazado",
+                $"{c.Banco} {c.Numero}", c.FechaRechazo!.Value, c.FechaRechazo, c.Importe, c.Pagado, null)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Por qué hoy el cliente no puede comprar en cuenta corriente, o null si puede: la cuenta está deshabilitada, o debe
+    /// algo vencido hace más de los días que se le permiten.
+    /// </summary>
+    public static async Task<string?> BloqueoCuentaAsync(this ErpDbContext contexto, Cliente cliente, ModoTrabajo modo, DateOnly hoy, CancellationToken ct)
+    {
+        if (!cliente.CuentaCorriente)
+        {
+            return null;
+        }
+
+        if (cliente.CuentaDeshabilitada)
+        {
+            return "Tiene la cuenta corriente deshabilitada temporalmente: se le factura solo de contado.";
+        }
+
+        if (cliente.DiasVencidosMaximo is not { } maximo)
+        {
+            return null;
+        }
+
+        var vencida = (await contexto.PartidasClientesAsync([cliente.Id], modo, ct))
+            .Where(p => p.Deuda > Cuentas.Tolerancia && p.Vencimiento is { } v && hoy.DayNumber - v.DayNumber > maximo)
+            .MinBy(p => p.Vencimiento);
+        return vencida is null ? null
+            : $"Debe {vencida.Nombre} {vencida.Numero}, vencida hace {hoy.DayNumber - vencida.Vencimiento!.Value.DayNumber} días (el máximo es {maximo}): se le factura solo de contado.";
+    }
 
     /// <summary>En cartera, o ya usados pero con la acreditación por delante: todavía pueden volver rechazados.</summary>
     public static IQueryable<Cheque> SinCobrar(this IQueryable<Cheque> cheques, DateOnly hoy) => cheques.Where(c => c.Estado == EstadoCheque.EnCartera

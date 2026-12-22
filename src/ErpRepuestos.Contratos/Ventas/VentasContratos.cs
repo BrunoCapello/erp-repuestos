@@ -37,7 +37,8 @@ public sealed record ArticuloVentaDto(
     DateTimeOffset? CostoModificadoEn = null,
     decimal PorRecibir = 0,
     string? Proveedor = null,
-    bool TieneFoto = false)
+    bool TieneFoto = false,
+    decimal Bonificacion = 0)
 {
     /// <summary>Lo que queda para vender: el stock menos lo comprometido en notas de pedido.</summary>
     public decimal Remanente => Stock - Comprometido;

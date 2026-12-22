@@ -1,32 +1,68 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
+using ErpRepuestos.Client.Comportamientos;
 using ErpRepuestos.Client.VistaModelos;
 
 namespace ErpRepuestos.Client.Vistas;
 
 public partial class VistaClientes : UserControl
 {
+    private ClientesViewModel? modelo;
+
     public VistaClientes()
     {
         InitializeComponent();
 
-        // Doble clic en una fila abre la ficha para editar.
-        Listado.DoubleTapped += (_, _) => Editar();
+        // Doble clic o Enter en una fila abre la ficha.
+        Listado.DoubleTapped += (_, _) => Abrir();
         Listado.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
             {
-                Editar();
+                Abrir();
                 e.Handled = true;
+            }
+        };
+        DataContextChanged += (_, _) =>
+        {
+            if (modelo is not null)
+            {
+                modelo.PropertyChanged -= AlCambiar;
+            }
+
+            modelo = DataContext as ClientesViewModel;
+            if (modelo is not null)
+            {
+                modelo.PropertyChanged += AlCambiar;
             }
         };
     }
 
-    private void Editar()
+    /// <summary>La ficha abre siempre en General con el foco en la razón social; al cerrarla se vuelve al listado.</summary>
+    private void AlCambiar(object? origen, PropertyChangedEventArgs e)
     {
-        if (DataContext is ClientesViewModel vm && vm.EditarCommand.CanExecute(null))
+        if (e.PropertyName != nameof(ClientesViewModel.VentanaAbierta))
         {
-            vm.EditarCommand.Execute(null);
+            return;
+        }
+
+        if (modelo!.VentanaAbierta)
+        {
+            Solapas.SelectedIndex = 0;
+            Teclado.Enfocar(CampoRazon);
+        }
+        else
+        {
+            CeldasGrilla.EnfocarLista(Listado);
+        }
+    }
+
+    private void Abrir()
+    {
+        if (DataContext is ClientesViewModel vm)
+        {
+            _ = vm.AbrirAsync();
         }
     }
 }

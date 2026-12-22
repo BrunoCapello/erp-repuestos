@@ -1,5 +1,6 @@
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Comun;
@@ -64,7 +65,21 @@ public sealed record ClienteOrigen(
     string? IngresosBrutos = null,
     string? Zona = null,
     string? Transporte = null,
-    DateOnly? UltimaCompra = null);
+    DateOnly? UltimaCompra = null,
+    string? Barrio = null,
+    DateOnly? FechaNacimiento = null,
+    DateOnly? FechaAlta = null,
+    string? UsuarioAlta = null,
+    bool Facturable = true,
+    CondicionVenta CondicionHabitual = CondicionVenta.CuentaCorriente,
+    bool CuentaDeshabilitada = false,
+    int? DiasVencidosMaximo = null,
+    bool ListaFija = false,
+    bool VendedorFijo = false,
+    bool TransporteFijo = false,
+    int? PrioridadPedido = null,
+    PermisosWeb PermisosWeb = PermisosWeb.Ninguno,
+    string? Celular = null);
 
 /// <summary>Un proveedor tal como viene del sistema anterior.</summary>
 public sealed record ProveedorOrigen(
@@ -369,6 +384,21 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             cliente.Zona = Propio(o.Zona, 100);
             cliente.Transporte = Propio(o.Transporte, 100);
             cliente.UltimaCompraAnterior = o.UltimaCompra is { Year: > 2000 } u ? u : null;
+            cliente.Barrio = Propio(o.Barrio, 100);
+            cliente.Celular = Propio(o.Celular, 100);
+            cliente.FechaNacimiento = o.FechaNacimiento is { Year: > 1900 } n && n < DateOnly.FromDateTime(DateTime.Today) ? n : null;
+            cliente.AltaAnterior = o.FechaAlta is { Year: > 1900 } alta ? alta : null;
+            cliente.UsuarioAlta = Propio(o.UsuarioAlta, 50);
+            cliente.Facturable = o.Facturable;
+            cliente.CondicionHabitual = o.CondicionHabitual;
+            cliente.CuentaDeshabilitada = o.CuentaDeshabilitada;
+            // El anterior no deja el campo vacío: para "no controlar" se ponía 10000. Y 0 es que nunca se cargó.
+            cliente.DiasVencidosMaximo = o.DiasVencidosMaximo is > 0 and < 3650 ? o.DiasVencidosMaximo : null;
+            cliente.ListaFija = o.ListaFija;
+            cliente.VendedorFijo = o.VendedorFijo;
+            cliente.TransporteFijo = o.TransporteFijo;
+            cliente.PrioridadPedido = o.PrioridadPedido is >= 1 and <= 9 ? o.PrioridadPedido : null;
+            cliente.PermisosWeb = o.PermisosWeb;
             if (o.Activo)
             {
                 cliente.Reactivar();
@@ -544,7 +574,9 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
     private static object Huella(Cliente c) =>
         (c.RazonSocial, c.NombreFantasia, c.Cuit, c.CondicionIva, c.Direccion, c.Localidad, c.Provincia, c.CodigoPostal,
             (c.Telefono, c.Email, c.Lista, c.Descuento, c.Recargo, c.CuentaCorriente, c.LimiteCredito, c.Observaciones, c.Activo,
-                (c.Documento, c.IngresosBrutos, c.Zona, c.Transporte, c.UltimaCompraAnterior)));
+                (c.Documento, c.IngresosBrutos, c.Zona, c.Transporte, c.UltimaCompraAnterior,
+                    (c.Barrio, c.Celular, c.FechaNacimiento, c.AltaAnterior, c.UsuarioAlta, c.Facturable, c.CondicionHabitual, c.CuentaDeshabilitada,
+                        c.DiasVencidosMaximo, c.ListaFija, c.VendedorFijo, c.TransporteFijo, c.PrioridadPedido, c.PermisosWeb))));
 
     private static async Task<(Dictionary<string, Guid> PorNombre, int Nuevas)> ClasificacionesAsync<T>(
         DbSet<T> tabla, IEnumerable<string?> nombres, Func<string, T> crear, CancellationToken ct)

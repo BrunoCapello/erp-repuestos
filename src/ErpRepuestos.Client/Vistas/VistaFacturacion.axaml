@@ -91,6 +91,9 @@
               <TextBlock Grid.Column="7" Classes="dato" Text="{Binding TextoCondicionIva}" />
             </Grid>
 
+            <TextBlock Text="{Binding AvisoCuenta}" Foreground="#B4361F" FontWeight="SemiBold" TextWrapping="Wrap"
+                       IsVisible="{Binding AvisoCuenta, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
             <Grid ColumnDefinitions="100,260,16,Auto,8,70,6,200,16,Auto,8,130" RowDefinitions="Auto">
               <TextBlock Classes="rotulo" Text="Comprobante" />
               <ComboBox Grid.Column="1" x:Name="Condicion" ItemsSource="{Binding Condiciones}" SelectedItem="{Binding CondicionElegida}"
@@ -98,9 +101,9 @@
                         ToolTip.Tip="Contado: se cobra al confirmar. Cuenta corriente: el total va a la cuenta del cliente, sin cobro. Bloqueado para consumidor final y clientes sin cuenta corriente." />
               <TextBlock Grid.Column="1" Classes="dato" Text="{Binding Titulo}" IsVisible="{Binding !MuestraCondicion}" />
               <TextBlock Grid.Column="3" Classes="rotulo" Text="Vendedor" />
-              <TextBox Grid.Column="5" x:Name="CodigoVendedor" Text="{Binding CodigoVendedor}" PlaceholderText="Código"
+              <TextBox Grid.Column="5" x:Name="CodigoVendedor" Text="{Binding CodigoVendedor}" IsEnabled="{Binding PuedeCambiarVendedor}" PlaceholderText="Código"
                        ToolTip.Tip="Código del vendedor y Enter, o elegilo en la lista." />
-              <ComboBox Grid.Column="7" x:Name="Vendedor" ItemsSource="{Binding Vendedores}" SelectedItem="{Binding VendedorElegido}"
+              <ComboBox Grid.Column="7" x:Name="Vendedor" ItemsSource="{Binding Vendedores}" SelectedItem="{Binding VendedorElegido}" IsEnabled="{Binding PuedeCambiarVendedor}"
                         HorizontalAlignment="Stretch" PlaceholderText="Vendedor">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="cf:VendedorDto">
@@ -109,7 +112,7 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
               <TextBlock Grid.Column="9" Classes="rotulo" Text="Lista" />
-              <ComboBox Grid.Column="11" x:Name="Lista" ItemsSource="{x:Static vm:FacturacionViewModel.Listas}" SelectedItem="{Binding ListaElegida}"
+              <ComboBox Grid.Column="11" x:Name="Lista" ItemsSource="{x:Static vm:FacturacionViewModel.Listas}" SelectedItem="{Binding ListaElegida}" IsEnabled="{Binding PuedeCambiarLista}"
                         HorizontalAlignment="Stretch" ToolTip.Tip="Viene la del cliente; si la cambiás, se recalculan los precios de los renglones." />
             </Grid>
 
@@ -121,7 +124,7 @@
               <ComboBox Grid.Column="5" ItemsSource="{Binding Cuentas}" SelectedItem="{Binding CuentaElegida}" HorizontalAlignment="Stretch"
                         PlaceholderText="Sin cuenta" ToolTip.Tip="Cuenta contable de la venta. Para repartir en otras, usá la solapa Otras cuentas." />
               <TextBlock Grid.Column="7" Classes="rotulo" Text="Transporte" />
-              <ComboBox Grid.Column="9" ItemsSource="{Binding Transportes}" SelectedItem="{Binding TransporteElegido}" HorizontalAlignment="Stretch"
+              <ComboBox Grid.Column="9" ItemsSource="{Binding Transportes}" SelectedItem="{Binding TransporteElegido}" IsEnabled="{Binding PuedeCambiarTransporte}" HorizontalAlignment="Stretch"
                         PlaceholderText="Ninguno" />
               <TextBlock Grid.Column="11" Classes="rotulo" Text="Vence" IsVisible="{Binding MuestraVencimiento}" />
               <CalendarDatePicker Grid.Column="13" SelectedDate="{Binding Vencimiento}" PlaceholderText="dd/mm/aaaa" HorizontalAlignment="Stretch"

@@ -193,6 +193,11 @@ public sealed class ServicioVentas(
             return Invalido("condicionVenta", "La condición de venta tiene que ser Contado o CuentaCorriente.");
         }
 
+        if (!cliente.Facturable && (tipo == TipoComprobante.Factura || tipo.EsPendienteDeFacturar()))
+        {
+            return Invalido("clienteId", $"{cliente.RazonSocial} está marcado como no facturable en su ficha.");
+        }
+
         if (tipo == TipoComprobante.NotaPedido && (cliente.CondicionIva == CondicionIva.ConsumidorFinal || !cliente.CuentaCorriente))
         {
             return Invalido("clienteId", "La nota de pedido se hace solo a clientes con cuenta corriente.");
@@ -441,12 +446,21 @@ public sealed class ServicioVentas(
                 return Invalido("pagos", "El cliente no tiene cuenta corriente: cobrale con otro medio.");
             }
 
+            if (tipo == TipoComprobante.Factura && await contexto.BloqueoCuentaAsync(cliente, modoActual.Modo, Hoy, ct) is { } bloqueo)
+            {
+                return Invalido("condicionVenta", bloqueo);
+            }
         }
 
         // La nota de pedido y el remito todavía no son deuda, pero se controlan igual: si no, el problema recién salta al facturar.
         var aCuenta = tipo.EsPendienteDeFacturar() ? totales.Total : cuentaCorriente;
         if (pedido.ValidaCuentaCorriente && aCuenta > 0)
         {
+            if (tipo.EsPendienteDeFacturar() && await contexto.BloqueoCuentaAsync(cliente, modoActual.Modo, Hoy, ct) is { } frenada)
+            {
+                return Invalido("validaCuentaCorriente", $"{frenada} Para hacerlo igual, destildá \"Valida cuenta corriente\".");
+            }
+
             // Si la factura solo trae pedidos ya aceptados no suma nada nuevo: los otros pendientes no la frenan.
             var seFactura = pedido.Items.Where(i => i.ItemOrigenId is not null)
                 .GroupBy(i => i.ItemOrigenId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => i.Cantidad));
@@ -1105,6 +1119,7 @@ public sealed class ServicioVentas(
         var comprometido = await contexto.ComprometidoAsync(ids, ct);
         var porRecibir = await contexto.PorRecibirAsync(ids, ct);
         var proveedores = await contexto.ProveedoresDeAsync(ids, ct);
+        var descuentos = await contexto.DescuentosCliente.AsNoTracking().Where(d => d.ClienteId == cliente.Id).ToListAsync(ct);
         return articulos.Select(a =>
             {
                 var neto = PrecioNetoCliente(tabla, a, cliente, lista);
@@ -1112,7 +1127,8 @@ public sealed class ServicioVentas(
                     neto, CalculadoraComprobante.Redondear(neto * (1 + a.AlicuotaIva.Porcentaje() / 100m)), a.AlicuotaIva.ToString(),
                     a.DescuentoMaximo(lista ?? cliente.Lista), a.PermiteStockNegativo, comprometido.GetValueOrDefault(a.Id),
                     a.Rubro?.Nombre, a.Familia?.Nombre, a.ImpuestoInterno, a.GarantiaMeses, a.CostoModificadoEn, porRecibir.GetValueOrDefault(a.Id),
-                    proveedores[a.Id].FirstOrDefault()?.RazonSocial, a.FotoCargadaEn is not null);
+                    proveedores[a.Id].FirstOrDefault()?.RazonSocial, a.FotoCargadaEn is not null,
+                    DescuentoCliente.Para(descuentos, a.Id, a.MarcaId, a.RubroId));
             })
             .ToList();
     }

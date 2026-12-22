@@ -6,8 +6,10 @@ using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Ventas;
+using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Comun;
 using ErpRepuestos.Infrastructure.Persistencia;
+using ErpRepuestos.Infrastructure.Tesoreria;
 using ErpRepuestos.Infrastructure.Ventas;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -15,7 +17,7 @@ using Npgsql;
 namespace ErpRepuestos.Infrastructure.Clientes;
 
 /// <summary>Alta, modificación, baja lógica y búsqueda de clientes.</summary>
-public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActual)
+public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActual, IUsuarioActual usuarioActual, TimeProvider reloj)
 {
     public const int TamanoPaginaMaximo = 200;
 
@@ -72,6 +74,32 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
             consulta = consulta.Where(c => c.Vendedor == vendedor);
         }
 
+        foreach (var palabra in Palabras(filtro.RazonSocial))
+        {
+            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, palabra));
+        }
+
+        foreach (var palabra in Palabras(filtro.NombreFantasia))
+        {
+            consulta = consulta.Where(c => c.NombreFantasia != null && EF.Functions.ILike(c.NombreFantasia, palabra));
+        }
+
+        if (NormalizarCuit(filtro.Cuit) is { } cuit)
+        {
+            consulta = consulta.Where(c => c.Cuit != null && c.Cuit.Contains(cuit));
+        }
+
+        if (NormalizarCuit(filtro.Documento) is { } documento)
+        {
+            consulta = consulta.Where(c => c.Documento != null && c.Documento.Replace(".", "").Contains(documento));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.Email))
+        {
+            var email = $"%{EscaparLike(filtro.Email.Trim())}%";
+            consulta = consulta.Where(c => c.Email != null && EF.Functions.ILike(c.Email, email));
+        }
+
         var limpio = filtro.Texto?.Trim() ?? "";
         var codigoExacto = limpio;
         foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -102,7 +130,7 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
     }
 
     public async Task<ClienteDto?> ObtenerAsync(Guid id, CancellationToken ct = default) =>
-        await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct) is { } c ? await ADtoAsync(c, ct) : null;
+        await contexto.Clientes.AsNoTracking().Include(c => c.Descuentos).FirstOrDefaultAsync(c => c.Id == id, ct) is { } c ? await ADtoAsync(c, ct) : null;
 
     public async Task<LugaresClientesDto> LugaresAsync(CancellationToken ct = default) => new(
         await contexto.Clientes.Where(c => c.Localidad != null).Select(c => c.Localidad!).Distinct().OrderBy(l => l).ToListAsync(ct),
@@ -115,11 +143,11 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
     public async Task<ClienteDto?> ObtenerPorCodigoAsync(string codigo, CancellationToken ct = default)
     {
         codigo = codigo.Trim();
-        var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Codigo == codigo, ct);
+        var cliente = await contexto.Clientes.AsNoTracking().Include(c => c.Descuentos).FirstOrDefaultAsync(c => c.Codigo == codigo, ct);
         if (cliente is null && CodigoVisible.Valido(codigo))
         {
             var numero = CodigoVisible.Numero(codigo);
-            var mismos = await contexto.Clientes.AsNoTracking().Where(c => c.CodigoNumero == numero).Take(2).ToListAsync(ct);
+            var mismos = await contexto.Clientes.AsNoTracking().Include(c => c.Descuentos).Where(c => c.CodigoNumero == numero).Take(2).ToListAsync(ct);
             cliente = mismos.Count == 1 ? mismos[0] : null;
         }
 
@@ -128,7 +156,7 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
 
     public async Task<Resultado<ClienteDto>> CrearAsync(GuardarClienteDto datos)
     {
-        if ((Validar(datos) ?? await ValidarVendedorAsync(datos) ?? await ValidarTablasAsync(datos, null)) is { } error)
+        if ((Validar(datos) ?? await ValidarVendedorAsync(datos) ?? await ValidarTablasAsync(datos, null) ?? await ValidarDescuentosAsync(datos)) is { } error)
         {
             return error;
         }
@@ -151,7 +179,7 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
         // Si dos usuarios crean a la vez, uno choca con el índice único y se reintenta con el número siguiente.
         for (var intento = 0; ; intento++)
         {
-            var cliente = new Cliente { RazonSocial = "" };
+            var cliente = new Cliente { RazonSocial = "", UsuarioAlta = usuarioActual.Nombre };
             Aplicar(cliente, datos);
             cliente.Codigo = pedido ?? ((await contexto.Clientes.MaxAsync(c => (long?)c.CodigoNumero) ?? 0) + 1).ToString(CultureInfo.InvariantCulture);
             contexto.Clientes.Add(cliente);
@@ -173,13 +201,13 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
 
     public async Task<Resultado<ClienteDto>> EditarAsync(Guid id, GuardarClienteDto datos)
     {
-        var cliente = await contexto.Clientes.FirstOrDefaultAsync(c => c.Id == id);
+        var cliente = await contexto.Clientes.Include(c => c.Descuentos).FirstOrDefaultAsync(c => c.Id == id);
         if (cliente is null)
         {
             return Resultado<ClienteDto>.NoEncontrado();
         }
 
-        if ((Validar(datos) ?? await ValidarVendedorAsync(datos) ?? await ValidarTablasAsync(datos, cliente)) is { } error)
+        if ((Validar(datos) ?? await ValidarVendedorAsync(datos) ?? await ValidarTablasAsync(datos, cliente) ?? await ValidarDescuentosAsync(datos)) is { } error)
         {
             return error;
         }
@@ -196,7 +224,7 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
 
     public async Task<Resultado<ClienteDto>> CambiarActivoAsync(Guid id, bool activo)
     {
-        var cliente = await contexto.Clientes.FirstOrDefaultAsync(c => c.Id == id);
+        var cliente = await contexto.Clientes.Include(c => c.Descuentos).FirstOrDefaultAsync(c => c.Id == id);
         if (cliente is null)
         {
             return Resultado<ClienteDto>.NoEncontrado();
@@ -275,6 +303,26 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
             return Resultado<ClienteDto>.Invalido("limiteCredito", "El límite de crédito no puede ser negativo.");
         }
 
+        if (!Enum.GetNames<CondicionVenta>().Contains(d.CondicionHabitual))
+        {
+            return Resultado<ClienteDto>.Invalido("condicionHabitual", "La condición habitual tiene que ser Contado o CuentaCorriente.");
+        }
+
+        if (d.DiasVencidosMaximo is < 0 or > 3650)
+        {
+            return Resultado<ClienteDto>.Invalido("diasVencidosMaximo", "Los días vencidos van de 0 a 3650. Vacío: no se controla.");
+        }
+
+        if (d.PrioridadPedido is < 1 or > 9)
+        {
+            return Resultado<ClienteDto>.Invalido("prioridadPedido", "La prioridad va de 1 (urgente) a 9.");
+        }
+
+        if (d.FechaNacimiento is { Year: < 1900 })
+        {
+            return Resultado<ClienteDto>.Invalido("fechaNacimiento", "Revisá la fecha de nacimiento.");
+        }
+
         if (!string.IsNullOrWhiteSpace(d.Email) && (!d.Email.Contains('@') || d.Email.Trim().Length > 200))
         {
             return Resultado<ClienteDto>.Invalido("email", "El mail no es válido.");
@@ -313,6 +361,36 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
             && !await contexto.TablasAuxiliares.AnyAsync(t => t.Tipo == tipo && t.Activo && t.Nombre == n);
     }
 
+    private async Task<Resultado<ClienteDto>?> ValidarDescuentosAsync(GuardarClienteDto d)
+    {
+        if (d.Descuentos is not { Count: > 0 } descuentos)
+        {
+            return null;
+        }
+
+        if (descuentos.Any(x => !Enum.GetNames<TipoDescuentoCliente>().Contains(x.Tipo) || x.Porcentaje is <= 0 or > 100))
+        {
+            return Falla("Cada descuento es de un rubro, una marca o un artículo, y va de más de 0 a 100 %.");
+        }
+
+        if (descuentos.DistinctBy(x => (x.Tipo, x.Id)).Count() != descuentos.Count)
+        {
+            return Falla("Hay un descuento repetido.");
+        }
+
+        var rubros = Ids(TipoDescuentoCliente.Rubro);
+        var marcas = Ids(TipoDescuentoCliente.Marca);
+        var articulos = Ids(TipoDescuentoCliente.Articulo);
+        var existen = (rubros.Count == 0 ? 0 : await contexto.Rubros.CountAsync(r => rubros.Contains(r.Id)))
+            + (marcas.Count == 0 ? 0 : await contexto.Marcas.CountAsync(m => marcas.Contains(m.Id)))
+            + (articulos.Count == 0 ? 0 : await contexto.Articulos.CountAsync(a => articulos.Contains(a.Id)));
+        return existen == descuentos.Count ? null : Falla("Uno de los rubros, marcas o artículos con descuento no existe.");
+
+        List<Guid> Ids(TipoDescuentoCliente tipo) => descuentos.Where(x => x.Tipo == tipo.ToString()).Select(x => x.Id).ToList();
+
+        static Resultado<ClienteDto> Falla(string mensaje) => Resultado<ClienteDto>.Invalido("descuentos", mensaje);
+    }
+
     private static void Aplicar(Cliente c, GuardarClienteDto d)
     {
         c.RazonSocial = d.RazonSocial.Trim();
@@ -336,7 +414,47 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
         c.Zona = Opcional(d.Zona, ItemTabla.LargoNombre);
         c.Transporte = Opcional(d.Transporte, ItemTabla.LargoNombre);
         c.Vendedor = string.IsNullOrWhiteSpace(d.Vendedor) ? null : d.Vendedor.Trim().ToLowerInvariant();
+        c.Barrio = Opcional(d.Barrio, 100);
+        c.Celular = Opcional(d.Celular, 100);
+        c.FechaNacimiento = d.FechaNacimiento;
+        c.Facturable = d.Facturable;
+        c.CondicionHabitual = Enum.Parse<CondicionVenta>(d.CondicionHabitual);
+        c.CuentaDeshabilitada = d.CuentaDeshabilitada;
+        c.DiasVencidosMaximo = d.DiasVencidosMaximo;
+        c.ListaFija = d.ListaFija;
+        c.VendedorFijo = d.VendedorFijo;
+        c.TransporteFijo = d.TransporteFijo;
+        c.PrioridadPedido = d.PrioridadPedido;
+        if (d.PermisosWeb is { } w)
+        {
+            c.PermisosWeb = Permiso(w.NotasPedido, PermisosWeb.NotasPedido) | Permiso(w.SaldoCuenta, PermisosWeb.SaldoCuenta)
+                | Permiso(w.MovimientosCuenta, PermisosWeb.MovimientosCuenta) | Permiso(w.Precios, PermisosWeb.Precios)
+                | Permiso(w.Stock, PermisosWeb.Stock) | Permiso(w.Adicionales, PermisosWeb.Adicionales);
+        }
+
+        if (d.Descuentos is { } descuentos)
+        {
+            var pedidos = descuentos.ToDictionary(x => (Enum.Parse<TipoDescuentoCliente>(x.Tipo), x.Id), x => Math.Round(x.Porcentaje, 4));
+            c.Descuentos.RemoveAll(x => !pedidos.ContainsKey((x.Tipo, x.ReferenciaId)));
+            foreach (var ((tipo, id), porcentaje) in pedidos)
+            {
+                if (c.Descuentos.FirstOrDefault(x => x.Tipo == tipo && x.ReferenciaId == id) is { } existente)
+                {
+                    existente.Porcentaje = porcentaje;
+                }
+                else
+                {
+                    c.Descuentos.Add(new DescuentoCliente { ClienteId = c.Id, Tipo = tipo, ReferenciaId = id, Porcentaje = porcentaje });
+                }
+            }
+        }
+
+        static PermisosWeb Permiso(bool tiene, PermisosWeb permiso) => tiene ? permiso : PermisosWeb.Ninguno;
     }
+
+    /// <summary>Cada palabra lista para buscar con ILIKE, en cualquier orden.</summary>
+    private static List<string> Palabras(string? texto) =>
+        (texto ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => $"%{EscaparLike(p)}%").ToList();
 
     private static string? Opcional(string? texto, int largo) =>
         string.IsNullOrWhiteSpace(texto) ? null : texto.Trim() is var t && t.Length > largo ? t[..largo] : texto.Trim();
@@ -346,14 +464,39 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
         var ultima = await contexto.Comprobantes.AsNoTracking().Visibles(modoActual.Modo)
             .Where(x => x.ClienteId == c.Id && !x.Anulado && x.Tipo == TipoComprobante.Factura)
             .MaxAsync(x => (DateOnly?)x.Fecha, ct);
-        return ADto(c, ultima ?? c.UltimaCompraAnterior);
+        var hoy = DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
+        return ADto(c, ultima ?? c.UltimaCompraAnterior, await DescuentosAsync(c, ct), await contexto.BloqueoCuentaAsync(c, modoActual.Modo, hoy, ct));
     }
 
-    private static ClienteDto ADto(Cliente c, DateOnly? ultimaCompra) => new(
+    /// <summary>Los descuentos con el nombre de su rubro, marca o artículo.</summary>
+    private async Task<IReadOnlyList<DescuentoClienteDto>> DescuentosAsync(Cliente c, CancellationToken ct)
+    {
+        if (c.Descuentos.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = c.Descuentos.Select(d => d.ReferenciaId).ToList();
+        var nombres = await contexto.Rubros.Where(r => ids.Contains(r.Id)).Select(r => new { r.Id, Codigo = (string?)null, Nombre = r.Nombre })
+            .Concat(contexto.Marcas.Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, Codigo = (string?)null, Nombre = m.Nombre }))
+            .Concat(contexto.Articulos.Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, Codigo = (string?)a.Codigo, Nombre = a.Descripcion }))
+            .ToDictionaryAsync(x => x.Id, ct);
+        return c.Descuentos
+            .Select(d => new DescuentoClienteDto(d.Tipo.ToString(), d.ReferenciaId, d.Porcentaje, nombres[d.ReferenciaId].Codigo, nombres[d.ReferenciaId].Nombre))
+            .OrderBy(d => d.Tipo).ThenBy(d => d.Descripcion).ToList();
+    }
+
+    private static ClienteDto ADto(Cliente c, DateOnly? ultimaCompra, IReadOnlyList<DescuentoClienteDto> descuentos, string? cuentaBloqueada) => new(
         c.Id, c.Codigo, c.RazonSocial, c.NombreFantasia, c.Cuit, c.CondicionIva.ToString(), c.Direccion, c.Localidad, c.Provincia,
         c.CodigoPostal, c.Telefono, c.Email, c.Lista.ToString(), c.Descuento, c.Recargo, c.CuentaCorriente, c.LimiteCredito,
         c.Observaciones, c.Activo, c.CreadoEn, c.Vendedor,
-        c.Documento, c.IngresosBrutos, c.Zona, c.Transporte, ultimaCompra);
+        c.Documento, c.IngresosBrutos, c.Zona, c.Transporte, ultimaCompra,
+        c.Barrio, c.Celular, c.FechaNacimiento, c.Facturable, c.CondicionHabitual.ToString(), c.CuentaDeshabilitada, c.DiasVencidosMaximo,
+        c.ListaFija, c.VendedorFijo, c.TransporteFijo, c.PrioridadPedido,
+        new PermisosWebDto(c.PermisosWeb.HasFlag(PermisosWeb.NotasPedido), c.PermisosWeb.HasFlag(PermisosWeb.SaldoCuenta),
+            c.PermisosWeb.HasFlag(PermisosWeb.MovimientosCuenta), c.PermisosWeb.HasFlag(PermisosWeb.Precios),
+            c.PermisosWeb.HasFlag(PermisosWeb.Stock), c.PermisosWeb.HasFlag(PermisosWeb.Adicionales)),
+        descuentos, c.UsuarioAlta, c.AltaAnterior ?? DateOnly.FromDateTime(c.CreadoEn.LocalDateTime), cuentaBloqueada);
 
     private static string EscaparLike(string texto) =>
         texto.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");

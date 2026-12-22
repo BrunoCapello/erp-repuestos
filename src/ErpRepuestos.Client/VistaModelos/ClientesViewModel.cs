@@ -12,10 +12,10 @@ using ErpRepuestos.Domain.Clientes;
 namespace ErpRepuestos.Client.VistaModelos;
 
 /// <summary>
-/// Pantalla de clientes: búsqueda y listado a la izquierda, ficha a la derecha (igual que Artículos).
+/// Pantalla de clientes: un campo por cada búsqueda y el listado; la ficha se abre en una ventana con solapas.
 /// La ficha muestra qué coeficiente le queda al cliente con su descuento y su recargo.
 /// </summary>
-public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiVentas? apiVentas = null)
+public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiVentas? apiVentas = null, IApiArticulos? apiArticulos = null)
     : PestanaViewModel(Titulos.Clientes, "Clientes.")
 {
     public const int TamanoPagina = 50;
@@ -56,8 +56,14 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private int ultimaBusqueda;
     private bool sinCargarFicha;
     private bool cargado;
+    private FiltroClientesDto filtroAplicado = new();
 
-    [ObservableProperty] private string texto = "";
+    public FiltroCampo FiltroRazonSocial { get; } = new();
+    public FiltroCampo FiltroCuit { get; } = new();
+    public FiltroCampo FiltroNombreFantasia { get; } = new();
+    public FiltroCampo FiltroDocumento { get; } = new();
+    public FiltroCampo FiltroEmail { get; } = new();
+
     [ObservableProperty] private OpcionTexto filtroCondicion = FiltroCondiciones[0];
     [ObservableProperty] private OpcionTexto filtroLista = FiltroListas[0];
     [ObservableProperty] private bool mostrarInactivos;
@@ -98,7 +104,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
-    [NotifyPropertyChangedFor(nameof(TituloFicha), nameof(TextoAlta))]
+    [NotifyPropertyChangedFor(nameof(TituloFicha), nameof(TextoFechaAlta), nameof(TextoUsuarioAlta), nameof(TextoUltimaCompra))]
     private ClienteDto? ficha;
 
     [ObservableProperty]
@@ -108,7 +114,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private bool editando;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PuedeCambiarCodigo), nameof(TituloFicha), nameof(TextoAlta))]
+    [NotifyPropertyChangedFor(nameof(PuedeCambiarCodigo), nameof(TituloFicha))]
     private bool esNuevo;
 
     [ObservableProperty]
@@ -117,6 +123,14 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
 
     [ObservableProperty] private string? error;
     [ObservableProperty] private string? mensaje;
+
+    /// <summary>La ficha está abierta sobre el listado (para editar, o solo para mirar).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelarCommand))]
+    private bool ventanaAbierta;
+
+    /// <summary>Los clientes de la búsqueda actual (todas las páginas) y con qué filtros.</summary>
+    public event Action<IReadOnlyList<ClienteResumenDto>, string>? ListadoPedido;
 
     // Campos de la ficha
     [ObservableProperty] private string codigo = "";
@@ -140,6 +154,32 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     [ObservableProperty] private bool cuentaCorriente;
     [ObservableProperty] private decimal? limiteCredito;
     [ObservableProperty] private string observaciones = "";
+    [ObservableProperty] private string barrio = "";
+    [ObservableProperty] private string celular = "";
+    [ObservableProperty] private DateTime? fechaNacimiento;
+    [ObservableProperty] private bool facturable = true;
+    [ObservableProperty] private OpcionTexto condicionHabitual = CondicionesVenta[0];
+    [ObservableProperty] private bool cuentaDeshabilitada;
+    [ObservableProperty] private decimal? diasVencidosMaximo;
+    [ObservableProperty] private bool listaFija;
+    [ObservableProperty] private bool vendedorFijo;
+    [ObservableProperty] private bool transporteFijo;
+    [ObservableProperty] private decimal? prioridadPedido;
+    [ObservableProperty] private bool webNotasPedido;
+    [ObservableProperty] private bool webSaldo;
+    [ObservableProperty] private bool webMovimientos;
+    [ObservableProperty] private bool webPrecios;
+    [ObservableProperty] private bool webStock;
+    [ObservableProperty] private bool webAdicionales;
+
+    public static IReadOnlyList<OpcionTexto> CondicionesVenta { get; } =
+        [new(nameof(Domain.Ventas.CondicionVenta.CuentaCorriente), "Cuenta corriente"), new(nameof(Domain.Ventas.CondicionVenta.Contado), "Contado")];
+
+    public DescuentosClienteViewModel DescuentosRubros { get; } = new("Rubro", apiArticulos);
+    public DescuentosClienteViewModel DescuentosMarcas { get; } = new("Marca", apiArticulos);
+    public DescuentosClienteViewModel DescuentosArticulos { get; } = new("Articulo", apiArticulos);
+
+    private IEnumerable<DescuentosClienteViewModel> SolapasDescuentos => [DescuentosRubros, DescuentosMarcas, DescuentosArticulos];
 
     /// <summary>Vendedor del cliente: la factura lo propone al elegirlo.</summary>
     [ObservableProperty] private VendedorDto? vendedor;
@@ -154,13 +194,13 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
 
     public string TextoPagina => Total == 0 ? "Sin resultados" : $"{Total} clientes · página {Pagina} de {TotalPaginas}";
 
-    public string TituloFicha => EsNuevo && Editando
-        ? "Cliente nuevo"
-        : Ficha is { } f ? $"{f.Codigo} · {f.RazonSocial}" : "";
+    public string TituloFicha => EsNuevo && Editando ? "Nuevo cliente" : Editando ? "Modificar cliente" : "Cliente";
 
-    public string TextoAlta => Ficha is { CreadoEn: var c } && c != default && !EsNuevo
-        ? $"Alta: {c.ToLocalTime():dd/MM/yyyy}  ·  Última compra: {(Ficha.UltimaCompra is { } u ? u.ToString("dd/MM/yyyy") : "ninguna")}"
-        : "";
+    public string TextoFechaAlta => Ficha?.FechaAlta?.ToString("dd/MM/yyyy") ?? "";
+
+    public string TextoUsuarioAlta => Ficha?.UsuarioAlta ?? "";
+
+    public string TextoUltimaCompra => Ficha is null ? "" : Ficha.UltimaCompra?.ToString("dd/MM/yyyy") ?? "Ninguna";
 
     /// <summary>Cómo le queda el precio: "Lista mayorista −15 % +3 % = 87,55 % del precio de lista".</summary>
     public string TextoAjuste
@@ -172,6 +212,14 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
             return coeficiente == 1
                 ? $"Paga el precio de la lista {nombre}, sin ajuste."
                 : $"Paga el {(coeficiente * 100).ToString("0.##", CultureInfo.CurrentCulture)} % del precio de la lista {nombre}.";
+        }
+    }
+
+    partial void OnEditandoChanged(bool value)
+    {
+        foreach (var solapa in SolapasDescuentos)
+        {
+            solapa.Editable = value;
         }
     }
 
@@ -197,7 +245,11 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private async Task LimpiarFiltrosAsync()
     {
         cargado = false; // que cada filtro que se vacía no busque por su cuenta
-        Texto = "";
+        foreach (var campo in new[] { FiltroRazonSocial, FiltroCuit, FiltroNombreFantasia, FiltroDocumento, FiltroEmail })
+        {
+            campo.Todos = true;
+        }
+
         FiltroCodigo.Todos = true;
         FiltroLocalidad.Todos = true;
         FiltroProvincia.Todos = true;
@@ -237,7 +289,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         }
 
         await CargarLugaresAsync();
-
+        await Task.WhenAll(SolapasDescuentos.Select(s => s.IniciarAsync()));
         await CargarPaginaAsync(1);
     }
 
@@ -288,6 +340,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         EsNuevo = true;
         Limpiar();
         Editando = true;
+        VentanaAbierta = true;
     }
 
     private bool PuedeNuevo() => PuedeEditarClientes && !Editando;
@@ -298,14 +351,98 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         Limpiar();
         EsNuevo = false;
         Editando = true;
+        VentanaAbierta = true;
     }
 
-    private bool PuedeEditar() => PuedeEditarClientes && !Editando && Ficha is not null;
+    private bool PuedeEditar() => PuedeEditarClientes && !Editando && Ficha is not null && Ficha.Id == Seleccionado?.Id;
+
+    /// <summary>Doble clic o Enter en el listado: abre la ficha para editar, o solo para mirar si no tiene permiso.</summary>
+    [RelayCommand]
+    public async Task AbrirAsync()
+    {
+        if (Editando || Seleccionado is not { } elegido)
+        {
+            return;
+        }
+
+        if (Ficha?.Id != elegido.Id)
+        {
+            await CargarFichaAsync(elegido);
+        }
+
+        if (Ficha?.Id != elegido.Id || Seleccionado?.Id != elegido.Id)
+        {
+            return;
+        }
+
+        if (PuedeEditar())
+        {
+            Editar();
+        }
+        else
+        {
+            VentanaAbierta = true;
+        }
+    }
+
+    [RelayCommand]
+    public async Task ImprimirAsync()
+    {
+        Limpiar();
+        var todos = new List<ClienteResumenDto>();
+        for (var numero = 1; ; numero++)
+        {
+            var resultado = await api.BuscarClientesAsync(filtroAplicado with { Pagina = numero, Tamano = 200 });
+            if (!resultado.Correcto)
+            {
+                Error = resultado.Error;
+                return;
+            }
+
+            todos.AddRange(resultado.Valor!.Items);
+            if (resultado.Valor.Items.Count == 0 || todos.Count >= resultado.Valor.Total)
+            {
+                break;
+            }
+        }
+
+        if (todos.Count == 0)
+        {
+            Error = "No hay clientes para imprimir con esos filtros.";
+            return;
+        }
+
+        ListadoPedido?.Invoke(todos, DescripcionFiltro(filtroAplicado));
+    }
+
+    private string DescripcionFiltro(FiltroClientesDto f)
+    {
+        var partes = new List<(string Nombre, string? Valor)>
+        {
+            ("código desde", f.CodigoDesde?.ToString(CultureInfo.InvariantCulture)), ("código hasta", f.CodigoHasta?.ToString(CultureInfo.InvariantCulture)),
+            ("razón social", f.RazonSocial), ("nombre de fantasía", f.NombreFantasia), ("CUIT", f.Cuit), ("DNI", f.Documento), ("mail", f.Email),
+            ("condición IVA", f.CondicionIva is null ? null : NombreCondicion(f.CondicionIva)), ("lista", f.Lista is null ? null : NombreLista(f.Lista)),
+            ("localidad", f.Localidad), ("provincia", f.Provincia), ("zona", f.Zona),
+            ("vendedor", FiltroVendedores.FirstOrDefault(v => v.Valor == f.Vendedor && f.Vendedor is not null)?.Texto),
+        }.Where(p => p.Valor is not null).Select(p => $"{p.Nombre} {p.Valor}").ToList();
+        if (f.Inactivos == true)
+        {
+            partes.Add("también los dados de baja");
+        }
+
+        return partes.Count == 0 ? "todos los activos" : string.Join(" · ", partes);
+    }
 
     [RelayCommand(CanExecute = nameof(PuedeGuardar))]
     private async Task GuardarAsync()
     {
         Limpiar();
+        if (SolapasDescuentos.FirstOrDefault(s => s.HaySinAgregar) is { } pendiente)
+        {
+            Error = $"En {pendiente.Titulo} hay un descuento sin agregar: tocá Agregar o borrá el porcentaje.";
+            return;
+        }
+
         var codigoPedido = EsNuevo && Codigo.Trim().Length > 0 ? Codigo.Trim() : null;
         if (codigoPedido is not null && !codigoPedido.All(char.IsAsciiDigit))
         {
@@ -335,7 +472,20 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
             Documento,
             IngresosBrutos,
             Zona,
-            Transporte);
+            Transporte,
+            Barrio,
+            Celular,
+            FechaNacimiento is { } nacio ? DateOnly.FromDateTime(nacio) : null,
+            Facturable,
+            CondicionHabitual.Valor,
+            CuentaDeshabilitada,
+            (int?)DiasVencidosMaximo,
+            ListaFija,
+            VendedorFijo,
+            TransporteFijo,
+            (int?)PrioridadPedido,
+            new PermisosWebDto(WebNotasPedido, WebSaldo, WebMovimientos, WebPrecios, WebStock, WebAdicionales),
+            SolapasDescuentos.SelectMany(s => s.Datos()).ToList());
 
         Ocupado = true;
         try
@@ -350,6 +500,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
 
             Editando = false;
             EsNuevo = false;
+            VentanaAbierta = false;
             Ficha = resultado.Valor;
             MostrarEnFicha(Ficha);
             ReemplazarEnLista(resultado.Valor!);
@@ -364,16 +515,19 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
 
     private bool PuedeGuardar() => Editando && !Ocupado;
 
-    [RelayCommand(CanExecute = nameof(EstaEditando))]
+    [RelayCommand(CanExecute = nameof(VentanaAbierta))]
     private void Cancelar()
     {
+        VentanaAbierta = false;
         Editando = false;
         EsNuevo = false;
         Limpiar();
         MostrarEnFicha(Ficha);
+        if (Ficha is null)
+        {
+            Seleccionado = Clientes.FirstOrDefault();
+        }
     }
-
-    private bool EstaEditando() => Editando;
 
     [RelayCommand(CanExecute = nameof(PuedeDarDeBaja))]
     private Task DarDeBajaAsync() => CambiarActivoAsync(false, "Cliente dado de baja.");
@@ -427,8 +581,12 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         Error = null;
         try
         {
-            var filtro = new FiltroClientesDto(
-                Texto: string.IsNullOrWhiteSpace(Texto) ? null : Texto.Trim(),
+            filtroAplicado = new FiltroClientesDto(
+                RazonSocial: FiltroRazonSocial.Valor,
+                NombreFantasia: FiltroNombreFantasia.Valor,
+                Cuit: FiltroCuit.Valor,
+                Documento: FiltroDocumento.Valor,
+                Email: FiltroEmail.Valor,
                 CondicionIva: FiltroCondicion.Valor.Length == 0 ? null : FiltroCondicion.Valor,
                 Lista: FiltroLista.Valor.Length == 0 ? null : FiltroLista.Valor,
                 CodigoDesde: desde,
@@ -440,7 +598,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
                 Inactivos: MostrarInactivos ? true : null,
                 Pagina: numero,
                 Tamano: TamanoPagina);
-            var resultado = await api.BuscarClientesAsync(filtro);
+            var resultado = await api.BuscarClientesAsync(filtroAplicado);
             if (esta != Volatile.Read(ref ultimaBusqueda))
             {
                 return;
@@ -487,10 +645,15 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         }
 
         var resultado = await api.ObtenerClienteAsync(resumen.Id);
+        if (Editando)
+        {
+            return; // llegó tarde: ya se está escribiendo en la ficha
+        }
+
         if (resultado.Correcto && Seleccionado?.Id == resumen.Id)
         {
+            MostrarEnFicha(resultado.Valor);
             Ficha = resultado.Valor;
-            MostrarEnFicha(Ficha);
         }
         else if (!resultado.Correcto)
         {
@@ -543,6 +706,25 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         CuentaCorriente = c?.CuentaCorriente ?? false;
         LimiteCredito = c?.LimiteCredito;
         Observaciones = c?.Observaciones ?? "";
+        Barrio = c?.Barrio ?? "";
+        Celular = c?.Celular ?? "";
+        FechaNacimiento = c?.FechaNacimiento?.ToDateTime(TimeOnly.MinValue);
+        Facturable = c?.Facturable ?? true;
+        CondicionHabitual = CondicionesVenta.FirstOrDefault(x => x.Valor == c?.CondicionHabitual) ?? CondicionesVenta[0];
+        CuentaDeshabilitada = c?.CuentaDeshabilitada ?? false;
+        DiasVencidosMaximo = c?.DiasVencidosMaximo;
+        ListaFija = c?.ListaFija ?? false;
+        VendedorFijo = c?.VendedorFijo ?? false;
+        TransporteFijo = c?.TransporteFijo ?? false;
+        PrioridadPedido = c?.PrioridadPedido;
+        var web = c?.PermisosWeb ?? new PermisosWebDto();
+        (WebNotasPedido, WebSaldo, WebMovimientos) = (web.NotasPedido, web.SaldoCuenta, web.MovimientosCuenta);
+        (WebPrecios, WebStock, WebAdicionales) = (web.Precios, web.Stock, web.Adicionales);
+        foreach (var solapa in SolapasDescuentos)
+        {
+            solapa.Mostrar(c?.Descuentos ?? []);
+        }
+
         Vendedor = Vendedores.FirstOrDefault(v => v.Usuario.Equals(c?.Vendedor, StringComparison.OrdinalIgnoreCase));
     }
 

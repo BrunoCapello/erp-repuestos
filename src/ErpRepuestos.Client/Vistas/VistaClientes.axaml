@@ -4,6 +4,7 @@
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
              xmlns:cl="using:ErpRepuestos.Contratos.Clientes"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
              xmlns:cv="using:ErpRepuestos.Client.Conversores"
              x:Class="ErpRepuestos.Client.Vistas.VistaClientes"
              x:DataType="vm:ClientesViewModel">
@@ -14,6 +15,7 @@
     <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
   </UserControl.KeyBindings>
 
+  <Panel>
   <DockPanel Margin="12">
     <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
       <StackPanel Spacing="8">
@@ -46,12 +48,10 @@
           </Button>
           <Rectangle Width="1" Fill="#E0E0E0" Margin="6,4" />
         </StackPanel>
-        <TextBox Width="360" Margin="4,0,0,0" PlaceholderText="Razón social, CUIT o código (Enter para buscar)" Text="{Binding Texto}">
-          <TextBox.InnerLeftContent>
-            <PathIcon Data="{StaticResource Icono.Buscar}" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" />
-          </TextBox.InnerLeftContent>
-        </TextBox>
-        <Button Classes="icono" ToolTip.Tip="Buscar (Enter / F5)" Command="{Binding BuscarCommand}">
+          <Button Classes="icono" ToolTip.Tip="Imprimir el listado, o llevarlo a PDF o Excel" Command="{Binding ImprimirCommand}">
+            <PathIcon Data="{StaticResource Icono.Imprimir}" />
+          </Button>
+        <Button Classes="icono" ToolTip.Tip="Actualizar (Enter en cualquier filtro, o F5)" Command="{Binding BuscarCommand}">
           <PathIcon Data="{StaticResource Icono.Actualizar}" />
         </Button>
         <TextBlock Classes="filtro" Text="Condición IVA" Margin="16,0,6,0" />
@@ -69,16 +69,35 @@
           <TextBlock Classes="filtro" Text="hasta" Margin="6,0" />
           <TextBox Text="{Binding FiltroCodigo.Hasta}" Width="62" />
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigo.Todos}" />
+          <TextBlock Classes="filtro" Text="Razón social" Margin="0,0,6,0" />
+          <TextBox Text="{Binding FiltroRazonSocial.Texto}" Width="250" x:Name="CampoRazonSocial" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroRazonSocial.Todos}" />
+          <TextBlock Classes="filtro" Text="CUIT" Margin="0,0,6,0" />
+          <TextBox Text="{Binding FiltroCuit.Texto}" Width="125" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCuit.Todos}" />
+          <TextBlock Classes="filtro" Text="DNI" Margin="0,0,6,0" />
+          <TextBox Text="{Binding FiltroDocumento.Texto}" Width="95" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroDocumento.Todos}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Classes="filtro" Text="Nombre de fantasía" Margin="0,0,6,0" />
+          <TextBox Text="{Binding FiltroNombreFantasia.Texto}" Width="200" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroNombreFantasia.Todos}" />
+          <TextBlock Classes="filtro" Text="Mail" Margin="0,0,6,0" />
+          <TextBox Text="{Binding FiltroEmail.Texto}" Width="200" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroEmail.Todos}" />
+          <TextBlock Classes="filtro" Text="Vendedor" Margin="0,0,6,0" />
+          <ComboBox ItemsSource="{Binding FiltroVendedores}" SelectedItem="{Binding FiltroVendedor}" Width="150" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
           <TextBlock Classes="filtro" Text="Localidad" Margin="0,0,6,0" />
-          <AutoCompleteBox ItemsSource="{Binding Localidades}" Text="{Binding FiltroLocalidad.Texto}" Width="120" FilterMode="Contains" MinimumPrefixLength="1" />
+          <AutoCompleteBox ItemsSource="{Binding Localidades}" Text="{Binding FiltroLocalidad.Texto}" Width="190" FilterMode="Contains" MinimumPrefixLength="1" />
           <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroLocalidad.Todos}" />
           <TextBlock Classes="filtro" Text="Provincia" Margin="0,0,6,0" />
-          <AutoCompleteBox ItemsSource="{Binding Provincias}" Text="{Binding FiltroProvincia.Texto}" Width="115" FilterMode="Contains" MinimumPrefixLength="1" />
+          <AutoCompleteBox ItemsSource="{Binding Provincias}" Text="{Binding FiltroProvincia.Texto}" Width="170" FilterMode="Contains" MinimumPrefixLength="1" />
           <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroProvincia.Todos}" />
           <TextBlock Classes="filtro" Text="Zona" Margin="0,0,6,0" />
-          <ComboBox ItemsSource="{Binding FiltroZonas}" SelectedItem="{Binding FiltroZona}" Width="110" />
-          <TextBlock Classes="filtro" Text="Vendedor" Margin="12,0,6,0" />
-          <ComboBox ItemsSource="{Binding FiltroVendedores}" SelectedItem="{Binding FiltroVendedor}" Width="125" />
+          <ComboBox ItemsSource="{Binding FiltroZonas}" SelectedItem="{Binding FiltroZona}" Width="170" />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -99,11 +118,10 @@
       </StackPanel>
     </DockPanel>
 
-    <Grid ColumnDefinitions="*,16,460">
       <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
         <DockPanel>
           <Border DockPanel.Dock="Top" Background="#F5F5F5" Padding="12,0">
-            <Grid ColumnDefinitions="70,*,125,130,130,90,80">
+            <Grid ColumnDefinitions="70,1.3*,125,*,150,150,90,80">
               <Grid.Styles>
                 <Style Selector="TextBlock">
                   <Setter Property="FontWeight" Value="SemiBold" />
@@ -113,24 +131,26 @@
               <TextBlock Text="Código" />
               <TextBlock Grid.Column="1" Text="Razón social" />
               <TextBlock Grid.Column="2" Text="CUIT" />
-              <TextBlock Grid.Column="3" Text="Localidad" />
+              <TextBlock Grid.Column="3" Text="Dirección" />
               <TextBlock Grid.Column="4" Text="Teléfono" />
-              <TextBlock Grid.Column="5" Text="Lista" />
-              <TextBlock Grid.Column="6" Text="Ajuste" HorizontalAlignment="Right" Margin="0,8" />
+              <TextBlock Grid.Column="5" Text="Localidad" />
+              <TextBlock Grid.Column="6" Text="Lista" />
+              <TextBlock Grid.Column="7" Text="Ajuste" HorizontalAlignment="Right" Margin="0,8" />
             </Grid>
           </Border>
           <ListBox x:Name="Listado" ItemsSource="{Binding Clientes}" SelectedItem="{Binding Seleccionado}"
-                   IsEnabled="{Binding SoloLectura}" Background="Transparent" ToolTip.Tip="Doble clic para editar">
+                   IsEnabled="{Binding !VentanaAbierta}" Background="Transparent" ToolTip.Tip="Doble clic o Enter para abrir la ficha">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="cl:ClienteResumenDto">
-                <Grid ColumnDefinitions="70,*,125,130,130,90,80">
+                <Grid ColumnDefinitions="70,1.3*,125,*,150,150,90,80">
                   <TextBlock Text="{Binding Codigo}" />
                   <TextBlock Grid.Column="1" Text="{Binding RazonSocial}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="2" Text="{Binding Cuit, Converter={x:Static vm:ClientesViewModel.TextoCuit}}" />
-                  <TextBlock Grid.Column="3" Text="{Binding Localidad}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="3" Text="{Binding Direccion}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="4" Text="{Binding Telefono}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="5" Text="{Binding Lista, Converter={x:Static vm:ClientesViewModel.TextoLista}}" />
-                  <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+                  <TextBlock Grid.Column="5" Text="{Binding Localidad}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="6" Text="{Binding Lista, Converter={x:Static vm:ClientesViewModel.TextoLista}}" />
+                  <StackPanel Grid.Column="7" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
                     <TextBlock Text="{Binding Descuento, StringFormat='-{0:0.##}%'}" Foreground="#2E7D32" IsVisible="{Binding Descuento, Converter={x:Static cv:DistintoDeCeroConversor.Instancia}}" />
                     <TextBlock Text="{Binding Recargo, StringFormat='+{0:0.##}%'}" Foreground="#C62828" IsVisible="{Binding Recargo, Converter={x:Static cv:DistintoDeCeroConversor.Instancia}}" />
                   </StackPanel>
@@ -140,27 +160,40 @@
           </ListBox>
         </DockPanel>
       </Border>
+  </DockPanel>
 
-      <!-- Ficha: Enter pasa de un campo al siguiente -->
-      <Border Grid.Column="2" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" c:Teclado.EnterAvanza="True">
+  <!-- Ficha en una ventana sobre el listado. Enter pasa de un campo al siguiente. -->
+  <Border Background="#33000000" IsVisible="{Binding VentanaAbierta}">
+    <Border x:Name="Ventana" Classes="modal" MaxWidth="980" MaxHeight="660" Margin="8" c:Teclado.EnterAvanza="True">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="16,8,16,12" IsVisible="{Binding Editando}">
-            <Button Classes="accent" Command="{Binding GuardarCommand}" ToolTip.Tip="Ctrl+S">
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Right" Command="{Binding CancelarCommand}" ToolTip.Tip="Esc">
+              <StackPanel>
+                <PathIcon Data="{StaticResource Icono.Cerrar}" />
+                <TextBlock Text="Salir" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Classes="accent" Command="{Binding GuardarCommand}" ToolTip.Tip="Ctrl+S" IsVisible="{Binding Editando}">
               <StackPanel>
                 <PathIcon Data="{StaticResource Icono.Guardar}" />
                 <TextBlock Text="Guardar" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button Command="{Binding CancelarCommand}" ToolTip.Tip="Esc">
-              <StackPanel>
-                <PathIcon Data="{StaticResource Icono.Cerrar}" />
-                <TextBlock Text="Cancelar" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
+            <TextBlock Classes="error" Text="{Binding Error}" Margin="16,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </DockPanel>
+          <StackPanel DockPanel.Dock="Top" Spacing="4">
+            <TextBlock Text="{Binding TituloFicha}" FontSize="17" FontWeight="SemiBold" />
+            <WrapPanel>
+              <WrapPanel.Styles>
+                <Style Selector="TextBlock"><Setter Property="Margin" Value="0,0,24,0" /></Style>
+              </WrapPanel.Styles>
+                  <TextBlock><Run Text="Cód. cliente: " Foreground="#666" /><Run Text="{Binding Codigo, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                  <TextBlock><Run Text="Razón social: " Foreground="#666" /><Run Text="{Binding RazonSocial, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                  <TextBlock><Run Text="CUIT: " Foreground="#666" /><Run Text="{Binding Cuit, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                  <TextBlock><Run Text="Nombre de fantasía: " Foreground="#666" /><Run Text="{Binding NombreFantasia, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+            </WrapPanel>
           </StackPanel>
-          <TextBlock DockPanel.Dock="Top" Text="{Binding TituloFicha}" FontWeight="SemiBold" FontSize="15"
-                     Margin="16,12,16,0" TextTrimming="CharacterEllipsis" />
-          <TabControl Padding="0" Margin="8,4,8,0">
+          <TabControl x:Name="Solapas" Padding="0" Margin="0,4,0,0">
             <TabControl.Styles>
               <Style Selector="TabItem">
                 <Setter Property="FontSize" Value="14" />
@@ -168,125 +201,218 @@
                 <Setter Property="Padding" Value="10,0" />
               </Style>
             </TabControl.Styles>
-
             <TabItem Header="General">
               <ScrollViewer>
                 <StackPanel Margin="8">
-                  <Grid ColumnDefinitions="100,12,*">
+                  <Grid ColumnDefinitions="120,12,1.4*,12,*">
                     <StackPanel>
-                      <TextBlock Classes="etiqueta" Text="Código" Margin="0,0,0,2" />
-                      <TextBox Text="{Binding Codigo}" IsReadOnly="{Binding !PuedeCambiarCodigo}" PlaceholderText="Automático" />
+                      <TextBlock Classes="etiqueta" Text="Código" />
+                      <TextBox Text="{Binding Codigo}" x:Name="CampoCodigo" IsReadOnly="{Binding !PuedeCambiarCodigo}" PlaceholderText="Automático" MaxLength="20" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                      <TextBlock Classes="etiqueta" Text="Condición frente al IVA" Margin="0,0,0,2" />
-                      <ComboBox ItemsSource="{x:Static vm:ClientesViewModel.Condiciones}" SelectedItem="{Binding CondicionIva}"
-                                IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" />
+                      <TextBlock Classes="etiqueta" Text="Razón social" />
+                      <TextBox Text="{Binding RazonSocial}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" x:Name="CampoRazon" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Classes="etiqueta" Text="Nombre de fantasía" />
+                      <TextBox Text="{Binding NombreFantasia}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
                     </StackPanel>
                   </Grid>
-                  <TextBlock Classes="etiqueta" Text="Razón social" />
-                  <TextBox Text="{Binding RazonSocial}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
-                  <TextBlock Classes="etiqueta" Text="Nombre de fantasía" />
-                  <TextBox Text="{Binding NombreFantasia}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
-                  <Grid ColumnDefinitions="*,8,*,8,*">
+                  <Grid ColumnDefinitions="1.4*,12,*,12,*">
                     <StackPanel>
-                      <TextBlock Classes="etiqueta" Text="CUIT" />
-                      <TextBox Text="{Binding Cuit}" IsReadOnly="{Binding SoloLectura}" PlaceholderText="20-12345678-9" MaxLength="13" />
+                      <TextBlock Classes="etiqueta" Text="Dirección" />
+                      <TextBox Text="{Binding Direccion}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="Barrio" />
+                      <TextBox Text="{Binding Barrio}" IsReadOnly="{Binding SoloLectura}" MaxLength="100" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Classes="etiqueta" Text="Zona" />
+                      <ComboBox ItemsSource="{Binding Zonas}" SelectedItem="{Binding Zona}" IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" PlaceholderText="Sin zona" />
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="130,12,150,12,*,12,*,12,100">
+                    <StackPanel>
                       <TextBlock Classes="etiqueta" Text="DNI" />
                       <TextBox Text="{Binding Documento}" IsReadOnly="{Binding SoloLectura}" MaxLength="20" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="Fecha de nacimiento" />
+                      <CalendarDatePicker SelectedDate="{Binding FechaNacimiento}" IsEnabled="{Binding Editando}" PlaceholderText="dd/mm/aaaa" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Classes="etiqueta" Text="Provincia" />
+                      <AutoCompleteBox Text="{Binding Provincia}" ItemsSource="{Binding Provincias}" FilterMode="StartsWith" MinimumPrefixLength="1"
+                                       IsEnabled="{Binding Editando}" MaxLength="100" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="6">
+                      <TextBlock Classes="etiqueta" Text="Localidad" />
+                      <AutoCompleteBox Text="{Binding Localidad}" ItemsSource="{Binding Localidades}" FilterMode="StartsWith" MinimumPrefixLength="1"
+                                       IsEnabled="{Binding Editando}" MaxLength="100" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="8">
+                      <TextBlock Classes="etiqueta" Text="C. postal" />
+                      <TextBox Text="{Binding CodigoPostal}" IsReadOnly="{Binding SoloLectura}" MaxLength="20" />
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,12,*,12,1.4*">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="Teléfono" />
+                      <TextBox Text="{Binding Telefono}" IsReadOnly="{Binding SoloLectura}" MaxLength="100" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="Celular" />
+                      <TextBox Text="{Binding Celular}" IsReadOnly="{Binding SoloLectura}" MaxLength="100" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Classes="etiqueta" Text="Mail" />
+                      <TextBox Text="{Binding Email}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,12,160,12,160">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="Condición frente al IVA" />
+                      <ComboBox ItemsSource="{x:Static vm:ClientesViewModel.Condiciones}" SelectedItem="{Binding CondicionIva}" IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="CUIT" />
+                      <TextBox Text="{Binding Cuit}" IsReadOnly="{Binding SoloLectura}" MaxLength="13" PlaceholderText="20-12345678-9" />
                     </StackPanel>
                     <StackPanel Grid.Column="4">
                       <TextBlock Classes="etiqueta" Text="Ingresos brutos" />
                       <TextBox Text="{Binding IngresosBrutos}" IsReadOnly="{Binding SoloLectura}" MaxLength="30" />
                     </StackPanel>
                   </Grid>
-                  <TextBlock Classes="etiqueta" Text="Dirección" />
-                  <TextBox Text="{Binding Direccion}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
-                  <Grid ColumnDefinitions="*,8,*,8,80">
+                  <Grid ColumnDefinitions="*,12,*,12,*">
                     <StackPanel>
-                      <TextBlock Classes="etiqueta" Text="Localidad" />
-                      <AutoCompleteBox Text="{Binding Localidad}" ItemsSource="{Binding Localidades}" FilterMode="StartsWith" MinimumPrefixLength="1"
-                                       IsEnabled="{Binding Editando}" MaxLength="100" />
+                      <TextBlock Classes="etiqueta" Text="Fecha de alta" />
+                      <TextBox Text="{Binding TextoFechaAlta, Mode=OneWay}" IsReadOnly="True" Background="#F5F5F5" Focusable="False" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                      <TextBlock Classes="etiqueta" Text="Provincia" />
-                      <AutoCompleteBox Text="{Binding Provincia}" ItemsSource="{Binding Provincias}" FilterMode="StartsWith" MinimumPrefixLength="1"
-                                       IsEnabled="{Binding Editando}" MaxLength="100" />
+                      <TextBlock Classes="etiqueta" Text="Usuario de alta" />
+                      <TextBox Text="{Binding TextoUsuarioAlta, Mode=OneWay}" IsReadOnly="True" Background="#F5F5F5" Focusable="False" />
                     </StackPanel>
                     <StackPanel Grid.Column="4">
-                      <TextBlock Classes="etiqueta" Text="C. postal" />
-                      <TextBox Text="{Binding CodigoPostal}" IsReadOnly="{Binding SoloLectura}" MaxLength="20" />
+                      <TextBlock Classes="etiqueta" Text="Última compra" />
+                      <TextBox Text="{Binding TextoUltimaCompra, Mode=OneWay}" IsReadOnly="True" Background="#F5F5F5" Focusable="False" />
                     </StackPanel>
                   </Grid>
-                  <Grid ColumnDefinitions="*,8,*">
-                    <StackPanel>
-                      <TextBlock Classes="etiqueta" Text="Teléfono" />
-                      <TextBox Text="{Binding Telefono}" IsReadOnly="{Binding SoloLectura}" MaxLength="100" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                      <TextBlock Classes="etiqueta" Text="Mail" />
-                      <TextBox Text="{Binding Email}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
-                    </StackPanel>
-                  </Grid>
-                  <Grid ColumnDefinitions="*,8,*">
-                    <StackPanel>
-                      <TextBlock Classes="etiqueta" Text="Zona" />
-                      <ComboBox ItemsSource="{Binding Zonas}" SelectedItem="{Binding Zona}" IsEnabled="{Binding Editando}"
-                                HorizontalAlignment="Stretch" PlaceholderText="Sin zona" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                      <TextBlock Classes="etiqueta" Text="Transporte" />
-                      <ComboBox ItemsSource="{Binding Transportes}" SelectedItem="{Binding Transporte}" IsEnabled="{Binding Editando}"
-                                HorizontalAlignment="Stretch" PlaceholderText="El de siempre" />
-                    </StackPanel>
-                  </Grid>
-                  <TextBlock Text="{Binding TextoAlta}" Foreground="#777" FontSize="12" Margin="0,8,0,0" />
+                  <TextBlock Classes="etiqueta" Text="Comentarios" />
+                  <TextBox Text="{Binding Observaciones}" IsReadOnly="{Binding SoloLectura}" AcceptsReturn="True" TextWrapping="Wrap"
+                           Height="54" MaxLength="2000" />
                 </StackPanel>
               </ScrollViewer>
             </TabItem>
-
-            <TabItem Header="Comercial">
-              <StackPanel Margin="8">
-                <TextBlock Classes="etiqueta" Text="Lista de precios" />
-                <ComboBox ItemsSource="{x:Static vm:ClientesViewModel.Listas}" SelectedItem="{Binding Lista}"
-                          IsEnabled="{Binding Editando}" Width="200" />
-                <Grid ColumnDefinitions="140,12,140" Margin="0,4,0,0">
-                  <StackPanel>
-                    <TextBlock Classes="etiqueta" Text="Descuento %" />
-                    <NumericUpDown Value="{Binding Descuento}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False"
-                                   IsReadOnly="{Binding SoloLectura}" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="2">
-                    <TextBlock Classes="etiqueta" Text="Recargo %" />
-                    <NumericUpDown Value="{Binding Recargo}" Minimum="0" Maximum="1000" FormatString="0.##" ShowButtonSpinner="False"
-                                   IsReadOnly="{Binding SoloLectura}" />
-                  </StackPanel>
-                </Grid>
-                <TextBlock Text="{Binding TextoAjuste}" Foreground="#555" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" />
-                <TextBlock Text="Quedan cargados hasta que se cambien: cada línea de la venta toma el precio de su lista con este ajuste."
-                           Foreground="#777" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
-                <CheckBox Content="Tiene cuenta corriente" IsChecked="{Binding CuentaCorriente}" IsEnabled="{Binding Editando}" Margin="0,12,0,0" />
-                <TextBlock Classes="etiqueta" Text="Límite de crédito $" />
-                <NumericUpDown Value="{Binding LimiteCredito}" Minimum="0" FormatString="N2" ShowButtonSpinner="False"
-                               IsReadOnly="{Binding SoloLectura}" Width="180" HorizontalAlignment="Left" PlaceholderText="Sin límite" />
-                <TextBlock Classes="etiqueta" Text="Vendedor" />
-                <ComboBox ItemsSource="{Binding Vendedores}" SelectedItem="{Binding Vendedor}" IsEnabled="{Binding Editando}"
-                          Width="260" PlaceholderText="Sin vendedor fijo">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="cf:VendedorDto">
-                      <TextBlock><Run Text="{Binding Codigo}" Foreground="#666" /><Run Text="  " /><Run Text="{Binding Nombre}" /></TextBlock>
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-                <TextBlock Classes="etiqueta" Text="Observaciones" />
-                <TextBox Text="{Binding Observaciones}" IsReadOnly="{Binding SoloLectura}" AcceptsReturn="True" TextWrapping="Wrap"
-                         MinHeight="60" MaxLength="2000" />
-              </StackPanel>
+            <TabItem Header="Parámetros">
+              <ScrollViewer>
+                <StackPanel Margin="8">
+                    <CheckBox Content="Facturable" IsChecked="{Binding Facturable}" IsEnabled="{Binding Editando}" Margin="0,4,0,0" ToolTip.Tip="Sin la tilde no se le hacen facturas, notas de pedido ni remitos." />
+                  <Grid ColumnDefinitions="260,16,150,24,180,12,140">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="Lista de precios" />
+                      <ComboBox ItemsSource="{x:Static vm:ClientesViewModel.Listas}" SelectedItem="{Binding Lista}" IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" VerticalAlignment="Bottom" Content="Lista fija" IsChecked="{Binding ListaFija}" IsEnabled="{Binding Editando}" Margin="0,0,0,2" ToolTip.Tip="En la factura no se le puede cambiar la lista." />
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Classes="etiqueta" Text="Bonificación general %" />
+                      <NumericUpDown Value="{Binding Descuento}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False"
+                                     IsReadOnly="{Binding SoloLectura}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="6">
+                      <TextBlock Classes="etiqueta" Text="Recargo %" />
+                      <NumericUpDown Value="{Binding Recargo}" Minimum="0" Maximum="1000" FormatString="0.##" ShowButtonSpinner="False"
+                                     IsReadOnly="{Binding SoloLectura}" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="{Binding TextoAjuste}" Foreground="#555" FontSize="12" Margin="0,6,0,4" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="260,16,150">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="Vendedor" />
+                      <ComboBox ItemsSource="{Binding Vendedores}" SelectedItem="{Binding Vendedor}" IsEnabled="{Binding Editando}"
+                                HorizontalAlignment="Stretch" PlaceholderText="El que factura">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="cf:VendedorDto">
+                            <TextBlock><Run Text="{Binding Codigo}" Foreground="#666" /><Run Text="  " /><Run Text="{Binding Nombre}" /></TextBlock>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" VerticalAlignment="Bottom" Content="Vendedor fijo" IsChecked="{Binding VendedorFijo}" IsEnabled="{Binding Editando}" Margin="0,0,0,2" ToolTip.Tip="En la factura no se le puede cambiar el vendedor." />
+                  </Grid>
+                  <Grid ColumnDefinitions="260,16,150">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="Transporte" />
+                      <ComboBox ItemsSource="{Binding Transportes}" SelectedItem="{Binding Transporte}" IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" PlaceholderText="El de siempre" />
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" VerticalAlignment="Bottom" Content="Transporte fijo" IsChecked="{Binding TransporteFijo}" IsEnabled="{Binding Editando}" Margin="0,0,0,2" ToolTip.Tip="En la factura no se le puede cambiar el transporte." />
+                  </Grid>
+                  <Grid ColumnDefinitions="260">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="Prioridad de sus notas de pedido" />
+                      <NumericUpDown Value="{Binding PrioridadPedido}" Minimum="1" Maximum="9" FormatString="0" ShowButtonSpinner="False"
+                                     IsReadOnly="{Binding SoloLectura}" PlaceholderText="1 (urgente) a 9" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Cuenta corriente">
+              <ScrollViewer>
+                <StackPanel Margin="8">
+                    <CheckBox Content="Facturable en cuenta corriente" IsChecked="{Binding CuentaCorriente}" IsEnabled="{Binding Editando}" Margin="0,4,0,0" />
+                  <Grid ColumnDefinitions="220,24,260">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="Límite de crédito $" />
+                      <NumericUpDown Value="{Binding LimiteCredito}" Minimum="0" FormatString="N2" ShowButtonSpinner="False"
+                                     IsReadOnly="{Binding SoloLectura}" PlaceholderText="Sin límite" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="Condición de venta habitual" />
+                      <ComboBox ItemsSource="{x:Static vm:ClientesViewModel.CondicionesVenta}" SelectedItem="{Binding CondicionHabitual}" IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" ToolTip.Tip="Con cuál arranca su factura. Se puede cambiar en cada una." />
+                    </StackPanel>
+                  </Grid>
+                    <CheckBox Content="Deshabilitar temporalmente la cuenta corriente (se le factura solo de contado)" IsChecked="{Binding CuentaDeshabilitada}" IsEnabled="{Binding Editando}" Margin="0,16,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+                      <TextBlock Text="Inhabilitarla sola cuando deba comprobantes con más de" VerticalAlignment="Center" />
+                      <NumericUpDown Value="{Binding DiasVencidosMaximo}" Minimum="0" Maximum="3650" FormatString="0" ShowButtonSpinner="False" Width="80"
+                                     IsReadOnly="{Binding SoloLectura}" />
+                      <TextBlock Text="días vencidos. Vacío: no se controla." VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Ficha.CuentaBloqueada}" Foreground="#B4361F" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,16,0,0"
+                               IsVisible="{Binding Ficha.CuentaBloqueada, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Descuentos x rubros">
+              <v:PanelDescuentos DataContext="{Binding DescuentosRubros}" Margin="8" />
+            </TabItem>
+            <TabItem Header="Descuentos x marcas">
+              <v:PanelDescuentos DataContext="{Binding DescuentosMarcas}" Margin="8" />
+            </TabItem>
+            <TabItem Header="Descuentos x artículos">
+              <v:PanelDescuentos DataContext="{Binding DescuentosArticulos}" Margin="8" />
+            </TabItem>
+            <TabItem Header="Web">
+              <ScrollViewer>
+                <StackPanel Margin="8">
+                  <TextBlock Classes="etiqueta" Text="Usuario web" />
+                  <TextBox Text="{Binding Codigo, Mode=OneWay}" IsReadOnly="True" Background="#F5F5F5" Focusable="False" Width="180" HorizontalAlignment="Left" />
+                  <TextBlock Text="Entra con su código de cliente. La clave no se guarda ni se ve en la ficha."
+                             Foreground="#777" FontSize="12" Margin="0,4,0,8" TextWrapping="Wrap" />
+                    <CheckBox Content="Hacer notas de pedido" IsChecked="{Binding WebNotasPedido}" IsEnabled="{Binding Editando}" Margin="0,2,0,0" />
+                    <CheckBox Content="Consultar el saldo de su cuenta corriente" IsChecked="{Binding WebSaldo}" IsEnabled="{Binding Editando}" Margin="0,2,0,0" />
+                    <CheckBox Content="Consultar los movimientos de su cuenta corriente" IsChecked="{Binding WebMovimientos}" IsEnabled="{Binding Editando}" Margin="0,2,0,0" />
+                    <CheckBox Content="Consultar precios" IsChecked="{Binding WebPrecios}" IsEnabled="{Binding Editando}" Margin="0,2,0,0" />
+                    <CheckBox Content="Consultar stock" IsChecked="{Binding WebStock}" IsEnabled="{Binding Editando}" Margin="0,2,0,0" />
+                    <CheckBox Content="Consultas adicionales" IsChecked="{Binding WebAdicionales}" IsEnabled="{Binding Editando}" Margin="0,2,0,0" />
+                  <TextBlock Text="Los permisos quedan guardados y van a valer cuando esté la web de clientes." Foreground="#6B4E00" FontSize="12" Margin="0,12,0,0" />
+                </StackPanel>
+              </ScrollViewer>
             </TabItem>
           </TabControl>
         </DockPanel>
-      </Border>
-    </Grid>
-  </DockPanel>
+    </Border>
+  </Border>
+  </Panel>
 </UserControl>
