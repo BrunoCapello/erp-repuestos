@@ -143,6 +143,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             new(CondicionVenta.CuentaCorriente, $"{nombre} cuenta corriente"),
         ];
         condicionElegida = Condiciones.FirstOrDefault();
+        Pendientes.Aceptado += TraerElegidos;
+        Pendientes.Cancelado += CancelarPendientes;
     }
 
     public static string TituloPara(ModoTrabajo modo, TipoComprobante tipo) =>
@@ -748,25 +750,15 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             CodigoCliente = elegido.Codigo;
             RazonSocial = elegido.RazonSocial;
             ListaElegida = Listas.FirstOrDefault(l => l.Valor == elegido.Lista) ?? Listas[0];
-            if (!PuedeCuentaCorriente)
-            {
-                CondicionElegida = Condiciones.FirstOrDefault();
-            }
+            // Como en el sistema anterior: el que tiene cuenta corriente arranca en cuenta corriente.
+            CondicionElegida = CondicionDe(PuedeCuentaCorriente ? CondicionVenta.CuentaCorriente : CondicionVenta.Contado);
 
             if (elegido.Vendedor is { } v && Vendedores.FirstOrDefault(x => x.Usuario.Equals(v, StringComparison.OrdinalIgnoreCase)) is { } delCliente)
             {
                 VendedorElegido = delCliente;
             }
 
-            if (elegido.Transporte is { } t)
-            {
-                if (!Transportes.Contains(t))
-                {
-                    Transportes.Add(t); // se dio de baja, pero el cliente lo sigue teniendo
-                }
-
-                TransporteElegido = t;
-            }
+            UsarTransporte(elegido.Transporte);
         }
         finally
         {
@@ -830,10 +822,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     // ---------- Notas de pedido y remitos para facturar ----------
 
-    public ObservableCollection<PendienteFacturarDto> Pendientes { get; } = [];
-
-    [ObservableProperty]
-    private PendienteFacturarDto? pendienteElegido;
+    /// <summary>La ventana "Pedidos pendientes de facturar".</summary>
+    public PedidosPendientesViewModel Pendientes { get; } = new();
 
     [ObservableProperty]
     private bool mostrarPendientes;
@@ -892,73 +882,100 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             return;
         }
 
-        var nombre = tipo switch
+        // Lo que ya está en la factura no se ofrece de nuevo.
+        var cargados = Renglones.Where(r => r.ItemOrigenId is not null).Select(r => r.ItemOrigenId!.Value).ToHashSet();
+        var pedidos = resultado.Valor!
+            .Where(p => tipo is null || p.EsRemito == (tipo == nameof(TipoComprobante.Remito)))
+            .Select(p => p with { Items = p.Items.Where(i => !cargados.Contains(i.ItemId)).ToList() })
+            .Where(p => p.Items.Count > 0).ToList();
+        if (pedidos.Count == 0)
         {
-            nameof(TipoComprobante.NotaPedido) => TipoComprobante.NotaPedido.Nombre(Circuito.Blanco),
-            nameof(TipoComprobante.Remito) => TipoComprobante.Remito.Nombre(Circuito.Blanco),
-            _ => null,
-        };
-        Pendientes.Clear();
-        foreach (var p in resultado.Valor!.Where(p => nombre is null || p.Nombre == nombre))
-        {
-            Pendientes.Add(p);
-        }
-
-        if (Pendientes.Count == 0)
-        {
-            Error = tipo switch
-            {
-                nameof(TipoComprobante.NotaPedido) => "El cliente no tiene notas de pedido sin facturar.",
-                nameof(TipoComprobante.Remito) => "El cliente no tiene remitos sin facturar.",
-                _ => "El cliente no tiene notas de pedido ni remitos sin facturar.",
-            };
+            Error = cargados.Count > 0 ? "Lo pendiente del cliente ya está cargado en la factura."
+                : tipo switch
+                {
+                    nameof(TipoComprobante.NotaPedido) => "El cliente no tiene notas de pedido sin facturar.",
+                    nameof(TipoComprobante.Remito) => "El cliente no tiene remitos sin facturar.",
+                    _ => "El cliente no tiene notas de pedido ni remitos sin facturar.",
+                };
             return;
         }
 
-        PendienteElegido = Pendientes[0];
+        Pendientes.Cargar(tipo switch
+        {
+            nameof(TipoComprobante.NotaPedido) => "Pedidos pendientes de facturar",
+            nameof(TipoComprobante.Remito) => "Remitos pendientes de facturar",
+            _ => "Pedidos y remitos pendientes de facturar",
+        }, Cliente.RazonSocial, pedidos, a => PreciosConIva ? a.PrecioConIva : a.PrecioNeto);
         MostrarPendientes = true;
         Pedir("Pendientes");
     }
 
-    /// <summary>Enter en la lista: trae a la factura lo que falta facturar de ese comprobante.</summary>
-    [RelayCommand]
-    public void ElegirPendiente(PendienteFacturarDto? elegido)
+    private void CancelarPendientes()
     {
-        elegido ??= PendienteElegido;
         MostrarPendientes = false;
-        if (elegido is null)
+        Pedir("Codigo", Renglones.Last());
+    }
+
+    /// <summary>Aceptar en "Pedidos pendientes de facturar": carga en la factura lo elegido.</summary>
+    private void TraerElegidos()
+    {
+        var elegidas = Pendientes.Elegidas;
+        var descuento = elegidas[0].Pedido.DescuentoPorcentaje; // el mismo en todas
+        if (descuento != 0 && Cargados.Any() && descuento != (DescuentoPorcentaje ?? 0))
         {
+            Pendientes.Error = $"El pedido tiene {descuento:0.##} % de descuento general y la factura ya empezada, otro: facturalo por separado.";
             return;
         }
 
+        MostrarPendientes = false;
+
         // El descuento general viene con el pedido. En pesos llega como %, así se reparte si se factura en partes.
-        if (!Cargados.Any() && elegido.DescuentoPorcentaje != 0 && DescuentoPorcentaje is null or 0 && DescuentoImporte is null or 0)
+        if (descuento != 0 && DescuentoPorcentaje is null or 0 && DescuentoImporte is null or 0)
         {
-            DescuentoPorcentaje = elegido.DescuentoPorcentaje;
+            DescuentoPorcentaje = descuento;
         }
 
         // Si el pedido se autorizó pasado del límite, la factura no se frena por lo mismo.
-        ValidaCuentaCorriente &= elegido.ValidaCuentaCorriente;
+        ValidaCuentaCorriente &= elegidas.All(l => l.Pedido.ValidaCuentaCorriente);
+        UsarTransporte(elegidas.Select(l => l.Pedido.Transporte).FirstOrDefault(t => t is not null));
 
-        var origen = $"{elegido.Nombre} {elegido.NumeroCompleto}";
+        var factor = EsDolares && Cotizacion is > 0 ? 1 / Cotizacion.Value : 1;
         var vacio = Renglones.IndexOf(Renglones.First(r => !r.Cargado));
-        foreach (var item in elegido.Items.Where(i => Renglones.All(r => r.ItemOrigenId != i.ItemId)))
+        foreach (var linea in elegidas)
         {
+            var item = linea.Item!;
             Renglones.Insert(vacio++, new RenglonVenta
             {
                 Articulo = item.Articulo,
                 Codigo = item.Articulo.Codigo,
                 Descripcion = item.Articulo.Descripcion,
-                Cantidad = item.Pendiente,
+                Cantidad = linea.Cantidad,
                 Bonificacion = item.Bonificacion == 0 ? null : item.Bonificacion,
-                PrecioUnitario = item.PrecioUnitario,
+                PrecioUnitario = item.PrecioUnitario * factor,
                 ItemOrigenId = item.ItemId,
-                Origen = origen,
+                Origen = $"{linea.Pedido.Nombre} {linea.Pedido.NumeroCompleto}",
             });
         }
 
         AvisoPendientes = null;
         Pedir("Codigo", Renglones.Last());
+    }
+
+    private OpcionCondicion? CondicionDe(CondicionVenta valor) => Condiciones.FirstOrDefault(c => c.Valor == valor);
+
+    private void UsarTransporte(string? transporte)
+    {
+        if (transporte is null)
+        {
+            return;
+        }
+
+        if (!Transportes.Contains(transporte))
+        {
+            Transportes.Add(transporte); // se dio de baja, pero el cliente o el pedido lo siguen teniendo
+        }
+
+        TransporteElegido = transporte;
     }
 
     // ---------- Grilla ----------
@@ -1209,10 +1226,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
         Original = factura;
         VendedorElegido = Vendedores.FirstOrDefault(v => v.Usuario == factura.Vendedor) ?? VendedorElegido;
-        if (factura.CondicionVenta == nameof(CondicionVenta.CuentaCorriente) && PuedeCuentaCorriente)
-        {
-            CondicionElegida = Condiciones.FirstOrDefault(c => c.Valor == CondicionVenta.CuentaCorriente);
-        }
+        CondicionElegida = CondicionDe(factura.CondicionVenta == nameof(CondicionVenta.CuentaCorriente) && PuedeCuentaCorriente
+            ? CondicionVenta.CuentaCorriente : CondicionVenta.Contado);
 
         if (!EsNotaCredito)
         {
@@ -1375,6 +1390,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     [RelayCommand(CanExecute = nameof(PuedeConfirmar))]
     public async Task ConfirmarAsync()
     {
+        if (MostrarPendientes)
+        {
+            Pendientes.Aceptar();
+            return;
+        }
+
         Error = null;
         if (!Cargados.Any())
         {

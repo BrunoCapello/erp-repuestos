@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Client.VistaModelos;
@@ -18,8 +17,10 @@ public partial class VistaImpresion : UserControl
     public VistaImpresion()
     {
         InitializeComponent();
-        Exportar.Click += async (_, _) => await Exportador.GuardarAsync(this);
-        GuardarPdf.Click += async (_, _) => await GuardarPdfAsync();
+        GuardarPdf.Click += async (_, _) => await GuardarAsync("Guardar PDF", "pdf", "PDF", v => v.Pdf());
+        GuardarExcel.Click += async (_, _) => await GuardarAsync("Guardar en Excel", "xlsx", "Excel", v => v.Excel());
+        GuardarCsv.Click += async (_, _) => await GuardarAsync("Guardar en CSV", "csv", "CSV", v => v.Csv());
+        GuardarTxt.Click += async (_, _) => await GuardarAsync("Guardar en TXT", "txt", "Texto", v => v.Txt());
         DataContextChanged += (_, _) => Cambio();
     }
 
@@ -77,27 +78,11 @@ public partial class VistaImpresion : UserControl
         ((Control)(Imprimir.IsEffectivelyVisible && Imprimir.IsEffectivelyEnabled ? Imprimir : VerPdf)).Focus();
     }
 
-    private async Task GuardarPdfAsync()
+    private async Task GuardarAsync(string titulo, string extension, string tipo, Func<ImpresionViewModel, byte[]?> contenido)
     {
-        if (vm?.Impreso is not { } impreso || TopLevel.GetTopLevel(this)?.StorageProvider is not { } almacenamiento)
+        if (vm is { Impreso: { } impreso } && contenido(vm) is { } bytes)
         {
-            return;
+            await Exportador.GuardarAsync(this, titulo, impreso.NombreArchivo, extension, tipo, bytes);
         }
-
-        var archivo = await almacenamiento.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "Guardar PDF",
-            SuggestedFileName = impreso.NombreArchivo + ".pdf",
-            DefaultExtension = "pdf",
-            FileTypeChoices = [new FilePickerFileType("PDF") { Patterns = ["*.pdf"] }],
-        });
-        if (archivo is null)
-        {
-            return;
-        }
-
-        await using var flujo = await archivo.OpenWriteAsync();
-        flujo.SetLength(0);
-        await flujo.WriteAsync(vm.Pdf());
     }
 }

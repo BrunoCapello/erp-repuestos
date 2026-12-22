@@ -134,11 +134,14 @@ public sealed class ValidaCuentaCorrientePruebas(BaseDeDatosDePrueba bd) : Prueb
 
         await EnviarAsync<ComprobanteDto>($"/comprobantes/{np.Id}/nota-pedido", new EditarNotaPedidoDto([new(np.Items[0].Id, a.Id, 2, 2)]), put: true);
         var fa = await PantallaAsync(TipoComprobante.Factura, cliente.Codigo);
+        Assert.True(fa.PuedeValidarCuenta); // con cuenta corriente, la factura arranca en cuenta corriente
+        fa.CondicionElegida = fa.Condiciones.First(c => c.Valor == CondicionVenta.Contado);
         Assert.False(fa.PuedeValidarCuenta); // de contado no hay nada que validar
         fa.CondicionElegida = fa.Condiciones.First(c => c.Valor == CondicionVenta.CuentaCorriente);
         Assert.True(fa.PuedeValidarCuenta);
         await fa.TraerPendientesAsync("NotaPedido");
-        fa.ElegirPendiente(null);
+        fa.Pendientes.Alternar(fa.Pendientes.Lineas[0]);
+        fa.Pendientes.Aceptar();
         Assert.False(fa.ValidaCuentaCorriente);
         await fa.ConfirmarAsync();
         Assert.Null(fa.Error);

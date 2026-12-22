@@ -32,10 +32,8 @@ public partial class VistaFacturacion : UserControl
             return Task.CompletedTask; });
         Enter(Seleccion, () => { Vm.ElegirArticulo(null); return Task.CompletedTask; });
         Seleccion.DoubleTapped += (_, _) => Vm.ElegirArticulo(null);
-        Enter(ListaPendientes, () => { Vm.ElegirPendiente(null); return Task.CompletedTask; });
         Enter(ListaFacturas, async () => await Vm.ElegirFacturaAsync());
         ListaFacturas.DoubleTapped += async (_, _) => await Vm.ElegirFacturaAsync();
-        ListaPendientes.DoubleTapped += (_, _) => Vm.ElegirPendiente(null);
         Coincidencias.DoubleTapped += async (_, _) => await Vm.ElegirClienteAsync(null);
 
         // Grilla: Enter en cada celda. En los números, el primer Enter selecciona lo escrito y el segundo confirma.
@@ -219,6 +217,12 @@ public partial class VistaFacturacion : UserControl
             return;
         }
 
+        if (campo == "Pendientes")
+        {
+            ListaPendientes.Enfocar();
+            return;
+        }
+
         Control? destino = campo switch
         {
             "Cliente" => CodigoCliente,
@@ -226,7 +230,6 @@ public partial class VistaFacturacion : UserControl
             "Coincidencias" => Coincidencias,
             "Vendedor" => CodigoVendedor,
             "Seleccion" => Seleccion,
-            "Pendientes" => ListaPendientes,
             "Facturas" => ListaFacturas,
             _ => null,
         };

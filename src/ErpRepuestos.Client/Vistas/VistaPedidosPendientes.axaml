@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaPedidosPendientes"
+             x:DataType="vm:PedidosPendientesViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.rotulo"><Setter Property="Foreground" Value="#555" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="TextBlock.num"><Setter Property="HorizontalAlignment" Value="Right" /></Style>
+    <Style Selector="Grid.linea > TextBlock"><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="6,0" /></Style>
+    <Style Selector="Grid.titulos > TextBlock"><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="#333" /></Style>
+    <Style Selector="Grid.elegida TextBlock"><Setter Property="FontWeight" Value="Bold" /></Style>
+    <!-- Con fondo, el doble clic anda también entre un dato y otro. -->
+    <Style Selector="Grid.linea"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="Grid.sinStock"><Setter Property="Background" Value="#FFD9AD" /></Style>
+    <Style Selector="TextBlock.menor"><Setter Property="Foreground" Value="#B4361F" /></Style>
+    <Style Selector="TextBlock.mayor"><Setter Property="Foreground" Value="#1E7B34" /></Style>
+    <Style Selector="ListBox ListBoxItem"><Setter Property="Padding" Value="0" /><Setter Property="MinHeight" Value="0" /></Style>
+    <Style Selector="Border.pedido"><Setter Property="Background" Value="#8F1D14" /></Style>
+    <Style Selector="ListBoxItem:selected Border.pedido"><Setter Property="Background" Value="#B4281B" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <TextBlock DockPanel.Dock="Right" Text="Doble clic o Enter marca · Enter de nuevo acepta · Esc cancela" Foreground="#555" />
+      <TextBlock Text="{Binding Titulo}" FontSize="16" FontWeight="SemiBold" />
+    </DockPanel>
+
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" ItemSpacing="8" LineSpacing="6">
+      <TextBlock Classes="rotulo" Text="Fecha desde" />
+      <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="Todas" />
+      <TextBlock Classes="rotulo" Text="hasta" />
+      <CalendarDatePicker SelectedDate="{Binding Hasta}" Width="130" PlaceholderText="Todas" />
+      <TextBlock Classes="rotulo" Text="N.º de pedido" />
+      <TextBox Text="{Binding Numero}" Width="120" PlaceholderText="Todos" />
+      <TextBlock Classes="rotulo" Text="Código de artículo" />
+      <TextBox Text="{Binding CodigoArticulo}" Width="110" PlaceholderText="Todos" />
+      <CheckBox IsChecked="{Binding Agrupado}" Content="Agrupado por pedido" />
+    </WrapPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0">
+      <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Grid ColumnDefinitions="*,*,*">
+        <TextBlock FontWeight="SemiBold"><Run Text="Total líneas: " /><Run Text="{Binding TotalLineas, Mode=OneWay}" /></TextBlock>
+        <TextBlock Grid.Column="1" FontWeight="SemiBold" HorizontalAlignment="Center"><Run Text="Total artículos: " /><Run Text="{Binding TotalArticulos, StringFormat='{}{0:#,0.###}', Mode=OneWay}" /></TextBlock>
+        <TextBlock Grid.Column="2" FontWeight="SemiBold" HorizontalAlignment="Right"><Run Text="Total monto: " /><Run Text="{Binding TotalMonto, StringFormat='{}{0:C2}', Mode=OneWay}" /></TextBlock>
+      </Grid>
+      <DockPanel LastChildFill="False">
+        <Button Classes="accent" Command="{Binding AceptarCommand}" ToolTip.Tip="F12"><TextBlock Text="Aceptar" /></Button>
+        <Button Command="{Binding CancelarCommand}" Margin="8,0,0,0" ToolTip.Tip="Esc"><TextBlock Text="Cancelar" /></Button>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <TextBlock Classes="rotulo menor" Text="Precio menor al de lista" />
+          <TextBlock Classes="rotulo mayor" Text="Precio mayor al de lista" Margin="10,0" />
+          <Border Width="14" Height="14" Background="#FFD9AD" BorderBrush="#C77A1E" BorderThickness="1" />
+          <TextBlock Classes="rotulo" Text="Sin stock remanente suficiente" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+
+    <Border BorderBrush="#D5DAE1" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#EEF1F5" Padding="0,6">
+          <Grid Classes="linea titulos" ColumnDefinitions="90,*,120,95,120,80,80,110">
+            <TextBlock Text="Código" />
+            <TextBlock Grid.Column="1" Text="Descripción" />
+            <TextBlock Grid.Column="2" Text="Marca" />
+            <TextBlock Grid.Column="3" Classes="num" Text="Cantidad" ToolTip.Tip="Lo preparado en la nota de pedido que falta facturar. Se cambia desde la nota de pedido." />
+            <TextBlock Grid.Column="4" Classes="num" Text="P. unitario" />
+            <TextBlock Grid.Column="5" Classes="num" Text="N.º ítem" />
+            <TextBlock Grid.Column="6" Classes="num" Text="Stock" />
+            <TextBlock Grid.Column="7" Classes="num" Text="Remanente" />
+          </Grid>
+        </Border>
+        <ListBox x:Name="Lista" Background="White" ItemsSource="{Binding Lineas}" SelectedItem="{Binding Actual}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:LineaPendiente">
+              <Panel>
+                <Border Classes="pedido" Padding="6,5" IsVisible="{Binding EsEncabezado}">
+                  <TextBlock Text="{Binding Texto}" Foreground="White" FontWeight="SemiBold" Margin="90,0,0,0" TextTrimming="CharacterEllipsis" />
+                </Border>
+                <Grid Classes="linea" Classes.elegida="{Binding Elegida}" Classes.sinStock="{Binding SinStock}" MinHeight="30" IsVisible="{Binding EsItem}"
+                      ColumnDefinitions="90,*,120,95,120,80,80,110">
+                  <TextBlock Text="{Binding Item.Articulo.Codigo}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Texto}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Text="{Binding Item.Articulo.Marca}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="3" Classes="num" Text="{Binding Item.Pendiente, StringFormat='{}{0:#,0.###}'}" />
+                  <TextBlock Grid.Column="4" Classes="num" Classes.menor="{Binding PrecioMenor}" Classes.mayor="{Binding PrecioMayor}" Text="{Binding Item.PrecioUnitario, StringFormat='{}{0:N2}'}" />
+                  <TextBlock Grid.Column="5" Classes="num" Text="{Binding Item.Linea}" />
+                  <TextBlock Grid.Column="6" Classes="num" Text="{Binding Item.Articulo.Stock, StringFormat='{}{0:#,0.###}'}" />
+                  <TextBlock Grid.Column="7" Classes="num" Text="{Binding Item.Articulo.Remanente, StringFormat='{}{0:#,0.###}', Mode=OneWay}" />
+                </Grid>
+              </Panel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</UserControl>

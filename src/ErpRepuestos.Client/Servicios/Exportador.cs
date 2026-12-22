@@ -28,7 +28,11 @@ public static class Exportador
         }
     }
 
-    private static async Task GuardarAsync(Control origen, TablaExportable tabla)
+    private static Task GuardarAsync(Control origen, TablaExportable tabla) =>
+        GuardarAsync(origen, "Exportar a Excel", $"{tabla.Nombre} {DateTime.Now:yyyy-MM-dd}", "csv", "CSV (Excel)", EnUtf8(Csv(tabla)));
+
+    /// <summary>Pregunta dónde y guarda el archivo.</summary>
+    public static async Task GuardarAsync(Control origen, string titulo, string nombre, string extension, string tipo, byte[] contenido)
     {
         if (TopLevel.GetTopLevel(origen)?.StorageProvider is not { } almacenamiento)
         {
@@ -37,10 +41,10 @@ public static class Exportador
 
         var archivo = await almacenamiento.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Exportar a Excel",
-            SuggestedFileName = $"{tabla.Nombre} {DateTime.Now:yyyy-MM-dd}.csv",
-            DefaultExtension = "csv",
-            FileTypeChoices = [new FilePickerFileType("CSV (Excel)") { Patterns = ["*.csv"] }],
+            Title = titulo,
+            SuggestedFileName = $"{nombre}.{extension}",
+            DefaultExtension = extension,
+            FileTypeChoices = [new FilePickerFileType(tipo) { Patterns = [$"*.{extension}"] }],
         });
         if (archivo is null)
         {
@@ -49,9 +53,11 @@ public static class Exportador
 
         await using var flujo = await archivo.OpenWriteAsync();
         flujo.SetLength(0);
-        await using var escritor = new StreamWriter(flujo, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-        await escritor.WriteAsync(Csv(tabla));
+        await flujo.WriteAsync(contenido);
     }
+
+    /// <summary>Con la marca del principio, para que Excel y el Bloc de notas lean bien los acentos.</summary>
+    public static byte[] EnUtf8(string texto) => [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(texto)];
 
     public static string Csv(TablaExportable tabla)
     {

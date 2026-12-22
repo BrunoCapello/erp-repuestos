@@ -760,9 +760,9 @@ public sealed class ServicioVentas(
                 c.Id, c.Tipo.Nombre(c.Circuito), c.NumeroCompleto, c.Fecha, c.Total,
                 c.Items.Where(i => i.Pendiente > 0 && i.ArticuloId is not null && porId.ContainsKey(i.ArticuloId.Value))
                     .OrderBy(i => i.Linea)
-                    .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(c, i), i.Bonificacion, porId[i.ArticuloId!.Value]))
+                    .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(c, i), i.Bonificacion, porId[i.ArticuloId!.Value], i.Linea))
                     .ToList(),
-                c.DescuentoPorcentaje, c.ValidaCuentaCorriente))
+                c.DescuentoPorcentaje, c.ValidaCuentaCorriente, c.Tipo == TipoComprobante.Remito, c.Transporte))
             .ToList());
     }
 
