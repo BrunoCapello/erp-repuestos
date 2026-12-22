@@ -192,9 +192,9 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         ProveedorOrigen P(string codigo) => new(codigo, "Proveedor " + codigo, null, null, CondicionIva.ResponsableInscripto, null, null, null, null, null, null, null, true, 0, 0, 0, null, true);
         var datos = new DatosOrigen([A("9501", "Con proveedor")], null, null, [P("701"), P("702")],
         [
-            new("9501", "701", "AB-1", null),
+            new("9501", "701", "AB-1", null, 12.5m, true, new DateOnly(2026, 2, 1)),
             new("9501", "701", null, new DateOnly(2026, 3, 5)), // el mismo, visto en una compra
-            new("9501", "702", null, new DateOnly(2025, 1, 2)),
+            new("9501", "702", null, new DateOnly(2025, 1, 2), 900, false, new DateOnly(2025, 1, 2)),
             new("9999", "701", "nada", null), // el artículo no se importó
         ]);
         var informe = await Importar(datos, new OpcionesMigracion());
@@ -204,7 +204,9 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
             var contexto = Contexto(alcance);
             var vinculos = await contexto.ArticulosProveedor.Include(v => v.Proveedor).Where(v => v.Articulo!.Codigo == "9501").OrderBy(v => v.Proveedor!.Codigo).ToListAsync(Ct);
             Assert.Equal(("AB-1", new DateOnly(2026, 3, 5)), (vinculos[0].CodigoArticulo, vinculos[0].UltimoIngresoAnterior));
+            Assert.Equal((12.5m, Moneda.Dolares, new DateOnly(2026, 2, 1)), (vinculos[0].Precio, vinculos[0].MonedaPrecio, vinculos[0].VigenciaPrecio));
             vinculos[1].CodigoArticulo = "A MANO";
+            vinculos[1].PonerPrecio(1100, Moneda.Pesos, new DateOnly(2026, 1, 1)); // más nuevo que el del backup
             await contexto.SaveChangesAsync(Ct);
         }
 
@@ -212,7 +214,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.Equal((0, 0, 2), (informe.VinculosNuevos, informe.VinculosActualizados, informe.VinculosSinCambios));
         await using (var alcance = servicios.CreateAsyncScope())
         {
-            Assert.True(await Contexto(alcance).ArticulosProveedor.AnyAsync(v => v.CodigoArticulo == "A MANO", Ct));
+            Assert.True(await Contexto(alcance).ArticulosProveedor.AnyAsync(v => v.CodigoArticulo == "A MANO" && v.Precio == 1100, Ct));
         }
     }
 

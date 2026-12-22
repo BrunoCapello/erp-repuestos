@@ -7,6 +7,8 @@ namespace ErpRepuestos.Contratos.Compras;
 /// <param name="PorRecibir">Pedido en órdenes de compra y sin llegar.</param>
 /// <param name="UltimoPrecio">Lo que se le pagó a este proveedor la última vez, sin la bonificación, en la moneda de ese comprobante.</param>
 /// <param name="Sugerido">Cuánto pedir para cubrir los pedidos y el stock mínimo.</param>
+/// <param name="CodigoProveedor">El código que el proveedor le da al artículo.</param>
+/// <param name="PrecioProveedor">A cuánto lo vende el proveedor: el de su lista o el de la última compra, el más nuevo. Vacío: no se sabe.</param>
 public sealed record ArticuloCompraDto(
     Guid Id,
     string Codigo,
@@ -22,7 +24,30 @@ public sealed record ArticuloCompraDto(
     decimal? UltimoPrecio = null,
     string? MonedaUltimoPrecio = null,
     DateOnly? UltimaCompra = null,
-    decimal Sugerido = 0);
+    decimal Sugerido = 0,
+    string? Rubro = null,
+    decimal StockOptimo = 0,
+    decimal StockMaximo = 0,
+    string? CodigoProveedor = null,
+    decimal? PrecioProveedor = null,
+    string? MonedaPrecioProveedor = null,
+    DateOnly? VigenciaPrecioProveedor = null);
+
+/// <summary>Los artículos que trae un proveedor, para armarle una orden de compra.</summary>
+/// <param name="Stock">Vacío: todos. "BajoMinimo": el disponible, contando lo ya encargado, no llega al mínimo. "SinStock": no queda ninguno.</param>
+public sealed record FiltroArticulosProveedorDto(Guid ProveedorId, long? CodigoDesde = null, long? CodigoHasta = null, string? Descripcion = null,
+    Guid? Marca = null, Guid? Rubro = null, string? Stock = null);
+
+/// <param name="ProveedorId">Vacío: es el costo de reposición, el que tiene hoy el artículo.</param>
+/// <param name="Precio">Sin IVA y sin la bonificación.</param>
+public sealed record PrecioCompraDto(Guid? ProveedorId, string Proveedor, string? CodigoArticulo, decimal Precio, string Moneda, decimal Bonificacion, DateOnly? Vigencia);
+
+/// <param name="Cantidad">Lo vendido en el mes, menos lo devuelto.</param>
+/// <param name="Facturas">En cuántas ventas salió.</param>
+public sealed record DemandaMesDto(int Anio, int Mes, decimal Cantidad, int Facturas);
+
+/// <summary>Qué cobra cada proveedor por el artículo y cuánto se vende, para decidir cuánto pedir.</summary>
+public sealed record PreciosArticuloDto(IReadOnlyList<PrecioCompraDto> Precios, IReadOnlyList<DemandaMesDto> Demanda);
 
 /// <param name="ArticuloId">Vacío: un gasto o servicio escrito a mano.</param>
 /// <param name="Cantidad">En una nota de crédito, en negativo.</param>
@@ -152,13 +177,21 @@ public sealed record CompraResumenDto(
     decimal Total,
     decimal TotalPesos,
     string Estado,
-    string Usuario);
+    string Usuario,
+    string? Telefono = null,
+    string? Deposito = null,
+    decimal PendientePesos = 0,
+    string? Observaciones = null);
 
 /// <param name="Tipo">Vacío: facturas y notas (todo menos las órdenes de compra).</param>
 /// <param name="Texto">Razón social (parte), código exacto del proveedor o número.</param>
 /// <param name="Pendientes">Órdenes de compra: solo las que esperan mercadería.</param>
+/// <param name="PorEntrega">Las fechas son las de entrega prevista, no las del comprobante.</param>
+/// <param name="CodigoArticulo">Los que incluyen ese artículo.</param>
+/// <param name="Articulo">Los que incluyen un artículo con esas palabras en la descripción.</param>
 public sealed record FiltroComprasDto(string? Tipo = null, DateOnly? Desde = null, DateOnly? Hasta = null, string? Texto = null, Guid? ProveedorId = null,
-    bool Pendientes = false, bool Anulados = false);
+    bool Pendientes = false, bool Anulados = false, bool PorEntrega = false, string? CodigoArticulo = null, string? Articulo = null, Guid? Marca = null, Guid? Rubro = null,
+    long? NumeroDesde = null, long? NumeroHasta = null, Guid? DepositoId = null, string? Usuario = null);
 
 /// <param name="Saldo">En pesos, lo que se le debe.</param>
 public sealed record SaldoProveedorDto(decimal Saldo, decimal? LimiteCredito);

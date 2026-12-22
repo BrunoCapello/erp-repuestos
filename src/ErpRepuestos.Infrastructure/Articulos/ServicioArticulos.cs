@@ -359,6 +359,11 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
                 return Resultado<ArticuloDto>.Invalido("proveedores", $"El código del proveedor admite hasta {ArticuloProveedor.LargoMaximoCodigo} letras.");
             }
 
+            if (proveedores.Any(p => p.Precio is < 0 || (p.Precio is { } precio && decimal.Round(precio, 4) != precio) || !Enum.TryParse<Moneda>(p.MonedaPrecio, out _)))
+            {
+                return Resultado<ArticuloDto>.Invalido("proveedores", "El precio del proveedor va en Pesos o Dolares, positivo y con hasta 4 decimales.");
+            }
+
             if (await contexto.Proveedores.CountAsync(p => ids.Contains(p.Id)) < ids.Count)
             {
                 return Resultado<ArticuloDto>.Invalido("proveedores", "Uno de los proveedores no existe.");
@@ -463,6 +468,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
                 }
 
                 vinculo.CodigoArticulo = string.IsNullOrWhiteSpace(p.CodigoArticulo) ? null : p.CodigoArticulo.Trim();
+                vinculo.PonerPrecio(p.Precio, Enum.Parse<Moneda>(p.MonedaPrecio), DateOnly.FromDateTime(DateTime.Today));
             }
         }
 

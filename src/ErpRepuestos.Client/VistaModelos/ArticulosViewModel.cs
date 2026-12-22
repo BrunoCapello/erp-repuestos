@@ -410,8 +410,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             }
         }
 
-        // Un renglón sin proveedor no cuenta, salvo que le hayan puesto un código.
-        var elegidos = Proveedores.Where(p => p.Proveedor.Valor is not null || p.CodigoArticulo.Trim().Length > 0).ToList();
+        // Un renglón sin proveedor no cuenta, salvo que le hayan puesto un código o un precio.
+        var elegidos = Proveedores.Where(p => p.Proveedor.Valor is not null || p.CodigoArticulo.Trim().Length > 0 || p.Precio is not null).ToList();
         if (elegidos.FirstOrDefault(p => p.Proveedor.Id is null) is { } sinElegir)
         {
             Error = sinElegir.Proveedor.Valor is { } escrito ? $"Solapa Proveedores: elegí de la lista el proveedor \"{escrito}\"." : "Solapa Proveedores: falta elegir un proveedor.";
@@ -448,7 +448,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             StockOptimo ?? 0,
             StockMaximo ?? 0,
             PosicionArancelaria,
-            elegidos.Select(p => new GuardarArticuloProveedorDto(p.Proveedor.Id!.Value, p.CodigoArticulo)).ToList());
+            elegidos.Select(p => new GuardarArticuloProveedorDto(p.Proveedor.Id!.Value, p.CodigoArticulo, p.Precio, p.MonedaPrecio.Valor)).ToList());
 
         Ocupado = true;
         try
@@ -617,6 +617,11 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         }
 
         var resultado = await api.ObtenerArticuloAsync(resumen.Id);
+        if (Editando)
+        {
+            return; // llegó tarde: ya se está escribiendo en la ficha
+        }
+
         if (resultado.Correcto && Seleccionado?.Id == resumen.Id)
         {
             Ficha = resultado.Valor;
@@ -735,7 +740,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             // Uno dado de baja no está para elegir, pero el que ya lo tiene lo conserva.
             var opcion = new Opcion(p.ProveedorId, VistaModelos.FiltroProveedor.Rotulo(p.Codigo, p.RazonSocial));
             var opciones = FiltroProveedor.Opciones.Any(o => o.Id == p.ProveedorId) ? FiltroProveedor.Opciones : [.. FiltroProveedor.Opciones, opcion];
-            Proveedores.Add(new RenglonProveedor(opciones, opcion.Nombre, p.CodigoArticulo ?? "", p.UltimoIngreso));
+            Proveedores.Add(new RenglonProveedor(opciones, opcion.Nombre, p.CodigoArticulo ?? "", p.UltimoIngreso, p.Precio, p.MonedaPrecio, p.VigenciaPrecio));
         }
 
         Ubicacion = a?.Ubicacion;

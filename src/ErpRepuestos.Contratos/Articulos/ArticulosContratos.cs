@@ -23,9 +23,11 @@ public sealed record ArticuloResumenDto(
 /// <param name="Codigo">El código del proveedor en el sistema.</param>
 /// <param name="CodigoArticulo">Cómo llama el proveedor a este artículo.</param>
 /// <param name="UltimoIngreso">La última vez que entró mercadería de este proveedor. Vacío: nunca.</param>
-public sealed record ArticuloProveedorDto(Guid ProveedorId, string Codigo, string RazonSocial, string? CodigoArticulo, DateOnly? UltimoIngreso);
+/// <param name="Precio">El de su lista, sin IVA.</param>
+public sealed record ArticuloProveedorDto(Guid ProveedorId, string Codigo, string RazonSocial, string? CodigoArticulo, DateOnly? UltimoIngreso,
+    decimal? Precio = null, string MonedaPrecio = "Pesos", DateOnly? VigenciaPrecio = null);
 
-public sealed record GuardarArticuloProveedorDto(Guid ProveedorId, string? CodigoArticulo);
+public sealed record GuardarArticuloProveedorDto(Guid ProveedorId, string? CodigoArticulo, decimal? Precio = null, string MonedaPrecio = "Pesos");
 
 /// <summary>Un proveedor para elegir en la ficha o filtrar el listado.</summary>
 public sealed record OpcionProveedorDto(Guid Id, string Codigo, string RazonSocial);

@@ -401,6 +401,22 @@
                                 <TextBlock Text="{Binding TextoIngreso}" Margin="0,8,0,0" />
                               </StackPanel>
                             </Grid>
+                            <Grid ColumnDefinitions="*,8,105,12,130">
+                              <StackPanel>
+                                <TextBlock Classes="etiqueta" Text="Precio de compra" ToolTip.Tip="El de la lista del proveedor, sin IVA. Es el que propone la orden de compra." />
+                                <NumericUpDown Classes="importe" Value="{Binding Precio}" FormatString="#,0.00##" Minimum="0" PlaceholderText="Sin precio"
+                                               IsReadOnly="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).SoloLectura}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2">
+                                <TextBlock Classes="etiqueta" Text="Moneda" />
+                                <ComboBox ItemsSource="{x:Static vm:RenglonProveedor.Monedas}" SelectedItem="{Binding MonedaPrecio}" HorizontalAlignment="Stretch"
+                                          IsEnabled="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).Editando}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="4">
+                                <TextBlock Classes="etiqueta" Text="Vigente desde" />
+                                <TextBlock Text="{Binding TextoVigencia}" Margin="0,8,0,0" />
+                              </StackPanel>
+                            </Grid>
                           </StackPanel>
                         </Border>
                       </DataTemplate>

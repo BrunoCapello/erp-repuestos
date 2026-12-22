@@ -37,6 +37,11 @@ public sealed class ServicioCompras(
         }
 
         var esOrden = tipo == TipoCompra.OrdenCompra;
+        if (esOrden && circuito == Circuito.Negro)
+        {
+            return Mal("modo", "Las órdenes de compra se hacen en modo blanco.");
+        }
+
         if (Validar(d, tipo) is { } error)
         {
             return error;
@@ -209,6 +214,11 @@ public sealed class ServicioCompras(
             return Mal("id", "Ya estaba anulado.");
         }
 
+        if (compra.Tipo == TipoCompra.OrdenCompra && modoActual.Modo == ModoTrabajo.Negro)
+        {
+            return Mal("modo", "Las órdenes de compra se anulan en modo blanco.");
+        }
+
         if (compra.Tipo == TipoCompra.OrdenCompra && compra.Items.All(i => i.Pendiente == 0))
         {
             return Mal("id", "La orden ya se recibió entera: no queda nada por anular.");
@@ -374,7 +384,7 @@ public sealed class ServicioCompras(
         foreach (var item in factura.Items.Where(i => i.ItemOrdenId is not null))
         {
             if (!pedidos.TryGetValue(item.ItemOrdenId!.Value, out var pedido) || pedido.Comprobante is not { Tipo: TipoCompra.OrdenCompra } orden
-                || orden.ProveedorId != factura.ProveedorId || orden.Circuito != factura.Circuito || pedido.ArticuloId != item.ArticuloId)
+                || orden.ProveedorId != factura.ProveedorId || pedido.ArticuloId != item.ArticuloId)
             {
                 return $"{item.Codigo} {item.Descripcion}: no corresponde a esa orden de compra.";
             }

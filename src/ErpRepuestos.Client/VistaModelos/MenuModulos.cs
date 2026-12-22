@@ -78,6 +78,7 @@ public static class MenuModulos
                 ]),
                 ("Órdenes de compra", "Icono.Pedidos",
                 [
+                    (Titulos.GenerarOrden, Permisos.ComprasGestionar),
                     (Titulos.OrdenCompra, Permisos.ComprasGestionar),
                     (Titulos.OrdenesCompra, Permisos.ComprasGestionar),
                 ]),

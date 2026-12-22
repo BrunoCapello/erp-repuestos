@@ -211,6 +211,26 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var proveedores = new ProveedoresViewModel(apiCompras);
                 _ = proveedores.IniciarAsync();
                 return proveedores;
+            case Titulos.GenerarOrden or Titulos.OrdenCompra when apiCompras is not null && Modo != ModoTrabajo.Blanco:
+                return new AvisoModoViewModel(titulo, "Las órdenes de compra se hacen en modo blanco. Cambiá de modo con Ctrl+2.");
+            case Titulos.GenerarOrden when apiCompras is not null:
+                var generar = new GenerarOrdenViewModel(apiCompras, apiArticulos, CotizacionAsync);
+                generar.OrdenPedida += (cuenta, pedidos) =>
+                {
+                    if (Pestanas.OfType<CompraViewModel>().Any(c => c is { EsOrden: true, CantidadArticulos: > 0 }))
+                    {
+                        generar.Error = "En la pestaña \"Orden de compra\" hay una sin confirmar. Confirmala, o tocá Nuevo para descartarla, y volvé a generar.";
+                        return;
+                    }
+
+                    Abrir(Titulos.OrdenCompra);
+                    if (PestanaSeleccionada is CompraViewModel destino)
+                    {
+                        _ = destino.CargarGeneradaAsync(cuenta, pedidos);
+                    }
+                };
+                _ = generar.IniciarAsync();
+                return generar;
             case Titulos.OrdenCompra or Titulos.FacturaProveedor or Titulos.NotaCreditoProveedor or Titulos.NotaDebitoProveedor when apiCompras is not null && Modo != ModoTrabajo.Gris:
                 var compra = new CompraViewModel(apiCompras, titulo switch
                 {
@@ -227,12 +247,19 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                         _ = pago.PagarComprobanteAsync(new CuentaElegida(c.ProveedorId, c.ProveedorCodigo, c.RazonSocial, c.Cuit), c.Id);
                     }
                 };
+                compra.OrdenGrabada += c =>
+                {
+                    foreach (var origen in Pestanas.OfType<GenerarOrdenViewModel>())
+                    {
+                        origen.AlGrabar(c);
+                    }
+                };
                 _ = compra.IniciarAsync();
                 return compra;
             case Titulos.OrdenCompra or Titulos.FacturaProveedor or Titulos.NotaCreditoProveedor or Titulos.NotaDebitoProveedor when apiCompras is not null:
                 return new AvisoModoViewModel(titulo, "En modo gris no se cargan compras. Cambiá de modo con Ctrl+2.");
             case Titulos.ComprobantesRecibidos or Titulos.OrdenesCompra when apiCompras is not null:
-                var recibidas = new ComprasRecibidasViewModel(apiCompras, titulo == Titulos.OrdenesCompra, Modo != ModoTrabajo.Gris);
+                var recibidas = new ComprasRecibidasViewModel(apiCompras, titulo == Titulos.OrdenesCompra, Modo != ModoTrabajo.Gris, apiArticulos);
                 recibidas.SiguientePedido += c =>
                 {
                     Abrir(recibidas.EsOrdenes ? Titulos.FacturaProveedor : Titulos.NotaCreditoProveedor);
@@ -250,7 +277,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                     }
                 };
                 recibidas.PuedeEtiquetar = Sesion.TienePermiso(Permisos.ArticulosEditar) && apiEmpresa is not null;
-                _ = recibidas.BuscarAsync();
+                _ = recibidas.IniciarAsync();
                 return recibidas;
             case Titulos.PlanillaPedidos when apiVentas is not null:
                 var planilla = new PlanillaPedidosViewModel(apiVentas);

@@ -9,27 +9,65 @@
   </UserControl.KeyBindings>
   <Panel Margin="12">
     <DockPanel IsVisible="{Binding !Abierto}">
-      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8" IsVisible="{Binding EsOrdenes}">
+        <StackPanel.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding BuscarCommand}" />
+        </StackPanel.KeyBindings>
+        <WrapPanel ItemSpacing="10" LineSpacing="6">
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Razón social" /><TextBox x:Name="Proveedor" Text="{Binding Texto}" Width="220" PlaceholderText="Todas" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Código artículo" /><TextBox Text="{Binding CodigoArticulo}" Width="115" PlaceholderText="Todos" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Artículo" /><TextBox Text="{Binding Articulo}" Width="210" PlaceholderText="Todos" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Marca" /><AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}" Width="140" MinimumPrefixLength="0" PlaceholderText="Todas" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Rubro" /><AutoCompleteBox ItemsSource="{Binding FiltroRubro.Nombres}" Text="{Binding FiltroRubro.Texto}" Width="160" MinimumPrefixLength="0" PlaceholderText="Todos" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="N.º desde / hasta" /><StackPanel Orientation="Horizontal" Spacing="4"><NumericUpDown Value="{Binding NumeroDesde}" Minimum="0" FormatString="0" Width="80" MinWidth="0" ShowButtonSpinner="False" /><NumericUpDown Value="{Binding NumeroHasta}" Minimum="0" FormatString="0" Width="80" MinWidth="0" ShowButtonSpinner="False" /></StackPanel></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Fecha desde / hasta" /><StackPanel Orientation="Horizontal" Spacing="4"><CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" /><CalendarDatePicker SelectedDate="{Binding Hasta}" Width="130" PlaceholderText="dd/mm/aaaa" /></StackPanel></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Fecha de" /><StackPanel Orientation="Horizontal" Spacing="8"><RadioButton GroupName="FechaOrden" Content="Comprobante" IsChecked="{Binding !PorEntrega}" /><RadioButton GroupName="FechaOrden" Content="Entrega" IsChecked="{Binding PorEntrega}" /></StackPanel></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Depósito" /><ComboBox ItemsSource="{Binding Depositos}" SelectedItem="{Binding Deposito}" DisplayMemberBinding="{Binding Nombre}" Width="140" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Usuario" /><TextBox Text="{Binding Usuario}" Width="130" PlaceholderText="Todos" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+            <CheckBox IsChecked="{Binding Facturadas}" Content="Facturadas" ToolTip.Tip="Suma las que ya llegaron completas" />
+            <CheckBox IsChecked="{Binding Anulados}" Content="Anuladas" />
+            <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding LimpiarCommand}" ToolTip.Tip="Saca todos los filtros"><TextBlock Text="Limpiar" /></Button><Button x:Name="ExportarOrdenes" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button>
+          </StackPanel>
+        </WrapPanel>
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding !EsOrdenes}">
         <TextBox x:Name="Texto" Text="{Binding Texto}" Width="290" PlaceholderText="Proveedor (nombre o código) o número" />
-        <ComboBox ItemsSource="{x:Static vm:ComprasRecibidasViewModel.Tipos}" SelectedItem="{Binding Tipo}" Width="180" IsVisible="{Binding !EsOrdenes}" />
+        <ComboBox ItemsSource="{x:Static vm:ComprasRecibidasViewModel.Tipos}" SelectedItem="{Binding Tipo}" Width="180" />
         <TextBlock Classes="rotulo" Text="Desde" />
         <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
         <TextBlock Classes="rotulo" Text="hasta" />
         <CalendarDatePicker SelectedDate="{Binding Hasta}" Width="130" PlaceholderText="dd/mm/aaaa" />
-        <CheckBox IsChecked="{Binding Pendientes}" Content="Solo pendientes" IsVisible="{Binding EsOrdenes}" ToolTip.Tip="Las que todavía esperan mercadería" />
         <CheckBox IsChecked="{Binding Anulados}" Content="Ver anulados" />
         <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Buscar}" /><TextBlock Text="Buscar" VerticalAlignment="Center" /></StackPanel></Button><Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button>
       </StackPanel>
       <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+        <TextBlock DockPanel.Dock="Right" FontSize="16" Margin="24,0,0,0" IsVisible="{Binding EsOrdenes}"><Run Text="Pendiente  " Foreground="#666" /><Run Text="{Binding TotalPendiente, StringFormat='{}{0:C2}', Mode=OneWay}" FontWeight="Bold" /></TextBlock>
         <TextBlock DockPanel.Dock="Right" FontSize="16"><Run Text="Total en pesos  " Foreground="#666" /><Run Text="{Binding Total, StringFormat='{}{0:C2}', Mode=OneWay}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
         <TextBlock Text="{Binding Resumen}" Foreground="#555" VerticalAlignment="Center" />
       </DockPanel>
       <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <DataGrid x:Name="Lista" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}">
+      <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" IsVisible="{Binding EsOrdenes}"><Run Text="Observaciones: " Foreground="#666" /><Run Text="{Binding Seleccionada.Observaciones, TargetNullValue='—'}" /></TextBlock>
+      <Panel>
+      <DataGrid x:Name="Ordenes" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" IsVisible="{Binding EsOrdenes}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="165" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="100" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Entrega" Binding="{Binding Vence, StringFormat='{}{0:dd/MM/yyyy}'}" Width="100" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Proveedor" Binding="{Binding RazonSocial}" Width="*" MinWidth="180" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Teléfono" Binding="{Binding Telefono}" Width="125" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Monto total" Binding="{Binding TotalPesos, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num total" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Monto pend." Binding="{Binding PendientePesos, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Estado" Binding="{Binding Estado}" Width="100" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Depósito" Binding="{Binding Deposito}" Width="110" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Usuario" Binding="{Binding Usuario}" Width="130" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <DataGrid x:Name="Lista" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" IsVisible="{Binding !EsOrdenes}">
         <DataGrid.Columns>
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="100" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="165" />
-          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Vence / entrega" Binding="{Binding Vence, StringFormat='{}{0:dd/MM/yyyy}'}" Width="130" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Vence" Binding="{Binding Vence, StringFormat='{}{0:dd/MM/yyyy}'}" Width="130" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Código" Binding="{Binding ProveedorCodigo}" Width="85" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="1.6*" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Clase" Binding="{Binding ClaseComprobante}" Width="*" />
@@ -40,6 +78,7 @@
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="135" CellStyleClasses="num total" />
         </DataGrid.Columns>
       </DataGrid>
+      </Panel>
     </DockPanel>
 
     <DockPanel IsVisible="{Binding Abierto}">

@@ -15,7 +15,7 @@ internal static class ConsultaProveedoresArticulo
     {
         var vinculos = await contexto.ArticulosProveedor.AsNoTracking()
             .Where(v => articulos.Contains(v.ArticuloId))
-            .Select(v => new { v.ArticuloId, v.ProveedorId, v.Proveedor!.Codigo, v.Proveedor.RazonSocial, v.CodigoArticulo, v.UltimoIngresoAnterior })
+            .Select(v => new { v.ArticuloId, v.ProveedorId, v.Proveedor!.Codigo, v.Proveedor.RazonSocial, v.CodigoArticulo, v.UltimoIngresoAnterior, v.Precio, v.MonedaPrecio, v.VigenciaPrecio })
             .ToListAsync(ct);
         var ingresos = await contexto.ItemsCompra.AsNoTracking()
             .Where(i => i.ArticuloId != null && articulos.Contains(i.ArticuloId.Value)
@@ -29,7 +29,7 @@ internal static class ConsultaProveedoresArticulo
             {
                 var compra = ingresos.GetValueOrDefault((v.ArticuloId, v.ProveedorId));
                 var ultimo = compra is null || v.UltimoIngresoAnterior > compra ? v.UltimoIngresoAnterior : compra;
-                return (v.ArticuloId, Dato: new ArticuloProveedorDto(v.ProveedorId, v.Codigo, v.RazonSocial, v.CodigoArticulo, ultimo));
+                return (v.ArticuloId, Dato: new ArticuloProveedorDto(v.ProveedorId, v.Codigo, v.RazonSocial, v.CodigoArticulo, ultimo, v.Precio, v.MonedaPrecio.ToString(), v.VigenciaPrecio));
             })
             .OrderByDescending(v => v.Dato.UltimoIngreso ?? DateOnly.MinValue).ThenBy(v => v.Dato.RazonSocial)
             .ToLookup(v => v.ArticuloId, v => v.Dato);

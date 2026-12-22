@@ -14,14 +14,16 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
 {
     private readonly IApiCompras api;
     private readonly bool puedeEditar;
+    private readonly IApiArticulos? apiArticulos;
 
-    public ComprasRecibidasViewModel(IApiCompras api, bool ordenes, bool puedeEditar = true)
+    /// <param name="apiArticulos">Para los filtros por marca y rubro de la planilla de órdenes.</param>
+    public ComprasRecibidasViewModel(IApiCompras api, bool ordenes, bool puedeEditar = true, IApiArticulos? apiArticulos = null)
         : base(ordenes ? Titulos.OrdenesCompra : Titulos.ComprobantesRecibidos, "")
     {
         this.api = api;
         this.puedeEditar = puedeEditar;
+        this.apiArticulos = apiArticulos;
         EsOrdenes = ordenes;
-        pendientes = ordenes;
         desde = ordenes ? null : DateTime.Today.AddDays(-30);
     }
 
@@ -45,12 +47,86 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
     [ObservableProperty]
     private DateTime? hasta;
 
-    /// <summary>Solo las órdenes que esperan mercadería.</summary>
-    [ObservableProperty]
-    private bool pendientes;
-
     [ObservableProperty]
     private bool anulados;
+
+    // ---------- Filtros de la planilla de órdenes: un campo para cada cosa ----------
+
+    /// <summary>Sin tildar se ven solo las que esperan mercadería.</summary>
+    [ObservableProperty]
+    private bool facturadas;
+
+    /// <summary>Las fechas son las de entrega prevista.</summary>
+    [ObservableProperty]
+    private bool porEntrega;
+
+    [ObservableProperty]
+    private string codigoArticulo = "";
+
+    [ObservableProperty]
+    private string articulo = "";
+
+    [ObservableProperty]
+    private decimal? numeroDesde;
+
+    [ObservableProperty]
+    private decimal? numeroHasta;
+
+    [ObservableProperty]
+    private string usuario = "";
+
+    public FiltroLista FiltroMarca { get; } = new("marca");
+
+    public FiltroLista FiltroRubro { get; } = new("rubro");
+
+    /// <summary>El primero es "Todos".</summary>
+    public ObservableCollection<Opcion> Depositos { get; } = [new(null, "Todos")];
+
+    [ObservableProperty]
+    private Opcion? deposito;
+
+    [ObservableProperty]
+    private decimal totalPendiente;
+
+    public async Task IniciarAsync()
+    {
+        Deposito = Depositos[0];
+        if (EsOrdenes)
+        {
+            foreach (var d in (await api.ListarDepositosAsync()).Valor ?? [])
+            {
+                Depositos.Add(new Opcion(d.Id, d.Nombre));
+            }
+
+            foreach (var (nombre, filtro) in new[] { ("marcas", FiltroMarca), ("rubros", FiltroRubro) })
+            {
+                if (apiArticulos is not null)
+                {
+                    filtro.Cargar(((await apiArticulos.ListarClasificacionAsync(nombre, inactivos: false)).Valor ?? []).Select(c => new Opcion(c.Id, c.Nombre)));
+                }
+            }
+        }
+
+        await BuscarAsync();
+    }
+
+    [RelayCommand]
+    public async Task LimpiarAsync()
+    {
+        Texto = CodigoArticulo = Articulo = Usuario = "";
+        Desde = Hasta = null;
+        NumeroDesde = NumeroHasta = null;
+        Facturadas = Anulados = PorEntrega = false;
+        FiltroMarca.Todos = FiltroRubro.Todos = true;
+        Deposito = Depositos[0];
+        await BuscarAsync();
+    }
+
+    private FiltroComprasDto Filtro() => !EsOrdenes
+        ? new FiltroComprasDto(Tipo.Valor, Desde.ADia(), Hasta.ADia(), Texto, null, false, Anulados)
+        : new FiltroComprasDto("OrdenCompra", Desde.ADia(), Hasta.ADia(), Texto, Pendientes: !Facturadas, Anulados: Anulados, PorEntrega: PorEntrega,
+            CodigoArticulo: CodigoArticulo, Articulo: Articulo, Marca: FiltroMarca.Id, Rubro: FiltroRubro.Id, NumeroDesde: (long?)NumeroDesde, NumeroHasta: (long?)NumeroHasta,
+            DepositoId: Deposito?.Id, Usuario: Usuario);
 
     public ObservableCollection<CompraResumenDto> Filas { get; } = [];
 
@@ -108,7 +184,13 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
     public async Task BuscarAsync()
     {
         Error = null;
-        var r = await api.ComprasAsync(new FiltroComprasDto(EsOrdenes ? "OrdenCompra" : Tipo.Valor, Desde.ADia(), Hasta.ADia(), Texto, null, EsOrdenes && Pendientes, Anulados));
+        if (new[] { FiltroMarca, FiltroRubro }.FirstOrDefault(f => f.Invalido) is { } invalido)
+        {
+            Error = $"No hay ninguna opción de {invalido.Nombre} que se llame \"{invalido.Valor}\".";
+            return;
+        }
+
+        var r = await api.ComprasAsync(Filtro());
         if (!r.Correcto)
         {
             Error = r.Error;
@@ -124,7 +206,8 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
 
         Seleccionada = Filas.FirstOrDefault(f => f.Id == antes) ?? Filas.FirstOrDefault();
         Total = Filas.Where(f => !f.Estado.StartsWith("Anulad", StringComparison.Ordinal)).Sum(f => f.TotalPesos);
-        Resumen = Filas.Count >= 1000 ? "Se ven los 1000 más nuevos: acotá con los filtros." : $"{Filas.Count} comprobante{(Filas.Count == 1 ? "" : "s")}. Doble clic o Enter para ver el detalle.";
+        TotalPendiente = Filas.Sum(f => f.PendientePesos);
+        Resumen = Filas.Count >= 1000 ? "Se ven los 1000 más nuevos: acotá con los filtros." : $"{Filas.Count} {(EsOrdenes ? "orden" : "comprobante")}{(Filas.Count == 1 ? "" : EsOrdenes ? "es" : "s")}. Doble clic o Enter para ver el detalle.";
     }
 
     /// <summary>Doble clic o Enter.</summary>
@@ -214,6 +297,9 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
         Mensaje = $"{r.Valor!.NumeroCompleto} anulado.";
     }
 
-    TablaExportable? IExportable.Exportar() => new(Titulo, ["Fecha", "Número", EsOrdenes ? "Entrega" : "Vence", "Código", "Razón social", "Clase", "Estado", "Moneda", "Neto", "IVA", "Total", "Total en pesos"],
+    TablaExportable? IExportable.Exportar() => EsOrdenes
+        ? new(Titulo, ["Número", "Fecha", "Entrega", "Código", "Proveedor", "Teléfono", "Total en pesos", "Pendiente en pesos", "Estado", "Depósito", "Usuario", "Observaciones"],
+            Filas.Select(f => new object?[] { f.NumeroCompleto, f.Fecha, f.Vence, f.ProveedorCodigo, f.RazonSocial, f.Telefono, f.TotalPesos, f.PendientePesos, f.Estado, f.Deposito, f.Usuario, f.Observaciones }).ToList())
+        : new(Titulo, ["Fecha", "Número", "Vence", "Código", "Razón social", "Clase", "Estado", "Moneda", "Neto", "IVA", "Total", "Total en pesos"],
         Filas.Select(f => new object?[] { f.Fecha, f.NumeroCompleto, f.Vence, f.ProveedorCodigo, f.RazonSocial, f.ClaseComprobante, f.Estado, f.Moneda, f.Neto, f.Iva, f.Total, f.TotalPesos }).ToList());
 }
