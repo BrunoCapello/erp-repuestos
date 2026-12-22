@@ -105,7 +105,7 @@ public sealed class CuentaCorrientePruebas(BaseDeDatosDePrueba bd) : PruebasConA
         Assert.Equal((2420m, 0m), (cuenta.TotalComprobantes, cuenta.TotalCheques));
         await RechazaAsync($"/recibos/{recibo.Id}/anular", new AnularDto("Otra vez"), "ya está anulado");
 
-        var filas = await LeerAsync<List<ReciboResumenDto>>($"/recibos?texto={cliente.Codigo}&anulados=true");
+        var filas = await LeerAsync<List<ReciboResumenDto>>($"/recibos?codigo={cliente.Codigo}&anulados=true");
         Assert.True(Assert.Single(filas).Anulado);
         Assert.Equal(2420m, filas[0].Cheque);
     }

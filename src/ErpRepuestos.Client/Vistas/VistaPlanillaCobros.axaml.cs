@@ -11,7 +11,11 @@ public partial class VistaPlanillaCobros : UserControl
     {
         InitializeComponent();
         Exportar.Click += async (_, _) => await Exportador.GuardarAsync(this);
-        Listado.AlEnter(Texto, () => Vm?.BuscarAsync() ?? Task.CompletedTask);
+        foreach (var campo in new[] { Codigo, RazonSocial, Cuit, Numero })
+        {
+            Listado.AlEnter(campo, () => Vm?.BuscarAsync() ?? Task.CompletedTask);
+        }
+
         Listado.AlAbrir(Lista, () => Vm?.AbrirAsync() ?? Task.CompletedTask);
         Listado.AlEscape(this, () =>
         {
@@ -23,7 +27,7 @@ public partial class VistaPlanillaCobros : UserControl
             _ = vm.VolverAsync();
             return true;
         });
-        AttachedToVisualTree += (_, _) => Teclado.Enfocar(Texto);
+        AttachedToVisualTree += (_, _) => Teclado.Enfocar(Codigo);
     }
 
     private PlanillaCobrosViewModel? Vm => DataContext as PlanillaCobrosViewModel;
@@ -36,6 +40,7 @@ public partial class VistaPlanillaCobros : UserControl
         {
             Lista.Columns.First(c => Equals(c.Header, "Ch. propio")).IsVisible = vm.Textos.DeProveedores;
             Lista.Columns.First(c => Equals(c.Header, "Tarjeta")).IsVisible = !vm.Textos.DeProveedores;
+            Lista.Columns.First(c => Equals(c.Header, "Pond. días")).IsVisible = vm.Textos.DeProveedores;
         }
     }
 }

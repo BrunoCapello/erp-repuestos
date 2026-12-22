@@ -347,27 +347,32 @@ public sealed class ServicioPagos(
         var pagos = p.Aplicaciones.Select(a => a.PagoOrigenId).OfType<Guid>().ToList();
         var terceros = p.Aplicaciones.Select(a => a.ChequeId).OfType<Guid>().ToList();
         var propios = p.Aplicaciones.Select(a => a.ChequePropioId).OfType<Guid>().ToList();
-        var nombres = (await contexto.Compras.AsNoTracking().Where(c => compras.Contains(c.Id)).ToListAsync(ct)).ToDictionary(c => c.Id, c => c.NumeroCompleto);
+        var nombres = (await contexto.Compras.AsNoTracking().Where(c => compras.Contains(c.Id)).ToListAsync(ct)).ToDictionary(c => c.Id, c => (Nombre: c.NumeroCompleto, Total: c.ImporteCuentaCorriente));
         foreach (var x in await contexto.PagosProveedor.AsNoTracking().Where(x => pagos.Contains(x.Id)).ToListAsync(ct))
         {
-            nombres[x.Id] = $"{x.NumeroCompleto} (a cuenta)";
+            nombres[x.Id] = ($"{x.NumeroCompleto} (a cuenta)", -x.ACuenta);
         }
 
         foreach (var c in await contexto.Cheques.AsNoTracking().Where(c => terceros.Contains(c.Id)).ToListAsync(ct))
         {
-            nombres[c.Id] = $"Cheque rechazado {c.Banco} {c.Numero}";
+            nombres[c.Id] = ($"Cheque rechazado {c.Banco} {c.Numero}", c.Importe);
         }
 
         foreach (var c in await contexto.ChequesPropios.AsNoTracking().Include(c => c.Cuenta).Where(c => propios.Contains(c.Id)).ToListAsync(ct))
         {
-            nombres[c.Id] = $"Cheque propio rechazado {c.Cuenta!.Nombre} {c.Numero:00000000}";
+            nombres[c.Id] = ($"Cheque propio rechazado {c.Cuenta!.Nombre} {c.Numero:00000000}", c.Importe);
         }
 
         return new ReciboDto(p.Id, p.NumeroCompleto, p.Fecha, p.RegistradoEn, p.Usuario, p.Responsable, p.ProveedorId, p.ProveedorCodigo, p.RazonSocial, p.Cuit,
             p.Total, p.Descuento, p.ACuenta, p.Observaciones, p.Anulado, p.MotivoAnulacion, p.AnuladoPor, p.AnuladoEn,
             p.Aplicaciones.OrderBy(a => a.Id)
-                .Select(a => new AplicacionReciboDto(nombres[(a.CompraId ?? a.PagoOrigenId ?? a.ChequeId ?? a.ChequePropioId)!.Value], a.Importe, a.Descuento)).ToList(),
-            p.Medios.OrderBy(m => m.Id).Select(m => new PagoComprobanteDto(m.Medio.ToString(), m.Importe, m.Detalle, m.Numero, m.Cuotas, m.MontoDolares, m.Cotizacion, m.Fecha)).ToList());
+                .Select(a =>
+                {
+                    var (nombre, total) = nombres[(a.CompraId ?? a.PagoOrigenId ?? a.ChequeId ?? a.ChequePropioId)!.Value];
+                    return new AplicacionReciboDto(nombre, a.Importe, a.Descuento, total);
+                }).ToList(),
+            p.Medios.OrderBy(m => m.Id).Select(m => new PagoComprobanteDto(m.Medio.ToString(), m.Importe, m.Detalle, m.Numero, m.Cuotas, m.MontoDolares, m.Cotizacion, m.Fecha)).ToList(),
+            (await PonderadosAsync([p], ct))[p.Id]);
     }
 
     /// <summary>Planilla de pagos: lo pagado por cada medio.</summary>
@@ -389,21 +394,47 @@ public sealed class ServicioPagos(
             consulta = consulta.Where(p => !p.Anulado);
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.Texto))
+        if (!string.IsNullOrWhiteSpace(filtro.Codigo))
         {
-            var texto = filtro.Texto.Trim();
-            var patron = Busqueda.Contiene(texto);
-            var numero = long.TryParse(texto, out var n) ? n : -1;
-            consulta = consulta.Where(p => EF.Functions.ILike(p.RazonSocial, patron, "\\") || p.ProveedorCodigo == texto || p.Numero == numero);
+            var codigo = filtro.Codigo.Trim();
+            consulta = consulta.Where(p => p.ProveedorCodigo == codigo);
         }
 
-        var filas = await consulta.Include(p => p.Medios).OrderByDescending(p => p.Fecha).ThenByDescending(p => p.RegistradoEn).Take(1000).ToListAsync(ct);
+        if (!string.IsNullOrWhiteSpace(filtro.RazonSocial))
+        {
+            var patron = Busqueda.Contiene(filtro.RazonSocial.Trim());
+            consulta = consulta.Where(p => EF.Functions.ILike(p.RazonSocial, patron, "\\"));
+        }
+
+        if (new string((filtro.Cuit ?? "").Where(char.IsDigit).ToArray()) is { Length: > 0 } cuit)
+        {
+            consulta = consulta.Where(p => p.Cuit != null && p.Cuit.Contains(cuit));
+        }
+
+        if (filtro.Numero is { } numero)
+        {
+            consulta = consulta.Where(p => p.Numero == numero);
+        }
+
+        var filas = await consulta.Include(p => p.Medios).Include(p => p.Aplicaciones).AsSplitQuery()
+            .OrderByDescending(p => p.Fecha).ThenByDescending(p => p.RegistradoEn).ThenBy(p => p.Id).Take(1000).ToListAsync(ct);
+        var ponderados = await PonderadosAsync(filas, ct);
         return filas.Select(p =>
         {
             decimal De(MedioPago medio) => p.Medios.Where(m => m.Medio == medio).Sum(m => m.Importe);
             return new ReciboResumenDto(p.Id, p.NumeroCompleto, p.Fecha, p.ProveedorCodigo, p.RazonSocial, p.Responsable, De(MedioPago.Efectivo), De(MedioPago.Dolares),
-                0, De(MedioPago.Transferencia), De(MedioPago.Cheque), De(MedioPago.Retencion), p.Total, p.Descuento, p.Anulado, De(MedioPago.ChequePropio));
+                0, De(MedioPago.Transferencia), De(MedioPago.Cheque), De(MedioPago.Retencion), p.Total, p.Descuento, p.Anulado, De(MedioPago.ChequePropio),
+                p.Usuario, ponderados[p.Id]);
         }).ToList();
+    }
+
+    /// <summary>Los días ponderados de cada pago, con sus medios y aplicaciones ya cargados.</summary>
+    private async Task<Dictionary<Guid, decimal?>> PonderadosAsync(IReadOnlyCollection<PagoProveedor> pagos, CancellationToken ct)
+    {
+        var compras = pagos.SelectMany(p => p.Aplicaciones).Select(a => a.CompraId).OfType<Guid>().Distinct().ToList();
+        var vencimientos = await contexto.Compras.AsNoTracking().Where(c => compras.Contains(c.Id))
+            .Select(c => new { c.Id, Vence = c.FechaVencimiento ?? c.Fecha }).ToDictionaryAsync(c => c.Id, c => c.Vence, ct);
+        return pagos.ToDictionary(p => p.Id, p => p.DiasPonderados(vencimientos));
     }
 
     /// <param name="proveedores">null: todos.</param>
