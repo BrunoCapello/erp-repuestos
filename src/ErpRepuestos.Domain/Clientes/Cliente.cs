@@ -36,6 +36,11 @@ public class Cliente : Entidad
 
     public CondicionIva CondicionIva { get; set; } = CondicionIva.ConsumidorFinal;
 
+    /// <summary>DNI, para los que no tienen CUIT.</summary>
+    public string? Documento { get; set; }
+
+    public string? IngresosBrutos { get; set; }
+
     public string? Direccion { get; set; }
 
     public string? Localidad { get; set; }
@@ -66,6 +71,15 @@ public class Cliente : Entidad
 
     /// <summary>Usuario (vendedor) que atiende al cliente; la factura lo propone. Null: el que factura.</summary>
     public string? Vendedor { get; set; }
+
+    /// <summary>Zona de reparto o de venta. Se elige de la tabla auxiliar y se guarda el nombre.</summary>
+    public string? Zona { get; set; }
+
+    /// <summary>Con qué transporte se le manda: la factura y la nota de pedido lo proponen.</summary>
+    public string? Transporte { get; set; }
+
+    /// <summary>Última compra en el sistema anterior. Lo vendido con este sistema se busca en los comprobantes.</summary>
+    public DateOnly? UltimaCompraAnterior { get; set; }
 
     /// <summary>Coeficiente que se aplica al precio de lista: descuento y recargo, uno después del otro.</summary>
     public decimal Coeficiente => (1 - Descuento / 100m) * (1 + Recargo / 100m);

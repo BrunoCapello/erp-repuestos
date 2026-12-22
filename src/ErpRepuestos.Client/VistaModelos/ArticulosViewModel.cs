@@ -72,8 +72,15 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty]
     private bool mostrarInactivos;
 
+    /// <summary>Junto con <see cref="MostrarInactivos"/>: siempre queda tildado al menos uno de los dos.</summary>
+    [ObservableProperty]
+    private bool mostrarActivos = true;
+
     [ObservableProperty]
     private bool soloWeb;
+
+    [ObservableProperty]
+    private bool soloDestacados;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TextoPagina), nameof(TotalPaginas))]
@@ -133,6 +140,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private string aplicaciones = "";
     [ObservableProperty] private decimal? stockMinimo;
     [ObservableProperty] private decimal? impuestoInterno;
+    [ObservableProperty] private decimal? stockOptimo;
+    [ObservableProperty] private decimal? stockMaximo;
     [ObservableProperty] private int? garantiaMeses;
     [ObservableProperty] private string observaciones = "";
     [ObservableProperty] private bool permiteStockNegativo = true;
@@ -219,9 +228,21 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         }
     }
 
-    partial void OnMostrarInactivosChanged(bool value) => BuscarSiCargado();
+    partial void OnMostrarInactivosChanged(bool value)
+    {
+        MostrarActivos |= !value;
+        BuscarSiCargado();
+    }
+
+    partial void OnMostrarActivosChanged(bool value)
+    {
+        MostrarInactivos |= !value;
+        BuscarSiCargado();
+    }
 
     partial void OnSoloWebChanged(bool value) => BuscarSiCargado();
+
+    partial void OnSoloDestacadosChanged(bool value) => BuscarSiCargado();
 
     /// <summary>Vuelve todos los filtros a "Todos" y busca de nuevo.</summary>
     [RelayCommand]
@@ -237,6 +258,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         FiltroAlta.Todos = true;
         MostrarInactivos = false;
         SoloWeb = false;
+        SoloDestacados = false;
         cargado = true;
         await CargarPaginaAsync(1);
     }
@@ -397,7 +419,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             DescuentoMaximoMayorista,
             DescuentoMaximoMecanicos,
             ImpuestoInterno ?? 0,
-            GarantiaMeses);
+            GarantiaMeses,
+            StockOptimo ?? 0,
+            StockMaximo ?? 0);
 
         Ocupado = true;
         try
@@ -502,7 +526,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
                 numero,
                 TamanoPagina,
                 FiltroDescripcion.Valor,
-                FiltroCodigoBarras.Valor);
+                FiltroCodigoBarras.Valor,
+                SoloDestacados ? true : null,
+                MostrarActivos ? null : true);
             var resultado = await api.BuscarArticulosAsync(filtro);
             if (esta != Volatile.Read(ref ultimaBusqueda))
             {
@@ -601,6 +627,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             Marcas.FirstOrDefault(m => m.Id == a.MarcaId && m.Id != null)?.Nombre,
             Rubros.FirstOrDefault(r => r.Id == a.RubroId && r.Id != null)?.Nombre,
             a.MonedaCosto, a.Costo, a.Precios, a.Activo, a.PublicarWeb, a.PermiteStockNegativo);
+
+        // Al cambiar la fila, el listado se queda un instante sin selección: no hay que vaciar la ficha ni volver a pedirla.
+        sinCargarFicha = true;
         var existente = Articulos.FirstOrDefault(x => x.Id == a.Id);
         if (existente is null)
         {
@@ -612,8 +641,6 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             Articulos[Articulos.IndexOf(existente)] = resumen;
         }
 
-        // Seleccionar sin volver a pedir la ficha al servidor.
-        sinCargarFicha = true;
         Seleccionado = resumen;
         sinCargarFicha = false;
     }
@@ -643,6 +670,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         ImpuestoInterno = a?.ImpuestoInterno is > 0 ? a.ImpuestoInterno : null;
         GarantiaMeses = a?.GarantiaMeses;
         StockMinimo = a?.StockMinimo;
+        StockOptimo = a is { StockOptimo: > 0 } ? a.StockOptimo : null;
+        StockMaximo = a is { StockMaximo: > 0 } ? a.StockMaximo : null;
         Observaciones = a?.Observaciones ?? "";
         PermiteStockNegativo = a?.PermiteStockNegativo ?? true;
         PublicarWeb = a?.PublicarWeb ?? false;

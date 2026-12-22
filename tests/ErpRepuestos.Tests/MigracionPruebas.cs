@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure;
 using ErpRepuestos.Infrastructure.Auditoria;
@@ -134,7 +135,10 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         [
             C("0944", "Taller con cero", "20-12345678-6", ListaPrecio.Mayorista),
             C("944", "Taller sin cero", "20123456787", ListaPrecio.Mayorista, recargo: 5),
-            C("945", "Mostrador", null, ListaPrecio.Publico),
+            C("945", "Mostrador", null, ListaPrecio.Publico) with
+            {
+                Documento = "20111222", IngresosBrutos = "-", Zona = "NORTE", Transporte = "NUEVO TRANSPORTE", UltimaCompra = new DateOnly(2026, 3, 4),
+            },
             C("946", "Taller mecánico", null, ListaPrecio.Mecanicos),
         ]);
 
@@ -148,6 +152,10 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
             var conCero = await contexto.Clientes.SingleAsync(c => c.Codigo == "0944", Ct);
             var sinCero = await contexto.Clientes.SingleAsync(c => c.Codigo == "944", Ct);
             Assert.Equal(("20123456786", ListaPrecio.Mayorista, 50_000m), (conCero.Cuit, conCero.Lista, conCero.LimiteCredito));
+            var mostrador = await contexto.Clientes.SingleAsync(c => c.Codigo == "945", Ct);
+            Assert.Equal(("20111222", null, "NORTE", null, new DateOnly(2026, 3, 4)),
+                (mostrador.Documento, mostrador.IngresosBrutos, mostrador.Zona, mostrador.Transporte, mostrador.UltimaCompraAnterior));
+            Assert.Equal(["NORTE"], await contexto.TablasAuxiliares.Where(t => t.Tipo == TipoTabla.Zona).Select(t => t.Nombre).ToListAsync(Ct));
             Assert.Equal((null, 5m), (sinCero.Cuit, sinCero.Recargo));
             Assert.Equal(ListaPrecio.Mecanicos, (await contexto.Clientes.SingleAsync(c => c.Codigo == "946", Ct)).Lista);
         }

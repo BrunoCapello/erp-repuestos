@@ -22,7 +22,12 @@ public sealed record ClienteDto(
     string? Observaciones,
     bool Activo,
     DateTimeOffset CreadoEn,
-    string? Vendedor = null);
+    string? Vendedor = null,
+    string? Documento = null,
+    string? IngresosBrutos = null,
+    string? Zona = null,
+    string? Transporte = null,
+    DateOnly? UltimaCompra = null);
 
 public sealed record ClienteResumenDto(
     Guid Id,
@@ -35,7 +40,9 @@ public sealed record ClienteResumenDto(
     string Lista,
     decimal Descuento,
     decimal Recargo,
-    bool Activo);
+    bool Activo,
+    string? Direccion = null,
+    string? Zona = null);
 
 /// <param name="Codigo">Vacío en el alta: toma el siguiente al mayor.</param>
 public sealed record GuardarClienteDto(
@@ -56,9 +63,15 @@ public sealed record GuardarClienteDto(
     bool CuentaCorriente,
     decimal? LimiteCredito,
     string? Observaciones,
-    string? Vendedor = null);
+    string? Vendedor = null,
+    string? Documento = null,
+    string? IngresosBrutos = null,
+    string? Zona = null,
+    string? Transporte = null);
 
-/// <summary>Filtros del listado. Texto busca por razón social, nombre de fantasía, CUIT o código.</summary>
+/// <summary>Filtros del listado. Texto busca por razón social, nombre de fantasía, CUIT, DNI o código.</summary>
+/// <param name="Localidad">Parte del nombre de la localidad. Provincia igual.</param>
+/// <param name="Vendedor">Usuario del vendedor.</param>
 public sealed record FiltroClientesDto(
     string? Texto = null,
     int? CodigoDesde = null,
@@ -67,4 +80,11 @@ public sealed record FiltroClientesDto(
     string? Lista = null,
     bool? Inactivos = null,
     int? Pagina = null,
-    int? Tamano = null);
+    int? Tamano = null,
+    string? Localidad = null,
+    string? Provincia = null,
+    string? Zona = null,
+    string? Vendedor = null);
+
+/// <summary>Las localidades y provincias que ya tienen los clientes, para completar los filtros y la ficha.</summary>
+public sealed record LugaresClientesDto(IReadOnlyList<string> Localidades, IReadOnlyList<string> Provincias);

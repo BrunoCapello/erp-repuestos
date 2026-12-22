@@ -63,7 +63,9 @@ public sealed record ArticuloDto(
     decimal? DescuentoMaximoMecanicos = null,
     decimal? CostoPromedio = null,
     decimal ImpuestoInterno = 0,
-    int? GarantiaMeses = null);
+    int? GarantiaMeses = null,
+    decimal StockOptimo = 0,
+    decimal StockMaximo = 0);
 
 /// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Solo dígitos; los ceros adelante se respetan. Después no se cambia.</param>
 /// <param name="MargenPublico">Porcentaje propio para la lista pública; vacío usa el tramo de costo.</param>
@@ -95,7 +97,9 @@ public sealed record GuardarArticuloDto(
     decimal? DescuentoMaximoMayorista = null,
     decimal? DescuentoMaximoMecanicos = null,
     decimal ImpuestoInterno = 0,
-    int? GarantiaMeses = null);
+    int? GarantiaMeses = null,
+    decimal StockOptimo = 0,
+    decimal StockMaximo = 0);
 
 /// <summary>
 /// Filtros del listado de artículos. Los vacíos no filtran. Las fechas de alta van con hora local:
@@ -103,6 +107,7 @@ public sealed record GuardarArticuloDto(
 /// </summary>
 /// <param name="Texto">Palabras a buscar en código, descripción, aplicaciones, marca y códigos alternativos.</param>
 /// <param name="Inactivos">Incluir los dados de baja.</param>
+/// <param name="SoloInactivos">Solo los dados de baja.</param>
 /// <param name="SoloWeb">Solo los publicados en la web.</param>
 /// <param name="Descripcion">Palabras que tienen que estar todas en la descripción (en cualquier orden).</param>
 /// <param name="CodigoBarras">Código de barras que empieza con este texto.</param>
@@ -120,7 +125,9 @@ public sealed record FiltroArticulosDto(
     int? Pagina = null,
     int? Tamano = null,
     string? Descripcion = null,
-    string? CodigoBarras = null);
+    string? CodigoBarras = null,
+    bool? SoloDestacados = null,
+    bool? SoloInactivos = null);
 
 /// <summary>Rubro, familia o marca.</summary>
 public sealed record ClasificacionDto(Guid Id, string Nombre, bool Activo);

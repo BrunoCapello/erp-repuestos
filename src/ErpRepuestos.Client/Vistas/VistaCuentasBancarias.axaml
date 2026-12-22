@@ -5,7 +5,7 @@
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaCuentasBancarias"
              x:DataType="vm:CuentasBancariasViewModel">
-  <Grid Margin="12" RowDefinitions="Auto,1.7*,12,Auto,*" ColumnDefinitions="*,12,360">
+  <Grid Margin="12" RowDefinitions="Auto,1.35*,12,Auto,*" ColumnDefinitions="*,12,360">
     <DockPanel Margin="0,0,0,6">
       <CheckBox DockPanel.Dock="Right" Content="Mostrar inactivas" IsChecked="{Binding MuestraInactivas}" />
       <TextBlock Text="Cuentas bancarias" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -23,6 +23,8 @@
       </DataGrid.Columns>
     </DataGrid>
     <Border Grid.Column="2" Grid.RowSpan="2" Classes="panel" Padding="14" c:Teclado.EnterAvanza="True">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0"><Button Classes="accent" Command="{Binding GuardarCuentaCommand}"><StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding NuevaCuentaCommand}"><TextBlock Text="Nueva" /></Button></StackPanel>
       <ScrollViewer>
         <StackPanel Spacing="7">
           <TextBlock Text="{Binding TituloCuenta}" FontWeight="SemiBold" FontSize="15" />
@@ -32,9 +34,9 @@
           <Grid ColumnDefinitions="*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Alias o CBU" /><TextBox Text="{Binding Cbu}" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Cuenta contable" /><TextBox Text="{Binding CuentaContable}" /></StackPanel></Grid>
           <WrapPanel ItemSpacing="14"><CheckBox Content="Emite cheques" IsChecked="{Binding EmiteCheques}" /><CheckBox Content="Activa" IsChecked="{Binding CuentaActiva}" /></WrapPanel>
           <TextBlock Classes="error" Text="{Binding ErrorCuenta}" TextWrapping="Wrap" IsVisible="{Binding ErrorCuenta, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <StackPanel Orientation="Horizontal" Spacing="8"><Button Classes="accent" Command="{Binding GuardarCuentaCommand}"><StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding NuevaCuentaCommand}"><TextBlock Text="Nueva" /></Button></StackPanel>
         </StackPanel>
       </ScrollViewer>
+      </DockPanel>
     </Border>
     <TextBlock Grid.Row="3" Text="Chequeras" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6" />
     <DataGrid Classes="listado" ItemsSource="{Binding Chequeras}" SelectedItem="{Binding ChequeraElegida}" Grid.Row="4">
@@ -51,6 +53,8 @@
       </DataGrid.Columns>
     </DataGrid>
     <Border Grid.Column="2" Grid.Row="3" Grid.RowSpan="2" Classes="panel" Padding="14" c:Teclado.EnterAvanza="True">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0"><Button Classes="accent" Command="{Binding GuardarChequeraCommand}"><StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding NuevaChequeraCommand}"><TextBlock Text="Nueva" /></Button></StackPanel>
       <ScrollViewer>
         <StackPanel Spacing="7">
           <TextBlock Text="{Binding TituloChequera}" FontWeight="SemiBold" FontSize="15" />
@@ -58,9 +62,9 @@
           <Grid ColumnDefinitions="*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Número desde" /><NumericUpDown Classes="importe" Value="{Binding Desde}" FormatString="0" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Número hasta" /><NumericUpDown Classes="importe" Value="{Binding Hasta}" FormatString="0" /></StackPanel></Grid>
           <WrapPanel ItemSpacing="14"><CheckBox Content="Electrónica" IsChecked="{Binding Electronica}" /><CheckBox Content="Activa" IsChecked="{Binding ChequeraActiva}" /></WrapPanel>
           <TextBlock Classes="error" Text="{Binding ErrorChequera}" TextWrapping="Wrap" IsVisible="{Binding ErrorChequera, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <StackPanel Orientation="Horizontal" Spacing="8"><Button Classes="accent" Command="{Binding GuardarChequeraCommand}"><StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding NuevaChequeraCommand}"><TextBlock Text="Nueva" /></Button></StackPanel>
         </StackPanel>
       </ScrollViewer>
+      </DockPanel>
     </Border>
   </Grid>
 </UserControl>

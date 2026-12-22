@@ -62,6 +62,26 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     [ObservableProperty] private OpcionTexto filtroLista = FiltroListas[0];
     [ObservableProperty] private bool mostrarInactivos;
 
+    public FiltroRango<string> FiltroCodigo { get; } = new();
+    public FiltroCampo FiltroLocalidad { get; } = new();
+    public FiltroCampo FiltroProvincia { get; } = new();
+
+    [ObservableProperty] private OpcionTexto filtroZona = Todas;
+    [ObservableProperty] private OpcionTexto filtroVendedor = Todos;
+
+    private static readonly OpcionTexto Todas = new("", "Todas");
+    private static readonly OpcionTexto Todos = new("", "Todos");
+
+    public ObservableCollection<OpcionTexto> FiltroZonas { get; } = [Todas];
+    public ObservableCollection<OpcionTexto> FiltroVendedores { get; } = [Todos];
+
+    /// <summary>Las que ya se usaron: se ofrecen al escribir, así no quedan "Moron" y "Morón".</summary>
+    public ObservableCollection<string> Localidades { get; } = [];
+    public ObservableCollection<string> Provincias { get; } = [];
+
+    public ObservableCollection<string> Zonas { get; } = [];
+    public ObservableCollection<string> Transportes { get; } = [];
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TextoPagina), nameof(TotalPaginas))]
     [NotifyCanExecuteChangedFor(nameof(AnteriorCommand), nameof(SiguienteCommand))]
@@ -104,6 +124,10 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     [ObservableProperty] private string nombreFantasia = "";
     [ObservableProperty] private string cuit = "";
     [ObservableProperty] private OpcionTexto condicionIva = Condiciones[2];
+    [ObservableProperty] private string documento = "";
+    [ObservableProperty] private string ingresosBrutos = "";
+    [ObservableProperty] private string? zona;
+    [ObservableProperty] private string? transporte;
     [ObservableProperty] private string direccion = "";
     [ObservableProperty] private string localidad = "";
     [ObservableProperty] private string provincia = "";
@@ -134,7 +158,9 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         ? "Cliente nuevo"
         : Ficha is { } f ? $"{f.Codigo} · {f.RazonSocial}" : "";
 
-    public string TextoAlta => Ficha is { CreadoEn: var c } && c != default && !EsNuevo ? $"Alta: {c.ToLocalTime():dd/MM/yyyy}" : "";
+    public string TextoAlta => Ficha is { CreadoEn: var c } && c != default && !EsNuevo
+        ? $"Alta: {c.ToLocalTime():dd/MM/yyyy}  ·  Última compra: {(Ficha.UltimaCompra is { } u ? u.ToString("dd/MM/yyyy") : "ninguna")}"
+        : "";
 
     /// <summary>Cómo le queda el precio: "Lista mayorista −15 % +3 % = 87,55 % del precio de lista".</summary>
     public string TextoAjuste
@@ -161,7 +187,28 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
 
     partial void OnFiltroListaChanged(OpcionTexto value) => BuscarSiCargado();
 
+    partial void OnFiltroZonaChanged(OpcionTexto value) => BuscarSiCargado();
+
+    partial void OnFiltroVendedorChanged(OpcionTexto value) => BuscarSiCargado();
+
     partial void OnMostrarInactivosChanged(bool value) => BuscarSiCargado();
+
+    [RelayCommand]
+    private async Task LimpiarFiltrosAsync()
+    {
+        cargado = false; // que cada filtro que se vacía no busque por su cuenta
+        Texto = "";
+        FiltroCodigo.Todos = true;
+        FiltroLocalidad.Todos = true;
+        FiltroProvincia.Todos = true;
+        FiltroCondicion = FiltroCondiciones[0];
+        FiltroLista = FiltroListas[0];
+        FiltroZona = Todas;
+        FiltroVendedor = Todos;
+        MostrarInactivos = false;
+        cargado = true;
+        await CargarPaginaAsync(1);
+    }
 
     public async Task IniciarAsync()
     {
@@ -171,10 +218,50 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
             foreach (var v in vendedores.Valor!)
             {
                 Vendedores.Add(v);
+                FiltroVendedores.Add(new OpcionTexto(v.Usuario, v.Nombre));
             }
         }
 
+        if (apiVentas is not null)
+        {
+            foreach (var z in (await apiVentas.ListarTablaAsync("Zona")).Valor ?? [])
+            {
+                Zonas.Add(z.Nombre);
+                FiltroZonas.Add(new OpcionTexto(z.Nombre, z.Nombre));
+            }
+
+            foreach (var t in (await apiVentas.ListarTablaAsync("Transporte")).Valor ?? [])
+            {
+                Transportes.Add(t.Nombre);
+            }
+        }
+
+        await CargarLugaresAsync();
+
         await CargarPaginaAsync(1);
+    }
+
+    private async Task CargarLugaresAsync()
+    {
+        if (await api.LugaresClientesAsync() is { Correcto: true, Valor: { } lugares })
+        {
+            Cargar(Localidades, lugares.Localidades);
+            Cargar(Provincias, lugares.Provincias);
+        }
+
+        static void Cargar(ObservableCollection<string> lista, IReadOnlyList<string> valores)
+        {
+            if (lista.SequenceEqual(valores))
+            {
+                return;
+            }
+
+            lista.Clear();
+            foreach (var v in valores)
+            {
+                lista.Add(v);
+            }
+        }
     }
 
     [RelayCommand(CanExecute = nameof(NoOcupado))]
@@ -244,7 +331,11 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
             CuentaCorriente,
             LimiteCredito,
             Observaciones,
-            Vendedor?.Usuario);
+            Vendedor?.Usuario,
+            Documento,
+            IngresosBrutos,
+            Zona,
+            Transporte);
 
         Ocupado = true;
         try
@@ -263,6 +354,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
             MostrarEnFicha(Ficha);
             ReemplazarEnLista(resultado.Valor!);
             Mensaje = nuevo ? $"Cliente {resultado.Valor!.Codigo} creado." : "Cliente guardado.";
+            await CargarLugaresAsync();
         }
         finally
         {
@@ -325,6 +417,12 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private async Task CargarPaginaAsync(int numero)
     {
         var esta = Interlocked.Increment(ref ultimaBusqueda);
+        if (!LeerCodigo(FiltroCodigo.Desde, out var desde) || !LeerCodigo(FiltroCodigo.Hasta, out var hasta))
+        {
+            Error = "Los códigos desde y hasta tienen que ser números.";
+            return;
+        }
+
         Ocupado = true;
         Error = null;
         try
@@ -333,6 +431,12 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
                 Texto: string.IsNullOrWhiteSpace(Texto) ? null : Texto.Trim(),
                 CondicionIva: FiltroCondicion.Valor.Length == 0 ? null : FiltroCondicion.Valor,
                 Lista: FiltroLista.Valor.Length == 0 ? null : FiltroLista.Valor,
+                CodigoDesde: desde,
+                CodigoHasta: hasta,
+                Localidad: FiltroLocalidad.Valor,
+                Provincia: FiltroProvincia.Valor,
+                Zona: FiltroZona.Valor.Length == 0 ? null : FiltroZona.Valor,
+                Vendedor: FiltroVendedor.Valor.Length == 0 ? null : FiltroVendedor.Valor,
                 Inactivos: MostrarInactivos ? true : null,
                 Pagina: numero,
                 Tamano: TamanoPagina);
@@ -367,6 +471,12 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         }
     }
 
+    private static bool LeerCodigo(string? texto, out int? codigo)
+    {
+        codigo = int.TryParse(texto?.Trim(), out var n) ? n : null;
+        return codigo is not null || string.IsNullOrWhiteSpace(texto);
+    }
+
     private async Task CargarFichaAsync(ClienteResumenDto? resumen)
     {
         if (resumen is null)
@@ -391,7 +501,10 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private void ReemplazarEnLista(ClienteDto c)
     {
         var resumen = new ClienteResumenDto(c.Id, c.Codigo, c.RazonSocial, c.Cuit, c.CondicionIva, c.Localidad, c.Telefono,
-            c.Lista, c.Descuento, c.Recargo, c.Activo);
+            c.Lista, c.Descuento, c.Recargo, c.Activo, c.Direccion, c.Zona);
+
+        // Al cambiar la fila, el listado se queda un instante sin selección: no hay que vaciar la ficha ni volver a pedirla.
+        sinCargarFicha = true;
         var existente = Clientes.FirstOrDefault(x => x.Id == c.Id);
         if (existente is null)
         {
@@ -403,7 +516,6 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
             Clientes[Clientes.IndexOf(existente)] = resumen;
         }
 
-        sinCargarFicha = true;
         Seleccionado = resumen;
         sinCargarFicha = false;
     }
@@ -415,6 +527,10 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         NombreFantasia = c?.NombreFantasia ?? "";
         Cuit = FormatoCuit(c?.Cuit) ?? "";
         CondicionIva = Condiciones.FirstOrDefault(x => x.Valor == c?.CondicionIva) ?? Condiciones[2];
+        Documento = c?.Documento ?? "";
+        IngresosBrutos = c?.IngresosBrutos ?? "";
+        Zona = Elegir(Zonas, c?.Zona);
+        Transporte = Elegir(Transportes, c?.Transporte);
         Direccion = c?.Direccion ?? "";
         Localidad = c?.Localidad ?? "";
         Provincia = c?.Provincia ?? "";
@@ -428,5 +544,16 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         LimiteCredito = c?.LimiteCredito;
         Observaciones = c?.Observaciones ?? "";
         Vendedor = Vendedores.FirstOrDefault(v => v.Usuario.Equals(c?.Vendedor, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>La opción guardada; si después se dio de baja de la tabla, se agrega para no perderla al guardar.</summary>
+    private static string? Elegir(ObservableCollection<string> opciones, string? valor)
+    {
+        if (valor is not null && !opciones.Contains(valor))
+        {
+            opciones.Add(valor);
+        }
+
+        return valor;
     }
 }

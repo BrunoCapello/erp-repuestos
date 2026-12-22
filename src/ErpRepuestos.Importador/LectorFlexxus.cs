@@ -32,7 +32,7 @@ public sealed class LectorFlexxus(string cadenaConexion)
                    a.MARGEN1, a.MARGEN3, a.ACTIVO, a.PERMITESTOCKNEGATIVO, a.STOCKMINIMO,
                    (SELECT SUM(s.STOCKACTUAL) FROM STOCK s WHERE s.CODIGOARTICULO = a.CODIGOARTICULO),
                    sd.DESCRIPCIONSUBDEPOSITO, a.MARGEN2,
-                   a.DTOMAXIMO1, a.DTOMAXIMO3, a.DTOMAXIMO2
+                   a.DTOMAXIMO1, a.DTOMAXIMO3, a.DTOMAXIMO2, a.CANTIDADOPTIMACOMPRA, a.STOCKMAXIMO
             FROM ARTICULOS a
             LEFT JOIN SUBDEPOSITOS sd ON sd.CODIGOSUBDEPOSITO = a.CODIGOSUBDEPOSITO
             LEFT JOIN RUBROS r ON r.CODIGORUBRO = a.CODIGORUBRO
@@ -61,7 +61,9 @@ public sealed class LectorFlexxus(string cadenaConexion)
                     Numero(lector, 13),
                     Numero(lector, 14),
                     Numero(lector, 15),
-                    Numero(lector, 16)));
+                    Numero(lector, 16),
+                    Numero(lector, 17) ?? 0,
+                    Numero(lector, 18) ?? 0));
             }
         }
 
@@ -74,8 +76,11 @@ public sealed class LectorFlexxus(string cadenaConexion)
         const string sqlClientes = """
             SELECT c.CODIGOPARTICULAR, c.RAZONSOCIAL, c.NOMBREFANTASIA, c.CUIT, c.CONDICIONIVA, c.DIRECCION, c.LOCALIDAD,
                    p.NOMBRE, c.CP, c.TELEFONO, c.TELEFONOCELULAR, c.EMAIL, c.CODIGOLISTA, c.BONIFICACION,
-                   c.CUENTACORRIENTE, c.LIMITECREDITO, c.COMENTARIOS, c.ACTIVO
+                   c.CUENTACORRIENTE, c.LIMITECREDITO, c.COMENTARIOS, c.ACTIVO,
+                   c.DOCUMENTO, c.INGRESOSBRUTOS, z.DESCRIPCION, t.DESCRIPCION, c.FECHAULTIMACOMPRA
             FROM CLIENTES c
+            LEFT JOIN ZONAS z ON z.CODIGOZONA = c.CODIGOZONA
+            LEFT JOIN TRANSPORTES t ON t.CODIGOTRANSPORTE = c.CODIGOTRANSPORTE
             LEFT JOIN PROVINCIAS p ON p.CODIGOPROVINCIA = c.CODIGOPROVINCIA
             """;
         var clientes = new List<ClienteOrigen>();
@@ -104,7 +109,12 @@ public sealed class LectorFlexxus(string cadenaConexion)
                     (Numero(lector, 14) ?? 0) != 0,
                     Numero(lector, 15),
                     Texto(lector, 16),
-                    (Numero(lector, 17) ?? 1) != 0));
+                    (Numero(lector, 17) ?? 1) != 0,
+                    Texto(lector, 18),
+                    Texto(lector, 19),
+                    Texto(lector, 20),
+                    Texto(lector, 21),
+                    lector.IsDBNull(22) ? null : DateOnly.FromDateTime(lector.GetDateTime(22))));
             }
         }
 

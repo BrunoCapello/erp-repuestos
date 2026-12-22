@@ -1,5 +1,6 @@
 using ErpRepuestos.Domain.Comun;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Configuracion;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -29,6 +30,10 @@ internal sealed class ClienteConfiguracion : IEntityTypeConfiguration<Cliente>
         builder.Property(c => c.LimiteCredito).HasPrecision(18, 2);
         builder.Property(c => c.Observaciones).HasMaxLength(2000);
         builder.Property(c => c.Vendedor).HasMaxLength(50);
+        builder.Property(c => c.Documento).HasMaxLength(20);
+        builder.Property(c => c.IngresosBrutos).HasMaxLength(30);
+        builder.Property(c => c.Zona).HasMaxLength(ItemTabla.LargoNombre);
+        builder.Property(c => c.Transporte).HasMaxLength(ItemTabla.LargoNombre);
         builder.Ignore(c => c.Coeficiente);
         builder.HasIndex(c => c.Cuit);
         builder.HasIndex(c => c.RazonSocial).HasMethod("gin").HasOperators("gin_trgm_ops");

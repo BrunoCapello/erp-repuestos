@@ -8,6 +8,8 @@ public interface IApiClientes
 {
     Task<ResultadoApi<PaginaDto<ClienteResumenDto>>> BuscarClientesAsync(FiltroClientesDto filtro);
 
+    Task<ResultadoApi<LugaresClientesDto>> LugaresClientesAsync();
+
     Task<ResultadoApi<ClienteDto>> ObtenerClienteAsync(Guid id);
 
     Task<ResultadoApi<ClienteDto>> CrearClienteAsync(GuardarClienteDto datos);
