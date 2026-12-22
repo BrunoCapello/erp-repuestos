@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErpRepuestos.Client.Impresion;
@@ -8,9 +9,9 @@ namespace ErpRepuestos.Client.VistaModelos;
 
 /// <summary>
 /// "Seleccionar dispositivo de impresión": se abre al cerrar un comprobante o con el botón Imprimir. Muestra cómo sale y
-/// deja elegir plantilla, impresora y copias, o guardarlo en PDF o Excel.
+/// deja elegir plantilla, impresora y copias, o guardarlo en PDF, Excel, CSV o TXT.
 /// </summary>
-public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impresora, ClaseImpreso clase, Guid id) : ObservableObject, IExportable
+public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impresora, ClaseImpreso clase, Guid id) : ObservableObject
 {
     private readonly IDocumentoImprimible? armado;
 
@@ -167,7 +168,27 @@ public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impre
     [RelayCommand]
     public void Cerrar() => Cerrada?.Invoke();
 
-    /// <summary>El detalle, para Excel.</summary>
-    public TablaExportable? Exportar() => Impreso is not Client.Impresion.Impreso i ? null
-        : new(i.NombreArchivo, i.Tablas[0].Columnas.Select(c => c.Titulo).ToList(), i.Tablas[0].Filas.Select(f => f.ToArray<object?>()).ToList());
+    /// <summary>El detalle en un .xlsx, con los importes como números.</summary>
+    public byte[]? Excel() => Detalle() is { } t ? LibroExcel.Armar(t) : null;
+
+    public byte[]? Csv() => Detalle() is { } t ? Exportador.EnUtf8(Exportador.Csv(t)) : null;
+
+    /// <summary>El comprobante completo en texto simple.</summary>
+    public byte[]? Txt() => Impreso is Client.Impresion.Impreso i ? Exportador.EnUtf8(TextoImpreso.Armar(i)) : null;
+
+    private TablaExportable? Detalle()
+    {
+        if (Impreso is not Client.Impresion.Impreso i)
+        {
+            return null;
+        }
+
+        var tabla = i.Tablas[0];
+        return new(i.NombreArchivo, tabla.Columnas.Select(c => c.Titulo).ToList(),
+            tabla.Filas.Select(f => f.Select((texto, n) => tabla.Columnas[n].Derecha ? Numero(texto) : texto).ToArray()).ToList());
+    }
+
+    /// <summary>"$ 1.234,50" → 1234,50. Lo que no es un número queda como está.</summary>
+    private static object? Numero(string texto) =>
+        decimal.TryParse(texto.Replace("U$S", "").Replace("$", "").Replace(" ", "").Replace("\u00A0", ""), NumberStyles.Number, CultureInfo.GetCultureInfo("es-AR"), out var n) ? n : texto;
 }

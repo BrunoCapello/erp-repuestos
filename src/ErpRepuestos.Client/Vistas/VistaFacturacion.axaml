@@ -487,25 +487,8 @@
       </Border>
 
       <!-- Notas de pedido y remitos sin facturar (F7) -->
-      <Border Classes="modal" IsVisible="{Binding MostrarPendientes}" Margin="120,110,120,120">
-        <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <TextBlock DockPanel.Dock="Right" Text="Flechas y Enter para traerlo · Esc cancela" Foreground="#555" />
-            <TextBlock Text="Pendiente de facturar" FontSize="16" FontWeight="SemiBold" />
-          </DockPanel>
-          <ListBox x:Name="ListaPendientes" ItemsSource="{Binding Pendientes}" SelectedItem="{Binding PendienteElegido}">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="ve:PendienteFacturarDto">
-                <Grid ColumnDefinitions="130,*,100,130">
-                  <TextBlock Text="{Binding Nombre}" />
-                  <TextBlock Grid.Column="1" Text="{Binding NumeroCompleto}" />
-                  <TextBlock Grid.Column="2" Text="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" />
-                  <TextBlock Grid.Column="3" Classes="num" Text="{Binding Items.Count, StringFormat='Renglones: {0}'}" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </DockPanel>
+      <Border Classes="modal" IsVisible="{Binding MostrarPendientes}" Margin="40,50">
+        <v:VistaPedidosPendientes x:Name="ListaPendientes" DataContext="{Binding Pendientes}" />
       </Border>
 
       <!-- Cobro: movimientos de caja -->

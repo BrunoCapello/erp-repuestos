@@ -241,7 +241,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.False(fa.HayRemitos);
         await fa.TraerPendientesAsync("NotaPedido");
         Assert.True(fa.MostrarPendientes);
-        fa.ElegirPendiente(null);
+        fa.Pendientes.Alternar(fa.Pendientes.Lineas[0]);
+        fa.Pendientes.Aceptar();
 
         var renglon = Assert.Single(fa.Renglones, r => r.Cargado);
         Assert.Equal((3m, 2420m), (renglon.Cantidad, renglon.PrecioUnitario));

@@ -100,7 +100,8 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
             new EditarNotaPedidoDto([new(pedido.Items[0].Id, a.Id, 2, 2)]), put: true);
         var fa = await PantallaAsync(TipoComprobante.Factura, cliente.Codigo);
         await fa.TraerPendientesAsync("NotaPedido");
-        fa.ElegirPendiente(null);
+        fa.Pendientes.Alternar(fa.Pendientes.Lineas[0]);
+        fa.Pendientes.Aceptar();
         Assert.Equal(4500m, fa.Total);
 
         fa.DescuentoImporte = 5000;

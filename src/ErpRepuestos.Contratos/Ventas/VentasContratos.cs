@@ -315,7 +315,9 @@ public sealed record PendienteFacturarDto(
     decimal Total,
     IReadOnlyList<ItemPendienteDto> Items,
     decimal DescuentoPorcentaje = 0,
-    bool ValidaCuentaCorriente = true);
+    bool ValidaCuentaCorriente = true,
+    bool EsRemito = false,
+    string? Transporte = null);
 
 /// <param name="ItemId">Va en NuevoItemDto.ItemOrigenId al facturar.</param>
 /// <param name="PrecioUnitario">El del pedido o remito, como se ve en la factura (con o sin IVA).</param>
@@ -324,7 +326,8 @@ public sealed record ItemPendienteDto(
     decimal Pendiente,
     decimal PrecioUnitario,
     decimal Bonificacion,
-    ArticuloVentaDto Articulo);
+    ArticuloVentaDto Articulo,
+    int Linea = 0);
 
 /// <summary>Una fila de la planilla de notas de pedido.</summary>
 /// <param name="Pedido">Suma de lo pedido.</param>
