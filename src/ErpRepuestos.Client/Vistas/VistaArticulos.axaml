@@ -81,19 +81,21 @@
 
         <StackPanel Orientation="Horizontal">
           <TextBlock Classes="filtro" Text="Marca" Margin="0,0,6,0" />
-          <AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}" Width="150"
+          <AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}" Width="135"
                            FilterMode="StartsWith" MinimumPrefixLength="1" />
           <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroMarca.Todos}" />
           <TextBlock Classes="filtro" Text="Rubro" Margin="0,0,6,0" />
-          <AutoCompleteBox ItemsSource="{Binding FiltroRubro.Nombres}" Text="{Binding FiltroRubro.Texto}" Width="150"
+          <AutoCompleteBox ItemsSource="{Binding FiltroRubro.Nombres}" Text="{Binding FiltroRubro.Texto}" Width="135"
                            FilterMode="StartsWith" MinimumPrefixLength="1" />
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroRubro.Todos}" />
           <TextBlock Classes="filtro" Text="Familia" Margin="0,0,6,0" />
-          <AutoCompleteBox ItemsSource="{Binding FiltroFamilia.Nombres}" Text="{Binding FiltroFamilia.Texto}" Width="150"
+          <AutoCompleteBox ItemsSource="{Binding FiltroFamilia.Nombres}" Text="{Binding FiltroFamilia.Texto}" Width="135"
                            FilterMode="StartsWith" MinimumPrefixLength="1" />
           <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroFamilia.Todos}" />
-          <CheckBox Content="Dados de baja" IsChecked="{Binding MostrarInactivos}" Margin="12,0,0,0" />
-          <CheckBox Content="Solo web" IsChecked="{Binding SoloWeb}" Margin="12,0,0,0" ToolTip.Tip="Solo los publicados en la web" />
+          <CheckBox Content="Activos" IsChecked="{Binding MostrarActivos}" MinWidth="0" />
+          <CheckBox Content="Dados de baja" IsChecked="{Binding MostrarInactivos}" MinWidth="0" Margin="10,0,0,0" />
+          <CheckBox Content="Solo web" IsChecked="{Binding SoloWeb}" Margin="12,0,0,0" ToolTip.Tip="Solo los publicados en la web" MinWidth="0" />
+          <CheckBox Content="Destacados" IsChecked="{Binding SoloDestacados}" Margin="10,0,0,0" MinWidth="0" ToolTip.Tip="Solo los destacados en la web" />
           <Button Classes="icono" ToolTip.Tip="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" Margin="8,0,0,0">
             <PathIcon Data="{StaticResource Icono.Cerrar}" />
           </Button>
@@ -331,9 +333,25 @@
 
             <TabItem Header="Stock">
               <StackPanel Margin="8">
-                <TextBlock Classes="etiqueta" Text="Stock mínimo" />
-                <NumericUpDown Value="{Binding StockMinimo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
-                               IsReadOnly="{Binding SoloLectura}" Width="140" HorizontalAlignment="Left" />
+                <Grid ColumnDefinitions="*,8,*,8,*">
+                  <StackPanel>
+                    <TextBlock Classes="etiqueta" Text="Stock mínimo" />
+                    <NumericUpDown Value="{Binding StockMinimo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
+                                   IsReadOnly="{Binding SoloLectura}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Classes="etiqueta" Text="Stock óptimo" />
+                    <NumericUpDown Value="{Binding StockOptimo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
+                                   IsReadOnly="{Binding SoloLectura}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="4">
+                    <TextBlock Classes="etiqueta" Text="Stock máximo" />
+                    <NumericUpDown Value="{Binding StockMaximo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
+                                   IsReadOnly="{Binding SoloLectura}" />
+                  </StackPanel>
+                </Grid>
+                <TextBlock Text="Cuando baja del mínimo, la orden de compra propone reponer hasta el óptimo." Foreground="#777"
+                           FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
                 <TextBlock Classes="etiqueta" Text="Garantía (meses)" />
                 <NumericUpDown Value="{Binding GarantiaMeses}" Minimum="0" Maximum="240" FormatString="0" ShowButtonSpinner="False"
                                IsReadOnly="{Binding SoloLectura}" Width="140" HorizontalAlignment="Left" PlaceholderText="Sin garantía" />

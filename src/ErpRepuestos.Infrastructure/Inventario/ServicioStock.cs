@@ -1,4 +1,5 @@
 using ErpRepuestos.Contratos.Inventario;
+using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure.Articulos;
 using ErpRepuestos.Infrastructure.Auditoria;
@@ -43,6 +44,7 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
         }
 
         var deposito = filtro.Deposito;
+        var fecha = filtro.Fecha is { } dia && dia < DateOnly.FromDateTime(reloj.GetLocalNow().DateTime) ? filtro.Fecha : null;
         var filas = articulos.Select(a => new
         {
             Articulo = a,
@@ -51,6 +53,18 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
                 .Where(s => s.ArticuloId == a.Id && (deposito == null || s.DepositoId == deposito))
                 .Sum(s => (decimal?)s.Cantidad) ?? 0m,
         });
+        if (fecha is not null)
+        {
+            // El stock de un día anterior es el de ahora menos todo lo que se movió después.
+            filas = filas.Select(x => new
+            {
+                x.Articulo,
+                x.Rubro,
+                Stock = x.Stock - (contexto.MovimientosStock
+                    .Where(m => m.ArticuloId == x.Articulo.Id && (deposito == null || m.DepositoId == deposito) && m.Fecha > fecha)
+                    .Sum(m => (decimal?)m.Cantidad) ?? 0m),
+            });
+        }
 
         // Ninguno marcado = todos. Si se marcan los tres, también son todos.
         bool menor = filtro.MenorACero == true, igual = filtro.IgualACero == true, mayor = filtro.MayorACero == true;
@@ -61,16 +75,27 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
 
         var lista = await filas.OrderBy(x => x.Articulo.CodigoNumero).ThenBy(x => x.Articulo.Codigo).ToListAsync(ct);
         var tabla = await precios.ObtenerAsync(ct);
+        var enTransito = await contexto.PorRecibirAsync(null, ct);
+        var ultimas = filtro.Costo == "UltimaCompra" ? await UltimasComprasAsync(ct) : [];
         var items = lista.Select(x =>
             {
-                var costo = Math.Round(tabla.CostoEnPesos(x.Articulo), 2, MidpointRounding.AwayFromZero);
+                var costo = Math.Round(ultimas.TryGetValue(x.Articulo.Id, out var pagado) ? pagado : tabla.CostoEnPesos(x.Articulo), 2, MidpointRounding.AwayFromZero);
                 return new StockArticuloDto(x.Articulo.Id, x.Articulo.Codigo, x.Articulo.Descripcion, x.Rubro, x.Stock, costo,
-                    Math.Round(x.Stock * costo, 2, MidpointRounding.AwayFromZero));
+                    Math.Round(x.Stock * costo, 2, MidpointRounding.AwayFromZero), enTransito.GetValueOrDefault(x.Articulo.Id));
             })
             .ToList();
         return new ConsultaStockDto(items, items.Sum(i => i.Valorizado), items.Count(i => i.CostoUnitario == 0),
             tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar);
     }
+
+    /// <summary>Costo en pesos de la última factura de compra de cada artículo, con sus descuentos.</summary>
+    private async Task<Dictionary<Guid, decimal>> UltimasComprasAsync(CancellationToken ct) =>
+        (await contexto.ItemsCompra.AsNoTracking()
+            .Where(i => i.ArticuloId != null && i.Comprobante!.Tipo == TipoCompra.Factura && !i.Comprobante.Anulado)
+            .Select(i => new { Id = i.ArticuloId!.Value, i.CostoPesos, i.Comprobante!.Fecha, i.Comprobante.RegistradoEn })
+            .ToListAsync(ct))
+        .GroupBy(i => i.Id)
+        .ToDictionary(g => g.Key, g => g.OrderBy(i => i.Fecha).ThenBy(i => i.RegistradoEn).Last().CostoPesos);
 
     public async Task<StockArticuloDetalleDto?> DetalleAsync(Guid articuloId, CancellationToken ct = default)
     {

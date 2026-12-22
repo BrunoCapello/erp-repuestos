@@ -57,7 +57,7 @@
       <!-- Listado -->
       <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
         <DockPanel>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="140,*,120,150" Background="#F5F5F5">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="120,*,120,100,100,120" Background="#F5F5F5">
             <Grid.Styles>
               <Style Selector="TextBlock">
                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -67,17 +67,22 @@
             <TextBlock Text="Usuario" />
             <TextBlock Grid.Column="1" Text="Nombre" />
             <TextBlock Grid.Column="2" Text="Rol" />
-            <TextBlock Grid.Column="3" Text="Estado" />
+            <TextBlock Grid.Column="3" Text="Vendedor" ToolTip.Tip="Código de vendedor" />
+            <TextBlock Grid.Column="4" Text="Comisión" />
+            <TextBlock Grid.Column="5" Text="Estado" />
           </Grid>
           <ListBox ItemsSource="{Binding Usuarios}" SelectedItem="{Binding Seleccionado}"
                    IsEnabled="{Binding SoloLectura}" Background="Transparent">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="c:UsuarioDto">
-                <Grid ColumnDefinitions="140,*,120,150">
+                <Grid ColumnDefinitions="120,*,120,100,100,120">
                   <TextBlock Text="{Binding Usuario}" />
                   <TextBlock Grid.Column="1" Text="{Binding NombreCompleto}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Text="{Binding Rol}" />
-                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
+                  <TextBlock Grid.Column="3" Text="{Binding CodigoVendedor}" />
+                  <TextBlock Grid.Column="4" Text="{Binding Comision, StringFormat='{}{0:0.##} %'}"
+                             IsVisible="{Binding Comision, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4">
                     <TextBlock Text="Activo" Foreground="#1B7F3B" IsVisible="{Binding Activo}" />
                     <TextBlock Text="De baja" Foreground="#888" IsVisible="{Binding !Activo}" />
                     <TextBlock Text="· Bloqueado" Foreground="#B00020" IsVisible="{Binding Bloqueado}"

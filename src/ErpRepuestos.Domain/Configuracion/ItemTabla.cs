@@ -19,6 +19,9 @@ public enum TipoTabla
 
     /// <summary>Bancos que se ofrecen al cargar un cheque.</summary>
     Banco = 5,
+
+    /// <summary>Zona de reparto o de venta de los clientes.</summary>
+    Zona = 6,
 }
 
 /// <summary>

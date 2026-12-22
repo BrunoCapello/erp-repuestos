@@ -20,8 +20,10 @@ public sealed record FilaStock(StockArticuloDto Dato)
 /// qué stock mostrar (menor, igual o mayor a cero) y el total valorizado al costo en pesos.
 /// </summary>
 public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArticulos)
-    : PestanaViewModel(Titulos.ConsultaStock, "Stock por artículo y depósito, valorizado al costo.")
+    : PestanaViewModel(Titulos.ConsultaStock, "Stock por artículo y depósito, valorizado al costo."), IExportable
 {
+    public static IReadOnlyList<OpcionTexto> Costos { get; } = [new("", "Reposición"), new("UltimaCompra", "Última compra")];
+
     private int ultimaConsulta;
 
     public FiltroRango<string> FiltroCodigo { get; } = new();
@@ -31,6 +33,11 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
     public FiltroLista FiltroDeposito { get; } = new("depósito");
 
     public ObservableCollection<FilaStock> Filas { get; } = [];
+
+    /// <summary>El stock como estaba al final de ese día. Vacío o hoy: el de ahora.</summary>
+    [ObservableProperty] private DateTime? fecha = DateTime.Today;
+
+    [ObservableProperty] private OpcionTexto costo = Costos[0];
 
     [ObservableProperty] private bool menorACero;
     [ObservableProperty] private bool igualACero;
@@ -77,6 +84,8 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
         }
     }
 
+    partial void OnFechaChanged(DateTime? value) => _ = ActualizarAsync();
+    partial void OnCostoChanged(OpcionTexto value) => _ = ActualizarAsync();
     partial void OnMenorACeroChanged(bool value) => _ = ActualizarAsync();
     partial void OnIgualACeroChanged(bool value) => _ = ActualizarAsync();
     partial void OnMayorACeroChanged(bool value) => _ = ActualizarAsync();
@@ -115,7 +124,8 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
         {
             var respuesta = await api.ConsultarStockAsync(new FiltroStockDto(
                 desde, hasta, FiltroMarca.Id, FiltroFamilia.Id, FiltroRubro.Id, FiltroDeposito.Id,
-                MenorACero ? true : null, IgualACero ? true : null, MayorACero ? true : null));
+                MenorACero ? true : null, IgualACero ? true : null, MayorACero ? true : null,
+                Fecha is { } dia && dia.Date < DateTime.Today ? DateOnly.FromDateTime(dia) : null, Costo.Valor.Length == 0 ? null : Costo.Valor));
             if (esta != Volatile.Read(ref ultimaConsulta))
             {
                 return;
@@ -146,6 +156,10 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
             }
         }
     }
+
+    TablaExportable? IExportable.Exportar() => Resultado is null ? null : new TablaExportable("Stock",
+        ["Código", "Descripción", "Rubro", "Stock", "En tránsito", "Costo unitario", "Valorizado"],
+        Resultado.Items.Select(i => new object?[] { i.Codigo, i.Descripcion, i.Rubro, i.Stock, i.EnTransito, i.CostoUnitario, i.Valorizado }).ToList());
 
     private static string Resumen(string articulos, ConsultaStockDto r) =>
         r.SinCosto == 0 ? articulos : $"{articulos} · {r.SinCosto} sin costo (no suman al total)";

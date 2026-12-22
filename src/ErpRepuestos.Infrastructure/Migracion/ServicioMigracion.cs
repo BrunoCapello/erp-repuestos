@@ -1,5 +1,6 @@
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Comun;
 using ErpRepuestos.Infrastructure.Clientes;
@@ -33,7 +34,9 @@ public sealed record ArticuloOrigen(
     decimal? MargenMecanicos = null,
     decimal? DescuentoMaximoPublico = null,
     decimal? DescuentoMaximoMayorista = null,
-    decimal? DescuentoMaximoMecanicos = null);
+    decimal? DescuentoMaximoMecanicos = null,
+    decimal StockOptimo = 0,
+    decimal StockMaximo = 0);
 
 /// <summary>Un cliente tal como viene del sistema anterior, ya pasado a nuestros tipos.</summary>
 /// <param name="Codigo">Tal como estaba escrito: "0944" y "944" son dos clientes distintos.</param>
@@ -56,7 +59,12 @@ public sealed record ClienteOrigen(
     bool CuentaCorriente,
     decimal? LimiteCredito,
     string? Observaciones,
-    bool Activo);
+    bool Activo,
+    string? Documento = null,
+    string? IngresosBrutos = null,
+    string? Zona = null,
+    string? Transporte = null,
+    DateOnly? UltimaCompra = null);
 
 /// <summary>Un proveedor tal como viene del sistema anterior.</summary>
 public sealed record ProveedorOrigen(
@@ -188,6 +196,8 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             articulo.MargenMecanicos = opciones.UsarMargenesDeOrigen ? Margen(o.MargenMecanicos) : null;
             articulo.PermiteStockNegativo = o.PermiteStockNegativo;
             articulo.StockMinimo = Math.Round(Math.Max(o.StockMinimo, 0), 3);
+            articulo.StockOptimo = Math.Max(articulo.StockMinimo, Math.Round(o.StockOptimo, 3)) is var optimo && o.StockOptimo > 0 ? optimo : 0;
+            articulo.StockMaximo = o.StockMaximo > 0 ? Math.Max(Math.Max(articulo.StockMinimo, articulo.StockOptimo), Math.Round(o.StockMaximo, 3)) : 0;
             articulo.Ubicacion = Ubicacion(o.Ubicacion);
             articulo.DescuentoMaximoPublico = DescuentoMaximo(o.DescuentoMaximoPublico);
             articulo.DescuentoMaximoMayorista = DescuentoMaximo(o.DescuentoMaximoMayorista);
@@ -296,6 +306,8 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         }
 
         var existentes = await contexto.Clientes.ToDictionaryAsync(c => c.Codigo, ct);
+        await SumarATablaAsync(TipoTabla.Zona, origen.Select(o => Propio(o.Zona, 100)), ct);
+        await SumarATablaAsync(TipoTabla.Transporte, origen.Select(o => Propio(o.Transporte, 100)), ct);
         var vistos = new HashSet<string>(StringComparer.Ordinal);
         int nuevos = 0, actualizados = 0, iguales = 0;
         foreach (var leido in origen)
@@ -340,6 +352,11 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             cliente.CuentaCorriente = o.CuentaCorriente;
             cliente.LimiteCredito = o.LimiteCredito is > 0 and var l ? Math.Round(l, 2) : null;
             cliente.Observaciones = Cortar(o.Observaciones, 2000);
+            cliente.Documento = Propio(o.Documento, 20);
+            cliente.IngresosBrutos = Propio(o.IngresosBrutos, 30);
+            cliente.Zona = Propio(o.Zona, 100);
+            cliente.Transporte = Propio(o.Transporte, 100);
+            cliente.UltimaCompraAnterior = o.UltimaCompra is { Year: > 2000 } u ? u : null;
             if (o.Activo)
             {
                 cliente.Reactivar();
@@ -444,9 +461,22 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
     private static string? Cortar(string? texto, int largo) =>
         Limpiar(texto) is { Length: > 0 } t ? t.Length > largo ? t[..largo] : t : null;
 
+    /// <summary>Un dato que de verdad se cargó: los guiones, los ceros y los "NUEVA ZONA" con que rellena el sistema anterior no cuentan.</summary>
+    private static string? Propio(string? texto, int largo) =>
+        Cortar(texto, largo) is { } t && t.Any(c => char.IsLetterOrDigit(c) && c != '0') && !t.StartsWith("NUEVA ", StringComparison.OrdinalIgnoreCase)
+            && !t.StartsWith("NUEVO ", StringComparison.OrdinalIgnoreCase) ? t : null;
+
+    /// <summary>Agrega a una tabla auxiliar los nombres que no estén.</summary>
+    private async Task SumarATablaAsync(TipoTabla tipo, IEnumerable<string?> nombres, CancellationToken ct)
+    {
+        var estan = (await contexto.TablasAuxiliares.Where(t => t.Tipo == tipo).Select(t => t.Nombre).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        contexto.TablasAuxiliares.AddRange(nombres.OfType<string>().Where(estan.Add).Select(n => new ItemTabla { Tipo = tipo, Nombre = n }));
+    }
+
     private static object Huella(Cliente c) =>
         (c.RazonSocial, c.NombreFantasia, c.Cuit, c.CondicionIva, c.Direccion, c.Localidad, c.Provincia, c.CodigoPostal,
-            (c.Telefono, c.Email, c.Lista, c.Descuento, c.Recargo, c.CuentaCorriente, c.LimiteCredito, c.Observaciones, c.Activo));
+            (c.Telefono, c.Email, c.Lista, c.Descuento, c.Recargo, c.CuentaCorriente, c.LimiteCredito, c.Observaciones, c.Activo,
+                (c.Documento, c.IngresosBrutos, c.Zona, c.Transporte, c.UltimaCompraAnterior)));
 
     private static async Task<(Dictionary<string, Guid> PorNombre, int Nuevas)> ClasificacionesAsync<T>(
         DbSet<T> tabla, IEnumerable<string?> nombres, Func<string, T> crear, CancellationToken ct)
@@ -491,5 +521,5 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
     /// <summary>Los datos que trae la migración, para saber si un artículo cambió (los decimales se comparan por valor, no por cantidad de ceros).</summary>
     private static object Huella(Articulo a) =>
         (a.Descripcion, a.RubroId, a.MarcaId, a.MonedaCosto, a.Costo, a.MargenPublico, a.MargenMayorista, a.MargenMecanicos, a.PermiteStockNegativo, a.StockMinimo, a.Activo,
-            a.Ubicacion, a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista, a.DescuentoMaximoMecanicos);
+            a.Ubicacion, a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista, a.DescuentoMaximoMecanicos, a.StockOptimo, a.StockMaximo);
 }

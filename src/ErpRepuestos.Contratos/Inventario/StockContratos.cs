@@ -5,6 +5,8 @@ public sealed record DepositoDto(Guid Id, string Nombre, string? Direccion);
 /// <summary>Filtros de la consulta de stock. Vacío = sin filtrar por ese campo.</summary>
 /// <param name="Deposito">Si viene, el stock es el de ese depósito; si no, la suma de todos.</param>
 /// <param name="MenorACero">Junto con <paramref name="IgualACero"/> y <paramref name="MayorACero"/> eligen qué artículos se muestran según su stock. Si no se marca ninguno, se muestran todos.</param>
+/// <param name="Fecha">El stock como quedó al final de ese día. Vacío: el de ahora.</param>
+/// <param name="Costo">"Reposicion" (vacío) o "UltimaCompra": lo que se pagó en la última factura; si no tiene, el de reposición.</param>
 public sealed record FiltroStockDto(
     int? CodigoDesde = null,
     int? CodigoHasta = null,
@@ -14,9 +16,12 @@ public sealed record FiltroStockDto(
     Guid? Deposito = null,
     bool? MenorACero = null,
     bool? IgualACero = null,
-    bool? MayorACero = null);
+    bool? MayorACero = null,
+    DateOnly? Fecha = null,
+    string? Costo = null);
 
 /// <summary>Una fila de la consulta. El costo está en pesos (los de dólares se pasan con la cotización vigente) y sin IVA.</summary>
+/// <param name="EnTransito">Lo pedido en órdenes de compra que todavía no llegó.</param>
 public sealed record StockArticuloDto(
     Guid ArticuloId,
     string Codigo,
@@ -24,7 +29,8 @@ public sealed record StockArticuloDto(
     string? Rubro,
     decimal Stock,
     decimal CostoUnitario,
-    decimal Valorizado);
+    decimal Valorizado,
+    decimal EnTransito = 0);
 
 /// <param name="Total">Suma de lo valorizado (stock por costo) de todas las filas.</param>
 /// <param name="SinCosto">Cuántas filas tienen costo cero: su valorizado no suma.</param>

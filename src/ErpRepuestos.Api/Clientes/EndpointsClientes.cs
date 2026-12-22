@@ -15,6 +15,8 @@ public static class EndpointsClientes
         ver.MapGet("/", (ServicioClientes servicio, [AsParameters] FiltroClientesDto filtro, CancellationToken ct) =>
             servicio.BuscarAsync(filtro, ct));
 
+        ver.MapGet("/lugares", (ServicioClientes servicio, CancellationToken ct) => servicio.LugaresAsync(ct));
+
         ver.MapGet("/{id:guid}", async (Guid id, ServicioClientes servicio, CancellationToken ct) =>
             await servicio.ObtenerAsync(id, ct) is { } c ? Results.Ok(c) : Results.NotFound());
 

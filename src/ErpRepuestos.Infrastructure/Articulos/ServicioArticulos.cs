@@ -27,7 +27,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         var tamano = Math.Clamp(filtro.Tamano ?? 50, 1, TamanoMaximo);
 
         var consulta = contexto.Articulos.AsNoTracking();
-        if (filtro.Inactivos != true)
+        if (filtro.Inactivos != true && filtro.SoloInactivos != true)
         {
             consulta = consulta.Where(a => a.Activo);
         }
@@ -72,6 +72,16 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         if (filtro.SoloWeb == true)
         {
             consulta = consulta.Where(a => a.PublicarWeb);
+        }
+
+        if (filtro.SoloDestacados == true)
+        {
+            consulta = consulta.Where(a => a.DestacadoWeb);
+        }
+
+        if (filtro.SoloInactivos == true)
+        {
+            consulta = consulta.Where(a => !a.Activo);
         }
 
         foreach (var palabra in Palabras(filtro.Descripcion))
@@ -326,9 +336,14 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return Resultado<ArticuloDto>.Invalido("garantiaMeses", "La garantía va de 0 a 240 meses.");
         }
 
-        if (d.StockMinimo < 0)
+        if (d.StockMinimo < 0 || d.StockOptimo < 0 || d.StockMaximo < 0)
         {
-            return Resultado<ArticuloDto>.Invalido("stockMinimo", "El stock mínimo no puede ser negativo.");
+            return Resultado<ArticuloDto>.Invalido("stockMinimo", "El stock mínimo, el óptimo y el máximo no pueden ser negativos.");
+        }
+
+        if ((d.StockOptimo > 0 && d.StockOptimo < d.StockMinimo) || (d.StockMaximo > 0 && d.StockMaximo < Math.Max(d.StockMinimo, d.StockOptimo)))
+        {
+            return Resultado<ArticuloDto>.Invalido("stockOptimo", "El stock óptimo tiene que estar entre el mínimo y el máximo.");
         }
 
         if (d.RubroId is { } r && !await contexto.Rubros.AnyAsync(x => x.Id == r))
@@ -382,6 +397,8 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.ImpuestoInterno = d.ImpuestoInterno;
         a.GarantiaMeses = d.GarantiaMeses is > 0 ? d.GarantiaMeses : null;
         a.StockMinimo = d.StockMinimo;
+        a.StockOptimo = d.StockOptimo;
+        a.StockMaximo = d.StockMaximo;
         a.Observaciones = string.IsNullOrWhiteSpace(d.Observaciones) ? null : d.Observaciones.Trim();
         a.PermiteStockNegativo = d.PermiteStockNegativo;
         a.PublicarWeb = d.PublicarWeb;
@@ -417,7 +434,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar,
         a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb, a.Ubicacion, a.MargenMecanicos,
         a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista, a.DescuentoMaximoMecanicos, a.CostoPromedio,
-        a.ImpuestoInterno, a.GarantiaMeses);
+        a.ImpuestoInterno, a.GarantiaMeses, a.StockOptimo, a.StockMaximo);
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);

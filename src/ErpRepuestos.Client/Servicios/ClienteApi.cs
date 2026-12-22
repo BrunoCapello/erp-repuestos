@@ -249,6 +249,8 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
         }
 
         Agregar("texto", filtro.Texto);
+        Agregar("soloDestacados", filtro.SoloDestacados == true ? "true" : null);
+        Agregar("soloInactivos", filtro.SoloInactivos == true ? "true" : null);
         Agregar("rubro", filtro.Rubro?.ToString());
         Agregar("familia", filtro.Familia?.ToString());
         Agregar("marca", filtro.Marca?.ToString());
@@ -300,6 +302,8 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
     public Task<ResultadoApi<ArticuloDto>> CambiarActivoArticuloAsync(Guid id, bool activo) =>
         EnviarAsync<ArticuloDto>(() => http.PostAsync($"/articulos/{id}/{(activo ? "reactivar" : "baja")}", null));
 
+    public Task<ResultadoApi<LugaresClientesDto>> LugaresClientesAsync() => LeerAsync<LugaresClientesDto>("/clientes/lugares");
+
     public Task<ResultadoApi<PaginaDto<ClienteResumenDto>>> BuscarClientesAsync(FiltroClientesDto filtro)
     {
         var parametros = new List<string>();
@@ -312,6 +316,10 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
         }
 
         Agregar("texto", filtro.Texto);
+        Agregar("localidad", filtro.Localidad);
+        Agregar("provincia", filtro.Provincia);
+        Agregar("zona", filtro.Zona);
+        Agregar("vendedor", filtro.Vendedor);
         Agregar("codigoDesde", filtro.CodigoDesde?.ToString(CultureInfo.InvariantCulture));
         Agregar("codigoHasta", filtro.CodigoHasta?.ToString(CultureInfo.InvariantCulture));
         Agregar("condicionIva", filtro.CondicionIva);
@@ -399,6 +407,8 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
             }
         }
 
+        Agregar("fecha", filtro.Fecha?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Agregar("costo", filtro.Costo);
         Agregar("codigoDesde", filtro.CodigoDesde?.ToString(CultureInfo.InvariantCulture));
         Agregar("codigoHasta", filtro.CodigoHasta?.ToString(CultureInfo.InvariantCulture));
         Agregar("marca", filtro.Marca?.ToString());

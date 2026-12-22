@@ -104,6 +104,16 @@ public class Articulo : Entidad
 
     public decimal StockMinimo { get; set; }
 
+    /// <summary>Hasta cuánto conviene reponer cuando baja del mínimo. 0: solo hasta el mínimo.</summary>
+    public decimal StockOptimo { get; set; }
+
+    /// <summary>Lo más que conviene tener guardado. 0: sin tope. Es un aviso, no impide comprar.</summary>
+    public decimal StockMaximo { get; set; }
+
+    /// <summary>Lo que falta pedir para una cantidad disponible: si no llega al mínimo, se repone hasta el óptimo.</summary>
+    public decimal Reponer(decimal disponible) =>
+        disponible >= StockMinimo ? 0 : Math.Max(StockOptimo, StockMinimo) - disponible;
+
     public string? Observaciones { get; set; }
 
     /// <summary>Si se puede vender aunque el stock quede negativo. Por defecto sí, como estaba en el sistema anterior.</summary>

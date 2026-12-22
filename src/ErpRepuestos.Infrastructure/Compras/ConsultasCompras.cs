@@ -159,7 +159,7 @@ public sealed class ConsultasCompras(ErpDbContext contexto, IModoActual modoActu
             var llega = porRecibir.GetValueOrDefault(a.Id);
             var ultima = ultimas.GetValueOrDefault(a.Id);
             return new ArticuloCompraDto(a.Id, a.Codigo, a.Descripcion, a.Marca?.Nombre, a.Costo, a.MonedaCosto.ToString(), a.AlicuotaIva.Porcentaje(), hay, a.StockMinimo, pedido, llega,
-                ultima?.PrecioUnitario, ultima?.Moneda.ToString(), ultima?.Fecha, Math.Max(0, a.StockMinimo - (hay - pedido + llega)));
+                ultima?.PrecioUnitario, ultima?.Moneda.ToString(), ultima?.Fecha, a.Reponer(hay - pedido + llega));
         }).ToList();
     }
 }

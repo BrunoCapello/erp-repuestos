@@ -16,16 +16,21 @@
 
   <DockPanel Margin="12">
     <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
-      <StackPanel Orientation="Horizontal">
+      <StackPanel Spacing="8">
         <StackPanel.Styles>
           <Style Selector="TextBlock.filtro">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="#555" />
           </Style>
+          <Style Selector="CheckBox.todos">
+            <Setter Property="Margin" Value="4,0,12,0" />
+            <Setter Property="MinWidth" Value="0" />
+          </Style>
         </StackPanel.Styles>
         <StackPanel.KeyBindings>
           <KeyBinding Gesture="Enter" Command="{Binding BuscarCommand}" />
         </StackPanel.KeyBindings>
+        <StackPanel Orientation="Horizontal">
         <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding PuedeEditarClientes}">
           <Button Classes="icono" ToolTip.Tip="Nuevo cliente (Ctrl+N)" Command="{Binding NuevoCommand}">
             <PathIcon Data="{StaticResource Icono.Nuevo}" />
@@ -54,6 +59,27 @@
         <TextBlock Classes="filtro" Text="Lista" Margin="16,0,6,0" />
         <ComboBox ItemsSource="{x:Static vm:ClientesViewModel.FiltroListas}" SelectedItem="{Binding FiltroLista}" Width="130" />
         <CheckBox Content="Dados de baja" IsChecked="{Binding MostrarInactivos}" Margin="16,0,0,0" />
+        <Button Classes="icono" ToolTip.Tip="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" Margin="8,0,0,0">
+          <PathIcon Data="{StaticResource Icono.Cerrar}" />
+        </Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Classes="filtro" Text="Código desde" Margin="0,0,6,0" />
+          <TextBox Text="{Binding FiltroCodigo.Desde}" Width="62" />
+          <TextBlock Classes="filtro" Text="hasta" Margin="6,0" />
+          <TextBox Text="{Binding FiltroCodigo.Hasta}" Width="62" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigo.Todos}" />
+          <TextBlock Classes="filtro" Text="Localidad" Margin="0,0,6,0" />
+          <AutoCompleteBox ItemsSource="{Binding Localidades}" Text="{Binding FiltroLocalidad.Texto}" Width="120" FilterMode="Contains" MinimumPrefixLength="1" />
+          <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroLocalidad.Todos}" />
+          <TextBlock Classes="filtro" Text="Provincia" Margin="0,0,6,0" />
+          <AutoCompleteBox ItemsSource="{Binding Provincias}" Text="{Binding FiltroProvincia.Texto}" Width="115" FilterMode="Contains" MinimumPrefixLength="1" />
+          <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroProvincia.Todos}" />
+          <TextBlock Classes="filtro" Text="Zona" Margin="0,0,6,0" />
+          <ComboBox ItemsSource="{Binding FiltroZonas}" SelectedItem="{Binding FiltroZona}" Width="110" />
+          <TextBlock Classes="filtro" Text="Vendedor" Margin="12,0,6,0" />
+          <ComboBox ItemsSource="{Binding FiltroVendedores}" SelectedItem="{Binding FiltroVendedor}" Width="125" />
+        </StackPanel>
       </StackPanel>
     </Border>
 
@@ -77,7 +103,7 @@
       <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
         <DockPanel>
           <Border DockPanel.Dock="Top" Background="#F5F5F5" Padding="12,0">
-            <Grid ColumnDefinitions="70,*,125,130,90,80">
+            <Grid ColumnDefinitions="70,*,125,130,130,90,80">
               <Grid.Styles>
                 <Style Selector="TextBlock">
                   <Setter Property="FontWeight" Value="SemiBold" />
@@ -88,21 +114,23 @@
               <TextBlock Grid.Column="1" Text="Razón social" />
               <TextBlock Grid.Column="2" Text="CUIT" />
               <TextBlock Grid.Column="3" Text="Localidad" />
-              <TextBlock Grid.Column="4" Text="Lista" />
-              <TextBlock Grid.Column="5" Text="Ajuste" HorizontalAlignment="Right" Margin="0,8" />
+              <TextBlock Grid.Column="4" Text="Teléfono" />
+              <TextBlock Grid.Column="5" Text="Lista" />
+              <TextBlock Grid.Column="6" Text="Ajuste" HorizontalAlignment="Right" Margin="0,8" />
             </Grid>
           </Border>
           <ListBox x:Name="Listado" ItemsSource="{Binding Clientes}" SelectedItem="{Binding Seleccionado}"
                    IsEnabled="{Binding SoloLectura}" Background="Transparent" ToolTip.Tip="Doble clic para editar">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="cl:ClienteResumenDto">
-                <Grid ColumnDefinitions="70,*,125,130,90,80">
+                <Grid ColumnDefinitions="70,*,125,130,130,90,80">
                   <TextBlock Text="{Binding Codigo}" />
                   <TextBlock Grid.Column="1" Text="{Binding RazonSocial}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                   <TextBlock Grid.Column="2" Text="{Binding Cuit, Converter={x:Static vm:ClientesViewModel.TextoCuit}}" />
                   <TextBlock Grid.Column="3" Text="{Binding Localidad}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="4" Text="{Binding Lista, Converter={x:Static vm:ClientesViewModel.TextoLista}}" />
-                  <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+                  <TextBlock Grid.Column="4" Text="{Binding Telefono}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                  <TextBlock Grid.Column="5" Text="{Binding Lista, Converter={x:Static vm:ClientesViewModel.TextoLista}}" />
+                  <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
                     <TextBlock Text="{Binding Descuento, StringFormat='-{0:0.##}%'}" Foreground="#2E7D32" IsVisible="{Binding Descuento, Converter={x:Static cv:DistintoDeCeroConversor.Instancia}}" />
                     <TextBlock Text="{Binding Recargo, StringFormat='+{0:0.##}%'}" Foreground="#C62828" IsVisible="{Binding Recargo, Converter={x:Static cv:DistintoDeCeroConversor.Instancia}}" />
                   </StackPanel>
@@ -159,19 +187,32 @@
                   <TextBox Text="{Binding RazonSocial}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
                   <TextBlock Classes="etiqueta" Text="Nombre de fantasía" />
                   <TextBox Text="{Binding NombreFantasia}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
-                  <TextBlock Classes="etiqueta" Text="CUIT" />
-                  <TextBox Text="{Binding Cuit}" IsReadOnly="{Binding SoloLectura}" Width="160" HorizontalAlignment="Left"
-                           PlaceholderText="20-12345678-9" MaxLength="13" />
+                  <Grid ColumnDefinitions="*,8,*,8,*">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="CUIT" />
+                      <TextBox Text="{Binding Cuit}" IsReadOnly="{Binding SoloLectura}" PlaceholderText="20-12345678-9" MaxLength="13" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="DNI" />
+                      <TextBox Text="{Binding Documento}" IsReadOnly="{Binding SoloLectura}" MaxLength="20" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Classes="etiqueta" Text="Ingresos brutos" />
+                      <TextBox Text="{Binding IngresosBrutos}" IsReadOnly="{Binding SoloLectura}" MaxLength="30" />
+                    </StackPanel>
+                  </Grid>
                   <TextBlock Classes="etiqueta" Text="Dirección" />
                   <TextBox Text="{Binding Direccion}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
                   <Grid ColumnDefinitions="*,8,*,8,80">
                     <StackPanel>
                       <TextBlock Classes="etiqueta" Text="Localidad" />
-                      <TextBox Text="{Binding Localidad}" IsReadOnly="{Binding SoloLectura}" MaxLength="100" />
+                      <AutoCompleteBox Text="{Binding Localidad}" ItemsSource="{Binding Localidades}" FilterMode="StartsWith" MinimumPrefixLength="1"
+                                       IsEnabled="{Binding Editando}" MaxLength="100" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                       <TextBlock Classes="etiqueta" Text="Provincia" />
-                      <TextBox Text="{Binding Provincia}" IsReadOnly="{Binding SoloLectura}" MaxLength="100" />
+                      <AutoCompleteBox Text="{Binding Provincia}" ItemsSource="{Binding Provincias}" FilterMode="StartsWith" MinimumPrefixLength="1"
+                                       IsEnabled="{Binding Editando}" MaxLength="100" />
                     </StackPanel>
                     <StackPanel Grid.Column="4">
                       <TextBlock Classes="etiqueta" Text="C. postal" />
@@ -186,6 +227,18 @@
                     <StackPanel Grid.Column="2">
                       <TextBlock Classes="etiqueta" Text="Mail" />
                       <TextBox Text="{Binding Email}" IsReadOnly="{Binding SoloLectura}" MaxLength="200" />
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,8,*">
+                    <StackPanel>
+                      <TextBlock Classes="etiqueta" Text="Zona" />
+                      <ComboBox ItemsSource="{Binding Zonas}" SelectedItem="{Binding Zona}" IsEnabled="{Binding Editando}"
+                                HorizontalAlignment="Stretch" PlaceholderText="Sin zona" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="Transporte" />
+                      <ComboBox ItemsSource="{Binding Transportes}" SelectedItem="{Binding Transporte}" IsEnabled="{Binding Editando}"
+                                HorizontalAlignment="Stretch" PlaceholderText="El de siempre" />
                     </StackPanel>
                   </Grid>
                   <TextBlock Text="{Binding TextoAlta}" Foreground="#777" FontSize="12" Margin="0,8,0,0" />

@@ -173,10 +173,20 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("rubro_id");
 
+                    b.Property<decimal>("StockMaximo")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("stock_maximo");
+
                     b.Property<decimal>("StockMinimo")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("stock_minimo");
+
+                    b.Property<decimal>("StockOptimo")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("stock_optimo");
 
                     b.Property<string>("Ubicacion")
                         .HasMaxLength(20)
@@ -519,10 +529,20 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(200)")
                         .HasColumnName("direccion");
 
+                    b.Property<string>("Documento")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("documento");
+
                     b.Property<string>("Email")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
+
+                    b.Property<string>("IngresosBrutos")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("ingresos_brutos");
 
                     b.Property<decimal?>("LimiteCredito")
                         .HasPrecision(18, 2)
@@ -575,10 +595,24 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(100)")
                         .HasColumnName("telefono");
 
+                    b.Property<string>("Transporte")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("transporte");
+
+                    b.Property<DateOnly?>("UltimaCompraAnterior")
+                        .HasColumnType("date")
+                        .HasColumnName("ultima_compra_anterior");
+
                     b.Property<string>("Vendedor")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("vendedor");
+
+                    b.Property<string>("Zona")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("zona");
 
                     b.HasKey("Id")
                         .HasName("pk_clientes");

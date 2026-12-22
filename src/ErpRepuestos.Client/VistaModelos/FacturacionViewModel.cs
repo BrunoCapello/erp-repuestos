@@ -706,6 +706,16 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             {
                 VendedorElegido = delCliente;
             }
+
+            if (elegido.Transporte is { } t)
+            {
+                if (!Transportes.Contains(t))
+                {
+                    Transportes.Add(t); // se dio de baja, pero el cliente lo sigue teniendo
+                }
+
+                TransporteElegido = t;
+            }
         }
         finally
         {

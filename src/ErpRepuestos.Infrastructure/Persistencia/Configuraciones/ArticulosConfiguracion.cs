@@ -27,6 +27,8 @@ internal sealed class ArticuloConfiguracion : IEntityTypeConfiguration<Articulo>
         builder.Property(a => a.CostoPromedio).HasPrecision(18, 4);
         builder.Property(a => a.ImpuestoInterno).HasPrecision(5, 2);
         builder.Property(a => a.StockMinimo).HasPrecision(18, 3);
+        builder.Property(a => a.StockOptimo).HasPrecision(18, 3);
+        builder.Property(a => a.StockMaximo).HasPrecision(18, 3);
         builder.Property(a => a.CodigoBarras).HasMaxLength(50);
         builder.Property(a => a.Aplicaciones).HasMaxLength(2000);
         builder.Property(a => a.Observaciones).HasMaxLength(2000);
