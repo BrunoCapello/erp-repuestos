@@ -163,6 +163,10 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     [ObservableProperty]
     private string observaciones = "";
 
+    /// <summary>Sin la tilde, el pedido puede crecer aunque el cliente supere su límite de crédito.</summary>
+    [ObservableProperty]
+    private bool validaCuentaCorriente = true;
+
     public ObservableCollection<string> Transportes { get; } = [];
 
     partial void OnFechaEntregaChanged(DateTime? value) => Cambios = true;
@@ -172,6 +176,8 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     partial void OnTransporteChanged(string? value) => Cambios = true;
 
     partial void OnObservacionesChanged(string value) => Cambios = true;
+
+    partial void OnValidaCuentaCorrienteChanged(bool value) => Cambios = true;
 
     [ObservableProperty]
     private decimal total;
@@ -307,6 +313,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
 
         Transporte = c.Transporte;
         Observaciones = c.Observaciones ?? "";
+        ValidaCuentaCorriente = c.ValidaCuentaCorriente;
         MostrarAnular = false;
         Nota = c;
         Total = c.Total;
@@ -526,7 +533,8 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         var datos = new EditarNotaPedidoDto(cargados
             .Select(r => new RenglonNotaPedidoDto(r.ItemId, r.ArticuloId, r.Cantidad!.Value, r.Pendiente ?? 0, r.Bonificacion ?? 0, r.PrecioUnitario))
             .ToList(),
-            new CabeceraNotaPedidoDto(FechaEntrega is { } f ? DateOnly.FromDateTime(f) : null, Prioridad, Transporte, Observaciones));
+            new CabeceraNotaPedidoDto(FechaEntrega is { } f ? DateOnly.FromDateTime(f) : null, Prioridad, Transporte, Observaciones,
+                ValidaCuentaCorriente));
         Ocupado = true;
         try
         {

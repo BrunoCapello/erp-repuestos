@@ -109,6 +109,7 @@ public sealed record CampoDinamicoDto(string Nombre, string Valor);
 /// <param name="Moneda">"Pesos" o "Dolares": cómo se muestra. Los importes van siempre en pesos; en dólares, Cotizacion es obligatoria.</param>
 /// <param name="FechaEntrega">Nota de pedido: para cuándo se prometió.</param>
 /// <param name="Prioridad">Nota de pedido: de 1 (urgente) a 9.</param>
+/// <param name="ValidaCuentaCorriente">Si es falso, no se controla el límite de crédito del cliente en este comprobante.</param>
 /// <param name="DescuentoImporte">Descuento general en pesos, positivo y como se ve en pantalla. Va en lugar de DescuentoPorcentaje, no se suman.</param>
 /// <param name="GeneraRemito">Factura: hace también el remito, ya facturado, para acompañar la mercadería.</param>
 public sealed record NuevoComprobanteDto(
@@ -137,7 +138,8 @@ public sealed record NuevoComprobanteDto(
     IReadOnlyList<CampoDinamicoDto>? CamposDinamicos = null,
     DateOnly? FechaEntrega = null,
     int? Prioridad = null,
-    decimal DescuentoImporte = 0);
+    decimal DescuentoImporte = 0,
+    bool ValidaCuentaCorriente = true);
 
 public sealed record ItemComprobanteDto(
     int Linea,
@@ -220,7 +222,8 @@ public sealed record ComprobanteDto(
     string? MotivoAnulacion = null,
     string? AnuladoPor = null,
     DateTimeOffset? AnuladoEn = null,
-    decimal DescuentoImporte = 0);
+    decimal DescuentoImporte = 0,
+    bool ValidaCuentaCorriente = true);
 
 /// <summary>Motivo de la anulación de una nota de pedido o un remito.</summary>
 public sealed record AnularDto(string? Motivo);
@@ -310,7 +313,8 @@ public sealed record PendienteFacturarDto(
     DateOnly Fecha,
     decimal Total,
     IReadOnlyList<ItemPendienteDto> Items,
-    decimal DescuentoPorcentaje = 0);
+    decimal DescuentoPorcentaje = 0,
+    bool ValidaCuentaCorriente = true);
 
 /// <param name="ItemId">Va en NuevoItemDto.ItemOrigenId al facturar.</param>
 /// <param name="PrecioUnitario">El del pedido o remito, como se ve en la factura (con o sin IVA).</param>
@@ -382,4 +386,6 @@ public sealed record RenglonNotaPedidoDto(
 /// <param name="Cabecera">Entrega, prioridad, transporte y comentarios como quedan. Vacío: no se tocan.</param>
 public sealed record EditarNotaPedidoDto(IReadOnlyList<RenglonNotaPedidoDto> Items, CabeceraNotaPedidoDto? Cabecera = null);
 
-public sealed record CabeceraNotaPedidoDto(DateOnly? FechaEntrega, int? Prioridad, string? Transporte, string? Observaciones);
+/// <param name="ValidaCuentaCorriente">Vacío: queda como estaba.</param>
+public sealed record CabeceraNotaPedidoDto(
+    DateOnly? FechaEntrega, int? Prioridad, string? Transporte, string? Observaciones, bool? ValidaCuentaCorriente = null);

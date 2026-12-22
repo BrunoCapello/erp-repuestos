@@ -103,6 +103,7 @@ public sealed partial class ComprobantesViewModel : PestanaViewModel, IExportabl
         d.FechaVencimiento is null ? null : $"Vence: {d.FechaVencimiento:dd/MM/yyyy}", d.FechaEntrega is null ? null : $"Entrega: {d.FechaEntrega:dd/MM/yyyy}",
         d.DescuentoImporte == 0 ? null : $"Descuento: {d.DescuentoImporte:C2}",
         d.Bultos is null ? null : $"Bultos: {d.Bultos}",
+        d.ValidaCuentaCorriente ? null : "Sin validar cuenta corriente",
     }.Concat((d.OtrasCuentas ?? []).Select(o => $"{o.Cuenta}: {o.Importe:C2}"))
      .Concat((d.CamposDinamicos ?? []).Select(c => $"{c.Nombre}: {c.Valor}")).Where(t => t is not null));
 

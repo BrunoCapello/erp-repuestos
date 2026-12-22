@@ -258,10 +258,13 @@
               <TextBlock Classes="rotulo" Text="Cotización" Margin="8,0,0,2" />
               <NumericUpDown Value="{Binding Cotizacion}" Minimum="0" FormatString="N2" Width="110" PlaceholderText="Dólar" />
             </StackPanel>
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding MuestraRemito}">
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
               <CheckBox IsChecked="{Binding GeneraRemito}" Content="Genera remito" IsVisible="{Binding PuedeGenerarRemito}" />
               <TextBlock Classes="rotulo" Text="Bultos" IsVisible="{Binding LlevaBultos}" />
               <NumericUpDown Value="{Binding Bultos}" FormatString="0" Minimum="0" Maximum="9999" Width="80" IsVisible="{Binding LlevaBultos}" />
+              <CheckBox IsChecked="{Binding ValidaCuentaCorriente}" Content="Valida cuenta corriente" IsVisible="{Binding MuestraValidaCuenta}"
+                        IsEnabled="{Binding PuedeValidarCuenta}" IsTabStop="False"
+                        ToolTip.Tip="Controla el límite de crédito al confirmar. Sin la tilde, se graba aunque el cliente lo supere." />
             </StackPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="4">
               <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
