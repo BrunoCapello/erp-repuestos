@@ -121,7 +121,7 @@ internal static class Cuentas
         int Dias(Partida p) => hoy.DayNumber - (p.Vencimiento ?? p.Fecha).DayNumber;
         decimal Tramo(int desde, int hasta) => partidas.Where(p => p.Deuda > 0 && Dias(p) >= desde && Dias(p) <= hasta).Sum(p => p.Deuda);
         return new DeudaDto(id, codigo, razonSocial, telefono, vendedor, Tramo(int.MinValue, 0), Tramo(1, 30), Tramo(31, 60), Tramo(61, 90), Tramo(91, int.MaxValue),
-            partidas.Where(p => p.Deuda < 0).Sum(p => p.Deuda), partidas.Sum(p => p.Deuda), ultimoPago);
+            partidas.Where(p => p.Deuda < 0).Sum(p => p.Deuda), partidas.Sum(p => p.Deuda), ultimoPago, Tramo(-7, 0));
     }
 
     public static bool TieneVencido(this DeudaDto d) => d.Hasta30 + d.Hasta60 + d.Hasta90 + d.Mas90 > 0;

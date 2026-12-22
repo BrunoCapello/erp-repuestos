@@ -28,7 +28,7 @@ public sealed class EtiquetasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
     public void Las_etiquetas_se_reparten_en_hojas_desde_la_que_se_pide()
     {
         var datos = new DatosEtiquetasDto(new FormatoEtiquetasDto(), "Repuestos Demo", null);
-        var etiquetas = Enumerable.Repeat(new Etiqueta("2832", "CAMARA DE PRUEBA CON UNA DESCRIPCION MUY LARGA QUE NO ENTRA EN DOS RENGLONES DE LA ETIQUETA", "2832", "$ 1.234,00"), 24).ToList();
+        var etiquetas = Enumerable.Repeat(new Etiqueta("2832", "CAMARA DE PRUEBA CON UNA DESCRIPCION MUY LARGA QUE NO ENTRA EN DOS RENGLONES DE LA ETIQUETA", "2832", "$ 1.234,00"), 44).ToList();
         Assert.Equal(1, new PlanchaEtiquetas(datos, etiquetas).CantidadHojas);
         var corrida = new PlanchaEtiquetas(datos, etiquetas, 5);
         Assert.Equal((2, 2), (corrida.CantidadHojas, corrida.Imagenes(40).Count));
@@ -40,10 +40,10 @@ public sealed class EtiquetasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
     public async Task El_formato_se_valida_y_queda_guardado()
     {
         const string ruta = "/etiquetas/formato";
-        await RechazaAsync(ruta, new FormatoEtiquetasDto(Columnas: 4), "ancho", put: true);
-        await RechazaAsync(ruta, new FormatoEtiquetasDto(Filas: 9), "alto", put: true);
+        await RechazaAsync(ruta, new FormatoEtiquetasDto(Columnas: 5), "ancho", put: true);
+        await RechazaAsync(ruta, new FormatoEtiquetasDto(Filas: 12), "alto", put: true);
         await RechazaAsync(ruta, new FormatoEtiquetasDto(Ancho: 5), "20 x 10", put: true);
-        await EnviarAsync<FormatoEtiquetasDto>(ruta, new FormatoEtiquetasDto(3, 7, 63.5m, 38.1m, 7.25m, 15.15m, 2.5m, ConPrecio: true), put: true);
+        await EnviarAsync<FormatoEtiquetasDto>(ruta, new FormatoEtiquetasDto(3, 7, 63.5m, 38.1m, 7.25m, 15.15m, 2.5m, 0, ConPrecio: true, ConBordes: false), put: true);
 
         var vm = new EtiquetasViewModel(new ClienteApi(Admin), new ClienteApi(Admin));
         await vm.IniciarAsync();
@@ -54,8 +54,10 @@ public sealed class EtiquetasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Null(vm.Muestra);
         Assert.Contains("no entra", vm.Resumen);
         vm.Medida = EtiquetasViewModel.Medidas[0];
-        Assert.Equal((70, 8), (vm.Ancho, vm.FilasPlancha));
-        Assert.Equal("24 etiquetas por hoja.", vm.Resumen);
+        Assert.Equal((47, 11, true), (vm.Ancho, vm.FilasPlancha, vm.ConBordes));
+        Assert.Equal("44 etiquetas por hoja.", vm.Resumen);
+        vm.Medida = EtiquetasViewModel.Medidas[1]; // troquelada: sin borde
+        Assert.Equal((70, false), (vm.Ancho, vm.ConBordes));
     }
 
     [Fact]
@@ -82,7 +84,7 @@ public sealed class EtiquetasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         vm.Busqueda = bujia.Codigo;
         await vm.BuscarAsync(); // repetido: suma en la misma fila
         Assert.Equal([21, 1], vm.Filas.Select(f => f.Cantidad));
-        vm.Primera = 4;
+        vm.Primera = 24;
         Assert.Equal("22 etiquetas en 2 hojas.", vm.Resumen);
         vm.Imprimir();
         Assert.Equal("Etiquetas (22)", pedido?.Nombre);

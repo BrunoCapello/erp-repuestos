@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaTotalesMedios"
+             x:DataType="vm:MediosPagoViewModel">
+  <ItemsControl ItemsSource="{Binding TotalesPorMedio}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:TotalMedio">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+          <TextBlock Text="{Binding Nombre, StringFormat='Total {0}'}" Foreground="#555" />
+          <TextBlock Grid.Column="1" Text="{Binding Importe, StringFormat='{}{0:N2}'}" />
+        </Grid>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

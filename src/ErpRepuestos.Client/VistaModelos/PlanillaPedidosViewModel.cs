@@ -16,7 +16,7 @@ public sealed record FilaNotaPedido(NotaPedidoResumenDto Nota)
         : Nota.Facturado >= Nota.Pedido ? "Finalizado"
         : Nota.Confirmado == 0 ? "Sin empezar"
         : Nota.Confirmado < Nota.Pedido ? "En proceso"
-        : "Confirmado";
+        : "Preparado";
 
     public bool SinConfirmar => !Nota.Anulado && Nota.Confirmado == 0;
 
@@ -43,12 +43,15 @@ public sealed partial class RenglonPlanilla : ObservableObject
     private string descripcion = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Total))]
+    [NotifyPropertyChangedFor(nameof(Total), nameof(Pendiente))]
     private decimal? cantidad;
 
-    /// <summary>Lo que hay para entregar: lo que va a traer la factura. Arranca en 0.</summary>
+    /// <summary>Lo que falta entregar: lo pedido menos lo ya facturado. No se escribe.</summary>
+    public decimal Pendiente => Math.Max(0, (Cantidad ?? 0) - Facturado);
+
+    /// <summary>De lo pendiente, lo que hay para entregar: lo que va a traer la factura. Arranca en 0.</summary>
     [ObservableProperty]
-    private decimal? pendiente;
+    private decimal? preparado;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Total))]
@@ -70,13 +73,13 @@ public sealed partial class RenglonPlanilla : ObservableObject
 
 /// <summary>
 /// Planilla de notas de pedido, como en el sistema anterior: la lista de pedidos y, con doble clic, el pedido abierto.
-/// En la columna Pendiente (arranca en 0) se carga lo que hay para entregar: el primer Enter selecciona, el segundo
+/// Pendiente muestra lo que falta entregar; en Preparado (arranca en 0) se carga lo que hay para entregar: el primer Enter selecciona, el segundo
 /// confirma y pasa al renglón siguiente. También se cambian artículos y cantidades y se borran renglones.
-/// La factura (botón Pedidos) trae solo lo confirmado.
+/// La factura (botón Pedidos) trae solo lo preparado.
 /// </summary>
 public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaViewModel(Titulos.PlanillaPedidos, ""), IDependeDelModo
 {
-    /// <summary>Pide llevar el foco a una celda ("Codigo", "Cantidad", "Pendiente") de un renglón, o a "Lista".</summary>
+    /// <summary>Pide llevar el foco a una celda ("Codigo", "Cantidad", "Preparado") de un renglón, o a "Lista".</summary>
     public event Action<string, RenglonPlanilla?>? FocoPedido;
 
     public ObservableCollection<FilaNotaPedido> Notas { get; } = [];
@@ -254,7 +257,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
 
     private bool PuedeAbrir() => !Ocupado && Seleccionada is not null;
 
-    /// <summary>Doble clic o Enter en la lista: abre el pedido y lleva el foco al primer Pendiente.</summary>
+    /// <summary>Doble clic o Enter en la lista: abre el pedido y lleva el foco al primer Preparado.</summary>
     [RelayCommand(CanExecute = nameof(PuedeAbrir))]
     public async Task AbrirAsync()
     {
@@ -275,7 +278,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         Cargar(resultado.Valor!);
         if (Nota!.Items.Count > 0)
         {
-            Pedir("Pendiente", Renglones[0]);
+            Pedir("Preparado", Renglones[0]);
         }
     }
 
@@ -296,7 +299,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
                 Codigo = i.Codigo ?? "",
                 Descripcion = i.Descripcion,
                 Cantidad = i.Cantidad,
-                Pendiente = i.CantidadConfirmada,
+                Preparado = Math.Max(0, i.CantidadConfirmada - i.CantidadFacturada),
                 Bonificacion = i.Bonificacion == 0 ? null : i.Bonificacion,
                 PrecioUnitario = i.PrecioUnitario,
                 Facturado = i.CantidadFacturada,
@@ -402,7 +405,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         if (nuevo)
         {
             fila.Cantidad = 1;
-            fila.Pendiente = 0;
+            fila.Preparado = 0;
             if (fila == Renglones.Last())
             {
                 Agregar(new RenglonPlanilla());
@@ -412,17 +415,17 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         Pedir("Cantidad", fila);
     }
 
-    /// <summary>Segundo Enter en la cantidad: pasa al pendiente del mismo renglón.</summary>
-    public void ConfirmarCantidad(RenglonPlanilla fila) => Pedir("Pendiente", fila);
+    /// <summary>Segundo Enter en la cantidad: pasa al preparado del mismo renglón.</summary>
+    public void ConfirmarCantidad(RenglonPlanilla fila) => Pedir("Preparado", fila);
 
-    /// <summary>Segundo Enter en el pendiente: lo controla y pasa al pendiente del renglón siguiente.</summary>
-    public void ConfirmarPendiente(RenglonPlanilla fila)
+    /// <summary>Segundo Enter en el preparado: lo controla y pasa al preparado del renglón siguiente.</summary>
+    public void ConfirmarPreparado(RenglonPlanilla fila)
     {
         Error = null;
-        if (fila.Pendiente is < 0 || fila.Pendiente > fila.Cantidad)
+        if (fila.Preparado is < 0 || fila.Preparado > fila.Pendiente)
         {
-            Error = $"{fila.Codigo}: el pendiente va de 0 a lo pedido ({fila.Cantidad:0.###}).";
-            Pedir("Pendiente", fila);
+            Error = $"{fila.Codigo}: lo preparado va de 0 a lo pendiente ({fila.Pendiente:0.###}).";
+            Pedir("Preparado", fila);
             return;
         }
 
@@ -432,16 +435,16 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
             return;
         }
 
-        Pedir(siguiente.Cargado ? "Pendiente" : "Codigo", siguiente);
+        Pedir(siguiente.Cargado ? "Preparado" : "Codigo", siguiente);
     }
 
-    /// <summary>Todo lo pedido queda confirmado (cuando hay de todo).</summary>
+    /// <summary>Todo lo pendiente queda preparado (cuando hay de todo).</summary>
     [RelayCommand]
     public void ConfirmarTodo()
     {
         foreach (var r in Renglones.Where(r => r.Cargado))
         {
-            r.Pendiente = r.Cantidad;
+            r.Preparado = r.Pendiente;
         }
     }
 
@@ -506,7 +509,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
 
     private bool PuedeGuardar() => !Ocupado && Editable && Cambios;
 
-    /// <summary>F12 o Guardar: graba lo confirmado y las correcciones.</summary>
+    /// <summary>F12 o Guardar: graba lo preparado y las correcciones.</summary>
     [RelayCommand(CanExecute = nameof(PuedeGuardar))]
     public async Task GuardarAsync()
     {
@@ -522,16 +525,16 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
                 return;
             }
 
-            if (r.Pendiente is < 0 || r.Pendiente > r.Cantidad)
+            if (r.Preparado is < 0 || r.Preparado > r.Pendiente)
             {
-                Error = $"{r.Codigo}: el pendiente va de 0 a lo pedido ({r.Cantidad:0.###}).";
-                Pedir("Pendiente", r);
+                Error = $"{r.Codigo}: lo preparado va de 0 a lo pendiente ({r.Pendiente:0.###}).";
+                Pedir("Preparado", r);
                 return;
             }
         }
 
         var datos = new EditarNotaPedidoDto(cargados
-            .Select(r => new RenglonNotaPedidoDto(r.ItemId, r.ArticuloId, r.Cantidad!.Value, r.Pendiente ?? 0, r.Bonificacion ?? 0, r.PrecioUnitario))
+            .Select(r => new RenglonNotaPedidoDto(r.ItemId, r.ArticuloId, r.Cantidad!.Value, r.Facturado + (r.Preparado ?? 0), r.Bonificacion ?? 0, r.PrecioUnitario))
             .ToList(),
             new CabeceraNotaPedidoDto(FechaEntrega is { } f ? DateOnly.FromDateTime(f) : null, Prioridad, Transporte, Observaciones,
                 ValidaCuentaCorriente));
@@ -546,7 +549,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
             }
 
             Cargar(resultado.Valor!);
-            Mensaje = $"{resultado.Valor!.NumeroCompleto} guardada. Lo confirmado ya se puede facturar.";
+            Mensaje = $"{resultado.Valor!.NumeroCompleto} guardada. Lo preparado ya se puede facturar.";
         }
         finally
         {

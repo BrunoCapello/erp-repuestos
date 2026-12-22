@@ -78,8 +78,8 @@ public sealed class PlanchaEtiquetas(DatosEtiquetasDto datos, IReadOnlyList<Etiq
     private static float Mm(decimal milimetros) => (float)milimetros * PuntosPorMm;
 
     /// <summary>
-    /// Arriba el logo y el código, en el medio la descripción y abajo las barras. Los tamaños salen del alto de la etiqueta, así
-    /// el mismo dibujo sirve para una de 70 x 37 y para una de 38 x 21.
+    /// Arriba la descripción, abajo a la izquierda las barras con el código al pie y abajo a la derecha el logo. Los tamaños salen
+    /// del alto de la etiqueta, así el mismo dibujo sirve para una de 47 x 20,8 y para una de 70 x 37.
     /// </summary>
     private void Dibujar(SKCanvas l, Etiqueta e, SKRect r, SKImage? logo)
     {
@@ -91,84 +91,115 @@ public sealed class PlanchaEtiquetas(DatosEtiquetasDto datos, IReadOnlyList<Etiq
 
         l.Save();
         l.ClipRect(r);
-        var margen = Math.Clamp(r.Height * 0.07f, 3, 8);
-        var (izquierda, derecha, ancho) = (r.Left + margen, r.Right - margen, r.Width - 2 * margen);
-        var alto = r.Height - 2 * margen;
-        var cuerpoCodigo = Math.Clamp(alto * 0.17f, 7, 15);
-        var cuerpo = Math.Clamp(alto * 0.095f, 5, 9);
+        var margen = Math.Clamp(r.Height * 0.05f, 2.5f, 8);
+        var ancho = r.Width - 2 * margen;
+        var cuerpo = Math.Clamp(r.Height * 0.12f, 5, 11);
+        var cuerpoCodigo = Math.Clamp(r.Height * 0.18f, 7, 18);
 
-        var arriba = r.Top + margen;
-        DibujanteImpreso.TextoDerecha(l, e.Codigo, derecha, arriba + cuerpoCodigo * 0.85f, cuerpoCodigo, DibujanteImpreso.Negrita, DibujanteImpreso.Tinta);
-        var libre = ancho - DibujanteImpreso.Medir(e.Codigo, cuerpoCodigo, DibujanteImpreso.Negrita) - 6;
-        if (logo is not null)
-        {
-            var escala = Math.Min(libre / logo.Width, cuerpoCodigo * 1.25f / logo.Height);
-            if (escala > 0)
-            {
-                l.DrawImage(logo, new SKRect(izquierda, arriba, izquierda + logo.Width * escala, arriba + logo.Height * escala),
-                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
-            }
-        }
-        else if (formato.ConLogo && datos.Empresa.Length > 0 && libre > 20)
-        {
-            DibujanteImpreso.Texto(l, DibujanteImpreso.Recortar(datos.Empresa, libre, cuerpo), izquierda, arriba + cuerpoCodigo * 0.85f, cuerpo, DibujanteImpreso.Normal);
-        }
-
-        var y = arriba + cuerpoCodigo * 1.3f;
-        var renglones = DibujanteImpreso.Partir(e.Descripcion, ancho, cuerpo);
+        var renglones = DibujanteImpreso.Partir(e.Descripcion, ancho, cuerpo, DibujanteImpreso.Negrita);
         if (renglones.Count > 2)
         {
-            renglones = [renglones[0], DibujanteImpreso.Recortar(string.Join(' ', renglones.Skip(1)), ancho, cuerpo)];
+            renglones = [renglones[0], DibujanteImpreso.Recortar(string.Join(' ', renglones.Skip(1)), ancho, cuerpo, DibujanteImpreso.Negrita)];
         }
 
-        foreach (var renglon in renglones)
+        for (var i = 0; i < renglones.Count; i++)
         {
-            y += cuerpo * 1.15f;
-            DibujanteImpreso.Texto(l, renglon, izquierda, y, cuerpo, DibujanteImpreso.Normal);
+            DibujanteImpreso.Texto(l, renglones[i], r.Left + margen, r.Top + margen + cuerpo * (0.8f + 1.1f * i), cuerpo, DibujanteImpreso.Negrita);
         }
 
+        // Siempre se deja el lugar de dos renglones: así todas las etiquetas quedan iguales.
+        var arriba = r.Top + margen + cuerpo * 2.3f;
         var abajo = r.Bottom - margen;
+        var conMarca = formato.ConLogo && (logo is not null || datos.Empresa.Length > 0);
+        var hasta = conMarca ? r.Left + r.Width * 0.68f : r.Right;
+        if (conMarca && Puntos(e.Barras, hasta - r.Left) == 0 && Puntos(e.Barras, r.Width) > 0)
+        {
+            (conMarca, hasta) = (false, r.Right); // un código muy largo necesita todo el ancho
+        }
+
+        var izquierda = Barras(l, e.Barras, r.Left, hasta, arriba, abajo - cuerpoCodigo * 0.95f) ?? r.Left + margen;
+        DibujanteImpreso.Texto(l, e.Codigo, izquierda, abajo, cuerpoCodigo, DibujanteImpreso.Normal);
         if (e.Precio is { } precio)
         {
-            var cuerpoPrecio = cuerpoCodigo * 0.95f;
-            DibujanteImpreso.TextoCentro(l, precio, r.MidX, abajo, cuerpoPrecio, DibujanteImpreso.Negrita, DibujanteImpreso.Tinta);
-            abajo -= cuerpoPrecio + 2;
+            var libre = hasta - margen - izquierda - DibujanteImpreso.Medir(e.Codigo, cuerpoCodigo, DibujanteImpreso.Normal) - 5;
+            var cuerpoPrecio = cuerpoCodigo * Math.Min(1, libre / DibujanteImpreso.Medir(precio, cuerpoCodigo, DibujanteImpreso.Negrita));
+            if (cuerpoPrecio > 3)
+            {
+                DibujanteImpreso.TextoDerecha(l, precio, hasta - margen, abajo, cuerpoPrecio, DibujanteImpreso.Negrita, DibujanteImpreso.Tinta);
+            }
         }
 
-        Barras(l, e.Barras, r, y + cuerpo * 0.6f, abajo);
+        if (conMarca)
+        {
+            Marca(l, new SKRect(hasta, arriba, r.Right - margen, abajo), logo, cuerpo);
+        }
+
         l.Restore();
     }
 
-    /// <summary>Si no entra con barras que un lector pueda leer, no se dibuja.</summary>
-    private static void Barras(SKCanvas l, string texto, SKRect r, float arriba, float abajo)
+    /// <summary>El logo o, si no hay uno cargado, el nombre de la empresa.</summary>
+    private void Marca(SKCanvas l, SKRect lugar, SKImage? logo, float cuerpo)
     {
-        if (!CodigoBarras.SePuede(texto) || abajo - arriba < 8)
+        if (logo is not null)
         {
+            var escala = Math.Min(lugar.Width / logo.Width, lugar.Height / logo.Height);
+            var (ancho, alto) = (logo.Width * escala, logo.Height * escala);
+            var arriba = lugar.MidY - alto / 2;
+            l.DrawImage(logo, new SKRect(lugar.Right - ancho, arriba, lugar.Right, arriba + alto), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
             return;
         }
 
-        // El lector necesita 10 módulos en blanco a cada lado. Módulo de 2 a 5 puntos: 0,17 a 0,42 mm.
-        var anchos = CodigoBarras.Codificar(texto);
-        var total = anchos.Sum();
-        var puntos = Math.Min(5, (int)(r.Width / ((total + 20) * Punto)));
-        if (puntos < 2)
+        var renglones = DibujanteImpreso.Partir(datos.Empresa, lugar.Width, cuerpo).Take(3).ToList();
+        var y = lugar.MidY - (renglones.Count - 1) * cuerpo * 0.575f + cuerpo * 0.35f;
+        foreach (var renglon in renglones)
         {
-            return;
+            DibujanteImpreso.TextoCentro(l, renglon, lugar.MidX, y, cuerpo, DibujanteImpreso.Normal, DibujanteImpreso.Tinta);
+            y += cuerpo * 1.15f;
+        }
+    }
+
+    /// <summary>
+    /// Cuántos puntos de impresora mide la barra más fina para entrar en ese ancho: de 2 a 5, o sea 0,17 a 0,42 mm. El lector necesita
+    /// 10 módulos en blanco a cada lado. 0 si no entra.
+    /// </summary>
+    private static int Puntos(string texto, float ancho)
+    {
+        if (!CodigoBarras.SePuede(texto))
+        {
+            return 0;
+        }
+
+        var puntos = Math.Min(5, (int)(ancho / ((CodigoBarras.Codificar(texto).Sum() + 20) * Punto)));
+        return puntos < 2 ? 0 : puntos;
+    }
+
+    /// <summary>Si no entra con barras que un lector pueda leer, no se dibuja. Devuelve dónde empieza la primera barra.</summary>
+    private static float? Barras(SKCanvas l, string texto, float izquierda, float derecha, float arriba, float abajo)
+    {
+        var puntos = Puntos(texto, derecha - izquierda);
+        if (puntos == 0 || abajo - arriba < 8)
+        {
+            return null;
         }
 
         var modulo = puntos * Punto;
-        var x = MathF.Round((r.MidX - total * modulo / 2) / Punto) * Punto;
+        var inicio = MathF.Ceiling((izquierda + 10 * modulo) / Punto) * Punto;
         var (desde, hasta) = (MathF.Round(arriba / Punto) * Punto, MathF.Round(abajo / Punto) * Punto);
         using var tinta = new SKPaint { Color = SKColors.Black, IsAntialias = true };
-        for (var i = 0; i < anchos.Count; i++)
+        var x = inicio;
+        var barra = true;
+        foreach (var modulos in CodigoBarras.Codificar(texto))
         {
-            var ancho = anchos[i] * modulo;
-            if (i % 2 == 0)
+            var ancho = modulos * modulo;
+            if (barra)
             {
                 l.DrawRect(new SKRect(x, desde, x + ancho, hasta), tinta);
             }
 
             x += ancho;
+            barra = !barra;
         }
+
+        return inicio;
     }
 }

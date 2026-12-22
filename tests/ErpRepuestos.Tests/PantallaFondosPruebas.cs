@@ -144,6 +144,18 @@ public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         var medios = new MediosPagoViewModel();
         await medios.CargarOpcionesAsync(Cliente);
         Assert.Contains("Cuenta para la caja", medios.Cuentas);
-        Assert.Equal(MedioPago.Transferencia, medios.Primero(MedioPago.Transferencia).Medio);
+
+        // Lo que se empieza a escribir se completa: la cuenta por su nombre, el banco o el número; la tarjeta es débito o crédito.
+        var transferencia = medios.Primero(MedioPago.Transferencia);
+        Assert.Equal("Cuenta para la caja", medios.Sugerir(transferencia, "para la"));
+        Assert.Equal("Cuenta para la caja", medios.Sugerir(transferencia, cuenta.Numero));
+        Assert.Null(medios.Sugerir(transferencia, "no existe"));
+        Assert.Null(medios.Sugerir(transferencia, " "));
+        transferencia.Detalle = "Cuenta para la caja";
+        Assert.Equal((cuenta.Id, "Pesos"), (transferencia.CuentaPropia!.Id, transferencia.MonedaCuenta));
+        transferencia.Detalle = "Cuenta para";
+        Assert.Null(transferencia.CuentaPropia);
+        var tarjeta = medios.Primero(MedioPago.Tarjeta);
+        Assert.Equal(["Débito", "Crédito", null], new[] { "deb", "CREDITO", "merc" }.Select(t => medios.Sugerir(tarjeta, t)));
     }
 }
