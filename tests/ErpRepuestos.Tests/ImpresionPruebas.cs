@@ -169,7 +169,7 @@ public sealed class ImpresionPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         impresora.Falla = null;
         await vm.ImprimirAsync();
         Assert.True(cerrada);
-        Assert.Equal([("REMITO 0001-00000001", "Mostrador", 2)], impresora.Impresos);
+        Assert.Equal([($"REMITO 0001-{remito.Numero:00000000}", "Mostrador", 2)], impresora.Impresos);
 
         // La ventana la muestra cuando una pantalla la pide.
         var ventana = new VentanaPrincipalViewModel(new Sesion("admin", "Administrador", false, [RolesPredefinidos.Administrador], Permisos.Todos),
