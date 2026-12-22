@@ -115,7 +115,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NuevoCommand), nameof(EditarCommand), nameof(GuardarCommand),
-        nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand), nameof(AgregarProveedorCommand), nameof(QuitarProveedorCommand))]
+        nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand), nameof(AgregarProveedorCommand), nameof(QuitarProveedorCommand), nameof(QuitarFotoCommand))]
     [NotifyPropertyChangedFor(nameof(SoloLectura), nameof(PuedeCambiarCodigo), nameof(TituloFicha))]
     private bool editando;
 
@@ -153,6 +153,36 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private bool destacadoWeb;
     [ObservableProperty] private string descripcionWeb = "";
     [ObservableProperty] private string posicionArancelaria = "";
+
+    /// <summary>La foto es opcional. Se guarda junto con la ficha.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TieneFoto))]
+    [NotifyCanExecuteChangedFor(nameof(QuitarFotoCommand))]
+    private byte[]? foto;
+
+    public bool TieneFoto => Foto is not null;
+
+    private bool fotoCambiada;
+
+    /// <summary>De qué artículo es la foto que está en la ficha.</summary>
+    private Guid? fotoDe;
+
+    private async Task MostrarFotoAsync(ArticuloDto? a)
+    {
+        var id = a is { TieneFoto: true } ? a.Id : (Guid?)null;
+        if (id == fotoDe && !fotoCambiada)
+        {
+            return;
+        }
+
+        fotoCambiada = false;
+        fotoDe = id;
+        Foto = null;
+        if (id is { } pedida && (await api.FotoArticuloAsync(pedida)).Valor?.Datos is { } datos && fotoDe == pedida && !fotoCambiada)
+        {
+            Foto = datos;
+        }
+    }
 
     /// <summary>Los de la ficha, primero el del último ingreso.</summary>
     public ObservableCollection<RenglonProveedor> Proveedores { get; } = [];
@@ -460,6 +490,25 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
                 return;
             }
 
+            if (fotoCambiada)
+            {
+                var conFoto = await api.GuardarFotoArticuloAsync(resultado.Valor!.Id, Foto);
+                if (!conFoto.Correcto)
+                {
+                    // El artículo ya está: queda editando sobre él para reintentar solo la foto.
+                    EsNuevo = false;
+                    Ficha = resultado.Valor;
+                    Codigo = resultado.Valor.Codigo;
+                    ReemplazarEnLista(resultado.Valor);
+                    Error = $"Se guardó el artículo pero no la foto: {conFoto.Error}";
+                    return;
+                }
+
+                resultado = conFoto;
+                fotoCambiada = false;
+                fotoDe = resultado.Valor!.Id;
+            }
+
             Editando = false;
             var nuevo = EsNuevo;
             EsNuevo = false;
@@ -479,6 +528,29 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     }
 
     private bool PuedeGuardar() => Editando && !Ocupado;
+
+    [RelayCommand(CanExecute = nameof(PuedeQuitarFoto))]
+    private void QuitarFoto()
+    {
+        Foto = null;
+        fotoCambiada = true;
+    }
+
+    private bool PuedeQuitarFoto() => Editando && TieneFoto;
+
+    /// <summary>La que se eligió del disco, de cualquier tamaño: se achica acá.</summary>
+    public void PonerFoto(byte[] archivo)
+    {
+        Error = null;
+        if (Fotos.Preparar(archivo) is not { } lista)
+        {
+            Error = "Ese archivo no es una imagen que se pueda leer.";
+            return;
+        }
+
+        Foto = lista;
+        fotoCambiada = true;
+    }
 
     [RelayCommand(CanExecute = nameof(EstaEditando))]
     private void AgregarProveedor() => Proveedores.Add(new RenglonProveedor(FiltroProveedor.Opciones));
@@ -734,6 +806,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         DestacadoWeb = a?.DestacadoWeb ?? false;
         DescripcionWeb = a?.DescripcionWeb ?? "";
         PosicionArancelaria = a?.PosicionArancelaria ?? "";
+        _ = MostrarFotoAsync(a);
         Proveedores.Clear();
         foreach (var p in a?.Proveedores ?? [])
         {

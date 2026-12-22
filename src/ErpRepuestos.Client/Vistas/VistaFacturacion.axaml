@@ -173,16 +173,25 @@
                 <TextBox Text="{Binding Observaciones}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Sale impreso en el comprobante" />
               </TabItem>
               <TabItem Header="Datos del artículo" FontSize="12.5" IsSelected="True">
-                <StackPanel Spacing="2" IsVisible="{Binding DatosArticulo, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <DockPanel IsVisible="{Binding DatosArticulo, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Border DockPanel.Dock="Right" Width="120" Height="120" VerticalAlignment="Top" Margin="8,4,0,0" BorderBrush="#D5DAE1" BorderThickness="1" CornerRadius="4" ClipToBounds="True"
+                        Background="White" IsVisible="{Binding FotoArticulo, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <Image Source="{Binding FotoArticulo, Converter={x:Static v:ImagenDeBytes.Unica}}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                  <ToolTip.Tip>
+                    <Image Source="{Binding FotoArticulo, Converter={x:Static v:ImagenDeBytes.Unica}}" MaxWidth="480" MaxHeight="480" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                  </ToolTip.Tip>
+                </Border>
+                <StackPanel Spacing="2">
                   <TextBlock Foreground="#333" TextWrapping="Wrap">
                     <Run Text="{Binding DatosArticulo.Codigo}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding DatosArticulo.Descripcion}" />
                   </TextBlock>
                   <TextBlock Foreground="#333"><Run Text="Ubicación: " /><Run Text="{Binding DatosArticulo.Ubicacion, TargetNullValue='—'}" FontWeight="SemiBold" FontSize="15" /></TextBlock>
-                  <TextBlock Foreground="#333"><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /><Run Text="  ·  comprometido: " /><Run Text="{Binding DatosArticulo.Comprometido, StringFormat='{}{0:#,0.###}'}" /><Run Text="  ·  remanente: " /><Run Text="{Binding DatosArticulo.Remanente, StringFormat='{}{0:#,0.###}', Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  ·  ing. pend.: " /><Run Text="{Binding DatosArticulo.PorRecibir, StringFormat='{}{0:#,0.###}'}" /></TextBlock>
+                  <TextBlock Foreground="#333" TextWrapping="Wrap"><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /><Run Text="  ·  comprometido: " /><Run Text="{Binding DatosArticulo.Comprometido, StringFormat='{}{0:#,0.###}'}" /><Run Text="  ·  remanente: " /><Run Text="{Binding DatosArticulo.Remanente, StringFormat='{}{0:#,0.###}', Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  ·  ing. pend.: " /><Run Text="{Binding DatosArticulo.PorRecibir, StringFormat='{}{0:#,0.###}'}" /></TextBlock>
                   <TextBlock Foreground="#333" TextTrimming="CharacterEllipsis"><Run Text="Marca: " /><Run Text="{Binding DatosArticulo.Marca, TargetNullValue='—'}" /><Run Text="  ·  rubro: " /><Run Text="{Binding DatosArticulo.Rubro, TargetNullValue='—'}" /><Run Text="  ·  familia: " /><Run Text="{Binding DatosArticulo.Familia, TargetNullValue='—'}" /></TextBlock>
                   <TextBlock Foreground="#333"><Run Text="Últ. actualización del precio: " /><Run Text="{Binding PrecioActualizadoEl, Mode=OneWay}" /></TextBlock>
                   <TextBlock Foreground="#333"><Run Text="Descuento máximo: " /><Run Text="{Binding DatosArticulo.DescuentoMaximo, StringFormat='{}{0:0.##} %', TargetNullValue='sin tope'}" /></TextBlock>
                 </StackPanel>
+                </DockPanel>
               </TabItem>
               <TabItem Header="Otras cuentas" FontSize="12.5">
                 <DockPanel>
@@ -249,10 +258,10 @@
               <TextBlock Classes="rotulo" Text="Cotización" Margin="8,0,0,2" />
               <NumericUpDown Value="{Binding Cotizacion}" Minimum="0" FormatString="N2" Width="110" PlaceholderText="Dólar" />
             </StackPanel>
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding PuedeGenerarRemito}">
-              <CheckBox IsChecked="{Binding GeneraRemito}" Content="Genera remito" />
-              <TextBlock Classes="rotulo" Text="Bultos" IsVisible="{Binding GeneraRemito}" />
-              <NumericUpDown Value="{Binding Bultos}" FormatString="0" Minimum="0" Maximum="9999" Width="80" IsVisible="{Binding GeneraRemito}" />
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding MuestraRemito}">
+              <CheckBox IsChecked="{Binding GeneraRemito}" Content="Genera remito" IsVisible="{Binding PuedeGenerarRemito}" />
+              <TextBlock Classes="rotulo" Text="Bultos" IsVisible="{Binding LlevaBultos}" />
+              <NumericUpDown Value="{Binding Bultos}" FormatString="0" Minimum="0" Maximum="9999" Width="80" IsVisible="{Binding LlevaBultos}" />
             </StackPanel>
             <StackPanel DockPanel.Dock="Top" Spacing="4">
               <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -274,9 +283,14 @@
               </Grid.Styles>
               <TextBlock Text="Flete" VerticalAlignment="Center" Foreground="#333" />
               <NumericUpDown Grid.Column="1" x:Name="Flete" Value="{Binding Flete}" Minimum="0" FormatString="N2" Width="110" PlaceholderText="0,00" />
-              <TextBlock Grid.Row="1" Text="Descuento %" VerticalAlignment="Center" Foreground="#333" />
-              <NumericUpDown Grid.Row="1" Grid.Column="1" x:Name="Descuento" Value="{Binding DescuentoPorcentaje}" Minimum="0" Maximum="100"
-                             FormatString="0.##" Width="110" PlaceholderText="0" Margin="0,4,0,0" />
+              <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0">
+                <NumericUpDown DockPanel.Dock="Right" x:Name="DescuentoPesos" Value="{Binding DescuentoImporte}" Minimum="0" FormatString="N2" Width="110" PlaceholderText="0,00"
+                               ToolTip.Tip="Descuento por un importe fijo sobre el subtotal. Se usa este o el %, no los dos." />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding SimboloMoneda}" VerticalAlignment="Center" Foreground="#333" Margin="8,0,6,0" />
+                <NumericUpDown DockPanel.Dock="Right" x:Name="Descuento" Value="{Binding DescuentoPorcentaje}" Minimum="0" Maximum="100"
+                               FormatString="0.##" Width="60" PlaceholderText="0" />
+                <TextBlock Text="Desc. %" VerticalAlignment="Center" Foreground="#333" />
+              </DockPanel>
               <TextBlock Grid.Row="2" Classes="linea" Text="{Binding TextoDescuento}" Margin="0,4,0,0" IsVisible="{Binding MuestraDescuento}" />
               <TextBlock Grid.Row="2" Grid.Column="1" Classes="num" Text="{Binding ImporteDescuento, StringFormat='{}-{0:N2}'}" Margin="0,4,0,0" IsVisible="{Binding MuestraDescuento}" />
               <TextBlock Grid.Row="3" Classes="linea" Text="Subtotal" Margin="0,4,0,0" />

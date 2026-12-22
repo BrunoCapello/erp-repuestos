@@ -118,6 +118,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("familia_id");
 
+                    b.Property<DateTimeOffset?>("FotoCargadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("foto_cargada_en");
+
                     b.Property<int?>("GarantiaMeses")
                         .HasColumnType("integer")
                         .HasColumnName("garantia_meses");
@@ -358,6 +362,23 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_familias_nombre");
 
                     b.ToTable("familias", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Articulos.FotoArticulo", b =>
+                {
+                    b.Property<Guid>("ArticuloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("articulo_id");
+
+                    b.Property<byte[]>("Datos")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("datos");
+
+                    b.HasKey("ArticuloId")
+                        .HasName("pk_fotos_articulo");
+
+                    b.ToTable("fotos_articulo", (string)null);
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Articulos.Marca", b =>
@@ -2688,9 +2709,14 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("deposito_id");
 
+                    b.Property<decimal>("DescuentoImporte")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("descuento_importe");
+
                     b.Property<decimal>("DescuentoPorcentaje")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)")
+                        .HasPrecision(11, 8)
+                        .HasColumnType("numeric(11,8)")
                         .HasColumnName("descuento_porcentaje");
 
                     b.Property<string>("Direccion")
@@ -3369,6 +3395,16 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.Navigation("Articulo");
 
                     b.Navigation("Proveedor");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Articulos.FotoArticulo", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Articulos.Articulo", null)
+                        .WithOne()
+                        .HasForeignKey("ErpRepuestos.Domain.Articulos.FotoArticulo", "ArticuloId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_fotos_articulo_articulos_articulo_id");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.AplicacionPago", b =>

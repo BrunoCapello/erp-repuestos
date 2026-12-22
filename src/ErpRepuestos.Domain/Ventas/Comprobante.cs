@@ -132,6 +132,12 @@ public class Comprobante
     /// <summary>Descuento general sobre el subtotal (%), además de la bonificación de cada ítem.</summary>
     public decimal DescuentoPorcentaje { get; set; }
 
+    /// <summary>
+    /// El mismo descuento general cuando se cargó en pesos, como se ve en pantalla. 0: se cargó en %.
+    /// <see cref="DescuentoPorcentaje"/> guarda siempre su equivalente, que es el que usan los listados.
+    /// </summary>
+    public decimal DescuentoImporte { get; set; }
+
     /// <summary>Total sin IVA, ya con bonificaciones y descuento.</summary>
     public decimal Neto { get; set; }
 

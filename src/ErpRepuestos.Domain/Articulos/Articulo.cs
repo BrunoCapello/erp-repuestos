@@ -99,6 +99,9 @@ public class Articulo : Entidad
     /// <summary>Posición arancelaria (NCM), para importarlo. Ej. "8714.10.00".</summary>
     public string? PosicionArancelaria { get; set; }
 
+    /// <summary>Cuándo se cargó la foto, que está aparte (<see cref="FotoArticulo"/>). Vacío: no tiene.</summary>
+    public DateTimeOffset? FotoCargadaEn { get; set; }
+
     /// <summary>Quiénes lo traen y con qué código.</summary>
     public List<ArticuloProveedor> Proveedores { get; set; } = [];
 

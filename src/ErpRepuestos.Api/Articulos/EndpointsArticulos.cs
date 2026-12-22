@@ -38,6 +38,14 @@ public static class EndpointsArticulos
         editar.MapPost("/{id:guid}/reactivar", async (Guid id, ServicioArticulos servicio) =>
             Responder(await servicio.CambiarActivoAsync(id, activo: true)));
 
+        // La foto se ve también al vender, sin permiso sobre la ficha del artículo.
+        app.MapGet("/articulos/{id:guid}/foto", async (Guid id, ServicioArticulos servicio, CancellationToken ct) =>
+            await servicio.FotoAsync(id, ct) is { } f ? Results.Ok(f) : Results.NotFound())
+            .RequireAuthorization();
+
+        editar.MapPut("/{id:guid}/foto", async (Guid id, FotoArticuloDto datos, ServicioArticulos servicio, CancellationToken ct) =>
+            Responder(await servicio.GuardarFotoAsync(id, datos, ct)));
+
         // Actualización masiva de costos: primero la vista previa, después se aplica.
         editar.MapPost("/actualizacion-costos/vista-previa", async (ActualizacionCostosDto datos, ServicioActualizacionCostos servicio, CancellationToken ct) =>
             Responder(await servicio.VistaPreviaAsync(datos, ct)));

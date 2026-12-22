@@ -176,6 +176,11 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     /// <summary>"Genera remito" va en la factura: el remito sale ya facturado, para acompañar la mercadería.</summary>
     public bool PuedeGenerarRemito => Tipo == TipoComprobante.Factura && !EsNegro;
 
+    /// <summary>Los bultos van en el remito: el que se hace solo o el que genera la factura.</summary>
+    public bool LlevaBultos => Tipo == TipoComprobante.Remito || (PuedeGenerarRemito && GeneraRemito);
+
+    public bool MuestraRemito => PuedeGenerarRemito || LlevaBultos;
+
     public DateTime FechaComprobante { get; } = DateTime.Today;
 
     public string Fecha => FechaComprobante.ToString("dd/MM/yyyy");
@@ -400,6 +405,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     private string observaciones = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LlevaBultos))]
     private bool generaRemito;
 
     [ObservableProperty]
@@ -455,6 +461,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         }
 
         Flete = Flete * factor;
+        DescuentoImporte = DescuentoImporte * factor;
         foreach (var cuenta in OtrasCuentas)
         {
             cuenta.Importe = cuenta.Importe * factor;
@@ -474,6 +481,32 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DatosArticulo), nameof(PrecioActualizadoEl))]
     private RenglonVenta? renglonActual;
+
+    /// <summary>La foto del artículo del renglón, si tiene.</summary>
+    [ObservableProperty]
+    private byte[]? fotoArticulo;
+
+    /// <summary>De qué artículo es la foto que se ve (o se está trayendo).</summary>
+    private Guid? articuloDeLaFoto;
+
+    partial void OnRenglonActualChanged(RenglonVenta? value) => _ = TraerFotoAsync();
+
+    /// <summary>Trae la foto del artículo que se está mirando. Si no se pudo, no se muestra: no frena la venta.</summary>
+    public async Task TraerFotoAsync()
+    {
+        var articulo = DatosArticulo is { TieneFoto: true } a ? a.Id : (Guid?)null;
+        if (articulo == articuloDeLaFoto)
+        {
+            return;
+        }
+
+        articuloDeLaFoto = articulo;
+        FotoArticulo = null;
+        if (articulo is { } id && (await api.FotoArticuloAsync(id)).Valor is { } foto && articuloDeLaFoto == id)
+        {
+            FotoArticulo = foto.Datos;
+        }
+    }
 
     public ArticuloVentaDto? DatosArticulo => RenglonActual?.Articulo;
 
@@ -495,8 +528,18 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     // ---------- Totales ----------
 
+    /// <summary>Descuento general: en % o en pesos (<see cref="DescuentoImporte"/>). Cargar uno vacía el otro.</summary>
     [ObservableProperty]
     private decimal? descuentoPorcentaje;
+
+    /// <summary>En la moneda que se ve.</summary>
+    [ObservableProperty]
+    private decimal? descuentoImporte;
+
+    /// <summary>El % que se está descontando, se haya cargado como se haya cargado.</summary>
+    private decimal DescuentoGeneral => DescuentoImporte is > 0
+        ? CalculadoraComprobante.PorcentajeDe(DescuentoImporte.Value, Subtotal)
+        : DescuentoPorcentaje is >= 0 and <= 100 ? DescuentoPorcentaje.Value : 0;
 
     [ObservableProperty]
     private decimal? flete;
@@ -521,7 +564,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     public bool MuestraDescuento => ImporteDescuento != 0;
 
-    public string TextoDescuento => $"Descuento {DescuentoPorcentaje:0.##} %";
+    public string TextoDescuento => $"Descuento {DescuentoGeneral:0.##} %";
 
     public bool MuestraInternos => ImpuestosInternos != 0;
 
@@ -880,6 +923,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             return;
         }
 
+        // El descuento general viene con el pedido. En pesos llega como %, así se reparte si se factura en partes.
+        if (!Cargados.Any() && elegido.DescuentoPorcentaje != 0 && DescuentoPorcentaje is null or 0 && DescuentoImporte is null or 0)
+        {
+            DescuentoPorcentaje = elegido.DescuentoPorcentaje;
+        }
+
         var origen = $"{elegido.Nombre} {elegido.NumeroCompleto}";
         var vacio = Renglones.IndexOf(Renglones.First(r => !r.Cargado));
         foreach (var item in elegido.Items.Where(i => Renglones.All(r => r.ItemOrigenId != i.ItemId)))
@@ -1216,6 +1265,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
         RenglonActual = fila;
         OnPropertyChanged(nameof(DatosArticulo));
+        _ = TraerFotoAsync();
         OnPropertyChanged(nameof(PrecioActualizadoEl));
         Pedir("Cantidad", fila);
     }
@@ -1302,6 +1352,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         }
 
         OnPropertyChanged(nameof(DatosArticulo));
+        _ = TraerFotoAsync();
         OnPropertyChanged(nameof(PrecioActualizadoEl));
     }
 
@@ -1334,6 +1385,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         if (DescuentoPorcentaje is < 0 or > 100)
         {
             Error = "El descuento tiene que estar entre 0 % y 100 %.";
+            return;
+        }
+
+        if (DescuentoImporte is < 0 || DescuentoImporte > Math.Abs(Subtotal))
+        {
+            Error = $"El descuento no puede superar el subtotal ({SimboloMoneda} {Math.Abs(Subtotal):N2}).";
             return;
         }
 
@@ -1422,7 +1479,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             Flete: APesos(Flete ?? 0),
             FechaVencimiento: Vencimiento is { } v ? DateOnly.FromDateTime(v) : null,
             GeneraRemito: PuedeGenerarRemito && GeneraRemito,
-            Bultos: PuedeGenerarRemito && GeneraRemito ? Bultos : null,
+            Bultos: LlevaBultos ? Bultos : null,
             Moneda: MonedaElegida.Valor,
             Cotizacion: EsDolares ? Cotizacion : null,
             ClaseComprobante: ClaseElegida,
@@ -1432,7 +1489,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             CamposDinamicos: CamposDinamicos.Where(c => !string.IsNullOrWhiteSpace(c.Valor)).Select(c => new CampoDinamicoDto(c.Nombre, c.Valor.Trim())).ToList(),
             FechaEntrega: EsNotaPedido && FechaEntrega is { } fe ? DateOnly.FromDateTime(fe) : null,
             Prioridad: EsNotaPedido ? Prioridad : null,
-            ComprobanteAsociadoId: Original?.Id);
+            ComprobanteAsociadoId: Original?.Id,
+            DescuentoImporte: APesos(DescuentoImporte ?? 0));
 
         Ocupado = true;
         try
@@ -1477,6 +1535,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         HayPedidos = HayRemitos = false;
         MonedaElegida = Monedas[0];
         DescuentoPorcentaje = null;
+        DescuentoImporte = null;
         Flete = null;
         Vencimiento = null;
         Original = null;
@@ -1514,7 +1573,25 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     // ---------- Cálculos ----------
 
-    partial void OnDescuentoPorcentajeChanged(decimal? value) => Recalcular();
+    partial void OnDescuentoPorcentajeChanged(decimal? value)
+    {
+        if (value is not (null or 0))
+        {
+            DescuentoImporte = null;
+        }
+
+        Recalcular();
+    }
+
+    partial void OnDescuentoImporteChanged(decimal? value)
+    {
+        if (value is not (null or 0))
+        {
+            DescuentoPorcentaje = null;
+        }
+
+        Recalcular();
+    }
 
     partial void OnFleteChanged(decimal? value) => Recalcular();
 
@@ -1533,7 +1610,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             Cargados.Select(r => new RenglonACalcular(r.Cantidad ?? 0, r.PrecioUnitario ?? 0, r.Bonificacion ?? 0,
                 r.Alicuota, r.Articulo?.ImpuestoInterno ?? 0)).ToList(),
             DescuentoPorcentaje is >= 0 and <= 100 ? DescuentoPorcentaje.Value : 0,
-            (Flete is > 0 ? Flete.Value : 0) + otras);
+            (Flete is > 0 ? Flete.Value : 0) + otras, DescuentoImporte is > 0 ? DescuentoImporte.Value : 0);
         Subtotal = t.Subtotal;
         ImporteDescuento = t.Descuento;
         Neto = t.Neto;
@@ -1545,7 +1622,9 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             Cargados.Select(r => new RenglonACalcular(r.Cantidad ?? 0, APesos(r.PrecioUnitario ?? 0), r.Bonificacion ?? 0,
                 r.Alicuota, r.Articulo?.ImpuestoInterno ?? 0)).ToList(),
             DescuentoPorcentaje is >= 0 and <= 100 ? DescuentoPorcentaje.Value : 0,
-            (Flete is > 0 ? APesos(Flete.Value) : 0) + OtrasCuentas.Sum(o => APesos(o.Importe ?? 0))).Total;
+            (Flete is > 0 ? APesos(Flete.Value) : 0) + OtrasCuentas.Sum(o => APesos(o.Importe ?? 0)),
+            DescuentoImporte is > 0 ? APesos(DescuentoImporte.Value) : 0).Total;
+        OnPropertyChanged(nameof(TextoDescuento));
         OnPropertyChanged(nameof(TotalOtrasCuentas));
         OnPropertyChanged(nameof(TotalCantidad));
     }
@@ -1565,7 +1644,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             return null;
         }
 
-        var efectivo = CalculadoraComprobante.DescuentoEfectivo(PrecioDeLista(a), precio, bonificacion, DescuentoPorcentaje ?? 0);
+        var efectivo = CalculadoraComprobante.DescuentoEfectivo(PrecioDeLista(a), precio, bonificacion, DescuentoGeneral);
         return efectivo > tope + 0.01m
             ? $"{a.Codigo}: el descuento queda en {efectivo:0.##} % y el máximo para esta lista es {tope:0.##} %."
             : null;

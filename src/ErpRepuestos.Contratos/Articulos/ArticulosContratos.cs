@@ -85,7 +85,11 @@ public sealed record ArticuloDto(
     decimal StockOptimo = 0,
     decimal StockMaximo = 0,
     string? PosicionArancelaria = null,
-    IReadOnlyList<ArticuloProveedorDto>? Proveedores = null);
+    IReadOnlyList<ArticuloProveedorDto>? Proveedores = null,
+    bool TieneFoto = false);
+
+/// <summary>Una imagen PNG o JPG. Al guardar, vacía saca la que había.</summary>
+public sealed record FotoArticuloDto(byte[]? Datos);
 
 /// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Solo dígitos; los ceros adelante se respetan. Después no se cambia.</param>
 /// <param name="MargenPublico">Porcentaje propio para la lista pública; vacío usa el tramo de costo.</param>

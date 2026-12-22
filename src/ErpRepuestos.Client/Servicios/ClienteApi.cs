@@ -314,6 +314,12 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
     public Task<ResultadoApi<ArticuloDto>> EditarArticuloAsync(Guid id, GuardarArticuloDto datos) =>
         EnviarAsync<ArticuloDto>(() => http.PutAsJsonAsync($"/articulos/{id}", datos));
 
+    public Task<ResultadoApi<FotoArticuloDto>> FotoArticuloAsync(Guid id) =>
+        EnviarAsync<FotoArticuloDto>(() => http.GetAsync($"/articulos/{id}/foto"));
+
+    public Task<ResultadoApi<ArticuloDto>> GuardarFotoArticuloAsync(Guid id, byte[]? foto) =>
+        EnviarAsync<ArticuloDto>(() => http.PutAsJsonAsync($"/articulos/{id}/foto", new FotoArticuloDto(foto)));
+
     public Task<ResultadoApi<ArticuloDto>> CambiarActivoArticuloAsync(Guid id, bool activo) =>
         EnviarAsync<ArticuloDto>(() => http.PostAsync($"/articulos/{id}/{(activo ? "reactivar" : "baja")}", null));
 

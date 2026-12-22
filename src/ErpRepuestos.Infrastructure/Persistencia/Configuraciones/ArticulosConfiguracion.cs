@@ -47,6 +47,17 @@ internal sealed class ArticuloConfiguracion : IEntityTypeConfiguration<Articulo>
     }
 }
 
+internal sealed class FotoArticuloConfiguracion : IEntityTypeConfiguration<FotoArticulo>
+{
+    public void Configure(EntityTypeBuilder<FotoArticulo> builder)
+    {
+        builder.ToTable("fotos_articulo");
+        builder.HasKey(f => f.ArticuloId);
+        builder.Property(f => f.ArticuloId).ValueGeneratedNever();
+        builder.HasOne<Articulo>().WithOne().HasForeignKey<FotoArticulo>(f => f.ArticuloId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class ArticuloProveedorConfiguracion : IEntityTypeConfiguration<ArticuloProveedor>
 {
     public void Configure(EntityTypeBuilder<ArticuloProveedor> builder)

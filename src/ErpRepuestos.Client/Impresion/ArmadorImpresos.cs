@@ -102,7 +102,9 @@ public static class ArmadorImpresos
         var totales = new List<TotalImpreso>();
         if (conPrecios && !pendientes)
         {
-            var descuento = c.Items.Sum(i => i.Total) * c.DescuentoPorcentaje / 100m;
+            var subtotal = c.Items.Sum(i => i.Total);
+            var descuento = c.DescuentoImporte != 0 ? Math.Sign(subtotal) * c.DescuentoImporte : subtotal * c.DescuentoPorcentaje / 100m;
+            var tituloDescuento = c.DescuentoImporte != 0 ? "Descuento" : $"Descuento {c.DescuentoPorcentaje.ToString("0.##", Cultura)} %";
             if (c.PreciosConIva)
             {
                 // Con IVA incluido no se discrimina: del subtotal se llega al total sin mencionarlo.
@@ -111,11 +113,11 @@ public static class ArmadorImpresos
                     totales.Add(new("Subtotal", Pesos(c.Items.Sum(i => i.Total))));
                 }
 
-                Agregar(totales, $"Descuento {c.DescuentoPorcentaje.ToString("0.##", Cultura)} %", -descuento);
+                Agregar(totales, tituloDescuento, -descuento);
             }
             else
             {
-                Agregar(totales, $"Descuento {c.DescuentoPorcentaje.ToString("0.##", Cultura)} %", -descuento);
+                Agregar(totales, tituloDescuento, -descuento);
             }
 
             Agregar(totales, "Flete", c.Flete);

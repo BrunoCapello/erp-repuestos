@@ -13,7 +13,7 @@ namespace ErpRepuestos.Infrastructure.Articulos;
 /// Alta, edición, baja y búsqueda de artículos. Los precios se calculan al vuelo con la tabla de tramos y la
 /// cotización vigente, así cambiar el dólar o un porcentaje actualiza todos los precios sin tocar cada artículo.
 /// </summary>
-public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecios precios)
+public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecios precios, TimeProvider reloj)
 {
     public const int TamanoMaximo = 200;
 
@@ -286,6 +286,46 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         return Resultado<ArticuloDto>.Ok(await FichaAsync(articulo));
     }
 
+    public async Task<FotoArticuloDto?> FotoAsync(Guid id, CancellationToken ct = default) =>
+        await contexto.FotosArticulo.AsNoTracking().Where(f => f.ArticuloId == id).Select(f => new FotoArticuloDto(f.Datos)).FirstOrDefaultAsync(ct);
+
+    /// <summary>Pone la foto, la cambia o (sin datos) la saca.</summary>
+    public async Task<Resultado<ArticuloDto>> GuardarFotoAsync(Guid id, FotoArticuloDto pedido, CancellationToken ct = default)
+    {
+        var articulo = await contexto.Articulos.FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (articulo is null)
+        {
+            return Resultado<ArticuloDto>.NoEncontrado();
+        }
+
+        var datos = pedido.Datos is { Length: > 0 } ? pedido.Datos : null;
+        if (datos is not null && (datos.Length > FotoArticulo.TamanoMaximo || !Imagenes.EsImagen(datos)))
+        {
+            return Resultado<ArticuloDto>.Invalido("datos", "La foto tiene que ser una imagen PNG o JPG de hasta 1 MB.");
+        }
+
+        var foto = await contexto.FotosArticulo.FirstOrDefaultAsync(f => f.ArticuloId == id, ct);
+        if (datos is null)
+        {
+            if (foto is not null)
+            {
+                contexto.FotosArticulo.Remove(foto);
+            }
+        }
+        else if (foto is null)
+        {
+            contexto.FotosArticulo.Add(new FotoArticulo { ArticuloId = id, Datos = datos });
+        }
+        else
+        {
+            foto.Datos = datos;
+        }
+
+        articulo.FotoCargadaEn = datos is null ? null : reloj.GetUtcNow();
+        await contexto.SaveChangesAsync(ct);
+        return Resultado<ArticuloDto>.Ok(await FichaAsync(articulo, ct));
+    }
+
     private async Task<Resultado<ArticuloDto>?> ValidarAsync(GuardarArticuloDto d, Guid? idActual)
     {
         if (string.IsNullOrWhiteSpace(d.Descripcion) || d.Descripcion.Trim().Length > 200)
@@ -503,7 +543,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar,
         a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb, a.Ubicacion, a.MargenMecanicos,
         a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista, a.DescuentoMaximoMecanicos, a.CostoPromedio,
-        a.ImpuestoInterno, a.GarantiaMeses, a.StockOptimo, a.StockMaximo, a.PosicionArancelaria);
+        a.ImpuestoInterno, a.GarantiaMeses, a.StockOptimo, a.StockMaximo, a.PosicionArancelaria, TieneFoto: a.FotoCargadaEn is not null);
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);

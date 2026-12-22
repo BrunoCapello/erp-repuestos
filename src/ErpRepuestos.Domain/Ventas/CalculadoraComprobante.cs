@@ -35,10 +35,10 @@ public static class CalculadoraComprobante
     /// <summary>Si los precios del comprobante se ven y se cargan con IVA incluido.</summary>
     public static bool PreciosConIva(Circuito circuito, string letra) => circuito == Circuito.Negro || letra != "A";
 
+    /// <param name="descuentoImporte">Descuento general en pesos (positivo), en lugar del %. Se reparte entre los renglones en proporción a su importe.</param>
     /// <param name="flete">Flete y otras cuentas, como se ven en pantalla (con IVA si los precios van con IVA). Gravado al 21 %; el descuento no lo toca.</param>
-    public static TotalesComprobante Calcular(bool preciosConIva, IReadOnlyList<RenglonACalcular> renglones, decimal descuentoPorcentaje, decimal flete = 0)
+    public static TotalesComprobante Calcular(bool preciosConIva, IReadOnlyList<RenglonACalcular> renglones, decimal descuentoPorcentaje, decimal flete = 0, decimal descuentoImporte = 0)
     {
-        var factorDescuento = 1 - descuentoPorcentaje / 100m;
         var calculados = new List<RenglonCalculado>(renglones.Count);
         var mostradoPorAlicuota = new Dictionary<AlicuotaIva, decimal>();
         decimal internos = 0;
@@ -49,13 +49,23 @@ public static class CalculadoraComprobante
             var unitarioNeto = preciosConIva ? Math.Round(r.PrecioUnitario / (1 + tasa), 4, MidpointRounding.AwayFromZero) : r.PrecioUnitario;
             var totalNeto = preciosConIva ? Redondear(total / (1 + tasa)) : total;
             calculados.Add(new RenglonCalculado(unitarioNeto, total, totalNeto));
-            internos += totalNeto * factorDescuento * r.ImpuestoInterno / 100m;
+            internos += totalNeto * r.ImpuestoInterno / 100m;
             mostradoPorAlicuota[r.AlicuotaIva] = mostradoPorAlicuota.GetValueOrDefault(r.AlicuotaIva) + total;
         }
 
         var subtotal = mostradoPorAlicuota.Values.Sum();
+        var factorDescuento = 1 - (descuentoImporte == 0 ? descuentoPorcentaje : PorcentajeDe(descuentoImporte, subtotal)) / 100m;
+        internos *= factorDescuento;
+        var conDescuento = mostradoPorAlicuota.ToDictionary(x => x.Key, x => Redondear(x.Value * factorDescuento));
+        if (descuentoImporte != 0 && conDescuento.Count > 0)
+        {
+            // En pesos tiene que dar justo: el centavo que baila al redondear cada alícuota va a la de mayor importe.
+            var mayor = conDescuento.MaxBy(x => Math.Abs(x.Value)).Key;
+            conDescuento[mayor] += subtotal - Math.Sign(subtotal) * descuentoImporte - conDescuento.Values.Sum();
+        }
+
         decimal neto21, neto105, exento, iva21, iva105;
-        decimal ConDescuento(AlicuotaIva a) => Redondear(mostradoPorAlicuota.GetValueOrDefault(a) * factorDescuento);
+        decimal ConDescuento(AlicuotaIva a) => conDescuento.GetValueOrDefault(a);
         if (preciosConIva)
         {
             var bruto21 = ConDescuento(AlicuotaIva.General) + flete;
@@ -80,6 +90,10 @@ public static class CalculadoraComprobante
         var descuento = preciosConIva ? subtotal + flete - total2 : subtotal + flete - (neto + exento);
         return new TotalesComprobante(calculados, subtotal, descuento, neto, iva21, iva105, exento, total2 + Redondear(internos), Redondear(internos));
     }
+
+    /// <summary>Qué % del subtotal es un descuento en pesos. Con 8 decimales, para que al volver a pesos dé el mismo importe.</summary>
+    public static decimal PorcentajeDe(decimal descuentoImporte, decimal subtotal) =>
+        subtotal == 0 ? 0 : Math.Round(descuentoImporte / Math.Abs(subtotal) * 100m, 8, MidpointRounding.AwayFromZero);
 
     /// <summary>
     /// Cuánto se descontó de verdad sobre el precio de lista (%), sumando el precio cambiado a mano, la bonificación
