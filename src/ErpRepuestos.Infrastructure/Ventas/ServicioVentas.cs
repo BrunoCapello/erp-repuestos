@@ -445,9 +445,17 @@ public sealed class ServicioVentas(
 
         // La nota de pedido y el remito todavía no son deuda, pero se controlan igual: si no, el problema recién salta al facturar.
         var aCuenta = tipo.EsPendienteDeFacturar() ? totales.Total : cuentaCorriente;
-        if (pedido.ValidaCuentaCorriente && await ExcesoDeCreditoAsync(cliente, aCuenta, fecha, ct) is { } exceso)
+        if (pedido.ValidaCuentaCorriente && aCuenta > 0)
         {
-            return Invalido("validaCuentaCorriente", exceso);
+            // Si la factura solo trae pedidos ya aceptados no suma nada nuevo: los otros pendientes no la frenan.
+            var seFactura = pedido.Items.Where(i => i.ItemOrigenId is not null)
+                .GroupBy(i => i.ItemOrigenId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => i.Cantidad));
+            var sinFacturar = pedido.Items.All(i => i.ItemOrigenId is not null) ? 0
+                : await contexto.SinFacturarAsync(cliente.Id, modoActual.Modo, ct, seFactura: seFactura);
+            if (await ExcesoDeCreditoAsync(cliente, aCuenta, sinFacturar, fecha, ct) is { } exceso)
+            {
+                return Invalido("validaCuentaCorriente", exceso);
+            }
         }
 
         var comprobante = new Comprobante
@@ -722,7 +730,7 @@ public sealed class ServicioVentas(
     public async Task<SaldoClienteDto> SaldoCuentaCorrienteAsync(Guid clienteId, CancellationToken ct = default)
     {
         var (saldo, cheques) = await contexto.SaldoClienteAsync(clienteId, modoActual.Modo, Hoy, ct);
-        return new SaldoClienteDto(saldo, cheques);
+        return new SaldoClienteDto(saldo, cheques, await contexto.SinFacturarAsync(clienteId, modoActual.Modo, ct));
     }
 
     private DateOnly Hoy => DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
@@ -995,10 +1003,9 @@ public sealed class ServicioVentas(
         if (c.ValidaCuentaCorriente && (totales.Total > totalAnterior || !validabaAntes))
         {
             // Lo ya facturado está en el saldo del cliente: se suma solo lo que falta.
-            var netoPedido = c.Items.Sum(i => i.TotalNeto);
-            var netoFacturado = c.Items.Sum(i => i.TotalNeto * i.CantidadFacturada / i.Cantidad);
-            var falta = netoPedido == 0 ? totales.Total : totales.Total * (1 - (netoFacturado / netoPedido));
-            if (await ExcesoDeCreditoAsync(cliente, falta, Hoy, ct) is { } exceso)
+            var falta = Comprobante.ParteSinFacturar(totales.Total, c.Items.Select(i => (i.Cantidad, i.CantidadFacturada, i.TotalNeto)));
+            var otros = await contexto.SinFacturarAsync(cliente.Id, modoActual.Modo, ct, excluir: c.Id);
+            if (await ExcesoDeCreditoAsync(cliente, falta, otros, Hoy, ct) is { } exceso)
             {
                 return Invalido("validaCuentaCorriente", exceso);
             }
@@ -1149,9 +1156,9 @@ public sealed class ServicioVentas(
 
     /// <summary>
     /// El aviso si <paramref name="importe"/> hace que el cliente supere su límite, o null si entra. Los cheques sin
-    /// cobrar ocupan límite. Los otros pedidos pendientes no se cuentan, igual que en "Disp. a cta.".
+    /// cobrar y los otros pedidos sin facturar (<paramref name="sinFacturar"/>) también ocupan límite.
     /// </summary>
-    private async Task<string?> ExcesoDeCreditoAsync(Cliente cliente, decimal importe, DateOnly fecha, CancellationToken ct)
+    private async Task<string?> ExcesoDeCreditoAsync(Cliente cliente, decimal importe, decimal sinFacturar, DateOnly fecha, CancellationToken ct)
     {
         if (importe <= 0 || !cliente.CuentaCorriente || cliente.LimiteCredito is not { } limite)
         {
@@ -1160,8 +1167,10 @@ public sealed class ServicioVentas(
 
         var (debe, cheques) = await contexto.SaldoClienteAsync(cliente.Id, modoActual.Modo, fecha, ct);
         var saldo = debe + cheques;
-        return saldo + importe <= limite + Tolerancia ? null
-            : $"Supera el límite de crédito del cliente en {Pesos(saldo + importe - limite)}: debe {Pesos(saldo)}, esto suma {Pesos(importe)} y el límite es {Pesos(limite)}. Para hacerlo igual, destildá \"Valida cuenta corriente\".";
+        var exceso = saldo + sinFacturar + importe - limite;
+        var otros = sinFacturar > 0 ? $", tiene {Pesos(sinFacturar)} en pedidos sin facturar" : "";
+        return exceso <= Tolerancia ? null
+            : $"Supera el límite de crédito del cliente en {Pesos(exceso)}: debe {Pesos(saldo)}{otros}, esto suma {Pesos(importe)} y el límite es {Pesos(limite)}. Para hacerlo igual, destildá \"Valida cuenta corriente\".";
     }
 
     private static string? Limpio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();

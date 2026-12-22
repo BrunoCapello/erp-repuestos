@@ -44,10 +44,11 @@ public sealed class ServicioCuentaCorriente(
             .ToListAsync(ct);
         var comprobantes = partidas.Sum(p => p.Deuda);
         var totalCheques = cheques.Sum(c => c.Importe);
+        var sinFacturar = await contexto.SinFacturarAsync(clienteId, Modo, ct);
         return new CuentaCorrienteDto(cliente.Id, cliente.Codigo, cliente.RazonSocial, cliente.Cuit, cliente.Telefono, cliente.CuentaCorriente,
             visibles.OrderBy(p => p.Fecha).ThenBy(p => p.Numero).ToList(), cheques, comprobantes, totalCheques, comprobantes + totalCheques,
-            cliente.LimiteCredito, cliente.LimiteCredito - comprobantes - totalCheques,
-            Cuentas.DiasPonderados(partidas, Hoy));
+            cliente.LimiteCredito, cliente.LimiteCredito - comprobantes - totalCheques - sinFacturar,
+            Cuentas.DiasPonderados(partidas, Hoy), sinFacturar);
     }
 
     /// <summary>Debe, haber y saldo, del más viejo al más nuevo.</summary>
@@ -412,5 +413,24 @@ internal static class ExtensionesTesoreria
         var rechazados = await cheques.Where(c => c.Estado == EstadoCheque.Rechazado).SumAsync(c => (decimal?)c.Importe, ct) ?? 0;
         var sinCobrar = await cheques.SinCobrar(hoy).SumAsync(c => (decimal?)c.Importe, ct) ?? 0;
         return (comprobantes - cobrado + rechazados, sinCobrar);
+    }
+
+    /// <summary>
+    /// Lo que falta facturar de las notas de pedido y los remitos del cliente: todavía no es deuda, pero ocupa límite de
+    /// crédito. De un pedido facturado en parte cuenta solo el resto.
+    /// </summary>
+    /// <param name="excluir">Un pedido que no se cuenta (el que se está corrigiendo).</param>
+    /// <param name="seFactura">Cantidades que se están facturando ahora, por renglón de origen.</param>
+    public static async Task<decimal> SinFacturarAsync(this ErpDbContext contexto, Guid clienteId, ModoTrabajo modo, CancellationToken ct,
+        Guid? excluir = null, IReadOnlyDictionary<long, decimal>? seFactura = null)
+    {
+        var pedidos = await contexto.Comprobantes.AsNoTracking().Visibles(modo)
+            .Where(c => c.ClienteId == clienteId && !c.Anulado && c.Id != excluir
+                && (c.Tipo == TipoComprobante.NotaPedido || c.Tipo == TipoComprobante.Remito)
+                && c.Items.Any(i => i.CantidadFacturada < i.Cantidad))
+            .Select(c => new { c.Total, Items = c.Items.Select(i => new { i.Id, i.Cantidad, i.CantidadFacturada, i.TotalNeto }).ToList() })
+            .ToListAsync(ct);
+        return pedidos.Sum(p => Comprobante.ParteSinFacturar(p.Total,
+            p.Items.Select(i => (i.Cantidad, i.CantidadFacturada + (seFactura?.GetValueOrDefault(i.Id) ?? 0), i.TotalNeto))));
     }
 }

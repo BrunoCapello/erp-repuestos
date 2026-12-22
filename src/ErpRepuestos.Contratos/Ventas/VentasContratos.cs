@@ -91,10 +91,11 @@ public sealed record DatosChequeDto(
     string? NumeroCuenta = null,
     string? Titular = null);
 
-/// <summary>La cuenta corriente de un cliente en dos números, para la factura.</summary>
+/// <summary>La cuenta corriente de un cliente en pocos números, para la factura.</summary>
 /// <param name="Saldo">Lo que debe.</param>
 /// <param name="Cheques">Cheques suyos que todavía no se cobraron: ocupan límite de crédito.</param>
-public sealed record SaldoClienteDto(decimal Saldo, decimal Cheques);
+/// <param name="SinFacturar">Notas de pedido y remitos sin facturar: también ocupan límite.</param>
+public sealed record SaldoClienteDto(decimal Saldo, decimal Cheques, decimal SinFacturar = 0);
 
 /// <summary>Un importe que va a otra cuenta contable, como se ve en pantalla. Se suma al total, gravado al 21 %.</summary>
 public sealed record OtraCuentaDto(string Cuenta, decimal Importe);

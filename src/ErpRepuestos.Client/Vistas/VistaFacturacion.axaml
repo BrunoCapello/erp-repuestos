@@ -76,7 +76,8 @@
               <TextBox Grid.Column="3" x:Name="RazonSocial" Text="{Binding RazonSocial}"
                        PlaceholderText="Razón social: escribí parte del nombre y Enter (ej. Cons)" />
               <TextBlock Grid.Column="5" Classes="rotulo" Text="Disp. a cta." />
-              <TextBlock Grid.Column="7" Classes="dato" Text="{Binding TextoDisponible}" />
+              <TextBlock Grid.Column="7" Classes="dato" Text="{Binding TextoDisponible}"
+                         ToolTip.Tip="Límite de crédito menos lo que debe, sus cheques sin cobrar y sus pedidos y remitos sin facturar." />
               <TextBlock Grid.Column="9" Classes="rotulo" Text="Saldo a pagar" IsVisible="{Binding MuestraSaldo}" />
               <TextBlock Grid.Column="11" Classes="dato" Text="{Binding TextoSaldo}" IsVisible="{Binding MuestraSaldo}" Foreground="#B4361F" />
             </Grid>

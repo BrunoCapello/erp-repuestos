@@ -177,6 +177,19 @@ public class Comprobante
     /// </summary>
     public bool ValidaCuentaCorriente { get; set; } = true;
 
+    /// <summary>Qué parte del total de un pedido o remito falta facturar, en proporción al importe de cada renglón.</summary>
+    public static decimal ParteSinFacturar(decimal total, IEnumerable<(decimal Cantidad, decimal Facturada, decimal Neto)> renglones)
+    {
+        decimal neto = 0, falta = 0;
+        foreach (var r in renglones)
+        {
+            neto += r.Neto;
+            falta += r.Neto * Math.Max(0, r.Cantidad - r.Facturada) / r.Cantidad;
+        }
+
+        return neto == 0 ? total : Math.Round(total * falta / neto, 2);
+    }
+
     /// <summary>Moneda en la que se mostró el comprobante. Los importes se guardan siempre en pesos.</summary>
     public Moneda Moneda { get; set; } = Moneda.Pesos;
 

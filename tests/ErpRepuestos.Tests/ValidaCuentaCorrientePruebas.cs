@@ -1,5 +1,6 @@
 using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Client.VistaModelos;
+using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Domain.Ventas;
@@ -32,12 +33,47 @@ public sealed class ValidaCuentaCorrientePruebas(BaseDeDatosDePrueba bd) : Prueb
         await StockAsync(a.Id, 20);
         await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(a.Id, 1)], [], CondicionVenta: "CuentaCorriente"));
 
-        // Debe 2.420: entra uno más (4.840), dos no (7.260).
-        Assert.True((await ConfirmarAsync(new NuevoComprobanteDto(tipo, cliente.Id, [new(a.Id, 1)], []))).ValidaCuentaCorriente);
+        // Debe 2.420: dos más no entran (7.260), uno sí (4.840). Con ese pendiente ya no entra otro.
         var pasado = new NuevoComprobanteDto(tipo, cliente.Id, [new(a.Id, 2)], []);
         await RechazaAsync("/comprobantes", pasado, "límite de crédito");
+        var uno = pasado with { Items = [new(a.Id, 1)] };
+        Assert.True((await ConfirmarAsync(uno)).ValidaCuentaCorriente);
+        await RechazaAsync("/comprobantes", uno, "en pedidos sin facturar");
         var igual = await ConfirmarAsync(pasado with { ValidaCuentaCorriente = false });
         Assert.False((await LeerAsync<ComprobanteDto>($"/comprobantes/{igual.Id}")).ValidaCuentaCorriente);
+    }
+
+    [Fact]
+    public async Task Los_pedidos_sin_facturar_ocupan_limite_hasta_que_se_facturan_o_se_anulan()
+    {
+        var cliente = await ClienteAsync("Taller con pedidos", "Monotributo", cuentaCorriente: true, limite: 10_000);
+        var a = await ArticuloAsync("Bujia con pedidos");
+        await StockAsync(a.Id, 20);
+        async Task ComprobarAsync(decimal saldo, decimal sinFacturar)
+        {
+            Assert.Equal(new SaldoClienteDto(saldo, 0, sinFacturar), await LeerAsync<SaldoClienteDto>($"/ventas/clientes/{cliente.Id}/saldo"));
+            var cuenta = await LeerAsync<CuentaCorrienteDto>($"/cuenta-corriente/clientes/{cliente.Id}");
+            Assert.Equal((saldo, sinFacturar, 10_000 - saldo - sinFacturar), (cuenta.TotalDeuda, cuenta.SinFacturar, cuenta.Disponible));
+        }
+
+        var np = await ConfirmarAsync(new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(a.Id, 3)], []));
+        await ComprobarAsync(0, 7260);
+        var directa = new NuevoComprobanteDto("Factura", cliente.Id, [new(a.Id, 2)], [], CondicionVenta: "CuentaCorriente");
+        await RechazaAsync("/comprobantes", directa, "en pedidos sin facturar");
+
+        // Se facturan 2 de 3: pasan de pendiente a deuda y lo ocupado no cambia.
+        await EnviarAsync<ComprobanteDto>($"/comprobantes/{np.Id}/nota-pedido", new EditarNotaPedidoDto([new(np.Items[0].Id, a.Id, 3, 3)]), put: true);
+        var deNp = new NuevoItemDto(a.Id, 2, ItemOrigenId: np.Items[0].Id);
+        await RechazaAsync("/comprobantes", directa with { Items = [deNp, new(a.Id, 2)] }, "límite de crédito"); // 4 + 1 pendiente
+        await ConfirmarAsync(directa with { Items = [deNp] });
+        await ComprobarAsync(4840, 2420);
+
+        // Uno autorizado de más no frena la factura de los que ya estaban aceptados, y anulado libera el límite.
+        var extra = await ConfirmarAsync(new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(a.Id, 3)], [], ValidaCuentaCorriente: false));
+        await ConfirmarAsync(directa with { Items = [deNp with { Cantidad = 1 }] });
+        await ComprobarAsync(7260, 7260);
+        await EnviarAsync<ComprobanteDto>($"/comprobantes/{extra.Id}/anular", new AnularDto("Prueba"));
+        await ComprobarAsync(7260, 0);
     }
 
     [Fact]
@@ -68,7 +104,7 @@ public sealed class ValidaCuentaCorrientePruebas(BaseDeDatosDePrueba bd) : Prueb
         await EnviarAsync<ComprobanteDto>(ruta, Edicion(2, 1, true), put: true);
 
         // Con más deuda por otro lado, igual se puede cargar lo preparado; agrandarlo no.
-        await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(a.Id, 1)], [], CondicionVenta: "CuentaCorriente"));
+        await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(a.Id, 1)], [], CondicionVenta: "CuentaCorriente", ValidaCuentaCorriente: false));
         await EnviarAsync<ComprobanteDto>(ruta, Edicion(2, 2), put: true);
         await RechazaAsync(ruta, Edicion(3, 2), "límite de crédito", put: true);
         var grande = await EnviarAsync<ComprobanteDto>(ruta, Edicion(3, 2, false), put: true);

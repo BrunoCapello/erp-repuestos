@@ -346,7 +346,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     public string? ObservacionesCliente => Cliente?.Observaciones;
 
-    /// <summary>"Disp. a cta.": lo que le queda del límite de crédito.</summary>
+    /// <summary>"Disp. a cta.": lo que le queda del límite de crédito, descontando también los pedidos sin facturar.</summary>
     [ObservableProperty]
     private string textoDisponible = "";
 
@@ -800,7 +800,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         }
 
         TextoDisponible = c.LimiteCredito is not { } limite ? "Sin límite"
-            : saldo.Correcto ? (limite - saldo.Valor!.Saldo - saldo.Valor.Cheques).ToString("C2") : "";
+            : saldo.Correcto ? (limite - saldo.Valor!.Saldo - saldo.Valor.Cheques - saldo.Valor.SinFacturar).ToString("C2") : "";
     }
 
     // ---------- Vendedor ----------
