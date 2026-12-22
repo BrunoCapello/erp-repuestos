@@ -1,0 +1,134 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaMediosPago"
+             x:DataType="vm:MediosPagoViewModel"
+             c:Teclado.EnterAvanza="True">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.campo">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="#6A7380" />
+    </Style>
+    <Style Selector="NumericUpDown">
+      <Setter Property="ShowButtonSpinner" Value="False" />
+      <Setter Property="HorizontalContentAlignment" Value="Right" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="150,*,140">
+      <TextBlock Text="Medio" Foreground="#555" />
+      <TextBlock Grid.Column="2" Text="Monto" Foreground="#555" HorizontalAlignment="Right" />
+    </Grid>
+    <ScrollViewer>
+      <ItemsControl x:Name="Lista" ItemsSource="{Binding Renglones}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:RenglonMedio">
+            <Grid ColumnDefinitions="118,32,*,8,140" RowDefinitions="Auto,Auto" Margin="0,3">
+              <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="0,0,0,7" />
+              <Button Grid.Column="1" Content="+" Padding="7,1" Background="Transparent" VerticalAlignment="Bottom" Margin="0,0,0,3" IsTabStop="False" IsVisible="{Binding SePuedeRepetir}"
+                      ToolTip.Tip="Agregar otro renglón de este medio"
+                      Command="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).AgregarCommand}" CommandParameter="{Binding}" />
+
+              <Grid Grid.Column="2" ColumnDefinitions="*,8,*" IsVisible="{Binding EsDolares}">
+                <StackPanel Spacing="1">
+                  <TextBlock Classes="campo" Text="Cotización" />
+                  <NumericUpDown Value="{Binding Cotizacion}" Minimum="0" FormatString="N2" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="1">
+                  <TextBlock Classes="campo" Text="En pesos" />
+                  <TextBlock Text="{Binding Importe, StringFormat='{}{0:N2}'}" Margin="0,7,10,0" HorizontalAlignment="Right" />
+                </StackPanel>
+              </Grid>
+
+              <Grid Grid.Column="2" ColumnDefinitions="2*,8,60,8,*" IsVisible="{Binding EsTarjeta}">
+                <StackPanel Spacing="1">
+                  <TextBlock Classes="campo" Text="Tarjeta / plan" />
+                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{x:Static vm:MediosPagoViewModel.PlanesTarjeta}" FilterMode="Contains" MinimumPrefixLength="0" PlaceholderText="Ej. MERC" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="1">
+                  <TextBlock Classes="campo" Text="Cuotas" />
+                  <NumericUpDown Value="{Binding Cuotas}" FormatString="0" Minimum="1" Maximum="99" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Spacing="1">
+                  <TextBlock Classes="campo" Text="N.º de cupón (posnet)" />
+                  <TextBox Text="{Binding Numero}" />
+                </StackPanel>
+              </Grid>
+
+              <Grid Grid.Column="2" ColumnDefinitions="2*,8,*" IsVisible="{Binding EsTransferencia}">
+                <StackPanel Spacing="1">
+                  <TextBlock Classes="campo" Text="Cuenta donde entró" />
+                  <TextBox Text="{Binding Detalle}" PlaceholderText="Banco o Mercado Pago" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="1">
+                  <TextBlock Classes="campo" Text="N.º de operación" />
+                  <TextBox Text="{Binding Numero}" />
+                </StackPanel>
+              </Grid>
+
+              <Grid Grid.Column="2" ColumnDefinitions="*,8,*,8,130,30" IsVisible="{Binding EsCheque}">
+                <StackPanel Spacing="1">
+                  <TextBlock Classes="campo" Text="Banco" />
+                  <TextBox Text="{Binding Detalle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="1">
+                  <TextBlock Classes="campo" Text="N.º de cheque" />
+                  <TextBox Text="{Binding Numero}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Spacing="1">
+                  <TextBlock Classes="campo" Text="Fecha del cheque" />
+                  <CalendarDatePicker SelectedDate="{Binding Fecha}" PlaceholderText="dd/mm/aaaa" HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <ToggleButton Grid.Column="5" Content="…" IsChecked="{Binding MasDatos}" IsTabStop="False" Padding="6,2" Margin="4,0,0,2" VerticalAlignment="Bottom" Background="Transparent" ToolTip.Tip="Más datos del cheque: sucursal, clearing, firmante, electrónico" />
+              </Grid>
+
+              <Grid Grid.Column="2" ColumnDefinitions="*,8,*" IsVisible="{Binding EsRetencion}">
+                <StackPanel Spacing="1">
+                  <TextBlock Classes="campo" Text="Impuesto" />
+                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{x:Static vm:MediosPagoViewModel.Impuestos}" FilterMode="Contains" MinimumPrefixLength="0" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="1">
+                  <TextBlock Classes="campo" Text="N.º de certificado" />
+                  <TextBox Text="{Binding Numero}" />
+                </StackPanel>
+              </Grid>
+
+              <StackPanel Grid.Column="4" VerticalAlignment="Bottom" Spacing="1">
+                <TextBlock Classes="campo" Text="US$" HorizontalAlignment="Right" IsVisible="{Binding EsDolares}" />
+                <NumericUpDown Tag="Monto" Value="{Binding Monto}" FormatString="N2" />
+              </StackPanel>
+
+              <Border Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Background="#F4F6F9" CornerRadius="4" Padding="8,6" Margin="0,4,0,2">
+                <Border.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="EsCheque" />
+                    <Binding Path="MasDatos" />
+                  </MultiBinding>
+                </Border.IsVisible>
+                <StackPanel Spacing="4">
+                  <Grid ColumnDefinitions="*,8,130,8,*">
+                    <StackPanel Spacing="1"><TextBlock Classes="campo" Text="Sucursal" /><TextBox Text="{Binding Sucursal}" /></StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="1"><TextBlock Classes="campo" Text="Fecha clearing" /><CalendarDatePicker SelectedDate="{Binding FechaClearing}" PlaceholderText="A los 2 días" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="4" Spacing="1"><TextBlock Classes="campo" Text="N.º de cuenta" /><TextBox Text="{Binding NumeroCuenta}" /></StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="2*,8,*">
+                    <StackPanel Spacing="1"><TextBlock Classes="campo" Text="Titular" /><TextBox Text="{Binding Titular}" /></StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="1"><TextBlock Classes="campo" Text="CUIT del firmante" /><TextBox Text="{Binding Cuit}" MaxLength="13" /></StackPanel>
+                  </Grid>
+                  <WrapPanel>
+                    <CheckBox Content="Propio del cliente" IsChecked="{Binding DelCliente}" Margin="0,0,14,0" />
+                    <CheckBox Content="No a la orden" IsChecked="{Binding NoALaOrden}" Margin="0,0,14,0" />
+                    <CheckBox Content="Cruzado" IsChecked="{Binding Cruzado}" Margin="0,0,14,0" />
+                    <CheckBox Content="Electrónico" IsChecked="{Binding Electronico}" Margin="0,0,8,0" />
+                    <TextBox Text="{Binding CodigoElectronico}" Width="130" PlaceholderText="Código" IsEnabled="{Binding Electronico}" />
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

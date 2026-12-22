@@ -104,9 +104,6 @@ public sealed record OpcionCondicion(CondicionVenta Valor, string Texto)
 /// </summary>
 public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDelModo
 {
-    /// <summary>Tarjetas y planes que se ofrecen al cobrar; se puede escribir otro.</summary>
-    public static IReadOnlyList<string> PlanesTarjeta { get; } = ["Mercado Pago débito", "Mercado Pago crédito"];
-
     public static IReadOnlyList<OpcionTexto> Listas => ClientesViewModel.Listas;
 
     private readonly IApiVentas api;
@@ -535,7 +532,6 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     public bool MuestraExento => Exento != 0;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Diferencia))]
     private decimal total;
 
     /// <summary>Factura A: IVA aparte. En B se muestra "IVA incluido"; en el presupuesto no se muestra.</summary>
@@ -550,60 +546,16 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     [ObservableProperty]
     private bool mostrarCobro;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Diferencia))]
-    private decimal? efectivo;
+    /// <summary>Con qué se cobra: "Movimientos de caja".</summary>
+    public MediosPagoViewModel Medios { get; } = new();
 
+    /// <summary>Del dólar: para mostrar el comprobante en dólares y para cobrar en esa moneda.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Diferencia), nameof(DolaresEnPesos))]
-    private decimal? dolares;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Diferencia), nameof(DolaresEnPesos))]
     private decimal? cotizacion;
-
-    [ObservableProperty]
-    private string tarjetaPlan = "";
-
-    [ObservableProperty]
-    private int? tarjetaCuotas = 1;
-
-    [ObservableProperty]
-    private string tarjetaCupon = "";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Diferencia))]
-    private decimal? tarjetaMonto;
-
-    [ObservableProperty]
-    private string transferenciaCuenta = "";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Diferencia))]
-    private decimal? transferenciaMonto;
-
-    [ObservableProperty]
-    private string chequeBanco = "";
-
-    [ObservableProperty]
-    private string chequeNumero = "";
-
-    [ObservableProperty]
-    private DateTime? chequeFecha;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Diferencia))]
-    private decimal? chequeMonto;
-
-    public decimal DolaresEnPesos => CalculadoraComprobante.Redondear((Dolares ?? 0) * (Cotizacion ?? 0));
-
-    public decimal Cargado => (Efectivo ?? 0) + DolaresEnPesos + (TarjetaMonto ?? 0) + (TransferenciaMonto ?? 0) + (ChequeMonto ?? 0);
-
-    public decimal Diferencia => TotalACobrar - Cargado;
 
     /// <summary>En dólares: lo que da el comprobante en pesos, que es lo que se graba y se cobra.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TotalACobrar), nameof(Diferencia))]
+    [NotifyPropertyChangedFor(nameof(TotalACobrar))]
     private decimal totalPesos;
 
     public decimal TotalACobrar => EsDolares ? TotalPesos : Total;
@@ -783,11 +735,11 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         var saldo = await api.SaldoCuentaCorrienteAsync(c.Id);
         if (saldo.Correcto)
         {
-            TextoSaldo = saldo.Valor.ToString("C2");
+            TextoSaldo = saldo.Valor!.Saldo.ToString("C2");
         }
 
         TextoDisponible = c.LimiteCredito is not { } limite ? "Sin límite"
-            : saldo.Correcto ? (limite - saldo.Valor).ToString("C2") : "";
+            : saldo.Correcto ? (limite - saldo.Valor!.Saldo - saldo.Valor.Cheques).ToString("C2") : "";
     }
 
     // ---------- Vendedor ----------
@@ -1411,38 +1363,13 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         }
 
         await CargarCotizacionAsync();
+        if (Medios.Total != TotalACobrar || Medios.Cargado == 0)
+        {
+            Medios.Reiniciar(TotalACobrar, Cotizacion);
+        }
+
         MostrarCobro = true;
         Pedir("Cobro");
-    }
-
-    /// <summary>Enter en un monto vacío: carga lo que falta para llegar al total ("doble Enter" del sistema anterior).</summary>
-    [RelayCommand]
-    public void Completar(string medio)
-    {
-        var falta = Diferencia;
-        if (falta == 0)
-        {
-            return;
-        }
-
-        switch (medio)
-        {
-            case "Efectivo" when Efectivo is null or 0:
-                Efectivo = falta;
-                break;
-            case "Dolares" when (Dolares is null or 0) && Cotizacion is > 0:
-                Dolares = Math.Round(falta / Cotizacion.Value, 2, MidpointRounding.AwayFromZero);
-                break;
-            case "Tarjeta" when TarjetaMonto is null or 0:
-                TarjetaMonto = falta;
-                break;
-            case "Transferencia" when TransferenciaMonto is null or 0:
-                TransferenciaMonto = falta;
-                break;
-            case "Cheque" when ChequeMonto is null or 0:
-                ChequeMonto = falta;
-                break;
-        }
     }
 
     [RelayCommand]
@@ -1465,9 +1392,9 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         }
 
         var conCobro = !SinCobro && !EsCuentaCorriente;
-        if (conCobro && Math.Abs(Diferencia) > 0.009m)
+        if (conCobro && Math.Abs(Medios.Diferencia) > 0.009m)
         {
-            Error = $"Falta asignar {Diferencia:C2}. Enter en un monto vacío carga lo que falta.";
+            Error = $"Falta asignar {Medios.Diferencia:C2}. Enter en un monto vacío carga lo que falta.";
             return;
         }
 
@@ -1476,7 +1403,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             Cliente.Id,
             Cargados.Select(r => new NuevoItemDto(r.Articulo?.Id, r.Cantidad ?? 0, APesos(r.PrecioUnitario ?? 0), r.Bonificacion ?? 0,
                 r.EsConcepto ? r.Descripcion.Trim() : null, r.ItemOrigenId)).ToList(),
-            conCobro ? Pagos() : [],
+            conCobro ? Medios.Pagos() : [],
             DescuentoPorcentaje ?? 0,
             Vendedor: VendedorElegido?.Usuario ?? Usuario,
             Observaciones: string.IsNullOrWhiteSpace(Observaciones) ? null : Observaciones.Trim(),
@@ -1558,11 +1485,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         GeneraRemito = false;
         Bultos = null;
         VendedorElegido = Vendedores.FirstOrDefault(v => v.Usuario.Equals(Usuario, StringComparison.OrdinalIgnoreCase));
-        Efectivo = Dolares = TarjetaMonto = TransferenciaMonto = ChequeMonto = null;
+        Medios.Reiniciar(0, null);
         cotizacionAplicada = null;
-        TarjetaPlan = TarjetaCupon = TransferenciaCuenta = ChequeBanco = ChequeNumero = "";
-        TarjetaCuotas = 1;
-        ChequeFecha = null;
         MostrarCobro = false;
         MostrarPendientes = false;
         MostrarSeleccion = false;
@@ -1575,37 +1499,6 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
         Recalcular();
         Pedir("Cliente");
-    }
-
-    private List<NuevoPagoDto> Pagos()
-    {
-        var pagos = new List<NuevoPagoDto>();
-        if (Efectivo is { } e and not 0)
-        {
-            pagos.Add(new("Efectivo", e));
-        }
-
-        if (Dolares is { } d and not 0)
-        {
-            pagos.Add(new("Dolares", DolaresEnPesos, MontoDolares: d, Cotizacion: Cotizacion));
-        }
-
-        if (TarjetaMonto is { } t and not 0)
-        {
-            pagos.Add(new("Tarjeta", t, TarjetaPlan, TarjetaCupon, TarjetaCuotas));
-        }
-
-        if (TransferenciaMonto is { } tr and not 0)
-        {
-            pagos.Add(new("Transferencia", tr, TransferenciaCuenta));
-        }
-
-        if (ChequeMonto is { } ch and not 0)
-        {
-            pagos.Add(new("Cheque", ch, ChequeBanco, ChequeNumero, Fecha: ChequeFecha is { } f ? DateOnly.FromDateTime(f) : null));
-        }
-
-        return pagos;
     }
 
     // ---------- Cálculos ----------
@@ -1644,7 +1537,6 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             (Flete is > 0 ? APesos(Flete.Value) : 0) + OtrasCuentas.Sum(o => APesos(o.Importe ?? 0))).Total;
         OnPropertyChanged(nameof(TotalOtrasCuentas));
         OnPropertyChanged(nameof(TotalCantidad));
-        OnPropertyChanged(nameof(Diferencia));
     }
 
     /// <summary>Precio de lista en la moneda que se ve (en dólares, sin redondear, para que vuelva exacto a pesos).</summary>

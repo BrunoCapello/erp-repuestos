@@ -91,7 +91,7 @@
             <DataGrid.Columns>
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Comprobante" Binding="{Binding Nombre}" Width="125" />
-              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="155" />
+              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="165" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Código" Binding="{Binding ClienteCodigo}" Width="85" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="*" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="CUIT" Binding="{Binding Cuit}" Width="120" />

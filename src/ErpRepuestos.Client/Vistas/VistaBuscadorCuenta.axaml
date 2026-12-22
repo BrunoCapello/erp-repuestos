@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:sv="using:ErpRepuestos.Client.Servicios"
+             x:Class="ErpRepuestos.Client.Vistas.VistaBuscadorCuenta"
+             x:DataType="vm:BuscadorCuentaViewModel">
+  <StackPanel Spacing="2">
+    <Panel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBox x:Name="Codigo" Text="{Binding Codigo}" Width="90" PlaceholderText="Código" ToolTip.Tip="Código y Enter. Tab: buscar por razón social." />
+        <TextBox x:Name="RazonSocial" Text="{Binding RazonSocial}" Width="300" PlaceholderText="Razón social y Enter (ej. Cons)" />
+      </StackPanel>
+      <Popup IsOpen="{Binding MostrarCoincidencias, Mode=TwoWay}" PlacementTarget="{Binding #RazonSocial}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+        <Border Classes="modal" Padding="6" Width="420" MaxHeight="300">
+          <ListBox x:Name="Coincidencias" ItemsSource="{Binding Coincidencias}" SelectedItem="{Binding Coincidencia}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="sv:CuentaElegida">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="{Binding Codigo}" Width="70" Foreground="#555" />
+                  <TextBlock Text="{Binding RazonSocial}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
+      </Popup>
+    </Panel>
+    <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             x:Class="ErpRepuestos.Client.Vistas.VistaDeudas"
+             x:DataType="vm:DeudasViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <TextBox x:Name="Texto" Text="{Binding Texto}" Width="300" PlaceholderText="Razón social o código" />
+      <CheckBox Content="Solo con deuda vencida" IsChecked="{Binding SoloVencidas}" Margin="4,0" />
+      <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Buscar}" /><TextBlock Text="Buscar" VerticalAlignment="Center" /></StackPanel></Button>
+      <Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button>
+    </StackPanel>
+    <Border DockPanel.Dock="Bottom" Classes="panel" Padding="14,8" Margin="0,8,0,0">
+      <DockPanel>
+        <TextBlock Text="{Binding Filas.Count, StringFormat='{}{0} con saldo. Doble clic o Enter: abre su cuenta corriente.'}" Foreground="#555" VerticalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="24" HorizontalAlignment="Right">
+          <TextBlock FontSize="14"><Run Text="Por vencer  " Foreground="#666" /><Run Text="{Binding TotalPorVencer, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" /></TextBlock>
+          <TextBlock FontSize="14"><Run Text="Vencido  " Foreground="#666" /><Run Text="{Binding TotalVencido, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" Foreground="#B4361F" /></TextBlock>
+          <TextBlock FontSize="14"><Run Text="A favor  " Foreground="#666" /><Run Text="{Binding TotalAFavor, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" /></TextBlock>
+          <TextBlock FontSize="17"><Run Text="Total  " Foreground="#666" /><Run Text="{Binding TotalSaldo, StringFormat='{}{0:C2}'}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <DataGrid x:Name="Lista" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}">
+      <DataGrid.Columns>
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Código" Binding="{Binding Codigo}" Width="80" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="*" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Teléfono" Binding="{Binding Telefono}" Width="115" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Por vencer" Binding="{Binding PorVencer, StringFormat='{}{0:N2}'}" Width="115" CellStyleClasses="num" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="1 a 30" Binding="{Binding Hasta30, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num rojo" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="31 a 60" Binding="{Binding Hasta60, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num rojo" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="61 a 90" Binding="{Binding Hasta90, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num rojo" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Más de 90" Binding="{Binding Mas90, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num rojo" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="A favor" Binding="{Binding AFavor, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Saldo" Binding="{Binding Saldo, StringFormat='{}{0:N2}'}" Width="125" CellStyleClasses="num total" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="Últ. cobro" Binding="{Binding UltimoCobro, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

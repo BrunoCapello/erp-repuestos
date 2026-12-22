@@ -286,44 +286,12 @@ public class ItemComprobante
     public decimal Pendiente => CantidadConfirmada - CantidadFacturada;
 }
 
-public enum MedioPago
-{
-    Efectivo = 1,
-    Dolares = 2,
-    Tarjeta = 3,
-    Transferencia = 4,
-    Cheque = 5,
-    CuentaCorriente = 6,
-}
-
 /// <summary>Una parte del cobro del comprobante. En las notas de crédito los importes van en negativo (es una devolución).</summary>
-public class PagoComprobante
+public class PagoComprobante : LineaPago
 {
     public long Id { get; set; }
 
     public Guid ComprobanteId { get; set; }
-
-    public MedioPago Medio { get; set; }
-
-    /// <summary>Importe en pesos.</summary>
-    public decimal Importe { get; set; }
-
-    /// <summary>Dólares: cantidad de dólares recibidos.</summary>
-    public decimal? MontoDolares { get; set; }
-
-    /// <summary>Dólares: cotización con la que se tomaron.</summary>
-    public decimal? Cotizacion { get; set; }
-
-    /// <summary>Tarjeta: tarjeta y plan (ej. "Mercado Pago débito"). Transferencia: cuenta donde entró. Cheque: banco.</summary>
-    public string? Detalle { get; set; }
-
-    public int? Cuotas { get; set; }
-
-    /// <summary>Tarjeta: número de cupón del posnet. En una devolución, el cupón de la venta original. Cheque: número.</summary>
-    public string? Numero { get; set; }
-
-    /// <summary>Cheque: fecha de cobro.</summary>
-    public DateOnly? Fecha { get; set; }
 }
 
 /// <summary>Último número usado de cada serie (circuito, tipo, letra y punto de venta).</summary>

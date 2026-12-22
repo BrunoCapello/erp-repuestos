@@ -22,6 +22,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly IApiStock? apiStock;
     private readonly IApiClientes? apiClientes;
     private readonly IApiVentas? apiVentas;
+    private readonly ICuentas? cuentasClientes;
 
     /// <summary>Lo que se abre después de cambiar de modo (ej. elegir "Presupuesto" estando en blanco).</summary>
     private TipoComprobante? abrirAlCambiarModo;
@@ -32,9 +33,11 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     /// <param name="apiVentas">Para facturar, hacer presupuestos y cambiar de modo (Ctrl+2).</param>
     public VentanaPrincipalViewModel(
         Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos,
-        IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null, IApiVentas? apiVentas = null)
+        IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null, IApiVentas? apiVentas = null,
+        ICuentas? cuentasClientes = null)
     {
         this.apiVentas = apiVentas;
+        this.cuentasClientes = cuentasClientes;
         modo = Enum.TryParse<ModoTrabajo>(sesion.Modo, out var m) ? m : ModoTrabajo.Blanco;
         this.apiClientes = apiClientes;
         this.apiStock = apiStock;
@@ -169,6 +172,21 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 };
                 _ = emitidos.IniciarAsync();
                 return emitidos;
+            case Titulos.CuentaCorriente when cuentasClientes is not null:
+                var cuenta = new CuentaCorrienteViewModel(cuentasClientes, CotizacionAsync, PuedeCobrar);
+                cuenta.MovimientosPedidos += c => AbrirPara<MovimientosCuentaViewModel>(Titulos.MovimientosCuenta, m => m.Buscador, c);
+                return cuenta;
+            case Titulos.MovimientosCuenta when cuentasClientes is not null:
+                return new MovimientosCuentaViewModel(cuentasClientes);
+            case Titulos.DeudasClientes when cuentasClientes is not null:
+                var deudas = new DeudasViewModel(cuentasClientes);
+                deudas.CuentaPedida += c => AbrirPara<CuentaCorrienteViewModel>(Titulos.CuentaCorriente, m => m.Buscador, c);
+                _ = deudas.BuscarAsync();
+                return deudas;
+            case Titulos.PlanillaCobros when cuentasClientes is not null:
+                var cobros = new PlanillaCobrosViewModel(cuentasClientes, PuedeCobrar);
+                _ = cobros.BuscarAsync();
+                return cobros;
             case Titulos.Tablas when apiVentas is not null:
                 var tablas = new TablasViewModel(apiVentas);
                 _ = tablas.IniciarAsync();
@@ -183,6 +201,22 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 return miClave;
             default:
                 return new PestanaViewModel(titulo, "Pantalla en construcción.");
+        }
+    }
+
+    private bool PuedeCobrar => Modo != ModoTrabajo.Gris
+        && (Sesion.TienePermiso(Permisos.FacturasCrear) || Sesion.TienePermiso(Permisos.PresupuestosCrear));
+
+    private async Task<decimal?> CotizacionAsync() => (await apiArticulos.CotizacionVigenteAsync()).Valor?.Valor;
+
+    /// <summary>Abre una pantalla de cuenta corriente con ese cliente ya elegido.</summary>
+    private void AbrirPara<T>(string titulo, Func<T, BuscadorCuentaViewModel> buscador, CuentaElegida cuenta)
+        where T : PestanaViewModel
+    {
+        Abrir(titulo);
+        if (PestanaSeleccionada is T pantalla)
+        {
+            _ = buscador(pantalla).ElegirAsync(cuenta);
         }
     }
 

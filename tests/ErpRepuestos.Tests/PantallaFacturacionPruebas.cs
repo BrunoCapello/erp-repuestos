@@ -62,8 +62,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         // Enter con el código vacío en el último renglón pasa a confirmar; Enter en un monto vacío carga lo que falta.
         await vm.BuscarCodigoAsync(vm.Renglones.Last());
         Assert.True(vm.MostrarCobro);
-        vm.Completar("Efectivo");
-        Assert.Equal(0m, vm.Diferencia);
+        vm.Medios.Completar(vm.Medios.Primero(MedioPago.Efectivo));
+        Assert.Equal(0m, vm.Medios.Diferencia);
         await vm.CerrarComprobanteAsync();
 
         Assert.Null(vm.Error);
@@ -95,7 +95,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.False(vm.MostrarCobro);
         Assert.Null(vm.Error);
         Assert.Equal("CuentaCorriente", vm.UltimoComprobante!.CondicionVenta);
-        Assert.Equal(2420m, (await cliente.SaldoCuentaCorrienteAsync(taller.Id)).Valor);
+        Assert.Equal(2420m, (await cliente.SaldoCuentaCorrienteAsync(taller.Id)).Valor!.Saldo);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.Equal(2420m, vm.TotalPesos);
         await vm.ConfirmarAsync();
         Assert.Equal(2420m, vm.TotalACobrar);
-        vm.Completar("Efectivo");
+        vm.Medios.Completar(vm.Medios.Primero(MedioPago.Efectivo));
         await vm.CerrarComprobanteAsync();
 
         Assert.Null(vm.Error);
@@ -136,7 +136,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         vm.Renglones[0].Codigo = articulo.Codigo;
         await vm.BuscarCodigoAsync(vm.Renglones[0]);
         await vm.ConfirmarAsync();
-        vm.Efectivo = 100;
+        vm.Medios.Primero(MedioPago.Efectivo).Monto = 100;
         await vm.CerrarComprobanteAsync();
 
         Assert.Contains("Falta asignar", vm.Error);
@@ -248,7 +248,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         renglon.Cantidad = 2;
         fa.ConfirmarFila(renglon);
         await fa.ConfirmarAsync();
-        fa.Completar("Efectivo");
+        fa.Medios.Completar(fa.Medios.Primero(MedioPago.Efectivo));
         await fa.CerrarComprobanteAsync();
         Assert.Null(fa.Error);
         Assert.Equal(4840m, fa.UltimoComprobante!.Total);

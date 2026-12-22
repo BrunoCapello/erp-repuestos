@@ -9,6 +9,7 @@ using ErpRepuestos.Infrastructure.Articulos;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Comun;
 using ErpRepuestos.Infrastructure.Persistencia;
+using ErpRepuestos.Infrastructure.Tesoreria;
 using Microsoft.EntityFrameworkCore;
 
 namespace ErpRepuestos.Infrastructure.Ventas;
@@ -390,7 +391,7 @@ public sealed class ServicioVentas(
         var pagos = new List<PagoComprobante>();
         for (var n = 0; n < (pedido.Pagos?.Count ?? 0); n++)
         {
-            var (pago, error) = Pago(pedido.Pagos![n], signo);
+            var (pago, error) = LectorPagos.Leer<PagoComprobante>(pedido.Pagos![n], signo);
             if (error is not null)
             {
                 return Invalido($"pagos[{n}]", error);
@@ -428,8 +429,8 @@ public sealed class ServicioVentas(
 
             if (cliente.LimiteCredito is { } limite)
             {
-                var saldo = await contexto.Comprobantes.Where(c => c.ClienteId == cliente.Id && c.Circuito == circuito)
-                    .SumAsync(c => (decimal?)c.ImporteCuentaCorriente, ct) ?? 0;
+                var (debe, cheques) = await contexto.SaldoClienteAsync(cliente.Id, modoActual.Modo, fecha, ct);
+                var saldo = debe + cheques;
                 if (saldo + cuentaCorriente > limite + Tolerancia)
                 {
                     return Invalido("pagos",
@@ -445,7 +446,7 @@ public sealed class ServicioVentas(
             Letra = letra,
             PuntoVenta = opciones.PuntoVenta(circuito.Value),
             Fecha = fecha,
-            FechaVencimiento = pedido.FechaVencimiento,
+            FechaVencimiento = pedido.FechaVencimiento ?? (cuentaCorriente > 0 ? fecha.AddDays(opciones.DiasVencimiento) : null),
             CondicionVenta = condicion,
             Flete = flete,
             Bultos = pedido.Bultos is > 0 ? pedido.Bultos : null,
@@ -563,6 +564,17 @@ public sealed class ServicioVentas(
             };
             remito.Numero = await ProximoNumeroAsync(remito, ct);
             contexto.Comprobantes.Add(remito);
+        }
+
+        // Los cheques recibidos quedan en cartera.
+        foreach (var (pago, dato) in pagos.Zip(pedido.Pagos ?? []))
+        {
+            if (pago is { Medio: MedioPago.Cheque, Importe: > 0 })
+            {
+                var cheque = LectorPagos.Cheque(pago, dato.Cheque, cliente, circuito.Value, fecha);
+                cheque.ComprobanteId = comprobante.Id;
+                contexto.Cheques.Add(cheque);
+            }
         }
 
         await contexto.SaveChangesAsync(ct);
@@ -692,8 +704,13 @@ public sealed class ServicioVentas(
     }
 
     /// <summary>Lo que debe el cliente en la cuenta corriente del circuito actual (en gris, de los dos).</summary>
-    public async Task<decimal> SaldoCuentaCorrienteAsync(Guid clienteId, CancellationToken ct = default) =>
-        await Visibles().Where(c => c.ClienteId == clienteId).SumAsync(c => (decimal?)c.ImporteCuentaCorriente, ct) ?? 0;
+    public async Task<SaldoClienteDto> SaldoCuentaCorrienteAsync(Guid clienteId, CancellationToken ct = default)
+    {
+        var (saldo, cheques) = await contexto.SaldoClienteAsync(clienteId, modoActual.Modo, Hoy, ct);
+        return new SaldoClienteDto(saldo, cheques);
+    }
+
+    private DateOnly Hoy => DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
 
     /// <summary>Notas de pedido y remitos del cliente con algo sin facturar, más viejos primero.</summary>
     public async Task<Resultado<IReadOnlyList<PendienteFacturarDto>>> PendientesAsync(Guid clienteId, CancellationToken ct = default)
@@ -1061,64 +1078,6 @@ public sealed class ServicioVentas(
             ComprobanteId = comprobante.Id,
         });
         return null;
-    }
-
-    private static (PagoComprobante? Pago, string? Error) Pago(NuevoPagoDto p, int signo)
-    {
-        if (!Enum.TryParse<MedioPago>(p.Medio, ignoreCase: false, out var medio) || !Enum.IsDefined(medio))
-        {
-            return (null, "El medio tiene que ser Efectivo, Dolares, Tarjeta, Transferencia, Cheque o CuentaCorriente.");
-        }
-
-        var importe = p.Importe;
-        if (medio == MedioPago.Dolares)
-        {
-            if (p.MontoDolares is not { } usd || usd == 0 || p.Cotizacion is not > 0)
-            {
-                return (null, "Para cobrar en dólares cargá el monto en dólares y la cotización.");
-            }
-
-            importe = CalculadoraComprobante.Redondear(usd * p.Cotizacion.Value);
-        }
-
-        if (importe == 0 || Math.Sign(importe) != signo)
-        {
-            return (null, signo < 0 ? "En una devolución los importes van en negativo." : "El importe tiene que ser mayor a cero.");
-        }
-
-        if (decimal.Round(importe, 2) != importe)
-        {
-            return (null, "El importe admite hasta 2 decimales.");
-        }
-
-        string? Texto(string? t, int largo) => string.IsNullOrWhiteSpace(t) ? null : t.Trim().Length > largo ? t.Trim()[..largo] : t.Trim();
-        var detalle = Texto(p.Detalle, 100);
-        var numero = Texto(p.Numero, 50);
-        switch (medio)
-        {
-            case MedioPago.Tarjeta when detalle is null:
-                return (null, "Elegí la tarjeta y el plan.");
-            case MedioPago.Tarjeta when numero is null:
-                return (null, signo < 0 ? "Cargá el número de cupón de la venta original." : "Cargá el número de cupón del posnet.");
-            case MedioPago.Tarjeta when p.Cuotas is < 1 or > 99:
-                return (null, "Las cuotas tienen que estar entre 1 y 99.");
-            case MedioPago.Transferencia when detalle is null:
-                return (null, "Elegí la cuenta donde entró la transferencia.");
-            case MedioPago.Cheque when detalle is null || numero is null || p.Fecha is null:
-                return (null, "Del cheque cargá el banco, el número y la fecha de cobro.");
-        }
-
-        return (new PagoComprobante
-        {
-            Medio = medio,
-            Importe = importe,
-            Detalle = detalle,
-            Numero = numero,
-            Cuotas = medio == MedioPago.Tarjeta ? p.Cuotas ?? 1 : null,
-            MontoDolares = medio == MedioPago.Dolares ? p.MontoDolares : null,
-            Cotizacion = medio == MedioPago.Dolares ? p.Cotizacion : null,
-            Fecha = medio == MedioPago.Cheque ? p.Fecha : null,
-        }, null);
     }
 
     private async Task<IReadOnlyList<ArticuloVentaDto>> ADtoVentaAsync(

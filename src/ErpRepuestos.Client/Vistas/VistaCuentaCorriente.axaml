@@ -1,0 +1,165 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             x:Class="ErpRepuestos.Client.Vistas.VistaCuentaCorriente"
+             x:DataType="vm:CuentaCorrienteViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="F12" Command="{Binding CobrarCommand}" />
+  </UserControl.KeyBindings>
+  <Panel Margin="12">
+    <DockPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="rotulo" Text="{Binding Rotulo}" Width="66" VerticalAlignment="Top" Margin="0,7,0,0" />
+            <v:VistaBuscadorCuenta x:Name="Buscador" DataContext="{Binding Buscador}" />
+          </StackPanel>
+          <TextBlock Margin="74,0,0,0" IsVisible="{Binding Cuenta, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Run Text="CUIT " Foreground="#666" /><Run Text="{Binding Cuenta.Cuit, TargetNullValue='—'}" /><Run Text="    Tel. " Foreground="#666" /><Run Text="{Binding Cuenta.Telefono, TargetNullValue='—'}" />
+          </TextBlock>
+          <StackPanel Orientation="Horizontal" Spacing="14">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="rotulo" Text="Vencido hace" />
+              <NumericUpDown Classes="importe" Value="{Binding DiasVencidos}" Minimum="0" Maximum="9999" FormatString="0" Width="70" PlaceholderText="Todos" />
+              <TextBlock Classes="rotulo" Text="días o más" />
+            </StackPanel>
+            <CheckBox Content="Muestra remitos" IsChecked="{Binding MuestraRemitos}" />
+            <CheckBox Content="También lo pagado" IsChecked="{Binding MuestraPagados}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding ActualizarCommand}" ToolTip.Tip="F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button Command="{Binding VerMovimientosCommand}" ToolTip.Tip="Debe, haber y saldo"><StackPanel><PathIcon Data="{StaticResource Icono.Movimientos}" /><TextBlock Text="Movimientos" VerticalAlignment="Center" /></StackPanel></Button>
+            <Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button>
+          </StackPanel>
+        </StackPanel>
+        <Border Grid.Column="1" Classes="panel" Padding="14,8" Width="330">
+          <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+            <TextBlock Text="Total comprobantes" /><TextBlock Grid.Column="1" Classes="n deuda" Text="{Binding Cuenta.TotalComprobantes, StringFormat='{}{0:C2}'}" />
+            <TextBlock Grid.Row="1" Text="Total cheques" ToolTip.Tip="Cheques que todavía no se cobraron" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n deuda" Text="{Binding Cuenta.TotalCheques, StringFormat='{}{0:C2}'}" />
+            <TextBlock Grid.Row="2" Classes="fuerte" Text="Total deuda" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n fuerte deuda" Text="{Binding Cuenta.TotalDeuda, StringFormat='{}{0:C2}'}" />
+            <TextBlock Grid.Row="3" Text="Límite de crédito" /><TextBlock Grid.Row="3" Grid.Column="1" Classes="n" Text="{Binding TextoLimite}" />
+            <TextBlock Grid.Row="4" Text="Saldo disponible" /><TextBlock Grid.Row="4" Grid.Column="1" Classes="n" Text="{Binding TextoDisponible}" />
+          </Grid>
+        </Border>
+      </Grid>
+
+      <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,16,*,16,330" Margin="0,8,0,0">
+        <StackPanel Spacing="8">
+          <Button Classes="accent" Command="{Binding CobrarCommand}" ToolTip.Tip="F12. Abre los medios de pago con el total. Sin nada marcado, es un pago a cuenta."><StackPanel><PathIcon Data="{StaticResource Icono.Cobranzas}" /><TextBlock Text="Cobro" VerticalAlignment="Center" /></StackPanel></Button>
+          <Button Command="{Binding PagarTodoCommand}" ToolTip.Tip="Marca todo lo que debe y usa los créditos"><TextBlock Text="Pagar todo" /></Button>
+        </StackPanel>
+        <Grid Grid.Column="2" ColumnDefinitions="Auto,130,16,Auto,*" RowDefinitions="Auto,6,Auto" VerticalAlignment="Top">
+          <TextBlock Classes="rotulo" Text="Fecha pago" Margin="0,0,8,0" />
+          <CalendarDatePicker Grid.Column="1" SelectedDate="{Binding FechaPago}" HorizontalAlignment="Stretch" />
+          <TextBlock Grid.Column="3" Classes="rotulo" Text="Cobrador" Margin="0,0,8,0" />
+          <TextBox Grid.Column="4" Text="{Binding Cobrador}" MaxLength="100" />
+          <TextBox Grid.Row="2" Grid.ColumnSpan="5" Text="{Binding Observaciones}" MaxLength="1000" PlaceholderText="Observaciones del pago" />
+        </Grid>
+        <Border Grid.Column="4" Classes="panel" Padding="14,6">
+          <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+            <TextBlock Text="Total ponderado" ToolTip.Tip="Promedio de días al vencimiento, según cuánto debe de cada uno" /><TextBlock Grid.Column="1" Classes="n" Text="{Binding TextoPonderado}" />
+            <TextBlock Grid.Row="1" Text="Total comprobantes" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n pago" Text="{Binding TotalAplicado, StringFormat='{}{0:N2}'}" />
+            <TextBlock Grid.Row="2" Text="Total descuento" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n pago" Text="{Binding TotalDescuento, StringFormat='{}{0:N2}'}" />
+            <TextBlock Grid.Row="3" Classes="fuerte" Text="Total pago" /><TextBlock Grid.Row="3" Grid.Column="1" Classes="n fuerte pago" Text="{Binding TotalPago, StringFormat='{}{0:C2}'}" />
+          </Grid>
+        </Border>
+      </Grid>
+      <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,4">
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <TabControl Padding="0,6,0,0">
+        <TabItem Header="Comprobantes">
+          <Border Classes="panel">
+            <DockPanel>
+              <Border DockPanel.Dock="Top" Classes="titulos">
+                <Grid ColumnDefinitions="46,125,92,92,110,*,*,*,130,100" Margin="6,6">
+                  <TextBlock Text="Tipo" />
+                  <TextBlock Grid.Column="1" Text="Número" />
+                  <TextBlock Grid.Column="2" Text="Fecha" />
+                  <TextBlock Grid.Column="3" Text="Vence" />
+                  <TextBlock Grid.Column="4" Text="Días" />
+                  <TextBlock Grid.Column="5" Classes="n" Text="Total" />
+                  <TextBlock Grid.Column="6" Classes="n" Text="Pagado" />
+                  <TextBlock Grid.Column="7" Classes="n" Text="Deuda" />
+                  <TextBlock Grid.Column="8" Classes="n" Text="Pago" />
+                  <TextBlock Grid.Column="9" Classes="n" Text="Desc." />
+                </Grid>
+              </Border>
+              <ScrollViewer>
+                <ItemsControl x:Name="Grilla" ItemsSource="{Binding Renglones}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RenglonDeuda">
+                      <Border Classes="fila">
+                        <Border.Styles>
+                          <Style Selector="TextBlock.vencido"><Setter Property="Foreground" Value="#B4361F" /></Style>
+                        </Border.Styles>
+                        <Grid ColumnDefinitions="46,125,92,92,110,*,*,*,130,100" Margin="6,0">
+                          <TextBlock Text="{Binding Dato.Tipo}" ToolTip.Tip="{Binding Dato.Nombre}" FontWeight="SemiBold" />
+                          <TextBlock Grid.Column="1" Text="{Binding Dato.Numero}" />
+                          <TextBlock Grid.Column="2" Text="{Binding Dato.Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" />
+                          <TextBlock Grid.Column="3" Classes.vencido="{Binding Vencido}" Text="{Binding Dato.Vencimiento, StringFormat='{}{0:dd/MM/yyyy}'}" />
+                          <TextBlock Grid.Column="4" Classes.vencido="{Binding Vencido}" Text="{Binding TextoDias}" />
+                          <TextBlock Grid.Column="5" Classes="n" Text="{Binding Dato.Total, StringFormat='{}{0:N2}'}" />
+                          <TextBlock Grid.Column="6" Classes="n" Text="{Binding Dato.Pagado, StringFormat='{}{0:N2}'}" />
+                          <TextBlock Grid.Column="7" Classes="n" Text="{Binding Dato.Deuda, StringFormat='{}{0:N2}'}" Foreground="#B4361F" FontWeight="SemiBold" />
+                          <NumericUpDown Grid.Column="8" Tag="Pago" Value="{Binding Pago}" FormatString="N2" Foreground="#0F5FB8" IsVisible="{Binding SePaga}" PlaceholderText="0,00"
+                                         ToolTip.Tip="Enter con el campo vacío: paga todo" />
+                          <NumericUpDown Grid.Column="9" Tag="Descuento" Value="{Binding Descuento}" Minimum="0" FormatString="N2" IsVisible="{Binding AdmiteDescuento}" PlaceholderText="0,00" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </TabItem>
+        <TabItem Header="Cheques">
+          <DataGrid Classes="listado" ItemsSource="{Binding Cuenta.Cheques}">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:DataType="te:ChequeCuentaDto" Header="Ingreso" Binding="{Binding FechaIngreso, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
+              <DataGridTextColumn x:DataType="te:ChequeCuentaDto" Header="Fecha cheque" Binding="{Binding FechaCheque, StringFormat='{}{0:dd/MM/yyyy}'}" Width="120" />
+              <DataGridTextColumn x:DataType="te:ChequeCuentaDto" Header="Banco" Binding="{Binding Banco}" Width="*" />
+              <DataGridTextColumn x:DataType="te:ChequeCuentaDto" Header="Número" Binding="{Binding Numero}" Width="160" />
+              <DataGridTextColumn x:DataType="te:ChequeCuentaDto" Header="Estado" Binding="{Binding Estado}" Width="130" />
+              <DataGridTextColumn x:DataType="te:ChequeCuentaDto" Header="Importe" Binding="{Binding Importe, StringFormat='{}{0:N2}'}" Width="150" CellStyleClasses="num total" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </TabItem>
+      </TabControl>
+    </DockPanel>
+
+    <!-- Movimientos de caja -->
+    <Border Classes="modal" IsVisible="{Binding MostrarCobro}" Margin="60,10">
+      <Grid ColumnDefinitions="*,20,270">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock DockPanel.Dock="Right" Text="Enter en un monto vacío carga lo que falta" Foreground="#555" VerticalAlignment="Center" />
+            <TextBlock FontSize="17" FontWeight="SemiBold"><Run Text="Movimientos de caja" /><Run Text=" · " /><Run Text="{Binding Buscador.RazonSocial}" Foreground="#0F5FB8" /></TextBlock>
+          </DockPanel>
+          <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <v:VistaMediosPago x:Name="Medios" DataContext="{Binding Medios}" />
+        </DockPanel>
+        <DockPanel Grid.Column="2">
+          <StackPanel DockPanel.Dock="Bottom" Spacing="8">
+            <Button Classes="accent" HorizontalAlignment="Stretch" Command="{Binding ConfirmarCobroCommand}"><TextBlock Text="{Binding TextoConfirmar}" HorizontalAlignment="Center" /></Button>
+            <Button HorizontalAlignment="Stretch" Command="{Binding CancelarCobroCommand}"><TextBlock Text="Volver" HorizontalAlignment="Center" /></Button>
+          </StackPanel>
+          <StackPanel Spacing="10">
+            <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+              <TextBlock Classes="fuerte" Text="Total a abonar" /><TextBlock Grid.Column="1" Classes="n fuerte pago" Text="{Binding Medios.Total, StringFormat='{}{0:C2}'}" />
+              <TextBlock Grid.Row="1" Classes="fuerte" Text="Cargado" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n fuerte" Text="{Binding Medios.Cargado, StringFormat='{}{0:C2}'}" />
+              <TextBlock Grid.Row="2" Classes="fuerte" Text="Diferencia" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n fuerte" Text="{Binding Medios.Diferencia, StringFormat='{}{0:C2}'}" />
+            </Grid>
+            <TextBlock Text="Si se carga de más, la diferencia queda a cuenta y se usa en el próximo cobro." TextWrapping="Wrap" Foreground="#555" FontSize="12" />
+          </StackPanel>
+        </DockPanel>
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

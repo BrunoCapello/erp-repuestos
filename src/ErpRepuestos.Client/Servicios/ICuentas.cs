@@ -1,0 +1,30 @@
+using ErpRepuestos.Contratos.Tesoreria;
+
+namespace ErpRepuestos.Client.Servicios;
+
+/// <summary>El cliente (o proveedor) elegido en una pantalla de cuenta corriente.</summary>
+public sealed record CuentaElegida(Guid Id, string Codigo, string RazonSocial, string? Cuit);
+
+/// <summary>Cuentas corrientes con sus cobranzas. Las pantallas no saben si son de clientes o de proveedores.</summary>
+public interface ICuentas
+{
+    /// <summary>null si no hay ninguno con ese código.</summary>
+    Task<ResultadoApi<CuentaElegida?>> PorCodigoAsync(string codigo);
+
+    Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> PorTextoAsync(string texto);
+
+    Task<ResultadoApi<CuentaCorrienteDto>> CuentaAsync(Guid id, bool remitos, bool todas);
+
+    Task<ResultadoApi<MovimientosCuentaDto>> MovimientosAsync(Guid id, DateOnly? desde, DateOnly? hasta);
+
+    Task<ResultadoApi<IReadOnlyList<DeudaDto>>> DeudasAsync(string? texto, bool vencidas);
+
+    /// <summary>Graba el cobro (o el pago).</summary>
+    Task<ResultadoApi<ReciboDto>> RegistrarAsync(NuevoReciboDto recibo);
+
+    Task<ResultadoApi<IReadOnlyList<ReciboResumenDto>>> RecibosAsync(FiltroRecibosDto filtro);
+
+    Task<ResultadoApi<ReciboDto>> ReciboAsync(Guid id);
+
+    Task<ResultadoApi<ReciboDto>> AnularReciboAsync(Guid id, string motivo);
+}

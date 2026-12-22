@@ -3,6 +3,7 @@ using ErpRepuestos.Api.Clientes;
 using ErpRepuestos.Api.Configuracion;
 using ErpRepuestos.Api.Inventario;
 using ErpRepuestos.Api.Seguridad;
+using ErpRepuestos.Api.Tesoreria;
 using ErpRepuestos.Api.Ventas;
 using ErpRepuestos.Infrastructure;
 using ErpRepuestos.Infrastructure.Auditoria;
@@ -50,6 +51,7 @@ app.MapearArticulos();
 app.MapearStock();
 app.MapearClientes();
 app.MapearVentas();
+app.MapearCuentaCorriente();
 app.MapearTablas();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 

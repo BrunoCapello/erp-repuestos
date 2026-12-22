@@ -51,12 +51,31 @@ public static class Teclado
 
         Dispatcher.UIThread.Post(() =>
         {
-            control.Focus(NavigationMethod.Tab);
-            if (TextoDe(control) is { AcceptsReturn: false } texto)
+            var texto = TextoDe(control);
+            (texto ?? control).Focus(NavigationMethod.Tab);
+            if (texto is { AcceptsReturn: false })
             {
                 texto.SelectAll();
             }
         });
+    }
+
+    /// <summary>Si no lo estaba, lo selecciona todo y devuelve false: es el primer Enter.</summary>
+    public static bool TodoSeleccionado(Control campo)
+    {
+        if (TextoDe(campo) is not { } texto)
+        {
+            return true;
+        }
+
+        var largo = texto.Text?.Length ?? 0;
+        if (largo == 0 || (Math.Min(texto.SelectionStart, texto.SelectionEnd) == 0 && Math.Max(texto.SelectionStart, texto.SelectionEnd) == largo))
+        {
+            return true;
+        }
+
+        texto.SelectAll();
+        return false;
     }
 
     private static void AlEntrar(object? sender, FocusChangedEventArgs e)
@@ -106,12 +125,8 @@ public static class Teclado
                 return;
             }
 
-            var largo = texto.Text?.Length ?? 0;
-            var todoSeleccionado = largo == 0 || (Math.Min(texto.SelectionStart, texto.SelectionEnd) == 0
-                && Math.Max(texto.SelectionStart, texto.SelectionEnd) == largo);
-            if (!todoSeleccionado)
+            if (!TodoSeleccionado(texto))
             {
-                texto.SelectAll();
                 e.Handled = true;
                 return;
             }

@@ -86,12 +86,7 @@ internal sealed class PagoComprobanteConfiguracion : IEntityTypeConfiguration<Pa
     public void Configure(EntityTypeBuilder<PagoComprobante> builder)
     {
         builder.ToTable("pagos_comprobante");
-        builder.Property(p => p.Medio).HasConversion<string>().HasMaxLength(20);
-        builder.Property(p => p.Importe).HasPrecision(18, 2);
-        builder.Property(p => p.MontoDolares).HasPrecision(18, 2);
-        builder.Property(p => p.Cotizacion).HasPrecision(18, 4);
-        builder.Property(p => p.Detalle).HasMaxLength(100);
-        builder.Property(p => p.Numero).HasMaxLength(50);
+        builder.ConfigurarLineaPago();
     }
 }
 

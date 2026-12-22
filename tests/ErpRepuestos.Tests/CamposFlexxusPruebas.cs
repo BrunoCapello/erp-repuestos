@@ -121,7 +121,7 @@ public sealed class CamposFlexxusPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         vm.CamposDinamicos.Single(c => c.Nombre == "Orden de trabajo").Valor = "OT-15";
 
         await vm.ConfirmarAsync();
-        vm.Completar("Efectivo");
+        vm.Medios.Completar(vm.Medios.Primero(MedioPago.Efectivo));
         var total = vm.Total;
         await vm.CerrarComprobanteAsync();
 

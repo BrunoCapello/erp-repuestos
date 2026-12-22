@@ -12,7 +12,7 @@ using ErpRepuestos.Contratos.Ventas;
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock, IApiClientes, IApiVentas
+public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock, IApiClientes, IApiVentas
 {
     public async Task<ResultadoApi<ClienteDto?>> ObtenerClientePorCodigoAsync(string codigo) =>
         await ObtenerOpcionalAsync<ClienteDto>($"/clientes/codigo/{Uri.EscapeDataString(codigo.Trim())}");
@@ -33,8 +33,8 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
     public Task<ResultadoApi<IReadOnlyList<VendedorDto>>> VendedoresAsync() =>
         EnviarAsync<IReadOnlyList<VendedorDto>>(() => http.GetAsync("/ventas/vendedores"));
 
-    public Task<ResultadoApi<decimal>> SaldoCuentaCorrienteAsync(Guid clienteId) =>
-        EnviarAsync<decimal>(() => http.GetAsync($"/ventas/clientes/{clienteId}/saldo"));
+    public Task<ResultadoApi<SaldoClienteDto>> SaldoCuentaCorrienteAsync(Guid clienteId) =>
+        EnviarAsync<SaldoClienteDto>(() => http.GetAsync($"/ventas/clientes/{clienteId}/saldo"));
 
     private static string ParametroLista(string? lista) => lista is null ? "" : $"&lista={Uri.EscapeDataString(lista)}";
 
