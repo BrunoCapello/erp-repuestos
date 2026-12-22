@@ -51,6 +51,15 @@ public sealed class ConsultasCompras(ErpDbContext contexto, IModoActual modoActu
         return articulo is null ? null : (await ADtoAsync([articulo], proveedorId, ct))[0];
     }
 
+    /// <summary>Por el código que le da el proveedor. Puede haber más de uno: a veces usa el mismo para dos artículos nuestros.</summary>
+    public async Task<IReadOnlyList<ArticuloCompraDto>> PorCodigoOrigenAsync(string? codigo, Guid proveedorId, CancellationToken ct = default)
+    {
+        var limpio = codigo?.Trim().ToLowerInvariant() ?? "";
+        return limpio.Length == 0 ? [] : await ADtoAsync(await contexto.Articulos.AsNoTracking().Include(a => a.Marca)
+            .Where(a => a.Activo && a.Proveedores.Any(p => p.ProveedorId == proveedorId && p.CodigoArticulo != null && p.CodigoArticulo.Trim().ToLower() == limpio))
+            .OrderBy(a => a.Descripcion).Take(MaximoResultados).ToListAsync(ct), proveedorId, ct);
+    }
+
     /// <summary>Todo lo que trae un proveedor, según la solapa Proveedores de cada artículo.</summary>
     public async Task<IReadOnlyList<ArticuloCompraDto>> DelProveedorAsync(FiltroArticulosProveedorDto f, CancellationToken ct = default)
     {

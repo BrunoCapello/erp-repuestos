@@ -40,6 +40,10 @@ public partial class VistaCompra : UserControl
             }
         }, RoutingStrategies.Bubble);
 
+        // "Act.": se escribe S o N. También cambia con la barra espaciadora o con doble clic.
+        Grilla.AddHandler(TextInputEvent, (_, e) => e.Handled |= CambiarActualiza(e.Source, e.Text), RoutingStrategies.Tunnel);
+        Grilla.AddHandler(DoubleTappedEvent, (_, e) => CambiarActualiza(e.Source, " "), RoutingStrategies.Bubble, handledEventsToo: true);
+
         // Con el número ya está la cabecera: el Enter que lo confirma pasa a los artículos.
         NumeroPapel.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -74,6 +78,24 @@ public partial class VistaCompra : UserControl
                 EnfocarInicio();
             }
         }
+    }
+
+    private static bool CambiarActualiza(object? origen, string? tecla)
+    {
+        if (CeldasGrilla.De<FilaCompra>(origen) is not ({ Tag: "Actualiza" } celda, var fila))
+        {
+            return false;
+        }
+
+        fila.ActualizaCosto = tecla?.ToUpperInvariant() switch
+        {
+            "S" => true,
+            "N" => false,
+            " " => !fila.ActualizaCosto,
+            _ => fila.ActualizaCosto,
+        };
+        (celda as TextBox)?.SelectAll();
+        return true;
     }
 
     private void EnfocarInicio() => Enfocar(vm is { HayProveedor: true } ? "Codigo" : "Proveedor", vm?.Filas.LastOrDefault());
@@ -127,7 +149,7 @@ public partial class VistaCompra : UserControl
                 if (indice >= 0 && indice < vm.Filas.Count)
                 {
                     var destino = vm.Filas[indice];
-                    Enfocar(destino.Cargado || campo is "Descripcion" ? campo : "Codigo", destino);
+                    Enfocar(destino.Cargado || campo is "Descripcion" or "CodigoOrigen" ? campo : "Codigo", destino);
                 }
 
                 break;
@@ -150,6 +172,9 @@ public partial class VistaCompra : UserControl
             case "Codigo":
                 await compra.BuscarCodigoAsync(fila);
                 break;
+            case "CodigoOrigen":
+                await compra.BuscarCodigoOrigenAsync(fila);
+                break;
             case "Descripcion":
                 await compra.BuscarDescripcionAsync(fila);
                 break;
@@ -165,7 +190,7 @@ public partial class VistaCompra : UserControl
                 }
                 else
                 {
-                    Enfocar(campo == "Cantidad" ? "Precio" : "Bonificacion", fila);
+                    Enfocar(campo == "Cantidad" ? "Precio" : campo == "Precio" && compra.EsFactura && fila.EsArticulo ? "Actualiza" : "Bonificacion", fila);
                 }
 
                 break;

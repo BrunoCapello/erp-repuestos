@@ -150,12 +150,7 @@ public sealed class ServicioCompras(
             return Mal("items", errorOrden);
         }
 
-        if (tipo == TipoCompra.Factura && mueveStock)
-        {
-            // Lo que se le compra a un proveedor queda en la solapa Proveedores del artículo.
-            var yaEstan = await contexto.ArticulosProveedor.Where(v => v.ProveedorId == proveedor.Id && ids.Contains(v.ArticuloId)).Select(v => v.ArticuloId).ToListAsync(ct);
-            contexto.ArticulosProveedor.AddRange(ids.Except(yaEstan).Select(a => new ArticuloProveedor { ArticuloId = a, ProveedorId = proveedor.Id }));
-        }
+        await VincularAsync(proveedor.Id, d.Items, ids, todos: tipo == TipoCompra.Factura && mueveStock, ct);
 
         if (mueveStock && await MoverAsync(compra, articulos, anula: false, ct) is { } errorStock)
         {
@@ -338,6 +333,11 @@ public sealed class ServicioCompras(
                 return $"{nombre}: la cantidad admite 3 decimales y el precio, positivo, hasta 4.";
             }
 
+            if (i.CodigoOrigen?.Trim().Length > ArticuloProveedor.LargoMaximoCodigo)
+            {
+                return $"{nombre}: el código de origen admite hasta {ArticuloProveedor.LargoMaximoCodigo} letras.";
+            }
+
             if (i.Bonificacion is < 0 or > 100)
             {
                 return $"{nombre}: la bonificación va de 0 a 100 %.";
@@ -368,6 +368,33 @@ public sealed class ServicioCompras(
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Lo que se le compra a un proveedor queda en la solapa Proveedores del artículo, con el código de origen que traía el
+    /// papel. Uno que ya estaba cargado no se pisa: se cambia desde la ficha.
+    /// </summary>
+    /// <param name="todos">false: solo los renglones que traen un código para guardar.</param>
+    private async Task VincularAsync(Guid proveedorId, IReadOnlyList<NuevoItemCompraDto> items, Guid[] ids, bool todos, CancellationToken ct)
+    {
+        var codigos = items.Where(i => i.ArticuloId is not null && !string.IsNullOrWhiteSpace(i.CodigoOrigen))
+            .GroupBy(i => i.ArticuloId!.Value).ToDictionary(g => g.Key, g => g.First().CodigoOrigen!.Trim());
+        var vinculos = await contexto.ArticulosProveedor.Where(v => v.ProveedorId == proveedorId && ids.Contains(v.ArticuloId)).ToDictionaryAsync(v => v.ArticuloId, ct);
+        foreach (var id in ids)
+        {
+            var codigo = codigos.GetValueOrDefault(id);
+            if (!vinculos.TryGetValue(id, out var vinculo))
+            {
+                if (todos || codigo is not null)
+                {
+                    contexto.ArticulosProveedor.Add(new ArticuloProveedor { ArticuloId = id, ProveedorId = proveedorId, CodigoArticulo = codigo });
+                }
+            }
+            else if (string.IsNullOrWhiteSpace(vinculo.CodigoArticulo))
+            {
+                vinculo.CodigoArticulo = codigo;
+            }
+        }
     }
 
     /// <summary>Anota en la orden de compra lo que llega con la factura (o lo saca, si se anula).</summary>

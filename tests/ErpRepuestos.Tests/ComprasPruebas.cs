@@ -248,6 +248,70 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
     }
 
     [Fact]
+    public async Task La_factura_se_carga_por_el_codigo_de_origen_y_aprende_los_que_faltan()
+    {
+        var p = await ProveedorAsync("Compras Origen");
+        var otro = await ProveedorAsync("Compras Otro Origen");
+        Task<ArticuloDto> Con(string descripcion, params GuardarArticuloProveedorDto[] proveedores) => EnviarAsync<ArticuloDto>("/articulos",
+            new GuardarArticuloDto(null, descripcion, null, null, null, "Pesos", 1000, 50, null, "General", null, null, null, 0, null, Proveedores: proveedores));
+        var conocido = await Con("Acrílico de origen", new(p.Id, "AC-77/B"), new(otro.Id, "ZZ-1"));
+        var gemeloA = await Con("Tornillo de origen A", new GuardarArticuloProveedorDto(p.Id, "T5"));
+        var gemeloB = await Con("Tornillo de origen B", new GuardarArticuloProveedorDto(p.Id, "T5"));
+        var nuevo = await Con("Espejo sin código de origen");
+
+        var vm = new CompraViewModel(new ClienteApi(Admin), TipoCompra.Factura, ModoTrabajo.Blanco, "x");
+        string? foco = null;
+        vm.FocoPedido += (campo, _) => foco = campo;
+        await vm.IniciarAsync();
+        await vm.Buscador.ElegirAsync(new CuentaElegida(p.Id, p.Codigo, p.RazonSocial, null));
+
+        // Sale con nuestro código. El renglón siguiente arranca en la misma columna.
+        var fila = vm.Filas[0];
+        fila.CodigoOrigen = " ac-77/b ";
+        await vm.BuscarCodigoOrigenAsync(fila);
+        Assert.Equal((conocido.Codigo, "AC-77/B", "Cantidad"), (fila.Codigo, fila.CodigoOrigen, foco));
+        fila.Precio = 1200;
+        Assert.Equal((1000m, 20m, "subió 20 %", "N"), (fila.PrecioAnterior, fila.Diferencia, fila.TextoDiferencia, fila.Actualiza));
+        fila.Bonificacion = 25;
+        Assert.True(fila.Bajo);
+        fila.Bonificacion = null;
+        fila.ActualizaCosto = true;
+        vm.ConfirmarFila(fila);
+        Assert.Equal("CodigoOrigen", foco);
+
+        // El mismo código en dos artículos: se elige.
+        vm.Filas[1].CodigoOrigen = "T5";
+        await vm.BuscarCodigoOrigenAsync(vm.Filas[1]);
+        Assert.True(vm.MostrarSeleccion);
+        Assert.Equal([gemeloA.Codigo, gemeloB.Codigo], vm.Resultados.Select(a => a.Codigo));
+        vm.Resultado = vm.Resultados[1];
+        vm.ElegirArticulo();
+        Assert.Equal(gemeloB.Codigo, vm.Filas[1].Codigo);
+
+        // El de otro proveedor no vale para este; se carga por el nuestro y queda guardado.
+        vm.Filas[2].CodigoOrigen = "ZZ-1";
+        await vm.BuscarCodigoOrigenAsync(vm.Filas[2]);
+        Assert.Contains("todavía no está", vm.Error);
+        Assert.Equal("Codigo", foco);
+        vm.Filas[2].Codigo = nuevo.Codigo;
+        await vm.BuscarCodigoAsync(vm.Filas[2]);
+        Assert.Contains("ZZ-1 queda como código de origen", vm.Mensaje);
+
+        (vm.PuntoVenta, vm.Numero) = (7, 7001);
+        await vm.ConfirmarAsync();
+        Assert.Null(vm.Error);
+        var ficha = await LeerAsync<ArticuloDto>($"/articulos/{nuevo.Id}");
+        Assert.Equal("ZZ-1", Assert.Single(ficha.Proveedores!).CodigoArticulo);
+        Assert.Equal(1200, (await LeerAsync<ArticuloDto>($"/articulos/{conocido.Id}")).Costo);
+        Assert.Equal(1000, ficha.Costo);
+
+        // Un código que ya estaba no se pisa desde la compra.
+        await GrabarAsync(Factura(p, new NuevoItemCompraDto(conocido.Id, null, 1, 10, CodigoOrigen: "OTRO")));
+        Assert.Contains((await LeerAsync<ArticuloDto>($"/articulos/{conocido.Id}")).Proveedores!, x => x.CodigoArticulo == "AC-77/B");
+        await RechazaAsync("/compras/comprobantes", Factura(p, new NuevoItemCompraDto(nuevo.Id, null, 1, 10, CodigoOrigen: new string('9', 51))), "hasta 50");
+    }
+
+    [Fact]
     public async Task Al_pasar_a_dolares_se_convierten_los_precios()
     {
         var p = await ProveedorAsync("Compras Nueve");
