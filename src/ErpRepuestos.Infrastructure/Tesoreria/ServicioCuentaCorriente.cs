@@ -273,20 +273,24 @@ public sealed class ServicioCuentaCorriente(
         var idsRecibos = r.Aplicaciones.Select(a => a.ReciboOrigenId).OfType<Guid>().ToList();
         var idsCheques = r.Aplicaciones.Select(a => a.ChequeId).OfType<Guid>().ToList();
         var nombres = (await contexto.Comprobantes.AsNoTracking().Where(c => idsComprobantes.Contains(c.Id)).ToListAsync(ct))
-            .ToDictionary(c => c.Id, c => c.NumeroCompleto);
+            .ToDictionary(c => c.Id, c => (Nombre: c.NumeroCompleto, Total: c.ImporteCuentaCorriente));
         foreach (var x in await contexto.Recibos.AsNoTracking().Where(x => idsRecibos.Contains(x.Id)).ToListAsync(ct))
         {
-            nombres[x.Id] = $"{x.NumeroCompleto} (a cuenta)";
+            nombres[x.Id] = ($"{x.NumeroCompleto} (a cuenta)", -x.ACuenta);
         }
 
         foreach (var c in await contexto.Cheques.AsNoTracking().Where(c => idsCheques.Contains(c.Id)).ToListAsync(ct))
         {
-            nombres[c.Id] = $"Cheque rechazado {c.Banco} {c.Numero}";
+            nombres[c.Id] = ($"Cheque rechazado {c.Banco} {c.Numero}", c.Importe);
         }
 
         return new ReciboDto(r.Id, r.NumeroCompleto, r.Fecha, r.RegistradoEn, r.Usuario, r.Cobrador, r.ClienteId, r.ClienteCodigo, r.RazonSocial, r.Cuit,
             r.Total, r.Descuento, r.ACuenta, r.Observaciones, r.Anulado, r.MotivoAnulacion, r.AnuladoPor, r.AnuladoEn,
-            r.Aplicaciones.OrderBy(a => a.Id).Select(a => new AplicacionReciboDto(nombres[(a.ComprobanteId ?? a.ReciboOrigenId ?? a.ChequeId)!.Value], a.Importe, a.Descuento)).ToList(),
+            r.Aplicaciones.OrderBy(a => a.Id).Select(a =>
+            {
+                var (nombre, total) = nombres[(a.ComprobanteId ?? a.ReciboOrigenId ?? a.ChequeId)!.Value];
+                return new AplicacionReciboDto(nombre, a.Importe, a.Descuento, total);
+            }).ToList(),
             r.Pagos.OrderBy(p => p.Id).Select(p => new PagoComprobanteDto(p.Medio.ToString(), p.Importe, p.Detalle, p.Numero, p.Cuotas, p.MontoDolares, p.Cotizacion, p.Fecha)).ToList());
     }
 
@@ -309,12 +313,26 @@ public sealed class ServicioCuentaCorriente(
             consulta = consulta.Where(r => !r.Anulado);
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.Texto))
+        if (!string.IsNullOrWhiteSpace(filtro.Codigo))
         {
-            var texto = filtro.Texto.Trim();
-            var patron = Busqueda.Contiene(texto);
-            var numero = long.TryParse(texto, out var n) ? n : -1;
-            consulta = consulta.Where(r => EF.Functions.ILike(r.RazonSocial, patron, "\\") || r.ClienteCodigo == texto || r.Numero == numero);
+            var codigo = filtro.Codigo.Trim();
+            consulta = consulta.Where(r => r.ClienteCodigo == codigo);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.RazonSocial))
+        {
+            var patron = Busqueda.Contiene(filtro.RazonSocial.Trim());
+            consulta = consulta.Where(r => EF.Functions.ILike(r.RazonSocial, patron, "\\"));
+        }
+
+        if (new string((filtro.Cuit ?? "").Where(char.IsDigit).ToArray()) is { Length: > 0 } cuit)
+        {
+            consulta = consulta.Where(r => r.Cuit != null && r.Cuit.Contains(cuit));
+        }
+
+        if (filtro.Numero is { } numero)
+        {
+            consulta = consulta.Where(r => r.Numero == numero);
         }
 
         var filas = await consulta.Include(r => r.Pagos).OrderByDescending(r => r.Fecha).ThenByDescending(r => r.RegistradoEn).Take(1000).ToListAsync(ct);
@@ -322,7 +340,7 @@ public sealed class ServicioCuentaCorriente(
         {
             decimal De(MedioPago medio) => r.Pagos.Where(p => p.Medio == medio).Sum(p => p.Importe);
             return new ReciboResumenDto(r.Id, r.NumeroCompleto, r.Fecha, r.ClienteCodigo, r.RazonSocial, r.Cobrador, De(MedioPago.Efectivo), De(MedioPago.Dolares),
-                De(MedioPago.Tarjeta), De(MedioPago.Transferencia), De(MedioPago.Cheque), De(MedioPago.Retencion), r.Total, r.Descuento, r.Anulado);
+                De(MedioPago.Tarjeta), De(MedioPago.Transferencia), De(MedioPago.Cheque), De(MedioPago.Retencion), r.Total, r.Descuento, r.Anulado, Usuario: r.Usuario);
         }).ToList();
     }
 

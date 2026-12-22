@@ -120,7 +120,7 @@ public sealed class PantallaCuentasPruebas(BaseDeDatosDePrueba bd) : PruebasConA
         Assert.Equal(1920m, vm.Cuenta!.TotalComprobantes);
         Assert.Equal((500m, 1920m), (Assert.Single(vm.Renglones).Dato.Pagado, vm.Renglones[0].Dato.Deuda)); // bajó la factura, no quedó un crédito suelto
 
-        var planilla = new PlanillaCobrosViewModel(Cuentas, puedeAnular: true) { Texto = "Mecanica a cuenta" };
+        var planilla = new PlanillaCobrosViewModel(Cuentas, puedeAnular: true) { RazonSocial = "Mecanica a cuenta" };
         await planilla.BuscarAsync();
         Assert.Equal(500m, planilla.Totales.Efectivo);
         await planilla.AbrirAsync();

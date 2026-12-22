@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Contratos.Tesoreria;
+using ErpRepuestos.Domain.Ventas;
 
 namespace ErpRepuestos.Client.VistaModelos;
 
@@ -17,7 +18,16 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
     private DateTime? hasta = DateTime.Today;
 
     [ObservableProperty]
-    private string texto = "";
+    private string codigo = "";
+
+    [ObservableProperty]
+    private string razonSocial = "";
+
+    [ObservableProperty]
+    private string cuit = "";
+
+    [ObservableProperty]
+    private string numero = "";
 
     [ObservableProperty]
     private bool muestraAnulados;
@@ -48,14 +58,52 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Abierto), nameof(PuedeAnular), nameof(TextoTitulo), nameof(TextoEstado))]
+    [NotifyPropertyChangedFor(nameof(Abierto), nameof(PuedeAnular), nameof(TextoTitulo), nameof(TextoEstado), nameof(TotalesDetalle), nameof(TextoRegistrado),
+        nameof(TotalComprobantes))]
     private ReciboDto? detalle;
 
     public bool Abierto => Detalle is not null;
 
     public bool PuedeAnular => puedeAnular && Detalle is { Anulado: false };
 
-    public string TextoTitulo => Detalle is not { } d ? "" : $"{Textos.Recibo} {d.NumeroCompleto} · {d.Fecha:dd/MM/yyyy}";
+    public string TextoTitulo => Detalle is not { } d ? "" : $"Consulta de {Textos.Recibo.ToLowerInvariant()} · {d.NumeroCompleto} · {d.Fecha:dd/MM/yyyy}";
+
+    public string TextoRegistrado => Detalle?.RegistradoEn.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "";
+
+    /// <summary>Lo cancelado de todos los comprobantes.</summary>
+    public decimal TotalComprobantes => Detalle?.Aplicaciones.Sum(a => a.Importe) ?? 0;
+
+    /// <summary>Un renglón por medio de pago, con cero en los que no se usaron, como para controlar de un vistazo.</summary>
+    public IReadOnlyList<TotalDeMedio> TotalesDetalle
+    {
+        get
+        {
+            if (Detalle is not { } d)
+            {
+                return [];
+            }
+
+            decimal De(params MedioPago[] medios) => d.Pagos.Where(p => medios.Any(m => p.Medio == m.ToString())).Sum(p => p.Importe);
+            var totales = new List<TotalDeMedio>
+            {
+                new("Efectivo", Importe(De(MedioPago.Efectivo))), new("Dólares", Importe(De(MedioPago.Dolares))),
+                new("Cheques", Importe(De(MedioPago.Cheque, MedioPago.ChequePropio))), new("Transferencias", Importe(De(MedioPago.Transferencia))),
+                new("Retenciones", Importe(De(MedioPago.Retencion))), new("Descuento", Importe(d.Descuento)), new("Queda a cuenta", Importe(d.ACuenta)),
+            };
+            if (!Textos.DeProveedores)
+            {
+                totales.Insert(3, new("Tarjetas", Importe(De(MedioPago.Tarjeta))));
+            }
+            else if (d.Ponderado is { } dias)
+            {
+                totales.Add(new("Días ponderados", dias.ToString("N2")));
+            }
+
+            return totales;
+
+            static string Importe(decimal x) => x.ToString("N2");
+        }
+    }
 
     public string? TextoEstado => Detalle is not { Anulado: true } d ? null
         : $"Anulado por {d.AnuladoPor} el {d.AnuladoEn?.ToLocalTime():dd/MM/yyyy HH:mm}: {d.MotivoAnulacion}";
@@ -71,8 +119,21 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
     [RelayCommand]
     public async Task BuscarAsync()
     {
+        long? buscado = null;
+        if (!string.IsNullOrWhiteSpace(Numero))
+        {
+            // Vale "123" o el número completo "0001-00000123".
+            if (!long.TryParse(Numero.Trim().Split('-')[^1], out var leido))
+            {
+                Error = "El número tiene que ser solo el del comprobante (ej. 123).";
+                return;
+            }
+
+            buscado = leido;
+        }
+
         var r = await cuentas.RecibosAsync(new FiltroRecibosDto(Desde is { } d ? DateOnly.FromDateTime(d) : null,
-            Hasta is { } h ? DateOnly.FromDateTime(h) : null, Texto, MuestraAnulados));
+            Hasta is { } h ? DateOnly.FromDateTime(h) : null, Codigo, MuestraAnulados, RazonSocial, Cuit, buscado));
         Error = r.Error;
         Filas = r.Valor ?? [];
         Seleccionada = Filas.FirstOrDefault();
@@ -139,9 +200,12 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
     }
 
     public TablaExportable Exportar() => new(Titulo,
-        ["Fecha", "Número", "Código", "Razón social", Textos.Persona, "Efectivo", "Dólares", "Tarjeta", "Transferencia", "Cheque", "Cheque propio", "Retención", "Total", "Descuento", "Anulado"],
-        Filas.Select(f => new object?[] { f.Fecha, f.NumeroCompleto, f.Codigo, f.RazonSocial, f.Cobrador, f.Efectivo, f.Dolares, f.Tarjeta, f.Transferencia, f.Cheque,
-            f.ChequePropio, f.Retencion, f.Total, f.Descuento, f.Anulado ? "Sí" : "" }).ToList());
+        ["Fecha", "Número", "Código", "Razón social", Textos.Persona, "Usuario", "Efectivo", "Dólares", "Tarjeta", "Transferencia", "Cheque", "Cheque propio", "Retención", "Total", "Descuento", "Días ponderados", "Anulado"],
+        Filas.Select(f => new object?[] { f.Fecha, f.NumeroCompleto, f.Codigo, f.RazonSocial, f.Cobrador, f.Usuario, f.Efectivo, f.Dolares, f.Tarjeta, f.Transferencia, f.Cheque,
+            f.ChequePropio, f.Retencion, f.Total, f.Descuento, f.Ponderado, f.Anulado ? "Sí" : "" }).ToList());
 
     TablaExportable? IExportable.Exportar() => Exportar();
 }
+
+/// <summary>Un renglón de los totales de la consulta: "Cheques", "1.500.000,00".</summary>
+public sealed record TotalDeMedio(string Nombre, string Valor);
