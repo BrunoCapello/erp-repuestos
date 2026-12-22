@@ -41,6 +41,17 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
     public Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido) =>
         EnviarAsync<ComprobanteDto>(() => http.PostAsJsonAsync("/comprobantes", pedido));
 
+    public Task<ResultadoApi<PaginaDto<NotaPedidoResumenDto>>> NotasPedidoAsync(string? texto, bool incluirTerminadas) =>
+        EnviarAsync<PaginaDto<NotaPedidoResumenDto>>(() => http.GetAsync(
+            $"/comprobantes/notas-pedido?incluirTerminadas={(incluirTerminadas ? "true" : "false")}"
+            + (string.IsNullOrWhiteSpace(texto) ? "" : $"&texto={Uri.EscapeDataString(texto.Trim())}")));
+
+    public Task<ResultadoApi<ComprobanteDto>> ObtenerComprobanteAsync(Guid id) =>
+        EnviarAsync<ComprobanteDto>(() => http.GetAsync($"/comprobantes/{id}"));
+
+    public Task<ResultadoApi<ComprobanteDto>> EditarNotaPedidoAsync(Guid id, EditarNotaPedidoDto datos) =>
+        EnviarAsync<ComprobanteDto>(() => http.PutAsJsonAsync($"/comprobantes/{id}/nota-pedido", datos));
+
     public Task<ResultadoApi<Sesion>> CambiarModoAsync(string modo, string? clave) =>
         ObtenerTokenYSesionAsync(() => http.PostAsJsonAsync("/auth/modo", new CambioModoDto(modo, clave)));
 

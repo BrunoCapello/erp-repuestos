@@ -48,6 +48,10 @@ public static class EndpointsVentas
 
         comprobantes.MapGet("/pendientes", async (Guid clienteId, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
             PuedeVender(usuario) ? Responder(await servicio.PendientesAsync(clienteId, ct)) : Results.Forbid());
+        comprobantes.MapGet("/notas-pedido", async ([AsParameters] FiltroNotasPedidoDto filtro, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            usuario.HasClaim(ClaimsErp.Permiso, Permisos.PedidosCrear) ? Results.Ok(await servicio.NotasPedidoAsync(filtro, ct)) : Results.Forbid());
+        comprobantes.MapPut("/{id:guid}/nota-pedido", async (Guid id, EditarNotaPedidoDto datos, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            usuario.HasClaim(ClaimsErp.Permiso, Permisos.PedidosCrear) ? Responder(await servicio.EditarNotaPedidoAsync(id, datos, ct)) : Results.Forbid());
         comprobantes.MapPost("/{id:guid}/anular", async (Guid id, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
             usuario.HasClaim(ClaimsErp.Permiso, Permisos.PedidosCrear) || usuario.HasClaim(ClaimsErp.Permiso, Permisos.RemitosCrear)
                 ? Responder(await servicio.AnularAsync(id, ct))

@@ -94,7 +94,8 @@ public sealed record ItemComprobanteDto(
     decimal Total,
     string AlicuotaIva,
     long Id = 0,
-    decimal CantidadFacturada = 0);
+    decimal CantidadFacturada = 0,
+    decimal CantidadConfirmada = 0);
 
 public sealed record PagoComprobanteDto(
     string Medio,
@@ -186,3 +187,38 @@ public sealed record ItemPendienteDto(
     decimal PrecioUnitario,
     decimal Bonificacion,
     ArticuloVentaDto Articulo);
+
+/// <summary>Una fila de la planilla de notas de pedido.</summary>
+/// <param name="Pedido">Suma de lo pedido.</param>
+/// <param name="Confirmado">Suma de lo confirmado para entregar (Pendiente).</param>
+/// <param name="Facturado">Suma de lo ya facturado.</param>
+public sealed record NotaPedidoResumenDto(
+    Guid Id,
+    string NumeroCompleto,
+    DateOnly Fecha,
+    string ClienteCodigo,
+    string RazonSocial,
+    string Vendedor,
+    decimal Total,
+    decimal Pedido,
+    decimal Confirmado,
+    decimal Facturado,
+    bool Anulado);
+
+/// <param name="Texto">Razón social (parte) o código exacto del cliente.</param>
+/// <param name="IncluirTerminadas">También las anuladas y las ya facturadas del todo.</param>
+public sealed record FiltroNotasPedidoDto(string? Texto = null, bool IncluirTerminadas = false, int Pagina = 1, int TamanoPagina = 100);
+
+/// <summary>Un renglón de la nota de pedido en la planilla. ItemId vacío: renglón nuevo.</summary>
+/// <param name="CantidadConfirmada">El "Pendiente": lo que hay para entregar y se va a facturar.</param>
+/// <param name="PrecioUnitario">Como se ve (con o sin IVA); vacío: el que tenía, o el de lista si es nuevo o cambió el artículo.</param>
+public sealed record RenglonNotaPedidoDto(
+    long? ItemId,
+    Guid? ArticuloId,
+    decimal Cantidad,
+    decimal CantidadConfirmada,
+    decimal Bonificacion = 0,
+    decimal? PrecioUnitario = null);
+
+/// <summary>Todos los renglones como quedan; los que no vienen se borran.</summary>
+public sealed record EditarNotaPedidoDto(IReadOnlyList<RenglonNotaPedidoDto> Items);

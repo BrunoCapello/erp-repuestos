@@ -222,7 +222,14 @@ public class ItemComprobante
     /// <summary>En una nota de pedido o un remito: cuánto de este renglón ya se facturó.</summary>
     public decimal CantidadFacturada { get; set; }
 
-    public decimal Pendiente => Cantidad - CantidadFacturada;
+    /// <summary>
+    /// Lo que se puede facturar de este renglón. En la nota de pedido arranca en 0 y se carga en la planilla de notas de
+    /// pedido cuando se prepara (pidió 10, hay 7: 7). En el remito es la cantidad entera.
+    /// </summary>
+    public decimal CantidadConfirmada { get; set; }
+
+    /// <summary>Confirmado y todavía sin facturar.</summary>
+    public decimal Pendiente => CantidadConfirmada - CantidadFacturada;
 }
 
 public enum MedioPago

@@ -49,7 +49,7 @@ public static class MenuModulos
                     (Titulos.Presupuesto, Permisos.PresupuestosCrear),
                     (Titulos.NotaPedido, Permisos.PedidosCrear),
                     ("Pedidos web", Permisos.PedidosCrear),
-                    ("Pedidos pendientes", Permisos.PedidosCrear),
+                    (Titulos.PlanillaPedidos, Permisos.PedidosCrear),
                 ]),
                 ("Remitos", "Icono.Remitos",
                 [
