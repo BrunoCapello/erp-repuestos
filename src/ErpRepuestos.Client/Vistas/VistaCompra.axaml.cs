@@ -39,6 +39,19 @@ public partial class VistaCompra : UserControl
                 vm.FilaActual = fila;
             }
         }, RoutingStrategies.Bubble);
+
+        // Con el número ya está la cabecera: el Enter que lo confirma pasa a los artículos.
+        NumeroPapel.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Handled: false })
+            {
+                e.Handled = true;
+                if (Teclado.TodoSeleccionado(NumeroPapel))
+                {
+                    Enfocar("Codigo", vm?.Filas.LastOrDefault());
+                }
+            }
+        }, RoutingStrategies.Bubble);
         AttachedToVisualTree += (_, _) => EnfocarInicio();
     }
 

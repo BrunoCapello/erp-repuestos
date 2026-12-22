@@ -41,6 +41,9 @@ public interface IApiEmpresa
 
     Task<ResultadoApi<PuntoVentaDto>> GuardarPuntoVentaAsync(string circuito, GuardarPuntoVentaDto datos);
 
+    /// <summary>Lo que hay para mirar en la pantalla de inicio.</summary>
+    Task<ResultadoApi<IReadOnlyList<AvisoInicioDto>>> AvisosInicioAsync();
+
     Task<ResultadoApi<DatosEtiquetasDto>> EtiquetasAsync();
 
     Task<ResultadoApi<FormatoEtiquetasDto>> GuardarFormatoEtiquetasAsync(FormatoEtiquetasDto formato);
@@ -72,6 +75,8 @@ public sealed partial class ClienteApi : IApiEmpresa
 
     public Task<ResultadoApi<PuntoVentaDto>> GuardarPuntoVentaAsync(string circuito, GuardarPuntoVentaDto datos) =>
         EnviarAsync<PuntoVentaDto>(() => http.PutAsJsonAsync($"/configuracion/puntos-venta/{circuito}", datos));
+
+    public Task<ResultadoApi<IReadOnlyList<AvisoInicioDto>>> AvisosInicioAsync() => LeerAsync<IReadOnlyList<AvisoInicioDto>>("/inicio");
 
     public Task<ResultadoApi<DatosEtiquetasDto>> EtiquetasAsync() => LeerAsync<DatosEtiquetasDto>("/etiquetas");
 
