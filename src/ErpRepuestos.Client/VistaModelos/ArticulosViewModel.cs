@@ -132,6 +132,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private string codigosAlternativos = "";
     [ObservableProperty] private string aplicaciones = "";
     [ObservableProperty] private decimal? stockMinimo;
+    [ObservableProperty] private decimal? impuestoInterno;
+    [ObservableProperty] private int? garantiaMeses;
     [ObservableProperty] private string observaciones = "";
     [ObservableProperty] private bool permiteStockNegativo = true;
     [ObservableProperty] private bool publicarWeb;
@@ -393,7 +395,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             MargenMecanicos,
             DescuentoMaximoPublico,
             DescuentoMaximoMayorista,
-            DescuentoMaximoMecanicos);
+            DescuentoMaximoMecanicos,
+            ImpuestoInterno ?? 0,
+            GarantiaMeses);
 
         Ocupado = true;
         try
@@ -636,6 +640,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         CodigoBarras = a?.CodigoBarras ?? "";
         CodigosAlternativos = a is null ? "" : string.Join(", ", a.CodigosAlternativos);
         Aplicaciones = a?.Aplicaciones ?? "";
+        ImpuestoInterno = a?.ImpuestoInterno is > 0 ? a.ImpuestoInterno : null;
+        GarantiaMeses = a?.GarantiaMeses;
         StockMinimo = a?.StockMinimo;
         Observaciones = a?.Observaciones ?? "";
         PermiteStockNegativo = a?.PermiteStockNegativo ?? true;

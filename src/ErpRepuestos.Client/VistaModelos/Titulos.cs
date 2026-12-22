@@ -22,5 +22,6 @@ public static class Titulos
     public const string NotaPedido = "Nota de pedido";
     public const string Remito = "Remito";
     public const string PlanillaPedidos = "Planilla de notas de pedido";
+    public const string Tablas = "Tablas auxiliares";
     public const string ClavesModo = "Claves de modo";
 }

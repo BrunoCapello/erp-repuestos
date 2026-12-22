@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Infrastructure.Seguridad;
@@ -56,6 +57,10 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
             await contexto.SaveChangesAsync(ct);
         }
 
+        await SembrarTablaAsync(TipoTabla.ClaseComprobante, "Bienes de cambio", ct);
+        await SembrarTablaAsync(TipoTabla.CuentaContable, "Ventas", ct);
+        await SembrarTablaAsync(TipoTabla.Transporte, "Propio", ct);
+
         if (!usuarios.Users.Any())
         {
             if (string.IsNullOrWhiteSpace(claveAdministradorInicial))
@@ -67,6 +72,16 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
             var admin = new Usuario { UserName = UsuarioAdministrador, NombreCompleto = "Administrador" };
             ValidarResultado(await usuarios.CreateAsync(admin, claveAdministradorInicial));
             ValidarResultado(await usuarios.AddToRoleAsync(admin, RolesPredefinidos.Administrador));
+        }
+    }
+
+    /// <summary>Primera opción de una tabla auxiliar vacía, elegida por defecto. Si ya hay algo cargado, no toca nada.</summary>
+    private async Task SembrarTablaAsync(TipoTabla tipo, string nombre, CancellationToken ct)
+    {
+        if (!await contexto.TablasAuxiliares.AnyAsync(t => t.Tipo == tipo, ct))
+        {
+            contexto.TablasAuxiliares.Add(new ItemTabla { Tipo = tipo, Nombre = nombre, PorDefecto = true });
+            await contexto.SaveChangesAsync(ct);
         }
     }
 

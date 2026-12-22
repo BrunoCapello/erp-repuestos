@@ -317,6 +317,12 @@
                                      FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding SoloLectura}" PlaceholderText="Sin tope" />
                       <TextBlock Text="Lo más que se le puede descontar. Vacío: sin tope." FontSize="11" Foreground="#777" TextWrapping="Wrap" />
                     </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="etiqueta" Text="Impuestos internos %" Margin="0,0,0,2" />
+                      <NumericUpDown Value="{Binding ImpuestoInterno}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False"
+                                     IsReadOnly="{Binding SoloLectura}" PlaceholderText="0" />
+                      <TextBlock Text="Se suman al total de la factura, sin IVA." FontSize="11" Foreground="#777" TextWrapping="Wrap" />
+                    </StackPanel>
                   </Grid>
                   <TextBlock Text="{Binding TextoCostoPromedio}" Foreground="#555" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
                 </StackPanel>
@@ -328,6 +334,9 @@
                 <TextBlock Classes="etiqueta" Text="Stock mínimo" />
                 <NumericUpDown Value="{Binding StockMinimo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
                                IsReadOnly="{Binding SoloLectura}" Width="140" HorizontalAlignment="Left" />
+                <TextBlock Classes="etiqueta" Text="Garantía (meses)" />
+                <NumericUpDown Value="{Binding GarantiaMeses}" Minimum="0" Maximum="240" FormatString="0" ShowButtonSpinner="False"
+                               IsReadOnly="{Binding SoloLectura}" Width="140" HorizontalAlignment="Left" PlaceholderText="Sin garantía" />
                 <TextBlock Classes="etiqueta" Text="Ubicación en el depósito" />
                 <AutoCompleteBox Text="{Binding Ubicacion}" ItemsSource="{Binding Ubicaciones}" FilterMode="StartsWith"
                                  MinimumPrefixLength="0" MaxLength="20" IsEnabled="{Binding Editando}" Width="140"

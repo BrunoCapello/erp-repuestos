@@ -316,6 +316,16 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return Resultado<ArticuloDto>.Invalido("descripcionWeb", "La descripción para la web admite hasta 4.000 caracteres.");
         }
 
+        if (d.ImpuestoInterno is < 0 or > 100)
+        {
+            return Resultado<ArticuloDto>.Invalido("impuestoInterno", "Los impuestos internos van de 0 % a 100 %.");
+        }
+
+        if (d.GarantiaMeses is < 0 or > 240)
+        {
+            return Resultado<ArticuloDto>.Invalido("garantiaMeses", "La garantía va de 0 a 240 meses.");
+        }
+
         if (d.StockMinimo < 0)
         {
             return Resultado<ArticuloDto>.Invalido("stockMinimo", "El stock mínimo no puede ser negativo.");
@@ -369,6 +379,8 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.AlicuotaIva = Enum.Parse<AlicuotaIva>(d.AlicuotaIva);
         a.CodigoBarras = string.IsNullOrWhiteSpace(d.CodigoBarras) ? null : d.CodigoBarras.Trim();
         a.Aplicaciones = string.IsNullOrWhiteSpace(d.Aplicaciones) ? null : d.Aplicaciones.Trim();
+        a.ImpuestoInterno = d.ImpuestoInterno;
+        a.GarantiaMeses = d.GarantiaMeses is > 0 ? d.GarantiaMeses : null;
         a.StockMinimo = d.StockMinimo;
         a.Observaciones = string.IsNullOrWhiteSpace(d.Observaciones) ? null : d.Observaciones.Trim();
         a.PermiteStockNegativo = d.PermiteStockNegativo;
@@ -404,7 +416,8 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.CodigoBarras, a.CodigosAlternativos, a.Aplicaciones, a.StockMinimo, a.Observaciones, a.Activo,
         Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar,
         a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb, a.Ubicacion, a.MargenMecanicos,
-        a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista, a.DescuentoMaximoMecanicos, a.CostoPromedio);
+        a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista, a.DescuentoMaximoMecanicos, a.CostoPromedio,
+        a.ImpuestoInterno, a.GarantiaMeses);
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);

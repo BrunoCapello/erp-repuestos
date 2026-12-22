@@ -27,7 +27,16 @@ public sealed record ArticuloVentaDto(
     string AlicuotaIva,
     decimal? DescuentoMaximo,
     bool PermiteStockNegativo,
-    decimal Comprometido = 0);
+    decimal Comprometido = 0,
+    string? Rubro = null,
+    string? Familia = null,
+    decimal ImpuestoInterno = 0,
+    int? GarantiaMeses = null,
+    DateTimeOffset? CostoModificadoEn = null)
+{
+    /// <summary>Lo que queda para vender: el stock menos lo comprometido en notas de pedido.</summary>
+    public decimal Remanente => Stock - Comprometido;
+}
 
 /// <summary>
 /// Un renglón del comprobante. Precio: el que se ve en pantalla (sin IVA en factura A; con IVA en factura B y
@@ -57,11 +66,19 @@ public sealed record NuevoPagoDto(
     decimal? Cotizacion = null,
     DateOnly? Fecha = null);
 
+/// <summary>Un importe que va a otra cuenta contable, como se ve en pantalla. Se suma al total, gravado al 21 %.</summary>
+public sealed record OtraCuentaDto(string Cuenta, decimal Importe);
+
+/// <summary>Un dato propio del comercio en el comprobante (ej. "Patente": "AB123CD").</summary>
+public sealed record CampoDinamicoDto(string Nombre, string Valor);
+
 /// <summary>Tipo: "Factura", "NotaCredito", "NotaDebito", "NotaPedido" o "Remito". En modo negro, la factura es un presupuesto.</summary>
 /// <param name="CondicionVenta">"Contado" (se cobra con Pagos) o "CuentaCorriente" (el total va a la cuenta; Pagos vacío).</param>
 /// <param name="Lista">Lista de precios para este comprobante; vacío: la del cliente.</param>
 /// <param name="Flete">Como se ve en pantalla (con IVA si los precios van con IVA).</param>
 /// <param name="Moneda">"Pesos" o "Dolares": cómo se muestra. Los importes van siempre en pesos; en dólares, Cotizacion es obligatoria.</param>
+/// <param name="FechaEntrega">Nota de pedido: para cuándo se prometió.</param>
+/// <param name="Prioridad">Nota de pedido: de 1 (urgente) a 9.</param>
 /// <param name="GeneraRemito">Factura: hace también el remito, ya facturado, para acompañar la mercadería.</param>
 public sealed record NuevoComprobanteDto(
     string Tipo,
@@ -81,7 +98,14 @@ public sealed record NuevoComprobanteDto(
     bool GeneraRemito = false,
     int? Bultos = null,
     string Moneda = "Pesos",
-    decimal? Cotizacion = null);
+    decimal? Cotizacion = null,
+    string? ClaseComprobante = null,
+    string? CuentaContable = null,
+    string? Transporte = null,
+    IReadOnlyList<OtraCuentaDto>? OtrasCuentas = null,
+    IReadOnlyList<CampoDinamicoDto>? CamposDinamicos = null,
+    DateOnly? FechaEntrega = null,
+    int? Prioridad = null);
 
 public sealed record ItemComprobanteDto(
     int Linea,
@@ -95,7 +119,9 @@ public sealed record ItemComprobanteDto(
     string AlicuotaIva,
     long Id = 0,
     decimal CantidadFacturada = 0,
-    decimal CantidadConfirmada = 0);
+    decimal CantidadConfirmada = 0,
+    decimal ImpuestoInterno = 0,
+    int? GarantiaMeses = null);
 
 public sealed record PagoComprobanteDto(
     string Medio,
@@ -149,7 +175,16 @@ public sealed record ComprobanteDto(
     int? Bultos = null,
     Guid? RemitoId = null,
     string Moneda = "Pesos",
-    decimal? Cotizacion = null);
+    decimal? Cotizacion = null,
+    string? ClaseComprobante = null,
+    string? CuentaContable = null,
+    string? Transporte = null,
+    decimal ImpuestosInternos = 0,
+    IReadOnlyList<OtraCuentaDto>? OtrasCuentas = null,
+    IReadOnlyList<CampoDinamicoDto>? CamposDinamicos = null,
+    DateOnly? FechaEntrega = null,
+    int? Prioridad = null,
+    bool Anulado = false);
 
 public sealed record ComprobanteResumenDto(
     Guid Id,
@@ -203,11 +238,36 @@ public sealed record NotaPedidoResumenDto(
     decimal Pedido,
     decimal Confirmado,
     decimal Facturado,
-    bool Anulado);
+    bool Anulado,
+    DateOnly? FechaEntrega = null,
+    int? Prioridad = null,
+    string? Telefono = null);
 
-/// <param name="Texto">Razón social (parte) o código exacto del cliente.</param>
-/// <param name="IncluirTerminadas">También las anuladas y las ya facturadas del todo.</param>
-public sealed record FiltroNotasPedidoDto(string? Texto = null, bool IncluirTerminadas = false, int Pagina = 1, int TamanoPagina = 100);
+/// <summary>Cuántas notas de pedido hay en un estado y cuánto suman (el sumario al pie de la planilla).</summary>
+/// <param name="Estado">"SinEmpezar", "EnProceso", "Finalizado" o "Anulado".</param>
+public sealed record TotalEstadoDto(string Estado, int Cantidad, decimal Total);
+
+/// <summary>Una página de la planilla. El sumario es de todo lo filtrado, no solo de la página.</summary>
+public sealed record PlanillaPedidosDto(
+    IReadOnlyList<NotaPedidoResumenDto> Items, int Total, int Pagina, int TamanoPagina, IReadOnlyList<TotalEstadoDto> Sumario);
+
+/// <param name="Texto">Razón social (parte), código exacto del cliente o número de la nota.</param>
+/// <param name="PorEntrega">Desde y Hasta filtran por la fecha de entrega, no por la del comprobante.</param>
+/// <param name="SinEmpezar">Las que no tienen nada confirmado.</param>
+/// <param name="EnProceso">Con algo confirmado o facturado, pero sin terminar.</param>
+/// <param name="Finalizados">Facturadas del todo.</param>
+public sealed record FiltroNotasPedidoDto(
+    string? Texto = null,
+    DateOnly? Desde = null,
+    DateOnly? Hasta = null,
+    bool PorEntrega = false,
+    string? Vendedor = null,
+    bool SinEmpezar = true,
+    bool EnProceso = true,
+    bool Finalizados = false,
+    bool Anulados = false,
+    int Pagina = 1,
+    int TamanoPagina = 100);
 
 /// <summary>Un renglón de la nota de pedido en la planilla. ItemId vacío: renglón nuevo.</summary>
 /// <param name="CantidadConfirmada">El "Pendiente": lo que hay para entregar y se va a facturar.</param>
@@ -221,4 +281,7 @@ public sealed record RenglonNotaPedidoDto(
     decimal? PrecioUnitario = null);
 
 /// <summary>Todos los renglones como quedan; los que no vienen se borran.</summary>
-public sealed record EditarNotaPedidoDto(IReadOnlyList<RenglonNotaPedidoDto> Items);
+/// <param name="Cabecera">Entrega, prioridad, transporte y comentarios como quedan. Vacío: no se tocan.</param>
+public sealed record EditarNotaPedidoDto(IReadOnlyList<RenglonNotaPedidoDto> Items, CabeceraNotaPedidoDto? Cabecera = null);
+
+public sealed record CabeceraNotaPedidoDto(DateOnly? FechaEntrega, int? Prioridad, string? Transporte, string? Observaciones);

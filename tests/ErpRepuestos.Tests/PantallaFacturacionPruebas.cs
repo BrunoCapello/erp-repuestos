@@ -220,7 +220,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         // Planilla: pidió 3 y hay 3; se confirma con el pendiente.
         var planilla = new PlanillaPedidosViewModel(cliente) { Texto = consumidor.RazonSocial };
         await planilla.IniciarAsync();
-        Assert.Equal("Sin confirmar", Assert.Single(planilla.Notas).Estado);
+        Assert.Equal("Sin empezar", Assert.Single(planilla.Notas).Estado);
         await planilla.AbrirAsync();
         var renglonNp = planilla.Renglones[0];
         Assert.Equal((3m, 0m), (renglonNp.Cantidad, renglonNp.Pendiente));
@@ -229,7 +229,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         await planilla.GuardarAsync();
         Assert.Null(planilla.Error);
         await planilla.VolverAsync();
-        Assert.Equal("Confirmada", Assert.Single(planilla.Notas).Estado);
+        Assert.Equal("Confirmado", Assert.Single(planilla.Notas).Estado);
 
         var fa = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
         fa.CodigoCliente = consumidor.Codigo;

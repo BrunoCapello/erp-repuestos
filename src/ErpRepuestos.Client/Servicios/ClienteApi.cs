@@ -41,10 +41,43 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
     public Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido) =>
         EnviarAsync<ComprobanteDto>(() => http.PostAsJsonAsync("/comprobantes", pedido));
 
-    public Task<ResultadoApi<PaginaDto<NotaPedidoResumenDto>>> NotasPedidoAsync(string? texto, bool incluirTerminadas) =>
-        EnviarAsync<PaginaDto<NotaPedidoResumenDto>>(() => http.GetAsync(
-            $"/comprobantes/notas-pedido?incluirTerminadas={(incluirTerminadas ? "true" : "false")}"
-            + (string.IsNullOrWhiteSpace(texto) ? "" : $"&texto={Uri.EscapeDataString(texto.Trim())}")));
+    public Task<ResultadoApi<PlanillaPedidosDto>> NotasPedidoAsync(FiltroNotasPedidoDto f) =>
+        EnviarAsync<PlanillaPedidosDto>(() => http.GetAsync("/comprobantes/notas-pedido" + Consulta(
+            ("texto", f.Texto), ("desde", f.Desde), ("hasta", f.Hasta), ("porEntrega", f.PorEntrega), ("vendedor", f.Vendedor),
+            ("sinEmpezar", f.SinEmpezar), ("enProceso", f.EnProceso), ("finalizados", f.Finalizados), ("anulados", f.Anulados),
+            ("pagina", f.Pagina), ("tamanoPagina", f.TamanoPagina))));
+
+    public Task<ResultadoApi<ComprobanteDto>> AnularComprobanteAsync(Guid id) =>
+        EnviarAsync<ComprobanteDto>(() => http.PostAsync($"/comprobantes/{id}/anular", null));
+
+    public Task<ResultadoApi<IReadOnlyList<ItemTablaDto>>> ListarTablaAsync(string tipo, bool inactivos = false) =>
+        EnviarAsync<IReadOnlyList<ItemTablaDto>>(() => http.GetAsync($"/tablas/{tipo}" + Consulta(("inactivos", inactivos))));
+
+    public Task<ResultadoApi<ItemTablaDto>> GuardarItemTablaAsync(string tipo, Guid? id, GuardarItemTablaDto datos) =>
+        EnviarAsync<ItemTablaDto>(() => id is null
+            ? http.PostAsJsonAsync($"/tablas/{tipo}", datos)
+            : http.PutAsJsonAsync($"/tablas/{tipo}/{id}", datos));
+
+    public Task<ResultadoApi<ItemTablaDto>> CambiarActivoItemTablaAsync(string tipo, Guid id, bool activo) =>
+        EnviarAsync<ItemTablaDto>(() => http.PostAsync($"/tablas/{tipo}/{id}/{(activo ? "reactivar" : "baja")}", null));
+
+    /// <summary>Arma "?a=1&amp;b=2" con lo que tenga valor. Fechas en aaaa-mm-dd y números con punto.</summary>
+    private static string Consulta(params (string Nombre, object? Valor)[] parametros)
+    {
+        var partes = parametros
+            .Select(p => (p.Nombre, Texto: p.Valor switch
+            {
+                null => null,
+                DateOnly d => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                bool b => b ? "true" : "false",
+                IFormattable n => n.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+                var o => o.ToString()?.Trim(),
+            }))
+            .Where(p => !string.IsNullOrEmpty(p.Texto))
+            .Select(p => $"{p.Nombre}={Uri.EscapeDataString(p.Texto!)}");
+        var texto = string.Join("&", partes);
+        return texto.Length == 0 ? "" : "?" + texto;
+    }
 
     public Task<ResultadoApi<ComprobanteDto>> ObtenerComprobanteAsync(Guid id) =>
         EnviarAsync<ComprobanteDto>(() => http.GetAsync($"/comprobantes/{id}"));

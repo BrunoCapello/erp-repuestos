@@ -30,15 +30,26 @@ public interface IApiVentas
     Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido);
 
     /// <summary>Planilla de notas de pedido.</summary>
-    Task<ResultadoApi<PaginaDto<NotaPedidoResumenDto>>> NotasPedidoAsync(string? texto, bool incluirTerminadas);
+    Task<ResultadoApi<PlanillaPedidosDto>> NotasPedidoAsync(FiltroNotasPedidoDto filtro);
 
     Task<ResultadoApi<ComprobanteDto>> ObtenerComprobanteAsync(Guid id);
+
+    /// <summary>Anula una nota de pedido o un remito.</summary>
+    Task<ResultadoApi<ComprobanteDto>> AnularComprobanteAsync(Guid id);
 
     /// <summary>Confirma el pendiente y corrige los renglones de una nota de pedido.</summary>
     Task<ResultadoApi<ComprobanteDto>> EditarNotaPedidoAsync(Guid id, EditarNotaPedidoDto datos);
 
     /// <summary>Notas de pedido y remitos del cliente con algo sin facturar.</summary>
     Task<ResultadoApi<IReadOnlyList<PendienteFacturarDto>>> PendientesAsync(Guid clienteId);
+
+    /// <summary>Opciones de una tabla auxiliar ("ClaseComprobante", "CuentaContable", "Transporte", "CampoDinamico").</summary>
+    Task<ResultadoApi<IReadOnlyList<ItemTablaDto>>> ListarTablaAsync(string tipo, bool inactivos = false);
+
+    /// <param name="id">null: opción nueva.</param>
+    Task<ResultadoApi<ItemTablaDto>> GuardarItemTablaAsync(string tipo, Guid? id, GuardarItemTablaDto datos);
+
+    Task<ResultadoApi<ItemTablaDto>> CambiarActivoItemTablaAsync(string tipo, Guid id, bool activo);
 
     /// <summary>Cambia de modo (Ctrl+2). Si sale bien, la sesión queda con el modo nuevo.</summary>
     Task<ResultadoApi<Sesion>> CambiarModoAsync(string modo, string? clave);

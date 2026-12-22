@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErpRepuestos.Client.Servicios;
+using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Ventas;
 
@@ -11,14 +12,20 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// <summary>Una fila de la planilla: una nota de pedido con lo pedido, lo confirmado y lo facturado.</summary>
 public sealed record FilaNotaPedido(NotaPedidoResumenDto Nota)
 {
-    public string Estado => Nota.Anulado ? "Anulada"
-        : Nota.Facturado >= Nota.Pedido ? "Facturada"
-        : Nota.Confirmado == 0 ? "Sin confirmar"
-        : Nota.Confirmado < Nota.Pedido ? "Confirmada en parte"
-        : "Confirmada";
+    public string Estado => Nota.Anulado ? "Anulado"
+        : Nota.Facturado >= Nota.Pedido ? "Finalizado"
+        : Nota.Confirmado == 0 ? "Sin empezar"
+        : Nota.Confirmado < Nota.Pedido ? "En proceso"
+        : "Confirmado";
 
     public bool SinConfirmar => !Nota.Anulado && Nota.Confirmado == 0;
+
+    /// <summary>Pasó la fecha de entrega prometida y todavía falta facturar algo.</summary>
+    public bool Atrasado => !Nota.Anulado && Nota.Facturado < Nota.Pedido && Nota.FechaEntrega < DateOnly.FromDateTime(DateTime.Today);
 }
+
+/// <summary>Una línea del sumario al pie: cuántos pedidos hay en un estado y cuánto suman.</summary>
+public sealed record LineaSumario(string Texto, int Cantidad, decimal Total);
 
 /// <summary>Un renglón de la nota de pedido abierta en la planilla. El último, vacío, sirve para agregar un artículo.</summary>
 public sealed partial class RenglonPlanilla : ObservableObject
@@ -81,23 +88,90 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     [ObservableProperty]
     private string texto = "";
 
-    [ObservableProperty]
-    private bool incluirTerminadas;
+    public FiltroRango<DateTime?> Fechas { get; } = new();
 
-    partial void OnIncluirTerminadasChanged(bool value) => _ = BuscarAsync();
+    /// <summary>Las fechas filtran por la entrega prometida, no por la fecha del pedido.</summary>
+    [ObservableProperty]
+    private bool porEntrega;
+
+    public ObservableCollection<VendedorDto> Vendedores { get; } = [];
+
+    [ObservableProperty]
+    private VendedorDto? vendedorElegido;
+
+    [ObservableProperty]
+    private bool verSinEmpezar = true;
+
+    [ObservableProperty]
+    private bool verEnProceso = true;
+
+    [ObservableProperty]
+    private bool verFinalizados;
+
+    [ObservableProperty]
+    private bool verAnulados;
+
+    partial void OnVerSinEmpezarChanged(bool value) => _ = BuscarAsync();
+
+    partial void OnVerEnProcesoChanged(bool value) => _ = BuscarAsync();
+
+    partial void OnVerFinalizadosChanged(bool value) => _ = BuscarAsync();
+
+    partial void OnVerAnuladosChanged(bool value) => _ = BuscarAsync();
+
+    public ObservableCollection<LineaSumario> Sumario { get; } = [];
+
+    /// <summary>Si hay más pedidos que los que entran en la lista.</summary>
+    [ObservableProperty]
+    private string? avisoCantidad;
+
+    [RelayCommand]
+    public async Task LimpiarFiltrosAsync()
+    {
+        Texto = "";
+        Fechas.Todos = true;
+        PorEntrega = false;
+        VendedorElegido = null;
+        await BuscarAsync();
+    }
 
     // ---------- Pedido abierto ----------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Abierta), nameof(TextoNota))]
-    [NotifyCanExecuteChangedFor(nameof(GuardarCommand))]
+    [NotifyPropertyChangedFor(nameof(Abierta), nameof(TextoNota), nameof(Editable))]
+    [NotifyCanExecuteChangedFor(nameof(GuardarCommand), nameof(PedirAnularCommand))]
     private ComprobanteDto? nota;
 
     public bool Abierta => Nota is not null;
 
-    public string TextoNota => Nota is null ? "" : $"{Nota.NumeroCompleto} · {Nota.ClienteCodigo} {Nota.RazonSocial} · {Nota.Fecha:dd/MM/yyyy}";
+    /// <summary>Una nota anulada se mira, pero no se toca.</summary>
+    public bool Editable => Nota is { Anulado: false };
+
+    public string TextoNota => Nota is null ? "" : $"{Nota.NumeroCompleto} · {Nota.ClienteCodigo} {Nota.RazonSocial} · {Nota.Fecha:dd/MM/yyyy}" + (Nota.Anulado ? " · ANULADA" : "");
 
     public ObservableCollection<RenglonPlanilla> Renglones { get; } = [];
+
+    [ObservableProperty]
+    private DateTime? fechaEntrega;
+
+    [ObservableProperty]
+    private int? prioridad;
+
+    [ObservableProperty]
+    private string? transporte;
+
+    [ObservableProperty]
+    private string observaciones = "";
+
+    public ObservableCollection<string> Transportes { get; } = [];
+
+    partial void OnFechaEntregaChanged(DateTime? value) => Cambios = true;
+
+    partial void OnPrioridadChanged(int? value) => Cambios = true;
+
+    partial void OnTransporteChanged(string? value) => Cambios = true;
+
+    partial void OnObservacionesChanged(string value) => Cambios = true;
 
     [ObservableProperty]
     private decimal total;
@@ -116,13 +190,29 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     [ObservableProperty]
     private string? mensaje;
 
-    public async Task IniciarAsync() => await BuscarAsync();
+    public async Task IniciarAsync()
+    {
+        await BuscarAsync();
+        foreach (var v in (await api.VendedoresAsync()).Valor ?? [])
+        {
+            Vendedores.Add(v);
+        }
+
+        foreach (var t in (await api.ListarTablaAsync("Transporte")).Valor ?? [])
+        {
+            Transportes.Add(t.Nombre);
+        }
+    }
 
     [RelayCommand]
     public async Task BuscarAsync()
     {
         Error = null;
-        var resultado = await api.NotasPedidoAsync(Texto, IncluirTerminadas);
+        var resultado = await api.NotasPedidoAsync(new FiltroNotasPedidoDto(
+            string.IsNullOrWhiteSpace(Texto) ? null : Texto.Trim(),
+            Fechas.Desde is { } d ? DateOnly.FromDateTime(d) : null,
+            Fechas.Hasta is { } h ? DateOnly.FromDateTime(h) : null,
+            PorEntrega, VendedorElegido?.Usuario, VerSinEmpezar, VerEnProceso, VerFinalizados, VerAnulados));
         if (!resultado.Correcto)
         {
             Error = resultado.Error;
@@ -137,6 +227,23 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         }
 
         Seleccionada = Notas.FirstOrDefault(n => n.Nota.Id == antes) ?? Notas.FirstOrDefault();
+        AvisoCantidad = resultado.Valor.Total > Notas.Count ? $"Se ven los {Notas.Count} más nuevos de {resultado.Valor.Total}: acotá con los filtros." : null;
+        Sumario.Clear();
+        foreach (var s in resultado.Valor.Sumario)
+        {
+            Sumario.Add(new LineaSumario(s.Estado switch
+            {
+                "SinEmpezar" => "Sin empezar",
+                "EnProceso" => "En proceso",
+                "Finalizado" => "Finalizados",
+                _ => "Anulados",
+            }, s.Cantidad, s.Total));
+        }
+
+        if (Sumario.Count > 1)
+        {
+            Sumario.Add(new LineaSumario("Total", Sumario.Sum(s => s.Cantidad), Sumario.Sum(s => s.Total)));
+        }
     }
 
     private bool PuedeAbrir() => !Ocupado && Seleccionada is not null;
@@ -191,6 +298,16 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         }
 
         Agregar(new RenglonPlanilla());
+        FechaEntrega = c.FechaEntrega?.ToDateTime(TimeOnly.MinValue);
+        Prioridad = c.Prioridad;
+        if (c.Transporte is not null && !Transportes.Contains(c.Transporte))
+        {
+            Transportes.Add(c.Transporte); // se dio de baja después de cargar el pedido
+        }
+
+        Transporte = c.Transporte;
+        Observaciones = c.Observaciones ?? "";
+        MostrarAnular = false;
         Nota = c;
         Total = c.Total;
         Cambios = false;
@@ -334,7 +451,36 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         Pedir("Codigo", Renglones[Math.Min(indice, Renglones.Count - 1)]);
     }
 
-    private bool PuedeGuardar() => !Ocupado && Abierta && Cambios;
+    // ---------- Anular ----------
+
+    /// <summary>"¿Anular el pedido?", con Sí y No.</summary>
+    [ObservableProperty]
+    private bool mostrarAnular;
+
+    [RelayCommand(CanExecute = nameof(Editable))]
+    public void PedirAnular() => MostrarAnular = true;
+
+    [RelayCommand]
+    public void NoAnular() => MostrarAnular = false;
+
+    [RelayCommand]
+    public async Task AnularAsync()
+    {
+        MostrarAnular = false;
+        Error = null;
+        Mensaje = null;
+        var resultado = await api.AnularComprobanteAsync(Nota!.Id);
+        if (!resultado.Correcto)
+        {
+            Error = resultado.Error;
+            return;
+        }
+
+        Cargar(resultado.Valor!);
+        Mensaje = $"{resultado.Valor!.NumeroCompleto} anulada.";
+    }
+
+    private bool PuedeGuardar() => !Ocupado && Editable && Cambios;
 
     /// <summary>F12 o Guardar: graba lo confirmado y las correcciones.</summary>
     [RelayCommand(CanExecute = nameof(PuedeGuardar))]
@@ -362,7 +508,8 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
 
         var datos = new EditarNotaPedidoDto(cargados
             .Select(r => new RenglonNotaPedidoDto(r.ItemId, r.ArticuloId, r.Cantidad!.Value, r.Pendiente ?? 0, r.Bonificacion ?? 0, r.PrecioUnitario))
-            .ToList());
+            .ToList(),
+            new CabeceraNotaPedidoDto(FechaEntrega is { } f ? DateOnly.FromDateTime(f) : null, Prioridad, Transporte, Observaciones));
         Ocupado = true;
         try
         {

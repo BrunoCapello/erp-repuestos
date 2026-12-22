@@ -38,6 +38,12 @@ internal sealed class ComprobanteConfiguracion : IEntityTypeConfiguration<Compro
         builder.Property(c => c.ImporteCuentaCorriente).HasPrecision(18, 2);
         builder.Property(c => c.Observaciones).HasMaxLength(1000);
         builder.Property(c => c.Cae).HasMaxLength(20);
+        builder.Property(c => c.ClaseComprobante).HasMaxLength(100);
+        builder.Property(c => c.CuentaContable).HasMaxLength(100);
+        builder.Property(c => c.Transporte).HasMaxLength(100);
+        builder.Property(c => c.ImpuestosInternos).HasPrecision(18, 2);
+        builder.OwnsMany(c => c.OtrasCuentas, o => o.ToJson("otras_cuentas"));
+        builder.OwnsMany(c => c.CamposDinamicos, o => o.ToJson("campos_dinamicos"));
         builder.Ignore(c => c.NumeroCompleto);
         builder.HasOne<Cliente>().WithMany().HasForeignKey(c => c.ClienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Deposito>().WithMany().HasForeignKey(c => c.DepositoId).OnDelete(DeleteBehavior.Restrict);
@@ -64,6 +70,7 @@ internal sealed class ItemComprobanteConfiguracion : IEntityTypeConfiguration<It
         builder.Property(i => i.TotalNeto).HasPrecision(18, 2);
         builder.HasOne<Domain.Articulos.Articulo>().WithMany().HasForeignKey(i => i.ArticuloId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(i => i.ArticuloId);
+        builder.Property(i => i.ImpuestoInterno).HasPrecision(5, 2);
         builder.Property(i => i.CantidadFacturada).HasPrecision(18, 3);
         builder.Property(i => i.CantidadConfirmada).HasPrecision(18, 3);
         builder.Ignore(i => i.Pendiente);

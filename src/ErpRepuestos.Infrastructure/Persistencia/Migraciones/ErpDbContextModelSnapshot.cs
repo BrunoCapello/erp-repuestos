@@ -118,6 +118,15 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("familia_id");
 
+                    b.Property<int?>("GarantiaMeses")
+                        .HasColumnType("integer")
+                        .HasColumnName("garantia_meses");
+
+                    b.Property<decimal>("ImpuestoInterno")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("impuesto_interno");
+
                     b.Property<Guid?>("MarcaId")
                         .HasColumnType("uuid")
                         .HasColumnName("marca_id");
@@ -593,6 +602,56 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("clientes", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Configuracion.ItemTabla", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset?>("ModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificado_en");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.Property<bool>("PorDefecto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("por_defecto");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tablas_auxiliares");
+
+                    b.HasIndex("Tipo", "Nombre")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tablas_auxiliares_tipo_nombre");
+
+                    b.ToTable("tablas_auxiliares", (string)null);
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Inventario.Deposito", b =>
                 {
                     b.Property<Guid>("Id")
@@ -802,6 +861,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(10)")
                         .HasColumnName("circuito");
 
+                    b.Property<string>("ClaseComprobante")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("clase_comprobante");
+
                     b.Property<string>("ClienteCodigo")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -833,6 +897,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(18,4)")
                         .HasColumnName("cotizacion");
 
+                    b.Property<string>("CuentaContable")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("cuenta_contable");
+
                     b.Property<string>("Cuit")
                         .HasMaxLength(11)
                         .HasColumnType("character varying(11)")
@@ -861,6 +930,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("date")
                         .HasColumnName("fecha");
 
+                    b.Property<DateOnly?>("FechaEntrega")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_entrega");
+
                     b.Property<DateOnly?>("FechaVencimiento")
                         .HasColumnType("date")
                         .HasColumnName("fecha_vencimiento");
@@ -874,6 +947,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("importe_cuenta_corriente");
+
+                    b.Property<decimal>("ImpuestosInternos")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("impuestos_internos");
 
                     b.Property<decimal>("Iva105")
                         .HasPrecision(18, 2)
@@ -917,6 +995,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("observaciones");
 
+                    b.Property<int?>("Prioridad")
+                        .HasColumnType("integer")
+                        .HasColumnName("prioridad");
+
                     b.Property<int>("PuntoVenta")
                         .HasColumnType("integer")
                         .HasColumnName("punto_venta");
@@ -941,6 +1023,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("total");
+
+                    b.Property<string>("Transporte")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("transporte");
 
                     b.Property<string>("Usuario")
                         .IsRequired()
@@ -1029,6 +1116,15 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("descripcion");
+
+                    b.Property<int?>("GarantiaMeses")
+                        .HasColumnType("integer")
+                        .HasColumnName("garantia_meses");
+
+                    b.Property<decimal>("ImpuestoInterno")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("impuesto_interno");
 
                     b.Property<long?>("ItemOrigenId")
                         .HasColumnType("bigint")
@@ -1526,6 +1622,63 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_comprobantes_depositos_deposito_id");
+
+                    b.OwnsMany("ErpRepuestos.Domain.Ventas.CampoDinamico", "CamposDinamicos", b1 =>
+                        {
+                            b1.Property<Guid>("ComprobanteId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Nombre")
+                                .IsRequired();
+
+                            b1.Property<string>("Valor")
+                                .IsRequired();
+
+                            b1.HasKey("ComprobanteId", "__synthesizedOrdinal")
+                                .HasName("pk_comprobantes");
+
+                            b1.ToTable("comprobantes");
+
+                            b1
+                                .ToJson("campos_dinamicos")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ComprobanteId")
+                                .HasConstraintName("fk_comprobantes_comprobantes_comprobante_id");
+                        });
+
+                    b.OwnsMany("ErpRepuestos.Domain.Ventas.OtraCuenta", "OtrasCuentas", b1 =>
+                        {
+                            b1.Property<Guid>("ComprobanteId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Cuenta")
+                                .IsRequired();
+
+                            b1.Property<decimal>("Importe");
+
+                            b1.HasKey("ComprobanteId", "__synthesizedOrdinal")
+                                .HasName("pk_comprobantes");
+
+                            b1.ToTable("comprobantes");
+
+                            b1
+                                .ToJson("otras_cuentas")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ComprobanteId")
+                                .HasConstraintName("fk_comprobantes_comprobantes_comprobante_id");
+                        });
+
+                    b.Navigation("CamposDinamicos");
+
+                    b.Navigation("OtrasCuentas");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Ventas.ItemComprobante", b =>
