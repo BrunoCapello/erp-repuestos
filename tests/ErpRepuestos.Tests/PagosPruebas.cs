@@ -96,7 +96,7 @@ public sealed class PagosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await RechazaAsync("/compras/pagos", Pago(p, [], new NuevoPagoDto("Cheque", 600, "Banco", "1", Fecha: Hoy)), "de la cartera");
         var pago = await PagarAsync(Pago(p, [De(f, 1000)], tercero, propio, transferencia));
         Assert.Equal(1000, pago.Total);
-        var fila = (await LeerAsync<List<ReciboResumenDto>>("/compras/pagos?texto=Pagos%20Dos")).Single();
+        var fila = (await LeerAsync<List<ReciboResumenDto>>("/compras/pagos?razonSocial=Pagos%20Dos")).Single();
         Assert.Equal((600m, 300m, 100m), (fila.Cheque, fila.ChequePropio, fila.Transferencia));
 
         var entregado = (await LeerAsync<List<ChequeDto>>("/cheques?estado=Entregado&numero=70001")).Single();
@@ -127,6 +127,46 @@ public sealed class PagosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Equal(1000, await SaldoAsync(p));
         Assert.Contains(await LeerAsync<List<ChequeDto>>("/compras/pagos/cartera"), c => c.Id == cheque.Id && c.Destino is null);
         Assert.Equal("Anulado", (await LeerAsync<List<ChequePropioDto>>($"/cheques-propios?cuentaId={banco.Id}&anulados=true")).Single().Estado);
+    }
+
+    [Fact]
+    public async Task La_consulta_muestra_totales_usuario_y_dias_ponderados()
+    {
+        var p = await ProveedorAsync("Pagos Consulta");
+        var vencida = await CompraAsync(p, 1000, vence: Hoy.AddDays(-10));
+        var alDia = await CompraAsync(p, 500, vence: Hoy);
+        var banco = await BancoAsync("Cuenta de consulta");
+
+        // Pagó 1000 con 10 días de atraso y 250 en término: 8 días. El cheque es la mitad del pago, a 30 días: 15 más.
+        var pago = await PagarAsync(Pago(p, [De(vencida, 1000), De(alDia, 250)], Plata(625),
+            new NuevoPagoDto("ChequePropio", 625, Numero: "700", Fecha: Hoy.AddDays(30), CuentaId: banco.Id)));
+        Assert.Equal(23, pago.Ponderado);
+        Assert.Equal([(1000m, 1000m), (500m, 250m)], pago.Aplicaciones.Select(a => (a.Total, a.Importe)));
+
+        // Una factura pagada el día que vence da cero, y un pago a cuenta en efectivo no tiene días.
+        var enTermino = await CompraAsync(p, 100, vence: Hoy);
+        var aCuenta = await PagarAsync(Pago(p, [], Plata(40)));
+        Assert.Null(aCuenta.Ponderado);
+        var justo = await PagarAsync(new NuevoReciboDto(p.Id, [De(enTermino, 100)], [Plata(100)], Hoy));
+        Assert.Equal(0, justo.Ponderado);
+
+        Task<List<ReciboResumenDto>> Buscar(string filtro) => LeerAsync<List<ReciboResumenDto>>("/compras/pagos?" + filtro);
+        var fila = (await Buscar($"codigo={p.Codigo}&numero={pago.NumeroCompleto.Split('-')[^1]}")).Single();
+        Assert.Equal((23m, pago.Usuario), (fila.Ponderado, fila.Usuario));
+        Assert.Equal(3, (await Buscar("razonSocial=pagos%20consulta")).Count);
+        Assert.Empty(await Buscar($"codigo={p.Codigo}&razonSocial=Otro"));
+        Assert.Empty(await Buscar($"codigo={p.Codigo}&cuit=30-99"));
+
+        var vm = new PlanillaCobrosViewModel(new ClienteApi(Admin).CuentasProveedores, puedeAnular: false) { Codigo = p.Codigo, Numero = pago.NumeroCompleto.Split(' ')[^1] };
+        await vm.BuscarAsync();
+        Assert.Null(vm.Error);
+        await vm.AbrirAsync();
+        Assert.Equal(1250, vm.TotalComprobantes);
+        string Total(string nombre) => vm.TotalesDetalle.Single(t => t.Nombre == nombre).Valor;
+        Assert.Equal((625m.ToString("N2"), 625m.ToString("N2"), 23m.ToString("N2")), (Total("Efectivo"), Total("Cheques"), Total("Días ponderados")));
+        vm.Numero = "abc";
+        await vm.BuscarAsync();
+        Assert.Contains("número", vm.Error);
     }
 
     [Fact]
@@ -187,11 +227,11 @@ public sealed class PagosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Empty(vm.Renglones);
         Assert.Equal(3, vm.Cuenta!.Cheques.Count);
 
-        var planilla = new PlanillaCobrosViewModel(cliente.CuentasProveedores, puedeAnular: true) { Texto = "Pagos Pantalla" };
+        var planilla = new PlanillaCobrosViewModel(cliente.CuentasProveedores, puedeAnular: true) { RazonSocial = "Pagos Pantalla" };
         await planilla.BuscarAsync();
         Assert.Equal((250m, 750m), (planilla.Totales.Cheque, planilla.Totales.ChequePropio));
         await planilla.AbrirAsync();
-        Assert.StartsWith("Pago OP", planilla.TextoTitulo);
+        Assert.StartsWith("Consulta de pago · OP", planilla.TextoTitulo);
         planilla.PedirAnular();
         planilla.MotivoAnulacion = "Prueba";
         await planilla.AnularAsync();

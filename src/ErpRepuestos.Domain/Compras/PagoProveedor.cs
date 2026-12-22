@@ -56,6 +56,28 @@ public class PagoProveedor
 
     public List<MedioPagoProveedor> Medios { get; set; } = [];
 
+    /// <summary>
+    /// A cuántos días del vencimiento se pagó, en promedio ponderado por importe. Negativo: antes de vencer. Son los días
+    /// entre el vencimiento de cada comprobante y el pago, más los que tardan en cobrarse los cheques entregados.
+    /// Null: no se aplicó a ningún comprobante ni se dieron cheques.
+    /// </summary>
+    /// <param name="vencimientos">El vencimiento de cada comprobante de compra.</param>
+    public decimal? DiasPonderados(IReadOnlyDictionary<Guid, DateOnly> vencimientos)
+    {
+        var pagados = Aplicaciones.Where(a => a.CompraId is not null)
+            .Select(a => (Importe: a.Importe + a.Descuento, Dias: Fecha.DayNumber - vencimientos[a.CompraId!.Value].DayNumber)).ToList();
+        var cheques = Medios.Where(m => (m.Medio is MedioPago.Cheque or MedioPago.ChequePropio) && m.Fecha is not null).ToList();
+        if (pagados.Count == 0 && cheques.Count == 0)
+        {
+            return null;
+        }
+
+        var suma = pagados.Sum(a => a.Importe);
+        var hastaElPago = suma == 0 ? 0 : pagados.Sum(a => a.Importe * a.Dias) / suma;
+        var hastaElCheque = Total == 0 ? 0 : cheques.Sum(m => m.Importe * (m.Fecha!.Value.DayNumber - Fecha.DayNumber)) / Total;
+        return Math.Round(hastaElPago + hastaElCheque, 2, MidpointRounding.AwayFromZero);
+    }
+
     public string NumeroCompleto => FormatoNumero(PuntoVenta, Numero);
 
     public static string FormatoNumero(int puntoVenta, long numero) => $"OP {puntoVenta:0000}-{numero:00000000}";

@@ -11,7 +11,10 @@
   <Panel Margin="12">
     <DockPanel IsVisible="{Binding !Abierto}">
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-        <TextBox x:Name="Texto" Text="{Binding Texto}" Width="290" PlaceholderText="Razón social, código o número" />
+        <TextBox x:Name="Codigo" Text="{Binding Codigo}" Width="80" PlaceholderText="Código" />
+        <TextBox x:Name="RazonSocial" Text="{Binding RazonSocial}" Width="215" PlaceholderText="Razón social" />
+        <TextBox x:Name="Cuit" Text="{Binding Cuit}" Width="125" PlaceholderText="CUIT" />
+        <TextBox x:Name="Numero" Text="{Binding Numero}" Width="100" PlaceholderText="Número" />
         <TextBlock Classes="rotulo" Text="Desde" />
         <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
         <TextBlock Classes="rotulo" Text="hasta" />
@@ -39,9 +42,12 @@
       <DataGrid x:Name="Lista" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}">
         <DataGrid.Columns>
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
-          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="150" />
+          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="175" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Código" Binding="{Binding Codigo}" Width="80" />
-          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="*" />
+          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="300" />
+          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Usuario" Binding="{Binding Usuario}" Width="95" />
+          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num total" />
+          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Pond. días" Binding="{Binding Ponderado, StringFormat='{}{0:N2}'}" Width="110" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Efectivo" Binding="{Binding Efectivo, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Dólares" Binding="{Binding Dolares, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Tarjeta" Binding="{Binding Tarjeta, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
@@ -49,7 +55,6 @@
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Cheque" Binding="{Binding Cheque, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Ch. propio" Binding="{Binding ChequePropio, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Retención" Binding="{Binding Retencion, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
-          <DataGridTextColumn x:DataType="te:ReciboResumenDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num total" />
         </DataGrid.Columns>
       </DataGrid>
     </DockPanel>
@@ -74,29 +79,42 @@
         <TextBlock Classes="error" Text="{Binding TextoEstado}" IsVisible="{Binding TextoEstado, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock FontSize="15"><Run Text="{Binding Detalle.Codigo}" Foreground="#666" /><Run Text="  " /><Run Text="{Binding Detalle.RazonSocial}" FontWeight="SemiBold" /><Run Text="   " /><Run Text="{Binding Textos.Persona}" Foreground="#666" /><Run Text=" " /><Run Text="{Binding Detalle.Cobrador, TargetNullValue='—'}" /><Run Text="   Cargó " Foreground="#666" /><Run Text="{Binding Detalle.Usuario}" /></TextBlock>
+        <TextBlock FontSize="15"><Run Text="{Binding Detalle.Codigo}" Foreground="#666" /><Run Text="  " /><Run Text="{Binding Detalle.RazonSocial}" FontWeight="SemiBold" /><Run Text="   " /><Run Text="{Binding Textos.Persona}" Foreground="#666" /><Run Text=" " /><Run Text="{Binding Detalle.Cobrador, TargetNullValue='—'}" /><Run Text="   Cargó " Foreground="#666" /><Run Text="{Binding Detalle.Usuario}" /><Run Text=" el " Foreground="#666" /><Run Text="{Binding TextoRegistrado, Mode=OneWay}" /></TextBlock>
         <TextBlock Text="{Binding Detalle.Observaciones}" Foreground="#555" TextWrapping="Wrap" IsVisible="{Binding Detalle.Observaciones, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
       <Border DockPanel.Dock="Bottom" Classes="panel" Padding="14,8" Margin="0,8,0,0">
         <StackPanel Orientation="Horizontal" Spacing="24" HorizontalAlignment="Right">
-          <TextBlock><Run Text="Descuento  " Foreground="#666" /><Run Text="{Binding Detalle.Descuento, StringFormat='{}{0:C2}'}" /></TextBlock>
-          <TextBlock><Run Text="A cuenta  " Foreground="#666" /><Run Text="{Binding Detalle.ACuenta, StringFormat='{}{0:C2}'}" /></TextBlock>
-          <TextBlock FontSize="18"><Run Text="Total  " Foreground="#666" /><Run Text="{Binding Detalle.Total, StringFormat='{}{0:C2}'}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
+          <TextBlock FontSize="15"><Run Text="Total comprobantes  " Foreground="#666" /><Run Text="{Binding TotalComprobantes, Mode=OneWay, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" /></TextBlock>
+          <TextBlock FontSize="18"><Run Text="Total abonado  " Foreground="#666" /><Run Text="{Binding Detalle.Total, StringFormat='{}{0:C2}'}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
         </StackPanel>
       </Border>
-      <Grid ColumnDefinitions="*,12,1.2*">
-        <DataGrid Classes="listado" ItemsSource="{Binding Detalle.Aplicaciones}">
+      <Border DockPanel.Dock="Right" Classes="panel" Padding="14,10" Margin="12,0,0,0" Width="230" VerticalAlignment="Top">
+        <ItemsControl ItemsSource="{Binding TotalesDetalle}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TotalDeMedio">
+              <DockPanel Margin="0,3">
+                <TextBlock Text="{Binding Nombre}" Foreground="#666" />
+                <TextBlock Text="{Binding Valor}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <Grid RowDefinitions="*,10,*">
+        <DataGrid Classes="listado" ItemsSource="{Binding Detalle.Aplicaciones}" Grid.Row="2">
           <DataGrid.Columns>
-            <DataGridTextColumn x:DataType="te:AplicacionReciboDto" Header="Se aplicó a" Binding="{Binding Comprobante}" Width="*" />
-            <DataGridTextColumn x:DataType="te:AplicacionReciboDto" Header="Pago" Binding="{Binding Importe, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="te:AplicacionReciboDto" Header="Comprobantes pagados" Binding="{Binding Comprobante}" Width="*" />
+            <DataGridTextColumn x:DataType="te:AplicacionReciboDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="te:AplicacionReciboDto" Header="Cancelado" Binding="{Binding Importe, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
             <DataGridTextColumn x:DataType="te:AplicacionReciboDto" Header="Descuento" Binding="{Binding Descuento, StringFormat='{}{0:N2}'}" Width="115" CellStyleClasses="num" />
           </DataGrid.Columns>
         </DataGrid>
-        <DataGrid Classes="listado" ItemsSource="{Binding Detalle.Pagos}" Grid.Column="2">
+        <DataGrid Classes="listado" ItemsSource="{Binding Detalle.Pagos}">
           <DataGrid.Columns>
             <DataGridTextColumn x:DataType="ve:PagoComprobanteDto" Header="Medio de pago" Binding="{Binding Medio, Converter={x:Static vm:ComprobantesViewModel.NombreMedio}}" Width="140" />
             <DataGridTextColumn x:DataType="ve:PagoComprobanteDto" Header="Detalle" Binding="{Binding Detalle}" Width="*" />
             <DataGridTextColumn x:DataType="ve:PagoComprobanteDto" Header="Número" Binding="{Binding Numero}" Width="130" />
+            <DataGridTextColumn x:DataType="ve:PagoComprobanteDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
             <DataGridTextColumn x:DataType="ve:PagoComprobanteDto" Header="Importe" Binding="{Binding Importe, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num total" />
           </DataGrid.Columns>
         </DataGrid>

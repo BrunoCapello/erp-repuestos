@@ -76,8 +76,11 @@ public sealed record NuevoReciboDto(
     string? Cobrador = null,
     string? Observaciones = null);
 
-public sealed record AplicacionReciboDto(string Comprobante, decimal Importe, decimal Descuento);
+/// <param name="Importe">Lo que se canceló con este recibo o pago.</param>
+/// <param name="Total">El total del comprobante.</param>
+public sealed record AplicacionReciboDto(string Comprobante, decimal Importe, decimal Descuento, decimal Total = 0);
 
+/// <param name="Ponderado">Solo en los pagos: a cuántos días del vencimiento se pagó, en promedio (negativo: antes).</param>
 public sealed record ReciboDto(
     Guid Id,
     string NumeroCompleto,
@@ -98,7 +101,8 @@ public sealed record ReciboDto(
     string? AnuladoPor,
     DateTimeOffset? AnuladoEn,
     IReadOnlyList<AplicacionReciboDto> Aplicaciones,
-    IReadOnlyList<PagoComprobanteDto> Pagos);
+    IReadOnlyList<PagoComprobanteDto> Pagos,
+    decimal? Ponderado = null);
 
 public sealed record ReciboResumenDto(
     Guid Id,
@@ -116,10 +120,17 @@ public sealed record ReciboResumenDto(
     decimal Total,
     decimal Descuento,
     bool Anulado,
-    decimal ChequePropio = 0);
+    decimal ChequePropio = 0,
+    string? Usuario = null,
+    decimal? Ponderado = null);
 
-/// <param name="Texto">Razón social (parte), código exacto del cliente o número del recibo.</param>
-public sealed record FiltroRecibosDto(DateOnly? Desde = null, DateOnly? Hasta = null, string? Texto = null, bool Anulados = false);
+/// <summary>Filtros de las planillas de cobros y de pagos.</summary>
+/// <param name="Codigo">Código exacto del cliente o del proveedor.</param>
+/// <param name="RazonSocial">Una parte.</param>
+/// <param name="Cuit">Una parte, con o sin guiones.</param>
+/// <param name="Numero">Número del recibo o del pago, sin el punto de venta.</param>
+public sealed record FiltroRecibosDto(DateOnly? Desde = null, DateOnly? Hasta = null, string? Codigo = null, bool Anulados = false,
+    string? RazonSocial = null, string? Cuit = null, long? Numero = null);
 
 /// <summary>La deuda de un cliente por antigüedad del vencimiento.</summary>
 /// <param name="AFavor">Créditos sin aplicar (en negativo).</param>
