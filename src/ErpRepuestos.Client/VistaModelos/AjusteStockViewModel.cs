@@ -29,6 +29,8 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
             "SaldoInicial" => "Saldo inicial",
             "Venta" => "Venta",
             "DevolucionVenta" => "Devolución de venta",
+            "DevolucionCompra" => "Devolución a proveedor",
+            "AnulacionCompra" => "Compra anulada",
             _ => null,
         } ?? Motivos.FirstOrDefault(o => o.Valor == m)?.Texto ?? m);
 

@@ -9,7 +9,7 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// Elegir un cliente o proveedor como en la factura: el código y Enter, o parte de la razón social y Enter; si hay
 /// varias coincidencias se despliega la lista.
 /// </summary>
-public sealed partial class BuscadorCuentaViewModel(ICuentas cuentas) : ObservableObject
+public sealed partial class BuscadorCuentaViewModel(IBuscadorCuentas cuentas) : ObservableObject
 {
     [ObservableProperty]
     private string codigo = "";

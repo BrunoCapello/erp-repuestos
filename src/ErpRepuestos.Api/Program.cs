@@ -52,6 +52,7 @@ app.MapearArticulos();
 app.MapearStock();
 app.MapearClientes();
 app.MapearProveedores();
+app.MapearCompras();
 app.MapearVentas();
 app.MapearCuentaCorriente();
 app.MapearFondos();

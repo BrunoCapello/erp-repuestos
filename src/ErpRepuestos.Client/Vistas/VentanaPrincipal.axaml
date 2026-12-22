@@ -52,6 +52,12 @@
     <DataTemplate DataType="vm:ClientesViewModel">
       <v:VistaClientes />
     </DataTemplate>
+    <DataTemplate DataType="vm:CompraViewModel">
+      <v:VistaCompra />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ComprasRecibidasViewModel">
+      <v:VistaComprasRecibidas />
+    </DataTemplate>
     <DataTemplate DataType="vm:ProveedoresViewModel">
       <v:VistaProveedores />
     </DataTemplate>

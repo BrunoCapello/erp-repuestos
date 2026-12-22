@@ -602,6 +602,335 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("clientes", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.ComprobanteCompra", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Anulado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("anulado");
+
+                    b.Property<DateTimeOffset?>("AnuladoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anulado_en");
+
+                    b.Property<string>("AnuladoPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("anulado_por");
+
+                    b.Property<string>("Atencion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("atencion");
+
+                    b.Property<string>("Circuito")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("circuito");
+
+                    b.Property<string>("ClaseComprobante")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("clase_comprobante");
+
+                    b.Property<Guid?>("ComprobanteAsociadoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comprobante_asociado_id");
+
+                    b.Property<string>("CondicionIva")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("condicion_iva");
+
+                    b.Property<decimal?>("Cotizacion")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("cotizacion");
+
+                    b.Property<string>("CuentaContable")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("cuenta_contable");
+
+                    b.Property<bool>("CuentaCorriente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cuenta_corriente");
+
+                    b.Property<string>("Cuit")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("cuit");
+
+                    b.Property<Guid>("DepositoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deposito_id");
+
+                    b.Property<decimal>("DescuentoPorcentaje")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("descuento_porcentaje");
+
+                    b.Property<decimal>("Exento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("exento");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<DateOnly?>("FechaEntrega")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_entrega");
+
+                    b.Property<DateOnly?>("FechaImputable")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_imputable");
+
+                    b.Property<DateOnly?>("FechaRecepcion")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_recepcion");
+
+                    b.Property<DateOnly?>("FechaVencimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_vencimiento");
+
+                    b.Property<decimal>("ImporteCuentaCorriente")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("importe_cuenta_corriente");
+
+                    b.Property<decimal>("ImpuestosInternos")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("impuestos_internos");
+
+                    b.Property<decimal>("Iva")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("iva");
+
+                    b.Property<string>("Letra")
+                        .IsRequired()
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)")
+                        .HasColumnName("letra");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("moneda");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo_anulacion");
+
+                    b.Property<bool>("MueveStock")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mueve_stock");
+
+                    b.Property<decimal>("Neto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("neto");
+
+                    b.Property<long>("Numero")
+                        .HasColumnType("bigint")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("observaciones");
+
+                    b.Property<decimal>("Otros")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("otros");
+
+                    b.Property<decimal>("PercepcionIibb")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("percepcion_iibb");
+
+                    b.Property<decimal>("PercepcionIva")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("percepcion_iva");
+
+                    b.Property<string>("ProveedorCodigo")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("proveedor_codigo");
+
+                    b.Property<Guid>("ProveedorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<int>("PuntoVenta")
+                        .HasColumnType("integer")
+                        .HasColumnName("punto_venta");
+
+                    b.Property<string>("RazonSocial")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("razon_social");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<string>("Transporte")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("transporte");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("usuario");
+
+                    b.HasKey("Id")
+                        .HasName("pk_comprobantes_compra");
+
+                    b.HasIndex("ComprobanteAsociadoId")
+                        .HasDatabaseName("ix_comprobantes_compra_comprobante_asociado_id");
+
+                    b.HasIndex("DepositoId")
+                        .HasDatabaseName("ix_comprobantes_compra_deposito_id");
+
+                    b.HasIndex("Fecha")
+                        .HasDatabaseName("ix_comprobantes_compra_fecha");
+
+                    b.HasIndex("Circuito", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_comprobantes_compra_circuito_numero")
+                        .HasFilter("tipo = 'OrdenCompra'");
+
+                    b.HasIndex("ProveedorId", "Circuito", "Tipo", "Letra", "PuntoVenta", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_comprobantes_compra_proveedor_id_circuito_tipo_letra_punto_")
+                        .HasFilter("not anulado and tipo <> 'OrdenCompra'");
+
+                    b.ToTable("comprobantes_compra", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.ItemCompra", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("ActualizaCosto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("actualiza_costo");
+
+                    b.Property<Guid?>("ArticuloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("articulo_id");
+
+                    b.Property<decimal>("Bonificacion")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)")
+                        .HasColumnName("bonificacion");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("cantidad");
+
+                    b.Property<decimal>("CantidadRecibida")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("cantidad_recibida");
+
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("codigo");
+
+                    b.Property<Guid>("ComprobanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comprobante_id");
+
+                    b.Property<decimal>("CostoPesos")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("costo_pesos");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<long?>("ItemOrdenId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("item_orden_id");
+
+                    b.Property<int>("Linea")
+                        .HasColumnType("integer")
+                        .HasColumnName("linea");
+
+                    b.Property<decimal>("PorcentajeIva")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("porcentaje_iva");
+
+                    b.Property<decimal?>("PrecioAnterior")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("precio_anterior");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("precio_unitario");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id")
+                        .HasName("pk_items_compra");
+
+                    b.HasIndex("ArticuloId")
+                        .HasDatabaseName("ix_items_compra_articulo_id");
+
+                    b.HasIndex("ComprobanteId")
+                        .HasDatabaseName("ix_items_compra_comprobante_id");
+
+                    b.HasIndex("ItemOrdenId")
+                        .HasDatabaseName("ix_items_compra_item_orden_id");
+
+                    b.ToTable("items_compra", (string)null);
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.Proveedor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -871,6 +1200,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("cantidad");
 
+                    b.Property<Guid?>("CompraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("compra_id");
+
                     b.Property<Guid?>("ComprobanteId")
                         .HasColumnType("uuid")
                         .HasColumnName("comprobante_id");
@@ -927,6 +1260,9 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_movimientos_stock");
+
+                    b.HasIndex("CompraId")
+                        .HasDatabaseName("ix_movimientos_stock_compra_id");
 
                     b.HasIndex("ComprobanteId")
                         .HasDatabaseName("ix_movimientos_stock_comprobante_id");
@@ -2417,6 +2753,53 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.Navigation("Rubro");
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.ComprobanteCompra", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Compras.ComprobanteCompra", null)
+                        .WithMany()
+                        .HasForeignKey("ComprobanteAsociadoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_comprobantes_compra_comprobantes_compra_comprobante_asociad");
+
+                    b.HasOne("ErpRepuestos.Domain.Inventario.Deposito", null)
+                        .WithMany()
+                        .HasForeignKey("DepositoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_comprobantes_compra_depositos_deposito_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.Proveedor", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_comprobantes_compra_proveedores_proveedor_id");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.ItemCompra", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Articulos.Articulo", null)
+                        .WithMany()
+                        .HasForeignKey("ArticuloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_items_compra_articulos_articulo_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.ComprobanteCompra", "Comprobante")
+                        .WithMany("Items")
+                        .HasForeignKey("ComprobanteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_items_compra_compras_comprobante_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.ItemCompra", null)
+                        .WithMany()
+                        .HasForeignKey("ItemOrdenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_items_compra_items_compra_item_orden_id");
+
+                    b.Navigation("Comprobante");
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Inventario.MovimientoStock", b =>
                 {
                     b.HasOne("ErpRepuestos.Domain.Articulos.Articulo", null)
@@ -2425,6 +2808,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_movimientos_stock_articulos_articulo_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.ComprobanteCompra", null)
+                        .WithMany()
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_movimientos_stock_comprobantes_compra_compra_id");
 
                     b.HasOne("ErpRepuestos.Domain.Ventas.Comprobante", null)
                         .WithMany()
@@ -2747,6 +3136,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_usuarios_tokens_usuarios_user_id");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.ComprobanteCompra", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Tesoreria.Recibo", b =>

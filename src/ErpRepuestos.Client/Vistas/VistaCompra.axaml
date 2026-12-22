@@ -1,0 +1,267 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             xmlns:co="using:ErpRepuestos.Contratos.Compras"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaCompra"
+             x:DataType="vm:CompraViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F12" Command="{Binding ConfirmarCommand}" />
+    <KeyBinding Gesture="F7" Command="{Binding ListarParaTraerCommand}" />
+  </UserControl.KeyBindings>
+  <Panel>
+    <DockPanel Margin="12">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,16,300" Margin="0,0,0,8" x:Name="Cabecera" c:Teclado.EnterAvanza="True">
+        <StackPanel Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="rotulo" Text="Proveedor" Width="76" />
+            <v:VistaBuscadorCuenta x:Name="Buscador" DataContext="{Binding Buscador}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HayProveedor}">
+              <TextBlock Classes="rotulo" Text="Lím. crédito" Margin="8,0,0,0" />
+              <TextBlock Text="{Binding TextoLimite}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock Classes="rotulo" Text="Saldo cta. cte." Margin="8,0,0,0" />
+              <TextBlock Text="{Binding Saldo.Saldo, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" VerticalAlignment="Center" Classes.error="{Binding DebeAlgo}" />
+            </StackPanel>
+          </StackPanel>
+          <TextBlock Foreground="#555" IsVisible="{Binding HayProveedor}" TextTrimming="CharacterEllipsis" Margin="84,0,0,0">
+            <Run Text="{Binding Proveedor.Datos.Direccion, TargetNullValue='Sin dirección'}" /><Run Text="  ·  " /><Run Text="{Binding Proveedor.Datos.Localidad, TargetNullValue='—'}" /><Run Text=", " /><Run Text="{Binding Proveedor.Datos.Provincia, TargetNullValue='—'}" /><Run Text="  ·  Tel. " /><Run Text="{Binding Proveedor.Datos.Telefono, TargetNullValue='—'}" /><Run Text="  ·  CUIT " /><Run Text="{Binding Proveedor.Datos.Cuit, TargetNullValue='—'}" />
+          </TextBlock>
+          <Grid ColumnDefinitions="*,8,*,8,*,8,*">
+            <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Atención Sr./Sra." /><TextBox Text="{Binding Atencion}" MaxLength="100" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Cond. compra" /><ComboBox ItemsSource="{x:Static vm:CompraViewModel.Condiciones}" SelectedItem="{Binding Condicion}" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Clase de comprobante" /><ComboBox ItemsSource="{Binding Clases}" SelectedItem="{Binding Clase}" HorizontalAlignment="Stretch" PlaceholderText="Ninguna" /></StackPanel><StackPanel Grid.Column="6" Spacing="2"><TextBlock Classes="campo" Text="Depósito" /><ComboBox ItemsSource="{Binding Depositos}" SelectedItem="{Binding Deposito}" DisplayMemberBinding="{Binding Nombre}" HorizontalAlignment="Stretch" /></StackPanel>
+          </Grid>
+          <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Fecha" /><CalendarDatePicker SelectedDate="{Binding Fecha}" Width="135" PlaceholderText="dd/mm/aaaa" /></StackPanel><StackPanel IsVisible="{Binding EsOrden}" Spacing="2"><TextBlock Classes="campo" Text="Entrega prevista" /><CalendarDatePicker SelectedDate="{Binding FechaEntrega}" Width="135" PlaceholderText="dd/mm/aaaa" /></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding LlevaNumero}">
+              <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Recibida" /><CalendarDatePicker SelectedDate="{Binding FechaRecepcion}" Width="135" PlaceholderText="dd/mm/aaaa" /></StackPanel><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Vence" /><CalendarDatePicker SelectedDate="{Binding FechaVencimiento}" Width="135" PlaceholderText="Según el plazo" /></StackPanel><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Período de IVA" /><CalendarDatePicker SelectedDate="{Binding FechaImputable}" Width="135" PlaceholderText="El de la fecha" /></StackPanel><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cuenta contable" /><ComboBox ItemsSource="{Binding CuentasContables}" SelectedItem="{Binding CuentaContable}" Width="170" PlaceholderText="Ninguna" /></StackPanel>
+            </StackPanel>
+            <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Transporte" /><ComboBox ItemsSource="{Binding Transportes}" SelectedItem="{Binding Transporte}" Width="170" PlaceholderText="Ninguno" /></StackPanel>
+          </WrapPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Spacing="6">
+          <Border Classes="panel" Padding="12,8">
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding Titulo}" FontSize="16" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding ProximoNumero}" FontSize="20" FontWeight="Bold" IsVisible="{Binding EsOrden}" ToolTip.Tip="Se confirma al grabar" />
+              <Grid ColumnDefinitions="62,6,80,6,*" IsVisible="{Binding LlevaNumero}">
+                <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Letra" /><ComboBox ItemsSource="{x:Static vm:CompraViewModel.Letras}" SelectedItem="{Binding Letra}" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Pto. venta" /><NumericUpDown Classes="importe" Value="{Binding PuntoVenta}" FormatString="0000" x:Name="PuntoVenta" Minimum="0" Maximum="99999" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Número" /><NumericUpDown Classes="importe" Value="{Binding Numero}" FormatString="00000000" Minimum="0" Maximum="99999999" /></StackPanel>
+              </Grid>
+              <TextBlock Foreground="#555" Text="{Binding Usuario, StringFormat='Responsable: {0}'}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Command="{Binding ListarFaltantesCommand}" IsVisible="{Binding EsOrden}" ToolTip.Tip="F7. Lo que pidieron los clientes o quedó por debajo del mínimo."><TextBlock Text="Pedidos" /></Button>
+            <Button Command="{Binding ListarParaTraerCommand}" IsVisible="{Binding PuedeTraer}" ToolTip.Tip="F7"><TextBlock Text="{Binding TextoTraer}" /></Button>
+            <CheckBox Content="{Binding TextoMueveStock}" IsChecked="{Binding MueveStock}" IsVisible="{Binding PuedeMoverStock}" ToolTip.Tip="Destildalo si es solo un importe: una diferencia de precio, un descuento." />
+          </StackPanel>
+          <TextBlock Text="{Binding TextoOriginal}" Foreground="#555" IsVisible="{Binding TextoOriginal, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Grid>
+
+      <Grid DockPanel.Dock="Bottom" ColumnDefinitions="370,14,*,14,490" Margin="0,8,0,0">
+        <Border Classes="panel" Padding="6">
+          <TabControl Padding="4,2">
+            <TabItem Header="Artículo">
+              <StackPanel Spacing="4" IsVisible="{Binding DatosArticulo, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock TextWrapping="Wrap"><Run Text="{Binding DatosArticulo.Codigo}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding DatosArticulo.Descripcion}" /><Run Text=" · " /><Run Text="{Binding DatosArticulo.Marca, TargetNullValue='sin marca'}" /></TextBlock>
+                <TextBlock><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /><Run Text="  ·  mínimo: " /><Run Text="{Binding DatosArticulo.StockMinimo, StringFormat='{}{0:#,0.###}'}" /></TextBlock>
+                <TextBlock><Run Text="Comprometido: " /><Run Text="{Binding DatosArticulo.Comprometido, StringFormat='{}{0:#,0.###}'}" /><Run Text="  ·  por recibir: " /><Run Text="{Binding DatosArticulo.PorRecibir, StringFormat='{}{0:#,0.###}'}" /></TextBlock>
+                <TextBlock Text="{Binding TextoUltimaCompra}" TextWrapping="Wrap" />
+              </StackPanel>
+            </TabItem>
+            <TabItem Header="Obs. proveedor">
+              <TextBlock Text="{Binding Proveedor.Datos.Observaciones, TargetNullValue='Sin observaciones'}" TextWrapping="Wrap" />
+            </TabItem>
+            <TabItem Header="Comentarios">
+              <TextBox Text="{Binding Observaciones}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="1000" />
+            </TabItem>
+          </TabControl>
+        </Border>
+
+        <DockPanel Grid.Column="2" LastChildFill="False">
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8">
+            <Button Classes="accent" Command="{Binding ConfirmarCommand}" ToolTip.Tip="F12" x:Name="Confirmar"><StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Confirmar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding NuevoCommand}" ToolTip.Tip="Empezar de nuevo (borra lo cargado)"><TextBlock Text="Nuevo" /></Button>
+          </StackPanel>
+          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+            <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Moneda" /><ComboBox ItemsSource="{x:Static vm:CompraViewModel.Monedas}" SelectedItem="{Binding Moneda}" Width="110" /></StackPanel><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cotización pactada" /><NumericUpDown Classes="importe" Value="{Binding Cotizacion}" FormatString="N2" Width="120" Minimum="0" IsEnabled="{Binding EsDolares}" /></StackPanel>
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Bottom" Foreground="#555" Margin="0,0,0,8"><Run Text="Total de artículos: " /><Run Text="{Binding CantidadArticulos, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="   Total cantidad: " /><Run Text="{Binding TotalCantidad, StringFormat='{}{0:#,0.###}', Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,4">
+            <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Column="4" Classes="panel" Padding="12,8">
+          <Grid ColumnDefinitions="*,20,*">
+            <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+              <TextBlock Grid.Row="0" Text="Descuento %" VerticalAlignment="Center" /><NumericUpDown Grid.Row="0" Grid.Column="1" Classes="importe" Value="{Binding DescuentoPorcentaje}" FormatString="N2" Width="112" PlaceholderText="0,00" ToolTip.Tip="Sobre todo el comprobante" HorizontalAlignment="Right" MinHeight="26" Margin="0,1" />
+              <TextBlock Grid.Row="1" Text="Imp. internos" VerticalAlignment="Center" /><NumericUpDown Grid.Row="1" Grid.Column="1" Classes="importe" Value="{Binding ImpuestosInternos}" FormatString="N2" Width="112" PlaceholderText="0,00" ToolTip.Tip="Monto de impuestos internos" HorizontalAlignment="Right" MinHeight="26" Margin="0,1" />
+              <TextBlock Grid.Row="2" Text="Percepción IVA" VerticalAlignment="Center" IsVisible="{Binding LlevaNumero}" /><NumericUpDown Grid.Row="2" Grid.Column="1" Classes="importe" Value="{Binding PercepcionIva}" FormatString="N2" Width="112" PlaceholderText="0,00" ToolTip.Tip="La que trae la factura" HorizontalAlignment="Right" MinHeight="26" Margin="0,1" IsVisible="{Binding LlevaNumero}" />
+              <TextBlock Grid.Row="3" Text="Percep. IIBB" VerticalAlignment="Center" IsVisible="{Binding LlevaNumero}" /><NumericUpDown Grid.Row="3" Grid.Column="1" Classes="importe" Value="{Binding PercepcionIibb}" FormatString="N2" Width="112" PlaceholderText="0,00" ToolTip.Tip="La que trae la factura" HorizontalAlignment="Right" MinHeight="26" Margin="0,1" IsVisible="{Binding LlevaNumero}" />
+              <TextBlock Grid.Row="4" Text="Otros" VerticalAlignment="Center" IsVisible="{Binding LlevaNumero}" /><NumericUpDown Grid.Row="4" Grid.Column="1" Classes="importe" Value="{Binding Otros}" FormatString="N2" Width="112" PlaceholderText="0,00" ToolTip.Tip="Otros tributos o la diferencia de centavos con el papel. Puede ir en negativo." HorizontalAlignment="Right" MinHeight="26" Margin="0,1" IsVisible="{Binding LlevaNumero}" />
+            </Grid>
+            <DockPanel Grid.Column="2" LastChildFill="False">
+              <Grid DockPanel.Dock="Top" Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                <TextBlock Grid.Row="0" Text="Subtotal" /><TextBlock Grid.Row="0" Grid.Column="1" Classes="n" Text="{Binding Totales.Subtotal, StringFormat='{}{0:N2}'}" />
+                <TextBlock Grid.Row="1" Text="Neto" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n" Text="{Binding Totales.Neto, StringFormat='{}{0:N2}'}" />
+                <TextBlock Grid.Row="2" Text="Exento" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n" Text="{Binding Totales.Exento, StringFormat='{}{0:N2}'}" />
+                <TextBlock Grid.Row="3" Text="IVA" /><TextBlock Grid.Row="3" Grid.Column="1" Classes="n" Text="{Binding Totales.Iva, StringFormat='{}{0:N2}'}" />
+                <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Text="{Binding TextoIva}" Foreground="#6A7380" FontSize="11" TextWrapping="Wrap" TextAlignment="Right" />
+              </Grid>
+              <StackPanel DockPanel.Dock="Bottom">
+                <Border BorderBrush="#222" BorderThickness="0,1,0,0" Padding="0,4,0,0">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" FontSize="19" FontWeight="Bold" Foreground="#0F5FB8"><Run Text="{Binding Simbolo, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Totales.Total, StringFormat='{}{0:N2}', Mode=OneWay}" /></TextBlock>
+                    <TextBlock Text="Total" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </DockPanel>
+                </Border>
+                <TextBlock HorizontalAlignment="Right" IsVisible="{Binding EsDolares}" Text="{Binding TotalPesos, StringFormat='En pesos {0:C2}'}" />
+              </StackPanel>
+            </DockPanel>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <Border Classes="panel">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Classes="titulos">
+            <Grid ColumnDefinitions="100,*,85,125,115,75,95,125,44,30" Margin="6,5">
+              <TextBlock Grid.Column="0" Text="Código" />
+              <TextBlock Grid.Column="1" Text="Artículo" />
+              <TextBlock Grid.Column="2" Classes="n" Text="Cantidad" />
+              <TextBlock Grid.Column="3" Classes="n" Text="Precio unitario" />
+              <TextBlock Grid.Column="4" Classes="n" Text="Precio ant." ToolTip.Tip="El costo que tiene hoy el artículo" />
+              <TextBlock Grid.Column="5" Classes="n" Text="% Bon." />
+              <TextBlock Grid.Column="6" Classes="n" Text="IVA %" />
+              <TextBlock Grid.Column="7" Classes="n" Text="Total" />
+              <Button Grid.Column="8" Content="Act." Background="Transparent" Padding="2,0" FontSize="13" FontWeight="SemiBold" Foreground="#444" IsTabStop="False" HorizontalAlignment="Center" Command="{Binding TildarTodosCommand}" ToolTip.Tip="Actualiza el costo del artículo con este precio. Clic: tilda todos." IsVisible="{Binding EsFactura}" />
+            </Grid>
+          </Border>
+          <ScrollViewer>
+            <ItemsControl x:Name="Grilla" ItemsSource="{Binding Filas}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FilaCompra">
+                  <Border Classes="fila">
+                    <Grid ColumnDefinitions="100,*,85,125,115,75,95,125,44,30" Margin="6,0">
+                      <TextBox Tag="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Código y Enter. Tab: buscar por descripción. Enter con el renglón vacío: pasa a Confirmar." />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBox Tag="Descripcion" Text="{Binding Descripcion}" MaxLength="200" PlaceholderText="Palabras de la descripción y Enter, o un gasto (flete, luz)" />
+                        <TextBlock Text="{Binding Origen}" FontSize="11" Foreground="#6A7380" Margin="10,0,0,3" IsVisible="{Binding TieneOrigen}" />
+                      </StackPanel>
+                      <NumericUpDown Grid.Column="2" Tag="Cantidad" Value="{Binding Cantidad}" FormatString="#,0.###" IsVisible="{Binding Cargado}" />
+                      <NumericUpDown Grid.Column="3" Tag="Precio" Value="{Binding Precio}" Minimum="0" FormatString="#,0.00##" IsVisible="{Binding Cargado}" />
+                      <TextBlock Grid.Column="4" Classes="n" Foreground="#888" Text="{Binding PrecioAnterior, StringFormat='{}{0:#,0.00##}'}" />
+                      <NumericUpDown Grid.Column="5" Tag="Bonificacion" Value="{Binding Bonificacion}" Minimum="0" Maximum="100" FormatString="0.##" IsVisible="{Binding Cargado}" />
+                      <Panel Grid.Column="6" IsVisible="{Binding $parent[UserControl].((vm:CompraViewModel)DataContext).DiscriminaIva}">
+                        <ComboBox ItemsSource="{x:Static vm:CompraViewModel.Alicuotas}" SelectedItem="{Binding PorcentajeIva}" IsVisible="{Binding Cargado}" IsTabStop="False" HorizontalAlignment="Stretch" MinHeight="26" Padding="8,0" BorderThickness="0" Background="Transparent" />
+                      </Panel>
+                      <TextBlock Grid.Column="7" Classes="n" FontWeight="SemiBold" Text="{Binding Total, StringFormat='{}{0:N2}'}" IsVisible="{Binding Cargado}" />
+                      <Panel Grid.Column="8" IsVisible="{Binding $parent[UserControl].((vm:CompraViewModel)DataContext).EsFactura}">
+                        <CheckBox IsChecked="{Binding ActualizaCosto}" IsVisible="{Binding EsArticulo}" IsTabStop="False" MinWidth="0" HorizontalAlignment="Center" ToolTip.Tip="Este precio pasa a ser el costo del artículo" />
+                      </Panel>
+                      <Button Grid.Column="9" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent" IsVisible="{Binding Cargado}" ToolTip.Tip="Quitar el renglón (Ctrl+Supr)"
+                              Command="{Binding $parent[UserControl].((vm:CompraViewModel)DataContext).QuitarFilaCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- Selección de artículos -->
+    <Border Classes="modal" IsVisible="{Binding MostrarSeleccion}" Margin="40,90,40,60">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="Flechas y Enter para elegir · Esc cancela" Foreground="#555" VerticalAlignment="Center" />
+            <Button Command="{Binding CargarComoConceptoCommand}" ToolTip.Tip="Ctrl+Enter en la descripción hace lo mismo"><TextBlock Text="No es un artículo: cargarlo como gasto" /></Button>
+          </StackPanel>
+          <TextBlock Text="Selección de artículos" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+        <Border DockPanel.Dock="Top" Classes="titulos">
+          <Grid ColumnDefinitions="90,*,130,95,85,115,100,130" Margin="12,4">
+            <TextBlock Grid.Column="0" Text="Código" /><TextBlock Grid.Column="1" Text="Descripción" /><TextBlock Grid.Column="2" Text="Marca" /><TextBlock Grid.Column="3" Classes="n" Text="Stock" /><TextBlock Grid.Column="4" Classes="n" Text="Mínimo" /><TextBlock Grid.Column="5" Classes="n" Text="Comprom." ToolTip.Tip="Pedido por clientes y sin facturar" /><TextBlock Grid.Column="6" Classes="n" Text="Por recibir" /><TextBlock Grid.Column="7" Classes="n" Text="Costo" />
+          </Grid>
+        </Border>
+        <ListBox x:Name="Seleccion" ItemsSource="{Binding Resultados}" SelectedItem="{Binding Resultado}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="co:ArticuloCompraDto">
+              <Border>
+                <Grid ColumnDefinitions="90,*,130,95,85,115,100,130">
+                  <TextBlock Text="{Binding Codigo}" /><TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="2" Text="{Binding Marca}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="3" HorizontalAlignment="Right" Text="{Binding Stock, StringFormat='{}{0:#,0.###}'}" /><TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{Binding StockMinimo, StringFormat='{}{0:#,0.###}'}" /><TextBlock Grid.Column="5" HorizontalAlignment="Right" Text="{Binding Comprometido, StringFormat='{}{0:#,0.###}'}" /><TextBlock Grid.Column="6" HorizontalAlignment="Right" Text="{Binding PorRecibir, StringFormat='{}{0:#,0.###}'}" /><TextBlock Grid.Column="7" HorizontalAlignment="Right" Text="{Binding Costo, StringFormat='{}{0:N2}'}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <!-- Órdenes pendientes o facturas del proveedor (F7) -->
+    <Border Classes="modal" IsVisible="{Binding MostrarParaTraer}" Margin="160,110,160,120">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <TextBlock DockPanel.Dock="Right" Text="Flechas y Enter para traerla · Esc cancela" Foreground="#555" />
+          <TextBlock Text="{Binding TituloParaTraer}" FontSize="16" FontWeight="SemiBold" />
+        </DockPanel>
+        <ListBox x:Name="Lista" ItemsSource="{Binding ParaTraer}" SelectedItem="{Binding ElegidaParaTraer}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="co:CompraResumenDto">
+              <Grid ColumnDefinitions="*,120,120,160">
+                <TextBlock Text="{Binding NumeroCompleto}" />
+                <TextBlock Grid.Column="1" Text="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" />
+                <TextBlock Grid.Column="2" Text="{Binding Estado}" />
+                <TextBlock Grid.Column="3" HorizontalAlignment="Right" Text="{Binding Total, StringFormat='{}{0:N2}'}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <!-- Lo que falta: pedidos de clientes y stock mínimo -->
+    <Border Classes="modal" IsVisible="{Binding MostrarFaltantes}" Margin="60,90,60,60">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <CheckBox DockPanel.Dock="Right" Content="Solo lo que ya le compré a este proveedor" IsChecked="{Binding SoloDelProveedor}" />
+          <TextBlock Text="Lo que conviene pedir" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+            <Button Classes="accent" Command="{Binding TraerFaltantesCommand}"><TextBlock Text="Traer los tildados" /></Button>
+            <Button Command="{Binding CerrarVentanitaCommand}"><TextBlock Text="Cancelar" /></Button>
+          </StackPanel>
+          <TextBlock Text="{Binding TextoFaltantes}" VerticalAlignment="Center" Foreground="#555" />
+        </DockPanel>
+        <Border DockPanel.Dock="Top" Classes="titulos">
+          <Grid ColumnDefinitions="40,90,*,95,85,115,100,110" Margin="6,4">
+            <TextBlock Grid.Column="1" Text="Código" /><TextBlock Grid.Column="2" Text="Descripción" /><TextBlock Grid.Column="3" Classes="n" Text="Stock" /><TextBlock Grid.Column="4" Classes="n" Text="Mínimo" /><TextBlock Grid.Column="5" Classes="n" Text="Comprom." /><TextBlock Grid.Column="6" Classes="n" Text="Por recibir" /><TextBlock Grid.Column="7" Classes="n" Text="Pedir" />
+          </Grid>
+        </Border>
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Faltantes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FilaFaltante">
+                <Border Classes="fila">
+                  <Grid ColumnDefinitions="40,90,*,95,85,115,100,110" Margin="6,0">
+                    <CheckBox IsChecked="{Binding Elegido}" MinWidth="0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Dato.Codigo}" /><TextBlock Grid.Column="2" Text="{Binding Dato.Descripcion}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Classes="n" Text="{Binding Dato.Stock, StringFormat='{}{0:#,0.###}'}" /><TextBlock Grid.Column="4" Classes="n" Text="{Binding Dato.StockMinimo, StringFormat='{}{0:#,0.###}'}" /><TextBlock Grid.Column="5" Classes="n" Text="{Binding Dato.Comprometido, StringFormat='{}{0:#,0.###}'}" /><TextBlock Grid.Column="6" Classes="n" Text="{Binding Dato.PorRecibir, StringFormat='{}{0:#,0.###}'}" />
+                    <NumericUpDown Grid.Column="7" Value="{Binding Cantidad}" Minimum="0" FormatString="#,0.###" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Panel>
+</UserControl>

@@ -5,14 +5,18 @@ namespace ErpRepuestos.Client.Servicios;
 /// <summary>El cliente (o proveedor) elegido en una pantalla de cuenta corriente.</summary>
 public sealed record CuentaElegida(Guid Id, string Codigo, string RazonSocial, string? Cuit);
 
-/// <summary>Cuentas corrientes con sus cobranzas. Las pantallas no saben si son de clientes o de proveedores.</summary>
-public interface ICuentas
+/// <summary>Elegir un cliente o un proveedor por código o por parte de la razón social.</summary>
+public interface IBuscadorCuentas
 {
     /// <summary>null si no hay ninguno con ese código.</summary>
     Task<ResultadoApi<CuentaElegida?>> PorCodigoAsync(string codigo);
 
     Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> PorTextoAsync(string texto);
+}
 
+/// <summary>Cuentas corrientes con sus cobranzas. Las pantallas no saben si son de clientes o de proveedores.</summary>
+public interface ICuentas : IBuscadorCuentas
+{
     Task<ResultadoApi<CuentaCorrienteDto>> CuentaAsync(Guid id, bool remitos, bool todas);
 
     Task<ResultadoApi<MovimientosCuentaDto>> MovimientosAsync(Guid id, DateOnly? desde, DateOnly? hasta);
