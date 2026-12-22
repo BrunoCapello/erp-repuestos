@@ -40,7 +40,11 @@ public partial class VistaCompra : UserControl
             }
         }, RoutingStrategies.Bubble);
 
-        // Con el número ya está la cabecera: el Enter que lo confirma pasa a los artículos.
+        // "Act.": se escribe S o N. También cambia con la barra espaciadora o con doble clic.
+        Grilla.AddHandler(TextInputEvent, (_, e) => e.Handled |= CambiarActualiza(e.Source, e.Text), RoutingStrategies.Tunnel);
+        Grilla.AddHandler(DoubleTappedEvent, (_, e) => CambiarActualiza(e.Source, " "), RoutingStrategies.Bubble, handledEventsToo: true);
+
+        // La cabecera se carga a mano del papel: punto de venta, número, fecha, vencimiento y recién ahí los artículos.
         NumeroPapel.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Handled: false })
@@ -48,10 +52,22 @@ public partial class VistaCompra : UserControl
                 e.Handled = true;
                 if (Teclado.TodoSeleccionado(NumeroPapel))
                 {
-                    Enfocar("Codigo", vm?.Filas.LastOrDefault());
+                    Enfocar("Fecha", null);
                 }
             }
         }, RoutingStrategies.Bubble);
+        Teclado.AlEnterEnFecha(FechaPapel, () =>
+        {
+            if (vm is { LlevaNumero: true })
+            {
+                Enfocar("Vence", null);
+            }
+            else
+            {
+                Enfocar("Codigo", vm?.Filas.LastOrDefault());
+            }
+        });
+        Teclado.AlEnterEnFecha(Vence, () => Enfocar("Codigo", vm?.Filas.LastOrDefault()));
         AttachedToVisualTree += (_, _) => EnfocarInicio();
     }
 
@@ -76,6 +92,24 @@ public partial class VistaCompra : UserControl
         }
     }
 
+    private static bool CambiarActualiza(object? origen, string? tecla)
+    {
+        if (CeldasGrilla.De<FilaCompra>(origen) is not ({ Tag: "Actualiza" } celda, var fila))
+        {
+            return false;
+        }
+
+        fila.ActualizaCosto = tecla?.ToUpperInvariant() switch
+        {
+            "S" => true,
+            "N" => false,
+            " " => !fila.ActualizaCosto,
+            _ => fila.ActualizaCosto,
+        };
+        (celda as TextBox)?.SelectAll();
+        return true;
+    }
+
     private void EnfocarInicio() => Enfocar(vm is { HayProveedor: true } ? "Codigo" : "Proveedor", vm?.Filas.LastOrDefault());
 
     private void Enfocar(string campo, FilaCompra? fila)
@@ -87,6 +121,12 @@ public partial class VistaCompra : UserControl
                 break;
             case "Numero":
                 Teclado.Enfocar(PuntoVenta);
+                break;
+            case "Fecha":
+                Teclado.Enfocar(FechaPapel);
+                break;
+            case "Vence":
+                Teclado.Enfocar(Vence);
                 break;
             case "Confirmar":
                 Teclado.Enfocar(Confirmar);
@@ -127,7 +167,7 @@ public partial class VistaCompra : UserControl
                 if (indice >= 0 && indice < vm.Filas.Count)
                 {
                     var destino = vm.Filas[indice];
-                    Enfocar(destino.Cargado || campo is "Descripcion" ? campo : "Codigo", destino);
+                    Enfocar(destino.Cargado || campo is "Descripcion" or "CodigoOrigen" ? campo : "Codigo", destino);
                 }
 
                 break;
@@ -150,6 +190,9 @@ public partial class VistaCompra : UserControl
             case "Codigo":
                 await compra.BuscarCodigoAsync(fila);
                 break;
+            case "CodigoOrigen":
+                await compra.BuscarCodigoOrigenAsync(fila);
+                break;
             case "Descripcion":
                 await compra.BuscarDescripcionAsync(fila);
                 break;
@@ -165,7 +208,7 @@ public partial class VistaCompra : UserControl
                 }
                 else
                 {
-                    Enfocar(campo == "Cantidad" ? "Precio" : "Bonificacion", fila);
+                    Enfocar(campo == "Cantidad" ? "Precio" : campo == "Precio" && compra.EsFactura && fila.EsArticulo ? "Actualiza" : "Bonificacion", fila);
                 }
 
                 break;

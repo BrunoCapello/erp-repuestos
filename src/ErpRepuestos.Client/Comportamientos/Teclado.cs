@@ -60,6 +60,29 @@ public static class Teclado
         });
     }
 
+    /// <summary>
+    /// El mismo doble Enter en un campo de fecha, que se queda con la tecla: el primero toma lo escrito (vale "15/12") y lo
+    /// selecciona, el segundo sigue.
+    /// </summary>
+    public static void AlEnterEnFecha(CalendarDatePicker campo, Action seguir) =>
+        campo.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || campo.IsDropDownOpen)
+            {
+                return;
+            }
+
+            if (TodoSeleccionado(campo))
+            {
+                e.Handled = true;
+                seguir();
+            }
+            else
+            {
+                Enfocar(campo); // el control toma la fecha y reescribe el texto
+            }
+        }, RoutingStrategies.Tunnel);
+
     /// <summary>Si no lo estaba, lo selecciona todo y devuelve false: es el primer Enter.</summary>
     public static bool TodoSeleccionado(Control campo)
     {

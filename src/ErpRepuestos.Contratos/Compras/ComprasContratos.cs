@@ -53,6 +53,7 @@ public sealed record PreciosArticuloDto(IReadOnlyList<PrecioCompraDto> Precios, 
 /// <param name="Cantidad">En una nota de crédito, en negativo.</param>
 /// <param name="ActualizaCosto">Este precio pasa a ser el costo del artículo.</param>
 /// <param name="ItemOrdenId">El renglón de la orden de compra que llega.</param>
+/// <param name="CodigoOrigen">El código que trae el papel del proveedor. Se guarda en el artículo si todavía no tenía uno con ese proveedor.</param>
 public sealed record NuevoItemCompraDto(
     Guid? ArticuloId,
     string? Descripcion,
@@ -61,7 +62,8 @@ public sealed record NuevoItemCompraDto(
     decimal Bonificacion = 0,
     decimal? PorcentajeIva = null,
     bool ActualizaCosto = false,
-    long? ItemOrdenId = null);
+    long? ItemOrdenId = null,
+    string? CodigoOrigen = null);
 
 /// <param name="Tipo">"OrdenCompra", "Factura", "NotaCredito" o "NotaDebito".</param>
 /// <param name="Letra">A, B, C o M. La orden de compra no lleva.</param>
