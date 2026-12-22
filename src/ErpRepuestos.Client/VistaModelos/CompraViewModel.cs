@@ -121,7 +121,13 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             Recalcular();
         };
         Filas.Add(new FilaCompra());
+        FechaEntrega = EntregaHabitual(Fecha);
     }
+
+    /// <summary>Al pedir, la entrega se espera a los dos días: es lo que venían cargando casi siempre.</summary>
+    private const int DiasEntrega = 2;
+
+    private DateTime? EntregaHabitual(DateTime? desde) => EsOrden ? desde?.AddDays(DiasEntrega) : null;
 
     public static string TituloPara(TipoCompra tipo) => tipo switch
     {
@@ -141,6 +147,9 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
 
     /// <summary>Pide el foco para una celda ("Codigo", "Cantidad"...) o para "Proveedor", "Numero", "Seleccion", "Lista".</summary>
     public event Action<string, FilaCompra?>? FocoPedido;
+
+    /// <summary>Se grabó una orden de compra.</summary>
+    public event Action<CompraDto>? OrdenGrabada;
 
     /// <summary>Se grabó una factura de contado: hay que pagarla.</summary>
     public event Action<CompraDto>? PagoPedido;
@@ -359,7 +368,11 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     [ObservableProperty]
     private string textoFaltantes = "";
 
-    public async Task IniciarAsync()
+    private Task? inicio;
+
+    public Task IniciarAsync() => inicio ??= CargarOpcionesAsync();
+
+    private async Task CargarOpcionesAsync()
     {
         foreach (var (tabla, lista) in new[] { ("ClaseComprobante", Clases), ("CuentaContable", CuentasContables), ("Transporte", Transportes) })
         {
@@ -444,7 +457,14 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         }
     }
 
-    partial void OnFechaChanged(DateTime? value) => Vencer();
+    partial void OnFechaChanged(DateTime? oldValue, DateTime? newValue)
+    {
+        Vencer();
+        if (EsOrden && FechaEntrega == EntregaHabitual(oldValue))
+        {
+            FechaEntrega = EntregaHabitual(newValue);
+        }
+    }
 
     partial void OnCondicionChanged(OpcionTexto value) => Vencer();
 
@@ -676,8 +696,8 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         var costo = AMoneda(a.Costo, a.MonedaCosto);
         fila.PrecioAnterior = costo;
 
-        // Lo último que cobró este proveedor; si nunca se le compró, el costo de hoy.
-        fila.Precio = a.UltimoPrecio is { } ultimo && a.MonedaUltimoPrecio == Moneda.Valor ? ultimo : costo;
+        // Lo que cobra este proveedor (su lista o la última compra, lo más nuevo); si no se sabe, el costo de hoy.
+        fila.Precio = a.PrecioProveedor is { } precio ? AMoneda(precio, a.MonedaPrecioProveedor!) : costo;
         fila.Bonificacion = Proveedor?.Datos.Bonificacion is > 0 and var b ? b : null;
         if (nueva)
         {
@@ -894,6 +914,27 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         FocoPedido?.Invoke(Numero is null ? "Numero" : "Cantidad", Numero is null ? null : Filas[0]);
     }
 
+    /// <summary>Lo que se eligió en "Generar orden de compra". Se revisa acá y se confirma.</summary>
+    public async Task CargarGeneradaAsync(CuentaElegida cuenta, IReadOnlyList<(ArticuloCompraDto Articulo, decimal Cantidad)> pedidos)
+    {
+        await IniciarAsync(); // los precios en dólares necesitan la cotización
+        await Buscador.ElegirAsync(cuenta);
+        if (Proveedor?.Id != cuenta.Id)
+        {
+            return;
+        }
+
+        foreach (var (articulo, cantidad) in pedidos)
+        {
+            var fila = Filas.Last();
+            Cargar(fila, articulo);
+            fila.Cantidad = cantidad;
+        }
+
+        FilaActual = Filas[0];
+        FocoPedido?.Invoke("Confirmar", null);
+    }
+
     // ---------- Faltantes ----------
 
     /// <summary>Botón "Pedidos" en la orden: lo que pidieron los clientes o quedó bajo el mínimo.</summary>
@@ -1007,6 +1048,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         }
         else if (EsOrden)
         {
+            OrdenGrabada?.Invoke(grabada);
             PedirImpresion(ClaseImpreso.Compra, grabada.Id); // es para dársela al proveedor
         }
     }
@@ -1026,7 +1068,8 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         Condicion = Condiciones[0];
         PuntoVenta = Numero = DescuentoPorcentaje = ImpuestosInternos = PercepcionIva = PercepcionIibb = Otros = null;
         Fecha = FechaRecepcion = DateTime.Today;
-        FechaVencimiento = FechaImputable = FechaEntrega = null;
+        FechaVencimiento = FechaImputable = null;
+        FechaEntrega = EntregaHabitual(Fecha);
         Atencion = Observaciones = "";
         Clase = CuentaContable = Transporte = null;
         MueveStock = true;

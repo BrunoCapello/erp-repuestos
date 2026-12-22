@@ -258,9 +258,24 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(50)")
                         .HasColumnName("codigo_articulo");
 
+                    b.Property<int>("MonedaPrecio")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("moneda_precio");
+
+                    b.Property<decimal?>("Precio")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("precio");
+
                     b.Property<DateOnly?>("UltimoIngresoAnterior")
                         .HasColumnType("date")
                         .HasColumnName("ultimo_ingreso_anterior");
+
+                    b.Property<DateOnly?>("VigenciaPrecio")
+                        .HasColumnType("date")
+                        .HasColumnName("vigencia_precio");
 
                     b.HasKey("ArticuloId", "ProveedorId")
                         .HasName("pk_articulos_proveedor");

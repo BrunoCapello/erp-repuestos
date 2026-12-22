@@ -54,6 +54,8 @@ internal sealed class ArticuloProveedorConfiguracion : IEntityTypeConfiguration<
         builder.ToTable("articulos_proveedor");
         builder.HasKey(v => new { v.ArticuloId, v.ProveedorId });
         builder.Property(v => v.CodigoArticulo).HasMaxLength(ArticuloProveedor.LargoMaximoCodigo);
+        builder.Property(v => v.Precio).HasPrecision(18, 4);
+        builder.Property(v => v.MonedaPrecio).HasDefaultValue(Moneda.Pesos).HasSentinel(Moneda.Pesos);
         builder.HasIndex(v => v.CodigoArticulo).HasMethod("gin").HasOperators("gin_trgm_ops");
         builder.HasOne(v => v.Articulo).WithMany(a => a.Proveedores).HasForeignKey(v => v.ArticuloId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(v => v.Proveedor).WithMany().HasForeignKey(v => v.ProveedorId).OnDelete(DeleteBehavior.Restrict);

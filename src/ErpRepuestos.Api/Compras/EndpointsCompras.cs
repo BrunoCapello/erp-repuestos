@@ -16,6 +16,9 @@ public static class EndpointsCompras
         var grupo = app.MapGroup("/compras").RequireAuthorization(Permisos.ComprasGestionar);
 
         grupo.MapGet("/articulos", (string? texto, Guid? proveedorId, ConsultasCompras s, CancellationToken ct) => s.ArticulosAsync(texto, proveedorId, ct));
+        grupo.MapGet("/articulos/proveedor", ([AsParameters] FiltroArticulosProveedorDto filtro, ConsultasCompras s, CancellationToken ct) => s.DelProveedorAsync(filtro, ct));
+        grupo.MapGet("/articulos/{id:guid}/precios", async (Guid id, int? meses, ConsultasCompras s, CancellationToken ct) =>
+            await s.PreciosAsync(id, meses ?? 3, ct) is { } precios ? Results.Ok(precios) : Results.NotFound());
         grupo.MapGet("/articulos/codigo/{codigo}", async (string codigo, Guid? proveedorId, ConsultasCompras s, CancellationToken ct) =>
             await s.ArticuloPorCodigoAsync(codigo, proveedorId, ct) is { } a ? Results.Ok(a) : Results.NotFound());
         grupo.MapGet("/faltantes", (Guid? proveedorId, bool? soloDelProveedor, ConsultasCompras s, CancellationToken ct) => s.FaltantesAsync(proveedorId, soloDelProveedor ?? false, ct));
@@ -24,8 +27,7 @@ public static class EndpointsCompras
         grupo.MapGet("/proveedores/{id:guid}/saldo", async (Guid id, ConsultasCompras s, CancellationToken ct) =>
             await s.SaldoAsync(id, ct) is { } saldo ? Results.Ok(saldo) : Results.NotFound());
 
-        grupo.MapGet("/comprobantes", (string? tipo, DateOnly? desde, DateOnly? hasta, string? texto, Guid? proveedorId, bool? pendientes, bool? anulados, ConsultasCompras s, CancellationToken ct) =>
-            s.BuscarAsync(new FiltroComprasDto(tipo, desde, hasta, texto, proveedorId, pendientes ?? false, anulados ?? false), ct));
+        grupo.MapGet("/comprobantes", ([AsParameters] FiltroComprasDto filtro, ConsultasCompras s, CancellationToken ct) => s.BuscarAsync(filtro, ct));
         grupo.MapGet("/comprobantes/{id:guid}", async (Guid id, ConsultasCompras s, CancellationToken ct) =>
             await s.ObtenerAsync(id, ct) is { } c ? Results.Ok(c) : Results.NotFound());
         grupo.MapPost("/comprobantes", async (NuevaCompraDto datos, ServicioCompras s, CancellationToken ct) => Respuestas.De(await s.GrabarAsync(datos, ct)));

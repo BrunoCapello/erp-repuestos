@@ -1,0 +1,156 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:co="using:ErpRepuestos.Contratos.Compras"
+             x:Class="ErpRepuestos.Client.Vistas.VistaGenerarOrden"
+             x:DataType="vm:GenerarOrdenViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="F12" Command="{Binding ConfirmarCommand}" />
+  </UserControl.KeyBindings>
+  <UserControl.Styles>
+    <Style Selector="CheckBox.todos">
+      <Setter Property="Margin" Value="2,0,8,0" />
+      <Setter Property="MinWidth" Value="0" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <DockPanel Margin="12">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="rotulo" Text="Proveedor" Width="76" />
+          <v:VistaBuscadorCuenta x:Name="Buscador" DataContext="{Binding Buscador}" />
+          <Button x:Name="Actualizar" Classes="accent" Command="{Binding ActualizarCommand}" ToolTip.Tip="Trae los artículos del proveedor (F5)"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button>
+          <Button Command="{Binding NuevoCommand}" ToolTip.Tip="Empezar de nuevo (borra lo cargado)"><TextBlock Text="Nuevo" /></Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <StackPanel.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding ActualizarCommand}" />
+          </StackPanel.KeyBindings>
+          <TextBlock Classes="rotulo" Text="Código" Width="76" />
+          <TextBox Text="{Binding FiltroCodigo.Desde}" Width="75" PlaceholderText="desde" />
+          <TextBox Text="{Binding FiltroCodigo.Hasta}" Width="75" PlaceholderText="hasta" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigo.Todos}" />
+          <TextBlock Classes="rotulo" Text="Descripción" />
+          <TextBox Text="{Binding FiltroDescripcion.Texto}" Width="190" PlaceholderText="Todas" />
+          <TextBlock Classes="rotulo" Text="Marca" />
+          <AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}" Width="135" MinimumPrefixLength="0" PlaceholderText="Todas" />
+          <TextBlock Classes="rotulo" Text="Rubro" />
+          <AutoCompleteBox ItemsSource="{Binding FiltroRubro.Nombres}" Text="{Binding FiltroRubro.Texto}" Width="150" MinimumPrefixLength="0" PlaceholderText="Todos" />
+          <TextBlock Classes="rotulo" Text="Stock" />
+          <ComboBox ItemsSource="{x:Static vm:GenerarOrdenViewModel.Stocks}" SelectedItem="{Binding Stock}" Width="150" ToolTip.Tip="Conviene pedir: lo disponible y lo ya encargado no llegan al mínimo" />
+        </StackPanel>
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+        <TextBlock DockPanel.Dock="Right" FontSize="17" VerticalAlignment="Center" ToolTip.Tip="En pesos, con la bonificación y sin IVA. El IVA se ve en la orden."><Run Text="Total orden de compra  " Foreground="#666" /><Run Text="{Binding Total, StringFormat='{}{0:C2}', Mode=OneWay}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Button Classes="accent" Command="{Binding ConfirmarCommand}" ToolTip.Tip="F12. Abre la orden de compra con todo cargado."><StackPanel><PathIcon Data="{StaticResource Icono.Confirmar}" /><TextBlock Text="Confirmar orden de compra" VerticalAlignment="Center" /></StackPanel></Button>
+          <TextBlock Foreground="#555" VerticalAlignment="Center"><Run Text="Artículos: " /><Run Text="{Binding AComprar.Count, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="   Unidades: " /><Run Text="{Binding TotalCantidad, StringFormat='{}{0:#,0.###}', Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+        </StackPanel>
+      </DockPanel>
+
+      <Grid RowDefinitions="Auto,3*,6,Auto,2*">
+        <TextBlock Text="{Binding Resumen}" Foreground="#555" Margin="0,0,0,4" />
+        <DataGrid Grid.Row="1" x:Name="Lista" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" FrozenColumnCount="2">
+          <DataGrid.ContextFlyout>
+            <MenuFlyout>
+              <MenuItem Header="Agregar a la orden (Enter)" Command="{Binding AbrirPreciosCommand}" />
+              <MenuItem x:Name="OrdenarPor" Header="Ordenar por" />
+            </MenuFlyout>
+          </DataGrid.ContextFlyout>
+          <DataGrid.Columns>
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Código" Binding="{Binding Dato.Codigo}" SortMemberPath="CodigoNumero" Width="85" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Artículo" Binding="{Binding Dato.Descripcion}" Width="330" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Cód. proveedor" Binding="{Binding Dato.CodigoProveedor}" Width="150" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Proveedor" Binding="{Binding Proveedor}" Width="170" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Precio unit." Binding="{Binding Precio, StringFormat='{}{0:N2}', TargetNullValue='Sin cotización'}" Width="125" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Stock" Binding="{Binding Dato.Stock, StringFormat='{}{0:#,0.###}'}" Width="80" CellStyleClasses="num total" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Remanente" Binding="{Binding Remanente, StringFormat='{}{0:#,0.###}'}" Width="120" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="En O.C." Binding="{Binding Dato.PorRecibir, StringFormat='{}{0:#,0.###}'}" Width="90" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Mínimo" Binding="{Binding Dato.StockMinimo, StringFormat='{}{0:#,0.###}'}" Width="90" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Óptimo" Binding="{Binding Dato.StockOptimo, StringFormat='{}{0:#,0.###}'}" Width="90" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Máximo" Binding="{Binding Dato.StockMaximo, StringFormat='{}{0:#,0.###}'}" Width="90" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Marca" Binding="{Binding Dato.Marca}" Width="130" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Rubro" Binding="{Binding Dato.Rubro}" Width="150" />
+          </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="3" Margin="0,0,0,4"><Run Text="Artículos a comprar" FontWeight="SemiBold" FontSize="15" /><Run Text="   Doble clic corrige la cantidad · Supr lo saca" Foreground="#777" /></TextBlock>
+        <DataGrid Grid.Row="4" x:Name="AComprar" Classes="listado" ItemsSource="{Binding AComprar}" SelectedItem="{Binding SeleccionadaAComprar}">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Código" Binding="{Binding Origen.Dato.Codigo}" SortMemberPath="Origen.CodigoNumero" Width="85" />
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Artículo" Binding="{Binding Origen.Dato.Descripcion}" Width="*" />
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Proveedor" Binding="{Binding Origen.Proveedor}" Width="190" />
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Cód. proveedor" Binding="{Binding Origen.Dato.CodigoProveedor}" Width="150" />
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Cantidad" Binding="{Binding Cantidad, StringFormat='{}{0:#,0.###}'}" Width="100" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Precio unit." Binding="{Binding Origen.Precio, StringFormat='{}{0:N2}', TargetNullValue='Sin cotización'}" Width="125" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="% Bon." Binding="{Binding Bonificacion, StringFormat='{}{0:0.##}'}" Width="85" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Precio total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="135" CellStyleClasses="num total" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Grid>
+    </DockPanel>
+
+    <!-- Precios de artículos por proveedor -->
+    <Border Classes="modal" IsVisible="{Binding MostrarPrecios}" MaxWidth="1080" MaxHeight="520" Margin="24">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <TextBlock DockPanel.Dock="Right" Text="Enter agrega · Esc cancela" Foreground="#555" VerticalAlignment="Center" />
+          <TextBlock Text="Precios de artículos por proveedor" FontSize="16" FontWeight="SemiBold" />
+        </DockPanel>
+        <Border DockPanel.Dock="Top" Classes="panel" Padding="12,8" Margin="0,0,0,8">
+          <StackPanel Spacing="6">
+            <TextBlock FontSize="15" TextTrimming="CharacterEllipsis"><Run Text="{Binding EnPrecios.Dato.Codigo}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding EnPrecios.Dato.Descripcion}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding EnPrecios.Dato.Marca, TargetNullValue='sin marca'}" /></TextBlock>
+            <Grid ColumnDefinitions="*,*,*,*,*,*,*">
+              <StackPanel><TextBlock Classes="campo" Text="Stock" /><TextBlock Text="{Binding EnPrecios.Dato.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" FontSize="16" /></StackPanel>
+              <StackPanel Grid.Column="1"><TextBlock Classes="campo" Text="Pedido por clientes" /><TextBlock Text="{Binding EnPrecios.Dato.Comprometido, StringFormat='{}{0:#,0.###}'}" FontSize="16" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="campo" Text="Remanente" /><TextBlock Text="{Binding EnPrecios.Remanente, StringFormat='{}{0:#,0.###}'}" FontSize="16" /></StackPanel>
+              <StackPanel Grid.Column="3"><TextBlock Classes="campo" Text="En O.C." /><TextBlock Text="{Binding EnPrecios.Dato.PorRecibir, StringFormat='{}{0:#,0.###}'}" FontSize="16" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Classes="campo" Text="Mínimo" /><TextBlock Text="{Binding EnPrecios.Dato.StockMinimo, StringFormat='{}{0:#,0.###}'}" FontSize="16" /></StackPanel>
+              <StackPanel Grid.Column="5"><TextBlock Classes="campo" Text="Óptimo" /><TextBlock Text="{Binding EnPrecios.Dato.StockOptimo, StringFormat='{}{0:#,0.###}'}" FontSize="16" /></StackPanel>
+              <StackPanel Grid.Column="6"><TextBlock Classes="campo" Text="Máximo" /><TextBlock Text="{Binding EnPrecios.Dato.StockMaximo, StringFormat='{}{0:#,0.###}'}" FontSize="16" /></StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+            <Button Classes="accent" Command="{Binding AceptarCantidadCommand}"><StackPanel><PathIcon Data="{StaticResource Icono.Confirmar}" /><TextBlock Text="Aceptar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding CerrarPreciosCommand}"><TextBlock Text="Cancelar" /></Button>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="14">
+              <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Proveedor" /><TextBox Text="{Binding EnPrecios.Proveedor, Mode=OneWay}" IsReadOnly="True" Focusable="False" Width="270" /></StackPanel><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Precio unitario" /><TextBox Text="{Binding EnPrecios.Precio, StringFormat='{}{0:N2}', TargetNullValue='Sin cotización', Mode=OneWay}" IsReadOnly="True" Focusable="False" Width="130" TextAlignment="Right" /></StackPanel><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cantidad a comprar" /><NumericUpDown x:Name="Cantidad" Classes="importe" Value="{Binding CantidadAComprar}" FormatString="#,0.###" Minimum="0" Maximum="9999999" Width="140" /></StackPanel>
+            </StackPanel>
+            <TextBlock Classes="error" Text="{Binding ErrorCantidad}" TextWrapping="Wrap" IsVisible="{Binding ErrorCantidad, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </DockPanel>
+        <Grid ColumnDefinitions="*,12,270">
+          <DataGrid Classes="listado" ItemsSource="{Binding Precios}">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Proveedor" Binding="{Binding Dato.Proveedor}" Width="*" MinWidth="150" />
+              <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Cód. proveedor" Binding="{Binding Dato.CodigoArticulo}" Width="150" />
+              <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Precio unit." Binding="{Binding Precio, StringFormat='{}{0:N2}', TargetNullValue='Sin cotización'}" Width="120" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="% Bon." Binding="{Binding Dato.Bonificacion, StringFormat='{}{0:0.##}'}" Width="80" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Precio total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num total" />
+              <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Vigencia" Binding="{Binding Dato.Vigencia, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <DockPanel Grid.Column="2">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,4"><TextBlock Classes="rotulo" Text="Demanda, últimos" /><NumericUpDown Value="{Binding Meses}" Minimum="1" Maximum="24" FormatString="0" Width="56" ShowButtonSpinner="False" MinWidth="0" /><TextBlock Classes="rotulo" Text="meses" /></StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Margin="0,4,0,0"><Run Text="Promedio por mes: " Foreground="#555" /><Run Text="{Binding PromedioDemanda, StringFormat='{}{0:#,0.##}', Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+            <DataGrid Classes="listado" ItemsSource="{Binding Demanda}">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Mes"  Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="co:DemandaMesDto"><TextBlock VerticalAlignment="Center" Margin="8,0"><Run Text="{Binding Mes, StringFormat='{}{0:00}', Mode=OneWay}" /><Run Text="/" /><Run Text="{Binding Anio, Mode=OneWay}" /></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                <DataGridTextColumn x:DataType="co:DemandaMesDto" Header="Vendido" Binding="{Binding Cantidad, StringFormat='{}{0:#,0.###}'}" Width="90" CellStyleClasses="num total" />
+                <DataGridTextColumn x:DataType="co:DemandaMesDto" Header="Ventas" Binding="{Binding Facturas}" Width="80" CellStyleClasses="num" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Panel>
+</UserControl>

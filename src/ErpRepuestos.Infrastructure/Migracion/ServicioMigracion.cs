@@ -90,7 +90,9 @@ public sealed record ProveedorOrigen(
 /// <summary>Qué proveedor trae cada artículo en el sistema anterior.</summary>
 /// <param name="CodigoArticulo">El código que le da el proveedor.</param>
 /// <param name="UltimoIngreso">La fecha de la última compra de ese artículo a ese proveedor.</param>
-public sealed record ArticuloProveedorOrigen(string Articulo, string Proveedor, string? CodigoArticulo, DateOnly? UltimoIngreso);
+/// <param name="Precio">El de la lista del proveedor, sin IVA.</param>
+public sealed record ArticuloProveedorOrigen(string Articulo, string Proveedor, string? CodigoArticulo, DateOnly? UltimoIngreso,
+    decimal? Precio = null, bool PrecioEnDolares = false, DateOnly? VigenciaPrecio = null);
 
 public sealed record DatosOrigen(IReadOnlyList<ArticuloOrigen> Articulos, decimal? CotizacionDolar, IReadOnlyList<ClienteOrigen>? Clientes = null,
     IReadOnlyList<ProveedorOrigen>? Proveedores = null, IReadOnlyList<ArticuloProveedorOrigen>? ProveedoresDeArticulos = null);
@@ -489,17 +491,25 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
 
             var codigo = grupo.Select(o => Cortar(o.CodigoArticulo, ArticuloProveedor.LargoMaximoCodigo)).FirstOrDefault(c => c is not null);
             var ingreso = grupo.Max(o => o.UltimoIngreso);
-            if (!existentes.TryGetValue((articulo, proveedor), out var vinculo))
+            var lista = grupo.Where(o => o.Precio > 0).MaxBy(o => o.VigenciaPrecio);
+            var nuevo = !existentes.TryGetValue((articulo, proveedor), out var vinculo);
+            vinculo ??= new ArticuloProveedor { ArticuloId = articulo, ProveedorId = proveedor };
+            var antes = (vinculo.CodigoArticulo, vinculo.UltimoIngresoAnterior, vinculo.Precio, vinculo.MonedaPrecio);
+
+            // Un precio cargado en el ERP después de esa vigencia es más nuevo: queda.
+            if (lista is not null && !(vinculo.VigenciaPrecio > (lista.VigenciaPrecio ?? DateOnly.MinValue)))
             {
-                contexto.ArticulosProveedor.Add(new ArticuloProveedor { ArticuloId = articulo, ProveedorId = proveedor, CodigoArticulo = codigo, UltimoIngresoAnterior = ingreso });
-                nuevos++;
-                continue;
+                vinculo.PonerPrecio(Math.Round(lista.Precio!.Value, 4), lista.PrecioEnDolares ? Moneda.Dolares : Moneda.Pesos, lista.VigenciaPrecio);
             }
 
-            var antes = (vinculo.CodigoArticulo, vinculo.UltimoIngresoAnterior);
             vinculo.CodigoArticulo = codigo ?? vinculo.CodigoArticulo;
             vinculo.UltimoIngresoAnterior = ingreso ?? vinculo.UltimoIngresoAnterior;
-            if (antes == (vinculo.CodigoArticulo, vinculo.UltimoIngresoAnterior))
+            if (nuevo)
+            {
+                contexto.ArticulosProveedor.Add(vinculo);
+                nuevos++;
+            }
+            else if (antes == (vinculo.CodigoArticulo, vinculo.UltimoIngresoAnterior, vinculo.Precio, vinculo.MonedaPrecio))
             {
                 iguales++;
             }

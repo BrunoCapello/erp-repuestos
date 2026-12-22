@@ -176,22 +176,34 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
             await SumarComprasAsync(otra, lectura, ingresos, ct);
         }
 
-        var vinculos = new Dictionary<(string Articulo, string Proveedor), string?>();
+        var vinculos = new Dictionary<(string Articulo, string Proveedor), (string? Codigo, decimal Precio, bool EnDolares, DateOnly? Vigencia)>();
         await using (var comando = new FbCommand(
-            "SELECT CODIGOARTICULO, CODIGOPROVEEDOR, CODIGOPARTICULARPROVEEDOR FROM ARTICULOSPROVEEDOR WHERE ACTIVO <> 0 ORDER BY FECHAVIGENCIA", conexion, transaccion))
+            """
+            SELECT p.CODIGOARTICULO, p.CODIGOPROVEEDOR, p.CODIGOPARTICULARPROVEEDOR, p.PRECIO, a.CODIGOMONEDA, p.FECHAVIGENCIA
+            FROM ARTICULOSPROVEEDOR p JOIN ARTICULOS a ON a.CODIGOARTICULO = p.CODIGOARTICULO
+            WHERE p.ACTIVO <> 0 ORDER BY p.FECHAVIGENCIA
+            """, conexion, transaccion))
         await using (var lector = await comando.ExecuteReaderAsync(ct))
         {
             while (await lector.ReadAsync(ct))
             {
                 var clave = (Texto(lector, 0) ?? "", Texto(lector, 1) ?? "");
-                vinculos[clave] = Texto(lector, 2) is { Length: > 0 } codigo ? codigo : vinculos.GetValueOrDefault(clave);
+                var codigo = Texto(lector, 2) is { Length: > 0 } c ? c : vinculos.GetValueOrDefault(clave).Codigo;
+
+                // El precio está en la moneda del artículo.
+                vinculos[clave] = (codigo, lector.IsDBNull(3) ? 0 : Convert.ToDecimal(lector.GetValue(3), CultureInfo.InvariantCulture), string.Equals(Texto(lector, 4), "DOLARES", StringComparison.OrdinalIgnoreCase),
+                    lector.IsDBNull(5) ? null : DateOnly.FromDateTime(lector.GetDateTime(5)));
             }
         }
 
         return vinculos.Keys.Union(ingresos.Keys)
             .Where(c => articulos.ContainsKey(c.Articulo) && proveedores.ContainsKey(c.Proveedor))
-            .Select(c => new ArticuloProveedorOrigen(articulos[c.Articulo], proveedores[c.Proveedor], vinculos.GetValueOrDefault(c),
-                ingresos.TryGetValue(c, out var fecha) ? fecha : null))
+            .Select(c =>
+            {
+                var v = vinculos.GetValueOrDefault(c);
+                return new ArticuloProveedorOrigen(articulos[c.Articulo], proveedores[c.Proveedor], v.Codigo, ingresos.TryGetValue(c, out var fecha) ? fecha : null,
+                    v.Precio > 0 ? v.Precio : null, v.EnDolares, v.Vigencia);
+            })
             .ToList();
 
         async Task<Dictionary<string, string>> CodigosAsync(string sql)
