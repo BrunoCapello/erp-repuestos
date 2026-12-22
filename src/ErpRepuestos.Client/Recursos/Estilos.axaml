@@ -158,6 +158,9 @@
     <Setter Property="FontSize" Value="13" />
     <Setter Property="MinHeight" Value="28" />
   </Style>
+  <Style Selector="DataGrid.listado DataGridCell TextBlock">
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
   <Style Selector="DataGrid.listado DataGridCell.num">
     <Setter Property="HorizontalContentAlignment" Value="Right" />
   </Style>

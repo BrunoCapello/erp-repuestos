@@ -57,7 +57,7 @@
 
     <!-- Totales -->
     <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#D5DAE1" BorderThickness="1" CornerRadius="4" Padding="14,8" Margin="0,8,0,0">
-      <Grid ColumnDefinitions="*,*,*,*,*,*,Auto">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*" ColumnSpacing="20">
         <Grid.Styles>
           <Style Selector="StackPanel > TextBlock:nth-child(1)">
             <Setter Property="Foreground" Value="#666" />
@@ -74,7 +74,7 @@
         <StackPanel Grid.Column="3"><TextBlock Text="IVA 10,5 %" /><TextBlock Text="{Binding Resultado.Iva105, StringFormat='{}{0:C2}'}" /></StackPanel>
         <StackPanel Grid.Column="4"><TextBlock Text="Exento" /><TextBlock Text="{Binding Resultado.Exento, StringFormat='{}{0:C2}'}" /></StackPanel>
         <StackPanel Grid.Column="5"><TextBlock Text="Imp. internos" /><TextBlock Text="{Binding Resultado.ImpuestosInternos, StringFormat='{}{0:C2}'}" /></StackPanel>
-        <DockPanel Grid.Column="6">
+        <DockPanel Grid.Column="6" HorizontalAlignment="Right">
           <TextBlock Text="Total vendido" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
           <TextBlock Text="{Binding Resultado.Total, StringFormat='{}{0:C2}'}" FontSize="22" FontWeight="Bold" Foreground="#0F5FB8" HorizontalAlignment="Right" VerticalAlignment="Center" />
         </DockPanel>
@@ -90,11 +90,11 @@
           <DataGrid Classes="listado" ItemsSource="{Binding Resultado.Comprobantes}">
             <DataGrid.Columns>
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
-              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Comprobante" Binding="{Binding Nombre}" Width="125" />
-              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="165" />
-              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Código" Binding="{Binding ClienteCodigo}" Width="85" />
+              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Tipo" Binding="{Binding Nombre}" Width="115" />
+              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="160" />
+              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Código" Binding="{Binding ClienteCodigo}" Width="80" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="*" />
-              <DataGridTextColumn x:DataType="ve:VentaDto" Header="CUIT" Binding="{Binding Cuit}" Width="120" />
+              <DataGridTextColumn x:DataType="ve:VentaDto" Header="CUIT" Binding="{Binding Cuit}" Width="115" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Vendedor" Binding="{Binding Vendedor}" Width="110" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Neto" Binding="{Binding Neto, StringFormat='{}{0:N2}'}" Width="115" CellStyleClasses="num" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="IVA 21 %" Binding="{Binding Iva21, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
