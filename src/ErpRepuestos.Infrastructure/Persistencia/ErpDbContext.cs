@@ -3,6 +3,7 @@ using ErpRepuestos.Domain.Auditoria;
 using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Inventario;
+using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Seguridad;
 using Microsoft.AspNetCore.Identity;
@@ -37,6 +38,12 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
     public DbSet<TramoPrecio> TramosPrecio => Set<TramoPrecio>();
 
     public DbSet<Comprobante> Comprobantes => Set<Comprobante>();
+
+    public DbSet<Recibo> Recibos => Set<Recibo>();
+
+    public DbSet<AplicacionRecibo> AplicacionesRecibo => Set<AplicacionRecibo>();
+
+    public DbSet<Cheque> Cheques => Set<Cheque>();
 
     public DbSet<Numerador> Numeradores => Set<Numerador>();
 

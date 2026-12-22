@@ -4,6 +4,7 @@
              xmlns:cl="using:ErpRepuestos.Contratos.Clientes"
              xmlns:ve="using:ErpRepuestos.Contratos.Ventas"
              xmlns:cf="using:ErpRepuestos.Contratos.Configuracion"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaFacturacion"
              x:DataType="vm:FacturacionViewModel">
@@ -492,81 +493,7 @@
             </DockPanel>
             <TextBlock Text="{Binding TextoCliente}" Foreground="#0F5FB8" FontWeight="SemiBold" />
 
-            <Grid ColumnDefinitions="140,*,8,*,8,*,8,140" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" x:Name="Medios">
-              <Grid.Styles>
-                <Style Selector="TextBlock.campo">
-                  <Setter Property="FontSize" Value="11" />
-                  <Setter Property="Foreground" Value="#6A7380" />
-                </Style>
-                <Style Selector="TextBlock.medio">
-                  <Setter Property="VerticalAlignment" Value="Center" />
-                  <Setter Property="FontWeight" Value="SemiBold" />
-                </Style>
-                <Style Selector="Grid#Medios > :is(Control)">
-                  <Setter Property="Margin" Value="0,3" />
-                  <Setter Property="VerticalAlignment" Value="Bottom" />
-                </Style>
-                <Style Selector="Grid#Medios > TextBlock.medio">
-                  <Setter Property="Margin" Value="0,3,0,9" />
-                </Style>
-              </Grid.Styles>
-              <TextBlock Text="Medio" Foreground="#555" />
-              
-              <TextBlock Grid.Column="7" Text="Monto" Foreground="#555" HorizontalAlignment="Right" />
-
-              <TextBlock Grid.Row="1" Classes="medio" Text="Efectivo" />
-              <NumericUpDown Grid.Row="1" Grid.Column="7" x:Name="MontoEfectivo" Tag="Efectivo" Value="{Binding Efectivo}" FormatString="N2" />
-
-              <TextBlock Grid.Row="2" Classes="medio" Text="Dólares" />
-              <StackPanel Grid.Row="2" Grid.Column="1" Spacing="1">
-                <TextBlock Classes="campo" Text="Dólares (US$)" />
-                <NumericUpDown Value="{Binding Dolares}" FormatString="N2" PlaceholderText="US$" Tag="Dolares" x:Name="MontoDolares" />
-              </StackPanel>
-              <StackPanel Grid.Row="2" Grid.Column="3" Spacing="1">
-                <TextBlock Classes="campo" Text="Cotización" />
-                <NumericUpDown Value="{Binding Cotizacion}" FormatString="N2" PlaceholderText="Cotización" />
-              </StackPanel>
-              <TextBlock Grid.Row="2" Grid.Column="7" Classes="num" Text="{Binding DolaresEnPesos, StringFormat='{}{0:N2}'}" Margin="0,0,10,0" />
-
-              <TextBlock Grid.Row="3" Classes="medio" Text="Tarjeta" />
-              <StackPanel Grid.Row="3" Grid.Column="1" Spacing="1">
-                <TextBlock Classes="campo" Text="Tarjeta / plan" />
-                <AutoCompleteBox Text="{Binding TarjetaPlan}" ItemsSource="{x:Static vm:FacturacionViewModel.PlanesTarjeta}"
-                               FilterMode="Contains" MinimumPrefixLength="0" PlaceholderText="Tarjeta / plan (ej. MERC)" />
-              </StackPanel>
-              <StackPanel Grid.Row="3" Grid.Column="3" Spacing="1">
-                <TextBlock Classes="campo" Text="Cuotas" />
-                <NumericUpDown Value="{Binding TarjetaCuotas}" FormatString="0" Minimum="1" Maximum="99" PlaceholderText="Cuotas" />
-              </StackPanel>
-              <StackPanel Grid.Row="3" Grid.Column="5" Spacing="1">
-                <TextBlock Classes="campo" Text="N.º de cupón (posnet)" />
-                <TextBox Text="{Binding TarjetaCupon}" PlaceholderText="Cupón posnet" />
-              </StackPanel>
-              <NumericUpDown Grid.Row="3" Grid.Column="7" x:Name="MontoTarjeta" Tag="Tarjeta" Value="{Binding TarjetaMonto}" FormatString="N2" />
-
-              <TextBlock Grid.Row="4" Classes="medio" Text="Transferencia" />
-              <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="5" Spacing="1">
-                <TextBlock Classes="campo" Text="Cuenta donde entró" />
-                <TextBox Text="{Binding TransferenciaCuenta}" PlaceholderText="Cuenta donde entró (banco o Mercado Pago)" />
-              </StackPanel>
-              <NumericUpDown Grid.Row="4" Grid.Column="7" x:Name="MontoTransferencia" Tag="Transferencia" Value="{Binding TransferenciaMonto}" FormatString="N2" />
-
-              <TextBlock Grid.Row="5" Classes="medio" Text="Cheque" />
-              <StackPanel Grid.Row="5" Grid.Column="1" Spacing="1">
-                <TextBlock Classes="campo" Text="Banco" />
-                <TextBox Text="{Binding ChequeBanco}" PlaceholderText="Banco" />
-              </StackPanel>
-              <StackPanel Grid.Row="5" Grid.Column="3" Spacing="1">
-                <TextBlock Classes="campo" Text="N.º de cheque" />
-                <TextBox Text="{Binding ChequeNumero}" PlaceholderText="Número" />
-              </StackPanel>
-              <StackPanel Grid.Row="5" Grid.Column="5" Spacing="1">
-                <TextBlock Classes="campo" Text="Fecha de cobro" />
-                <CalendarDatePicker SelectedDate="{Binding ChequeFecha}" PlaceholderText="Fecha de cobro" HorizontalAlignment="Stretch" />
-              </StackPanel>
-              <NumericUpDown Grid.Row="5" Grid.Column="7" x:Name="MontoCheque" Tag="Cheque" Value="{Binding ChequeMonto}" FormatString="N2" />
-
-            </Grid>
+            <v:VistaMediosPago x:Name="Medios" DataContext="{Binding Medios}" />
             <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
 
@@ -589,9 +516,9 @@
               <TextBlock Text="Total a cobrar" />
               <TextBlock Grid.Column="1" Classes="num" Text="{Binding TotalACobrar, StringFormat='{}{0:C2}'}" FontWeight="Bold" Foreground="#0F5FB8" />
               <TextBlock Grid.Row="1" Text="Cargado" />
-              <TextBlock Grid.Row="1" Grid.Column="1" Classes="num" Text="{Binding Cargado, StringFormat='{}{0:C2}'}" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="num" Text="{Binding Medios.Cargado, StringFormat='{}{0:C2}'}" />
               <TextBlock Grid.Row="2" Text="Diferencia" FontWeight="SemiBold" />
-              <TextBlock Grid.Row="2" Grid.Column="1" Classes="num" Text="{Binding Diferencia, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Classes="num" Text="{Binding Medios.Diferencia, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" />
             </Grid>
           </DockPanel>
         </Grid>

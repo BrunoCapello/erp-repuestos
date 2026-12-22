@@ -7,6 +7,7 @@ using ErpRepuestos.Infrastructure.Inventario;
 using ErpRepuestos.Infrastructure.Migracion;
 using ErpRepuestos.Infrastructure.Persistencia;
 using ErpRepuestos.Infrastructure.Seguridad;
+using ErpRepuestos.Infrastructure.Tesoreria;
 using ErpRepuestos.Infrastructure.Ventas;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,6 +63,7 @@ public static class DependencyInjection
         services.AddScoped<ServicioVentas>();
         services.AddScoped<ServicioModos>();
         services.AddScoped<ConsultasVentas>();
+        services.AddScoped<ServicioCuentaCorriente>();
         services.AddScoped<ServicioTablas>();
         services.AddScoped<ServicioClasificaciones<Rubro>>();
         services.AddScoped<ServicioClasificaciones<Familia>>();

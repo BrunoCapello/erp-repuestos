@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             x:Class="ErpRepuestos.Client.Vistas.VistaMovimientosCuenta"
+             x:DataType="vm:MovimientosCuentaViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Classes="rotulo" Text="Cuenta" Width="50" VerticalAlignment="Top" Margin="0,7,0,0" />
+        <v:VistaBuscadorCuenta x:Name="Buscador" DataContext="{Binding Buscador}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Classes="rotulo" Text="Desde" Width="50" />
+        <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
+        <TextBlock Classes="rotulo" Text="hasta" />
+        <CalendarDatePicker SelectedDate="{Binding Hasta}" Width="130" PlaceholderText="dd/mm/aaaa" />
+        <CheckBox Content="Muestra saldo al inicio" IsChecked="{Binding MuestraSaldoInicial}" Margin="8,0" />
+        <Button Classes="accent" Command="{Binding ActualizarCommand}" ToolTip.Tip="F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button>
+        <Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button>
+      </StackPanel>
+    </StackPanel>
+    <Border DockPanel.Dock="Bottom" Classes="panel" Padding="14,8" Margin="0,8,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="28" HorizontalAlignment="Right">
+        <TextBlock FontSize="15"><Run Text="Debe  " Foreground="#666" /><Run Text="{Binding Resultado.TotalDebe, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" /></TextBlock>
+        <TextBlock FontSize="15"><Run Text="Haber  " Foreground="#666" /><Run Text="{Binding Resultado.TotalHaber, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" /></TextBlock>
+        <TextBlock FontSize="17"><Run Text="Saldo  " Foreground="#666" /><Run Text="{Binding Resultado.SaldoFinal, StringFormat='{}{0:C2}'}" FontWeight="Bold" Foreground="#B4361F" /></TextBlock>
+      </StackPanel>
+    </Border>
+    <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <DataGrid Classes="listado" ItemsSource="{Binding Filas}">
+      <DataGrid.Columns>
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="110" />
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Movimiento" Binding="{Binding Movimiento}" Width="190" />
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Comprobante" Binding="{Binding Comprobante}" Width="*" />
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Moneda" Binding="{Binding Moneda}" Width="90" />
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Cotización" Binding="{Binding Cotizacion, StringFormat='{}{0:N2}'}" Width="110" CellStyleClasses="num" />
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Debe" Binding="{Binding Debe, StringFormat='{}{0:N2}'}" Width="150" CellStyleClasses="num" />
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Haber" Binding="{Binding Haber, StringFormat='{}{0:N2}'}" Width="150" CellStyleClasses="num" />
+        <DataGridTextColumn x:DataType="te:MovimientoCuentaDto" Header="Saldo" Binding="{Binding Saldo, StringFormat='{}{0:N2}'}" Width="160" CellStyleClasses="num total" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

@@ -59,8 +59,10 @@ public static class MenuModulos
                 ("Clientes", "Icono.Clientes",
                 [
                     ("Clientes", Permisos.ClientesVer),
-                    ("Cuentas corrientes", Permisos.ClientesVer),
-                    ("Cobranzas", Permisos.FacturasCrear),
+                    (Titulos.CuentaCorriente, Permisos.ClientesVer),
+                    (Titulos.MovimientosCuenta, Permisos.ClientesVer),
+                    (Titulos.DeudasClientes, Permisos.ClientesVer),
+                    (Titulos.PlanillaCobros, Permisos.ClientesVer),
                 ]),
                 ("Consulta de ventas", "Icono.ConsultaVentas", [(Titulos.ConsultaVentas, Permisos.VentasConsultar)]),
             ]),

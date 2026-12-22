@@ -25,7 +25,7 @@ public interface IApiVentas
     Task<ResultadoApi<IReadOnlyList<VendedorDto>>> VendedoresAsync();
 
     /// <summary>Lo que debe el cliente en cuenta corriente.</summary>
-    Task<ResultadoApi<decimal>> SaldoCuentaCorrienteAsync(Guid clienteId);
+    Task<ResultadoApi<SaldoClienteDto>> SaldoCuentaCorrienteAsync(Guid clienteId);
 
     Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido);
 

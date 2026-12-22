@@ -47,6 +47,87 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#D5DAE1" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Border.modal">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#9AA4B2" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BoxShadow" Value="0 6 24 0 #55000000" />
+    <Setter Property="Padding" Value="16" />
+  </Style>
+  <Style Selector="Border.pregunta">
+    <Setter Property="Background" Value="#FFF4D6" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- Importes: títulos a la izquierda y números a la derecha -->
+  <Style Selector="Grid.totales TextBlock">
+    <Setter Property="Foreground" Value="#333" />
+    <Setter Property="Margin" Value="0,1" />
+  </Style>
+  <Style Selector="Grid.totales TextBlock.n">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="14,1,0,1" />
+  </Style>
+  <Style Selector="Grid.totales TextBlock.fuerte">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="15" />
+  </Style>
+  <Style Selector="Grid.totales TextBlock.deuda">
+    <Setter Property="Foreground" Value="#B4361F" />
+  </Style>
+  <Style Selector="Grid.totales TextBlock.pago">
+    <Setter Property="Foreground" Value="#0F5FB8" />
+  </Style>
+  <!-- Grillas que se cargan directo en el renglón -->
+  <Style Selector="Border.titulos">
+    <Setter Property="Background" Value="#EEF1F5" />
+    <Setter Property="BorderBrush" Value="#D5DAE1" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.titulos TextBlock">
+    <Setter Property="Foreground" Value="#444" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Margin" Value="4,0" />
+  </Style>
+  <Style Selector="Border.fila">
+    <Setter Property="BorderBrush" Value="#E4E8EE" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="MinHeight" Value="30" />
+  </Style>
+  <Style Selector="Border.fila TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Margin" Value="4,0" />
+  </Style>
+  <Style Selector="Border.fila TextBlock.n, Border.titulos TextBlock.n">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="Border.fila:focus-within">
+    <Setter Property="Background" Value="#EAF2FC" />
+  </Style>
+  <Style Selector="Border.fila TextBox, Border.fila NumericUpDown">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Border.fila NumericUpDown, NumericUpDown.importe">
+    <Setter Property="ShowButtonSpinner" Value="False" />
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+  </Style>
+  <Style Selector="Border.fila TextBox:focus-within, Border.fila NumericUpDown:focus-within">
+    <Setter Property="Background" Value="#FFF8D6" />
+  </Style>
+
   <!-- Listados de solo lectura: DataGrid con títulos para ordenar. Las columnas de números llevan CellStyleClasses="num". -->
   <Style Selector="DataGrid.listado">
     <Setter Property="IsReadOnly" Value="True" />

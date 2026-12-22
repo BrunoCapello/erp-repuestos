@@ -25,6 +25,10 @@ public static class Titulos
     public const string ComprobantesEmitidos = "Comprobantes emitidos";
     public const string RemitosSinFacturar = "Remitos sin facturar";
     public const string ConsultaVentas = "Consulta de ventas";
+    public const string CuentaCorriente = "Cuentas corrientes";
+    public const string MovimientosCuenta = "Movimientos de cuenta corriente";
+    public const string DeudasClientes = "Deudas totales";
+    public const string PlanillaCobros = "Planilla de cobros";
     public const string PlanillaPedidos = "Planilla de notas de pedido";
     public const string Tablas = "Tablas auxiliares";
     public const string ClavesModo = "Claves de modo";

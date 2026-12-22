@@ -1,0 +1,136 @@
+using ErpRepuestos.Contratos.Ventas;
+
+namespace ErpRepuestos.Contratos.Tesoreria;
+
+/// <summary>Algo que el cliente debe (o tiene a favor, en negativo) en su cuenta corriente.</summary>
+/// <param name="Origen">"Comprobante", "Recibo" (lo que quedó a cuenta) o "Cheque" (rechazado). Con el Id identifica la partida.</param>
+/// <param name="Tipo">Abreviatura: "FA", "NCB", "R", "CHR", "RE"...</param>
+/// <param name="Pagado">Lo ya aplicado, con descuentos.</param>
+/// <param name="Deuda">Total menos pagado. Negativo: crédito a favor del cliente.</param>
+/// <param name="DiasVencido">Días desde el vencimiento; negativo si todavía no venció. Vacío: no vence.</param>
+/// <param name="Informativo">Remitos sin facturar: se muestran si se pide, pero no suman ni se pagan.</param>
+public sealed record PartidaDto(
+    string Origen,
+    Guid Id,
+    string Tipo,
+    string Nombre,
+    string Numero,
+    DateOnly Fecha,
+    DateOnly? Vencimiento,
+    decimal Total,
+    decimal Pagado,
+    decimal Deuda,
+    int? DiasVencido,
+    string? Clase = null,
+    bool Informativo = false);
+
+/// <summary>Un cheque del cliente que todavía no se cobró.</summary>
+public sealed record ChequeCuentaDto(Guid Id, string Banco, string Numero, DateOnly FechaIngreso, DateOnly FechaCheque, decimal Importe, string Estado);
+
+/// <param name="DiasPonderados">Promedio de días al vencimiento, pesado por la deuda. Negativo: vencido.</param>
+/// <param name="TotalDeuda">Comprobantes + cheques sin cobrar.</param>
+/// <param name="Disponible">Límite menos total deuda. Vacío: sin límite.</param>
+public sealed record CuentaCorrienteDto(
+    Guid TitularId,
+    string Codigo,
+    string RazonSocial,
+    string? Cuit,
+    string? Telefono,
+    bool TieneCuentaCorriente,
+    IReadOnlyList<PartidaDto> Partidas,
+    IReadOnlyList<ChequeCuentaDto> Cheques,
+    decimal TotalComprobantes,
+    decimal TotalCheques,
+    decimal TotalDeuda,
+    decimal? LimiteCredito,
+    decimal? Disponible,
+    decimal? DiasPonderados);
+
+/// <param name="Movimiento">"Factura", "Recibo", "Cheque rechazado"...</param>
+public sealed record MovimientoCuentaDto(
+    DateOnly Fecha,
+    DateTimeOffset RegistradoEn,
+    string Movimiento,
+    string Comprobante,
+    string Moneda,
+    decimal? Cotizacion,
+    decimal Debe,
+    decimal Haber,
+    decimal Saldo);
+
+public sealed record MovimientosCuentaDto(
+    decimal SaldoInicial, IReadOnlyList<MovimientoCuentaDto> Movimientos, decimal TotalDebe, decimal TotalHaber, decimal SaldoFinal);
+
+/// <summary>Cuánto se paga de una partida (negativo para usar un crédito).</summary>
+/// <param name="Descuento">Descuento por pago: también baja la deuda.</param>
+public sealed record AplicacionDto(string Origen, Guid Id, decimal Importe, decimal Descuento = 0);
+
+/// <summary>Lo que los pagos superen a lo aplicado queda a cuenta.</summary>
+public sealed record NuevoReciboDto(
+    Guid TitularId,
+    IReadOnlyList<AplicacionDto> Aplicaciones,
+    IReadOnlyList<NuevoPagoDto> Pagos,
+    DateOnly? Fecha = null,
+    string? Cobrador = null,
+    string? Observaciones = null);
+
+public sealed record AplicacionReciboDto(string Comprobante, decimal Importe, decimal Descuento);
+
+public sealed record ReciboDto(
+    Guid Id,
+    string NumeroCompleto,
+    DateOnly Fecha,
+    DateTimeOffset RegistradoEn,
+    string Usuario,
+    string? Cobrador,
+    Guid TitularId,
+    string Codigo,
+    string RazonSocial,
+    string? Cuit,
+    decimal Total,
+    decimal Descuento,
+    decimal ACuenta,
+    string? Observaciones,
+    bool Anulado,
+    string? MotivoAnulacion,
+    string? AnuladoPor,
+    DateTimeOffset? AnuladoEn,
+    IReadOnlyList<AplicacionReciboDto> Aplicaciones,
+    IReadOnlyList<PagoComprobanteDto> Pagos);
+
+public sealed record ReciboResumenDto(
+    Guid Id,
+    string NumeroCompleto,
+    DateOnly Fecha,
+    string Codigo,
+    string RazonSocial,
+    string? Cobrador,
+    decimal Efectivo,
+    decimal Dolares,
+    decimal Tarjeta,
+    decimal Transferencia,
+    decimal Cheque,
+    decimal Retencion,
+    decimal Total,
+    decimal Descuento,
+    bool Anulado);
+
+/// <param name="Texto">Razón social (parte), código exacto del cliente o número del recibo.</param>
+public sealed record FiltroRecibosDto(DateOnly? Desde = null, DateOnly? Hasta = null, string? Texto = null, bool Anulados = false);
+
+/// <summary>La deuda de un cliente por antigüedad del vencimiento.</summary>
+/// <param name="AFavor">Créditos sin aplicar (en negativo).</param>
+public sealed record DeudaDto(
+    Guid TitularId,
+    string Codigo,
+    string RazonSocial,
+    string? Telefono,
+    string? Vendedor,
+    decimal PorVencer,
+    decimal Hasta30,
+    decimal Hasta60,
+    decimal Hasta90,
+    decimal Mas90,
+    decimal AFavor,
+    decimal Saldo,
+    DateOnly? UltimoCobro);

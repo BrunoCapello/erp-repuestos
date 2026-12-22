@@ -76,6 +76,18 @@
     <DataTemplate DataType="vm:ComprobantesViewModel">
       <v:VistaComprobantes />
     </DataTemplate>
+    <DataTemplate DataType="vm:CuentaCorrienteViewModel">
+      <v:VistaCuentaCorriente />
+    </DataTemplate>
+    <DataTemplate DataType="vm:MovimientosCuentaViewModel">
+      <v:VistaMovimientosCuenta />
+    </DataTemplate>
+    <DataTemplate DataType="vm:DeudasViewModel">
+      <v:VistaDeudas />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PlanillaCobrosViewModel">
+      <v:VistaPlanillaCobros />
+    </DataTemplate>
     <DataTemplate DataType="vm:TablasViewModel">
       <v:VistaTablas />
     </DataTemplate>

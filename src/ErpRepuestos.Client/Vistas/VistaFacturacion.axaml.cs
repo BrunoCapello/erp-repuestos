@@ -49,29 +49,6 @@ public partial class VistaFacturacion : UserControl
             }
         }, RoutingStrategies.Bubble);
 
-        // Cobro: Enter en un monto vacío carga lo que falta; con todo asignado, Enter cierra el comprobante.
-        foreach (var monto in new[] { MontoEfectivo, MontoDolares, MontoTarjeta, MontoTransferencia, MontoCheque })
-        {
-            monto.AddHandler(KeyDownEvent, async (_, e) =>
-            {
-                if (e.Key != Key.Enter || vm is null)
-                {
-                    return;
-                }
-
-                if (monto.Value is null or 0)
-                {
-                    vm.Completar((string)monto.Tag!);
-                    e.Handled = true;
-                }
-                else if (vm.Diferencia == 0)
-                {
-                    e.Handled = true;
-                    await vm.CerrarComprobanteCommand.ExecuteAsync(null);
-                }
-            }, RoutingStrategies.Tunnel);
-        }
-
         // Esc cierra la ventanita que esté abierta.
         AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -123,18 +100,22 @@ public partial class VistaFacturacion : UserControl
 
     private FacturacionViewModel Vm => vm!;
 
+    private void Cerrar() => vm?.CerrarComprobanteCommand.Execute(null);
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
         if (vm is not null)
         {
             vm.FocoPedido -= Enfocar;
+            vm.Medios.Completo -= Cerrar;
         }
 
         vm = DataContext as FacturacionViewModel;
         if (vm is not null)
         {
             vm.FocoPedido += Enfocar;
+            vm.Medios.Completo += Cerrar;
 
             // Entre dos comprobantes abiertos la vista es la misma: solo cambian los datos.
             if (this.IsAttachedToVisualTree())
@@ -265,6 +246,12 @@ public partial class VistaFacturacion : UserControl
             return;
         }
 
+        if (campo == "Cobro")
+        {
+            Medios.EnfocarPrimero();
+            return;
+        }
+
         Control? destino = campo switch
         {
             "Cliente" => CodigoCliente,
@@ -274,7 +261,6 @@ public partial class VistaFacturacion : UserControl
             "Seleccion" => Seleccion,
             "Pendientes" => ListaPendientes,
             "Facturas" => ListaFacturas,
-            "Cobro" => MontoEfectivo,
             _ => null,
         };
         if (destino is ListBox lista)
