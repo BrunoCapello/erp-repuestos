@@ -72,7 +72,7 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
     // ---------- Detalle ----------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Abierto), nameof(TextoTitulo), nameof(TextoEstado), nameof(TextoDatos), nameof(PuedeAnular), nameof(PuedeSeguir))]
+    [NotifyPropertyChangedFor(nameof(Abierto), nameof(TextoTitulo), nameof(TextoEstado), nameof(TextoDatos), nameof(PuedeAnular), nameof(PuedeSeguir), nameof(VeEtiquetas))]
     private CompraDto? detalle;
 
     public bool Abierto => Detalle is not null;
@@ -149,6 +149,23 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
         if (Detalle is { } d)
         {
             PedirImpresion(ClaseImpreso.Compra, d.Id);
+        }
+    }
+
+    /// <summary>Quien puede imprimir etiquetas. Lo define la ventana, que conoce los permisos.</summary>
+    public bool PuedeEtiquetar { get; set; }
+
+    /// <summary>Al recibir mercadería: una etiqueta por unidad comprada.</summary>
+    public event Action<CompraDto>? EtiquetasPedidas;
+
+    public bool VeEtiquetas => PuedeEtiquetar && Detalle is { Anulado: false, Tipo: "Factura" } d && d.Items.Any(i => i.ArticuloId is not null);
+
+    [RelayCommand]
+    public void Etiquetas()
+    {
+        if (Detalle is { } d)
+        {
+            EtiquetasPedidas?.Invoke(d);
         }
     }
 

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using ErpRepuestos.Client.Impresion;
 using ErpRepuestos.Client.Servicios;
 
 namespace ErpRepuestos.Client.VistaModelos;
@@ -17,6 +18,11 @@ public partial class PestanaViewModel(string titulo, string descripcion) : Obser
     public event Action<ClaseImpreso, Guid>? ImpresionPedida;
 
     protected void PedirImpresion(ClaseImpreso clase, Guid id) => ImpresionPedida?.Invoke(clase, id);
+
+    /// <summary>Lo mismo, con algo que la pantalla ya armó.</summary>
+    public event Action<IDocumentoImprimible>? DocumentoPedido;
+
+    protected void PedirImpresion(IDocumentoImprimible documento) => DocumentoPedido?.Invoke(documento);
 }
 
 /// <summary>Pantallas que muestran datos del modo actual (blanco, negro o gris): se cierran al cambiar de modo.</summary>

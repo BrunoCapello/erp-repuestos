@@ -169,7 +169,7 @@ public sealed class ImpresionPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         impresora.Falla = null;
         await vm.ImprimirAsync();
         Assert.True(cerrada);
-        Assert.Equal([("REMITO", "Mostrador", 2)], impresora.Impresos);
+        Assert.Equal([("REMITO 0001-00000001", "Mostrador", 2)], impresora.Impresos);
 
         // La ventana la muestra cuando una pantalla la pide.
         var ventana = new VentanaPrincipalViewModel(new Sesion("admin", "Administrador", false, [RolesPredefinidos.Administrador], Permisos.Todos),
@@ -191,14 +191,14 @@ public sealed class ImpresionPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
 
         public Task<IReadOnlyList<string>> ListarAsync() => Task.FromResult<IReadOnlyList<string>>(["Mostrador", "Oficina"]);
 
-        public Task ImprimirAsync(Impreso impreso, string impresora, int copias)
+        public Task ImprimirAsync(IDocumentoImprimible impreso, string impresora, int copias)
         {
             if (Falla is not null)
             {
                 throw new InvalidOperationException(Falla);
             }
 
-            Impresos.Add((impreso.Titulo, impresora, copias));
+            Impresos.Add((impreso.Nombre, impresora, copias));
             return Task.CompletedTask;
         }
 

@@ -12,6 +12,12 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// </summary>
 public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impresora, ClaseImpreso clase, Guid id) : ObservableObject, IExportable
 {
+    private readonly IDocumentoImprimible? armado;
+
+    /// <summary>Para algo que ya viene armado (las etiquetas).</summary>
+    public ImpresionViewModel(IApiEmpresa api, IImpresora impresora, IDocumentoImprimible documento)
+        : this(api, impresora, default, default) => armado = documento;
+
     private ParaImprimirDto? datos;
 
     /// <summary>La ventana la saca de la pantalla.</summary>
@@ -48,7 +54,11 @@ public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impre
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImprimirCommand), nameof(VerPdfCommand))]
-    private Impreso? impreso;
+    [NotifyPropertyChangedFor(nameof(PuedeExportar))]
+    private IDocumentoImprimible? impreso;
+
+    /// <summary>Las etiquetas no tienen una tabla para llevar a Excel.</summary>
+    public bool PuedeExportar => Impreso is Client.Impresion.Impreso;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImprimirCommand))]
@@ -62,6 +72,13 @@ public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impre
 
     public async Task IniciarAsync()
     {
+        if (armado is not null)
+        {
+            Mostrar(armado);
+            await BuscarImpresorasAsync();
+            return;
+        }
+
         var r = await api.ParaImprimirAsync(clase, id);
         if (!r.Correcto)
         {
@@ -77,17 +94,27 @@ public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impre
             Aviso = "Faltan los datos de la empresa: se cargan en Configuración > Empresa > Datos de la empresa.";
         }
 
+        await BuscarImpresorasAsync();
+    }
+
+    private async Task BuscarImpresorasAsync()
+    {
         Impresoras = await impresora.ListarAsync();
         ImpresoraElegida = Impresoras.FirstOrDefault();
+    }
+
+    private void Mostrar(IDocumentoImprimible documento)
+    {
+        Impreso = documento;
+        Titulo = documento.Nombre;
+        Hojas = documento.Imagenes(110);
     }
 
     partial void OnPlantillaChanged(string? value)
     {
         if (datos is not null && value is not null)
         {
-            Impreso = ArmadorImpresos.Armar(datos, Plantillas.ToList().IndexOf(value));
-            Titulo = $"{Impreso.Titulo} {Impreso.Numero}";
-            Hojas = DibujanteImpreso.Imagenes(Impreso, 110);
+            Mostrar(ArmadorImpresos.Armar(datos, Plantillas.ToList().IndexOf(value)));
         }
     }
 
@@ -135,12 +162,12 @@ public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impre
         }
     }
 
-    public byte[] Pdf() => DibujanteImpreso.Pdf(Impreso!);
+    public byte[] Pdf() => Impreso!.Pdf();
 
     [RelayCommand]
     public void Cerrar() => Cerrada?.Invoke();
 
     /// <summary>El detalle, para Excel.</summary>
-    public TablaExportable? Exportar() => Impreso is null ? null
-        : new(Impreso.NombreArchivo, Impreso.Tablas[0].Columnas.Select(c => c.Titulo).ToList(), Impreso.Tablas[0].Filas.Select(f => f.ToArray<object?>()).ToList());
+    public TablaExportable? Exportar() => Impreso is not Client.Impresion.Impreso i ? null
+        : new(i.NombreArchivo, i.Tablas[0].Columnas.Select(c => c.Titulo).ToList(), i.Tablas[0].Filas.Select(f => f.ToArray<object?>()).ToList());
 }

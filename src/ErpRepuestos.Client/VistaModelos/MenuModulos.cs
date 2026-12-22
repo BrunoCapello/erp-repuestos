@@ -123,7 +123,7 @@ public static class MenuModulos
                     (Titulos.ConsultaStock, Permisos.ArticulosVer),
                     (Titulos.AjustesStock, Permisos.StockAjustar),
                 ]),
-                ("Etiquetas", "Icono.Etiquetas", [("Etiquetas", Permisos.ArticulosEditar)]),
+                (Titulos.Etiquetas, "Icono.Etiquetas", [(Titulos.Etiquetas, Permisos.ArticulosEditar)]),
             ]),
             ("Configuración", "Icono.Configuracion",
             [

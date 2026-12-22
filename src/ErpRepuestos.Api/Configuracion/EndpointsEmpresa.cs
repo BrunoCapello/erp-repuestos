@@ -32,6 +32,10 @@ public static class EndpointsEmpresa
         puntos.MapPut("/{circuito}", async (Circuito circuito, GuardarPuntoVentaDto datos, ServicioPuntosVenta s, CancellationToken ct) =>
             Respuestas.De(await s.GuardarAsync(circuito, datos, ct)));
 
+        var etiquetas = app.MapGroup("/etiquetas").RequireAuthorization(Permisos.ArticulosEditar);
+        etiquetas.MapGet("/", (ServicioEtiquetas s, CancellationToken ct) => s.ObtenerAsync(ct));
+        etiquetas.MapPut("/formato", async (FormatoEtiquetasDto datos, ServicioEtiquetas s, CancellationToken ct) => Respuestas.De(await s.GuardarAsync(datos, ct)));
+
         var imprimir = app.MapGroup("/impresion").RequireAuthorization();
         imprimir.MapGet("/venta/{id:guid}", async (Guid id, ClaimsPrincipal u, ServicioEmpresa s, CancellationToken ct) =>
             DeVentas.Any(p => u.HasClaim(ClaimsErp.Permiso, p)) ? O404(await s.VentaAsync(id, ct)) : Results.Forbid());

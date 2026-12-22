@@ -46,6 +46,7 @@
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
           <Button Command="{Binding ImprimirCommand}" ToolTip.Tip="Vista preliminar, impresora o PDF"><StackPanel><PathIcon Data="{StaticResource Icono.Imprimir}" /><TextBlock Text="Imprimir" VerticalAlignment="Center" /></StackPanel></Button>
+          <Button Command="{Binding EtiquetasCommand}" IsVisible="{Binding VeEtiquetas}" ToolTip.Tip="Una etiqueta por unidad comprada"><StackPanel><PathIcon Data="{StaticResource Icono.Etiquetas}" /><TextBlock Text="Etiquetas" VerticalAlignment="Center" /></StackPanel></Button>
           <Button Classes="accent" Command="{Binding SeguirCommand}" IsVisible="{Binding PuedeSeguir}"><TextBlock Text="{Binding TextoSeguir}" /></Button>
           <Button Command="{Binding PedirAnularCommand}" IsVisible="{Binding PuedeAnular}"><TextBlock Text="Anular" /></Button>
           <Button Command="{Binding VolverCommand}" ToolTip.Tip="Esc"><TextBlock Text="Volver" /></Button>

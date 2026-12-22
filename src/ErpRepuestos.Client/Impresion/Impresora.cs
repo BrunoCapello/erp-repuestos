@@ -10,7 +10,7 @@ public interface IImpresora
     /// <summary>Nombres instalados, con la predeterminada primero.</summary>
     Task<IReadOnlyList<string>> ListarAsync();
 
-    Task ImprimirAsync(Impreso impreso, string impresora, int copias);
+    Task ImprimirAsync(IDocumentoImprimible impreso, string impresora, int copias);
 
     /// <summary>Abre un archivo con el programa predeterminado (el visor de PDF).</summary>
     void Abrir(string archivo);
@@ -42,7 +42,7 @@ public sealed class Impresora : IImpresora
         }
     }
 
-    public async Task ImprimirAsync(Impreso impreso, string impresora, int copias)
+    public async Task ImprimirAsync(IDocumentoImprimible impreso, string impresora, int copias)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -59,7 +59,7 @@ public sealed class Impresora : IImpresora
         var archivo = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pdf");
         try
         {
-            await File.WriteAllBytesAsync(archivo, DibujanteImpreso.Pdf(impreso));
+            await File.WriteAllBytesAsync(archivo, impreso.Pdf());
             await EjecutarAsync("lp", "-d", impresora, "-n", copias.ToString(System.Globalization.CultureInfo.InvariantCulture), archivo);
         }
         finally
@@ -78,9 +78,9 @@ public sealed class Impresora : IImpresora
     }
 
     [SupportedOSPlatform("windows")]
-    private static void ImprimirWindows(Impreso impreso, string impresora, int copias)
+    private static void ImprimirWindows(IDocumentoImprimible impreso, string impresora, int copias)
     {
-        var hojas = DibujanteImpreso.Imagenes(impreso, Ppp);
+        var hojas = impreso.Imagenes(Ppp);
         using var documento = new PrintDocument { DocumentName = impreso.NombreArchivo, PrintController = new StandardPrintController() };
         documento.PrinterSettings.PrinterName = impresora;
         if (!documento.PrinterSettings.IsValid)
