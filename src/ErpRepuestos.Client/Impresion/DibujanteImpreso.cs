@@ -414,14 +414,14 @@ public static class DibujanteImpreso
         return renglones;
     }
 
-    internal static string Recortar(string texto, float ancho, float cuerpo)
+    internal static string Recortar(string texto, float ancho, float cuerpo, SKTypeface? letra = null)
     {
-        if (Medir(texto, cuerpo, Normal) <= ancho)
+        if (Medir(texto, cuerpo, letra ?? Normal) <= ancho)
         {
             return texto;
         }
 
-        while (texto.Length > 1 && Medir(texto + "…", cuerpo, Normal) > ancho)
+        while (texto.Length > 1 && Medir(texto + "…", cuerpo, letra ?? Normal) > ancho)
         {
             texto = texto[..^1];
         }
