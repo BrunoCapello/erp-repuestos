@@ -29,6 +29,12 @@ public static class Titulos
     public const string MovimientosCuenta = "Movimientos de cuenta corriente";
     public const string DeudasClientes = "Deudas totales";
     public const string PlanillaCobros = "Planilla de cobros";
+    public const string CarteraCheques = "Cartera de cheques";
+    public const string ChequesRechazados = "Cheques rechazados";
+    public const string ChequesPropios = "Cheques propios";
+    public const string CuentasBancarias = "Cuentas bancarias y chequeras";
+    public const string MovimientosBancarios = "Movimientos bancarios";
+    public const string CajaDiaria = "Caja diaria";
     public const string PlanillaPedidos = "Planilla de notas de pedido";
     public const string Tablas = "Tablas auxiliares";
     public const string ClavesModo = "Claves de modo";

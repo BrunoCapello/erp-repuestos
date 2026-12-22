@@ -15,7 +15,7 @@ public sealed partial class TablaAuxiliar(IApiVentas api, TipoTabla tipo, string
     public string Ayuda { get; } = ayuda;
 
     /// <summary>Los campos dinámicos no se eligen: no tienen opción por defecto.</summary>
-    public bool TienePorDefecto { get; } = tipo != TipoTabla.CampoDinamico;
+    public bool TienePorDefecto { get; } = tipo is not (TipoTabla.CampoDinamico or TipoTabla.Banco);
 
     public ObservableCollection<ItemTablaDto> Items { get; } = [];
 
@@ -107,6 +107,7 @@ public sealed class TablasViewModel : PestanaViewModel
             new(api, TipoTabla.ClaseComprobante, "Clases de comprobante", "Ej. Bienes de cambio, Servicios."),
             new(api, TipoTabla.CuentaContable, "Cuentas contables", "Ej. Ventas, Fletes. Se eligen en la factura y en Otras cuentas."),
             new(api, TipoTabla.Transporte, "Transportes", "Quién lleva la mercadería."),
+            new(api, TipoTabla.Banco, "Bancos", "Los que se ofrecen al cargar un cheque o una cuenta."),
             new(api, TipoTabla.CampoDinamico, "Campos dinámicos", "Datos propios que se cargan en cada comprobante, ej. Patente."),
         ];
     }

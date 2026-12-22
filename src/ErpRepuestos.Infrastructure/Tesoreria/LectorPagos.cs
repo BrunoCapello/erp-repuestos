@@ -1,3 +1,6 @@
+using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Infrastructure.Persistencia;
+using Microsoft.EntityFrameworkCore;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Tesoreria;
@@ -75,28 +78,54 @@ internal static class LectorPagos
         }, null);
     }
 
-    public static Cheque Cheque(LineaPago pago, DatosChequeDto? datos, Cliente cliente, Circuito circuito, DateOnly ingreso) => new()
+    public static Cheque Cheque(LineaPago pago, DatosChequeDto? datos, Cliente cliente, Circuito circuito, DateOnly ingreso)
     {
-        Circuito = circuito,
-        Banco = pago.Detalle!,
-        Numero = pago.Numero!,
-        Importe = pago.Importe,
-        FechaIngreso = ingreso,
-        FechaCheque = pago.Fecha!.Value,
-        FechaClearing = datos?.FechaClearing ?? pago.Fecha.Value.AddDays(2),
-        Sucursal = Texto(datos?.Sucursal, 100),
-        DelCliente = datos?.DelCliente ?? false,
-        Electronico = datos?.Electronico ?? false,
-        CodigoElectronico = Texto(datos?.CodigoElectronico, 50),
-        NoALaOrden = datos?.NoALaOrden ?? false,
-        Cruzado = datos?.Cruzado ?? false,
-        Cuit = Texto(datos?.Cuit, 13)?.Replace("-", ""),
-        NumeroCuenta = Texto(datos?.NumeroCuenta, 50),
-        Titular = Texto(datos?.Titular, 200),
-        ClienteId = cliente.Id,
-        ClienteCodigo = cliente.Codigo,
-        RazonSocial = cliente.RazonSocial,
-    };
+        var cheque = new Cheque
+        {
+            Circuito = circuito,
+            Banco = pago.Detalle!,
+            Numero = pago.Numero!,
+            Importe = pago.Importe,
+            FechaIngreso = ingreso,
+            FechaCheque = pago.Fecha!.Value,
+            ClienteId = cliente.Id,
+            ClienteCodigo = cliente.Codigo,
+            RazonSocial = cliente.RazonSocial,
+        };
+        Completar(cheque, datos ?? new DatosChequeDto());
+        return cheque;
+    }
+
+    /// <summary>Lo que no es imprescindible para recibirlo. Sin fecha de clearing, se toma la del cheque.</summary>
+    public static void Completar(Cheque cheque, DatosChequeDto datos)
+    {
+        cheque.FechaClearing = datos.FechaClearing ?? cheque.FechaCheque;
+        cheque.Sucursal = Texto(datos.Sucursal, 100);
+        cheque.DelCliente = datos.DelCliente;
+        cheque.Electronico = datos.Electronico;
+        cheque.CodigoElectronico = datos.Electronico ? Texto(datos.CodigoElectronico, 50) : null;
+        cheque.NoALaOrden = datos.NoALaOrden;
+        cheque.Cruzado = datos.Cruzado;
+        cheque.Cuit = Texto(datos.Cuit, 13)?.Replace("-", "");
+        cheque.NumeroCuenta = Texto(datos.NumeroCuenta, 50);
+        cheque.Titular = Texto(datos.Titular, 200);
+    }
+
+    /// <summary>Anota a qué cuenta propia (en pesos) fue cada transferencia: así aparece en sus movimientos.</summary>
+    public static async Task AsignarCuentasAsync(this ErpDbContext contexto, IEnumerable<LineaPago> pagos, CancellationToken ct)
+    {
+        var transferencias = pagos.Where(p => p.Medio == MedioPago.Transferencia).ToList();
+        if (transferencias.Count == 0)
+        {
+            return;
+        }
+
+        var cuentas = await contexto.CuentasBancarias.AsNoTracking().Where(c => c.Activo && c.Moneda == Moneda.Pesos).ToListAsync(ct);
+        foreach (var pago in transferencias)
+        {
+            pago.CuentaBancariaId = cuentas.FirstOrDefault(c => string.Equals(c.Nombre, pago.Detalle, StringComparison.OrdinalIgnoreCase))?.Id;
+        }
+    }
 
     /// <summary>Sin espacios de más y cortado al largo; null si está vacío.</summary>
     public static string? Texto(string? t, int largo) =>

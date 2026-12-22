@@ -17,6 +17,7 @@ internal static class LineaPagoConfiguracion
         builder.Property(p => p.Cotizacion).HasPrecision(18, 4);
         builder.Property(p => p.Detalle).HasMaxLength(100);
         builder.Property(p => p.Numero).HasMaxLength(50);
+        builder.HasOne<CuentaBancaria>().WithMany().HasForeignKey(p => p.CuentaBancariaId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -92,11 +93,80 @@ internal sealed class ChequeConfiguracion : IEntityTypeConfiguration<Cheque>
         builder.Property(c => c.Observaciones).HasMaxLength(1000);
         builder.Property(c => c.MotivoRechazo).HasMaxLength(300);
         builder.Property(c => c.EntidadRechazo).HasMaxLength(200);
+        builder.Property(c => c.Destino).HasMaxLength(200);
+        builder.HasOne<CuentaBancaria>().WithMany().HasForeignKey(c => c.CuentaBancariaId).OnDelete(DeleteBehavior.Restrict);
         builder.Ignore(c => c.Diferido);
         builder.HasOne<Cliente>().WithMany().HasForeignKey(c => c.ClienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Comprobante>().WithMany().HasForeignKey(c => c.ComprobanteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Recibo>().WithMany().HasForeignKey(c => c.ReciboId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(c => new { c.Estado, c.FechaCheque });
         builder.HasIndex(c => c.ClienteId);
+    }
+}
+
+internal sealed class CuentaBancariaConfiguracion : IEntityTypeConfiguration<CuentaBancaria>
+{
+    public void Configure(EntityTypeBuilder<CuentaBancaria> builder)
+    {
+        builder.ToTable("cuentas_bancarias");
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Banco).HasMaxLength(100);
+        builder.Property(c => c.Sucursal).HasMaxLength(100);
+        builder.Property(c => c.Numero).HasMaxLength(50);
+        builder.Property(c => c.Nombre).HasMaxLength(100);
+        builder.HasIndex(c => c.Nombre).IsUnique();
+        builder.Property(c => c.Cbu).HasMaxLength(50);
+        builder.Property(c => c.Moneda).HasConversion<string>().HasMaxLength(10);
+        builder.Property(c => c.CuentaContable).HasMaxLength(100);
+    }
+}
+
+internal sealed class ChequeraConfiguracion : IEntityTypeConfiguration<Chequera>
+{
+    public void Configure(EntityTypeBuilder<Chequera> builder)
+    {
+        builder.ToTable("chequeras");
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Numero).HasMaxLength(50);
+        builder.Ignore(c => c.Cantidad);
+        builder.HasOne(c => c.Cuenta).WithMany().HasForeignKey(c => c.CuentaBancariaId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ChequePropioConfiguracion : IEntityTypeConfiguration<ChequePropio>
+{
+    public void Configure(EntityTypeBuilder<ChequePropio> builder)
+    {
+        builder.ToTable("cheques_propios");
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.Circuito).HasConversion<string>().HasMaxLength(10);
+        builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20);
+        builder.Property(c => c.Importe).HasPrecision(18, 2);
+        builder.Property(c => c.Destinatario).HasMaxLength(200);
+        builder.Property(c => c.Observaciones).HasMaxLength(1000);
+        builder.Property(c => c.MotivoBaja).HasMaxLength(300);
+        builder.Property(c => c.Usuario).HasMaxLength(100);
+        builder.HasOne(c => c.Cuenta).WithMany().HasForeignKey(c => c.CuentaBancariaId).OnDelete(DeleteBehavior.Restrict);
+
+        // Un número por cuenta: tampoco se reusa el de un cheque anulado, porque el papel ya está escrito.
+        builder.HasIndex(c => new { c.CuentaBancariaId, c.Numero }).IsUnique();
+        builder.HasIndex(c => new { c.Estado, c.FechaCheque });
+    }
+}
+
+internal sealed class MovimientoFondosConfiguracion : IEntityTypeConfiguration<MovimientoFondos>
+{
+    public void Configure(EntityTypeBuilder<MovimientoFondos> builder)
+    {
+        builder.ToTable("movimientos_fondos");
+        builder.Property(m => m.Id).ValueGeneratedNever();
+        builder.Property(m => m.Circuito).HasConversion<string>().HasMaxLength(10);
+        builder.Property(m => m.Usuario).HasMaxLength(100);
+        builder.Property(m => m.Concepto).HasMaxLength(100);
+        builder.Property(m => m.Detalle).HasMaxLength(300);
+        builder.Property(m => m.Moneda).HasConversion<string>().HasMaxLength(10);
+        builder.Property(m => m.Importe).HasPrecision(18, 2);
+        builder.HasOne<CuentaBancaria>().WithMany().HasForeignKey(m => m.CuentaBancariaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(m => new { m.CuentaBancariaId, m.Fecha });
     }
 }

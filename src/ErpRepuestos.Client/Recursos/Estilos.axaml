@@ -61,6 +61,11 @@
     <Setter Property="BoxShadow" Value="0 6 24 0 #55000000" />
     <Setter Property="Padding" Value="16" />
   </Style>
+  <!-- Título chico arriba de un campo -->
+  <Style Selector="TextBlock.campo">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="#6A7380" />
+  </Style>
   <Style Selector="Border.pregunta">
     <Setter Property="Background" Value="#FFF4D6" />
     <Setter Property="CornerRadius" Value="4" />

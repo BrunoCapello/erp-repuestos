@@ -6,10 +6,6 @@
              x:DataType="vm:MediosPagoViewModel"
              c:Teclado.EnterAvanza="True">
   <UserControl.Styles>
-    <Style Selector="TextBlock.campo">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="Foreground" Value="#6A7380" />
-    </Style>
     <Style Selector="NumericUpDown">
       <Setter Property="ShowButtonSpinner" Value="False" />
       <Setter Property="HorizontalContentAlignment" Value="Right" />
@@ -59,7 +55,7 @@
               <Grid Grid.Column="2" ColumnDefinitions="2*,8,*" IsVisible="{Binding EsTransferencia}">
                 <StackPanel Spacing="1">
                   <TextBlock Classes="campo" Text="Cuenta donde entró" />
-                  <TextBox Text="{Binding Detalle}" PlaceholderText="Banco o Mercado Pago" />
+                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).Cuentas}" FilterMode="Contains" MinimumPrefixLength="0" PlaceholderText="Banco o Mercado Pago" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="1">
                   <TextBlock Classes="campo" Text="N.º de operación" />
@@ -70,7 +66,7 @@
               <Grid Grid.Column="2" ColumnDefinitions="*,8,*,8,130,30" IsVisible="{Binding EsCheque}">
                 <StackPanel Spacing="1">
                   <TextBlock Classes="campo" Text="Banco" />
-                  <TextBox Text="{Binding Detalle}" />
+                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).Bancos}" FilterMode="Contains" MinimumPrefixLength="0" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="1">
                   <TextBlock Classes="campo" Text="N.º de cheque" />
@@ -109,7 +105,7 @@
                 <StackPanel Spacing="4">
                   <Grid ColumnDefinitions="*,8,130,8,*">
                     <StackPanel Spacing="1"><TextBlock Classes="campo" Text="Sucursal" /><TextBox Text="{Binding Sucursal}" /></StackPanel>
-                    <StackPanel Grid.Column="2" Spacing="1"><TextBlock Classes="campo" Text="Fecha clearing" /><CalendarDatePicker SelectedDate="{Binding FechaClearing}" PlaceholderText="A los 2 días" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="1"><TextBlock Classes="campo" Text="Fecha clearing" /><CalendarDatePicker SelectedDate="{Binding FechaClearing}" PlaceholderText="La del cheque" HorizontalAlignment="Stretch" /></StackPanel>
                     <StackPanel Grid.Column="4" Spacing="1"><TextBlock Classes="campo" Text="N.º de cuenta" /><TextBox Text="{Binding NumeroCuenta}" /></StackPanel>
                   </Grid>
                   <Grid ColumnDefinitions="2*,8,*">

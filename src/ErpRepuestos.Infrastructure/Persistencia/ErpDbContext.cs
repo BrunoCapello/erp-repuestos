@@ -45,6 +45,14 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<Cheque> Cheques => Set<Cheque>();
 
+    public DbSet<CuentaBancaria> CuentasBancarias => Set<CuentaBancaria>();
+
+    public DbSet<Chequera> Chequeras => Set<Chequera>();
+
+    public DbSet<ChequePropio> ChequesPropios => Set<ChequePropio>();
+
+    public DbSet<MovimientoFondos> MovimientosFondos => Set<MovimientoFondos>();
+
     public DbSet<Numerador> Numeradores => Set<Numerador>();
 
     public DbSet<ItemTabla> TablasAuxiliares => Set<ItemTabla>();
