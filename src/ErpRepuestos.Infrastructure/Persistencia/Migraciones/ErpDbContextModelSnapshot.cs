@@ -1485,6 +1485,81 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("empresa", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Configuracion.FormatoEtiquetas", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<decimal>("Alto")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("alto");
+
+                    b.Property<decimal>("Ancho")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("ancho");
+
+                    b.Property<decimal>("Arriba")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("arriba");
+
+                    b.Property<int>("Columnas")
+                        .HasColumnType("integer")
+                        .HasColumnName("columnas");
+
+                    b.Property<bool>("ConBordes")
+                        .HasColumnType("boolean")
+                        .HasColumnName("con_bordes");
+
+                    b.Property<bool>("ConLogo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("con_logo");
+
+                    b.Property<bool>("ConPrecio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("con_precio");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<decimal>("EntreColumnas")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("entre_columnas");
+
+                    b.Property<decimal>("EntreFilas")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("entre_filas");
+
+                    b.Property<int>("Filas")
+                        .HasColumnType("integer")
+                        .HasColumnName("filas");
+
+                    b.Property<decimal>("Izquierda")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("izquierda");
+
+                    b.Property<DateTimeOffset?>("ModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificado_en");
+
+                    b.HasKey("Id")
+                        .HasName("pk_formato_etiquetas");
+
+                    b.ToTable("formato_etiquetas", (string)null);
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Configuracion.ItemTabla", b =>
                 {
                     b.Property<Guid>("Id")

@@ -17,24 +17,29 @@ public static class DibujanteImpreso
     private const float AltoPie = 30;
     private const float Renglon = 13;
 
-    private static readonly SKColor Tinta = new(0x1A, 0x1A, 0x1A);
+    internal static readonly SKColor Tinta = new(0x1A, 0x1A, 0x1A);
     private static readonly SKColor Suave = new(0x66, 0x66, 0x66);
-    private static readonly SKColor Linea = new(0x99, 0x99, 0x99);
+    internal static readonly SKColor Linea = new(0x99, 0x99, 0x99);
     private static readonly SKColor Fondo = new(0xEE, 0xF1, 0xF5);
 
     // Arial en Windows; en otros sistemas, lo más parecido que haya.
-    private static readonly SKTypeface Normal = SKTypeface.FromFamilyName("Arial") ?? SKTypeface.Default;
-    private static readonly SKTypeface Negrita = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold) ?? SKTypeface.Default;
+    internal static readonly SKTypeface Normal = SKTypeface.FromFamilyName("Arial") ?? SKTypeface.Default;
+    internal static readonly SKTypeface Negrita = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold) ?? SKTypeface.Default;
 
-    public static byte[] Pdf(Impreso impreso)
+    public static byte[] Pdf(Impreso impreso) => HojasAPdf(impreso.Nombre, Paginar(impreso));
+
+    /// <summary>Cada hoja como PNG.</summary>
+    /// <param name="ppp">Puntos por pulgada: 110 alcanza para la pantalla; para la impresora, 300.</param>
+    public static IReadOnlyList<byte[]> Imagenes(Impreso impreso, int ppp) => HojasAImagenes(Paginar(impreso), ppp);
+
+    internal static byte[] HojasAPdf(string titulo, IReadOnlyList<Action<SKCanvas>> hojas)
     {
-        var paginas = Paginar(impreso);
         using var flujo = new MemoryStream();
-        using (var documento = SKDocument.CreatePdf(flujo, new SKDocumentPdfMetadata { Title = $"{impreso.Titulo} {impreso.Numero}", Creation = DateTime.Now }))
+        using (var documento = SKDocument.CreatePdf(flujo, new SKDocumentPdfMetadata { Title = titulo, Creation = DateTime.Now }))
         {
-            foreach (var pagina in paginas)
+            foreach (var hoja in hojas)
             {
-                pagina(documento.BeginPage(Ancho, Alto));
+                hoja(documento.BeginPage(Ancho, Alto));
                 documento.EndPage();
             }
 
@@ -44,19 +49,17 @@ public static class DibujanteImpreso
         return flujo.ToArray();
     }
 
-    /// <summary>Cada hoja como PNG.</summary>
-    /// <param name="ppp">Puntos por pulgada: 110 alcanza para la pantalla; para la impresora, 300.</param>
-    public static IReadOnlyList<byte[]> Imagenes(Impreso impreso, int ppp)
+    internal static IReadOnlyList<byte[]> HojasAImagenes(IEnumerable<Action<SKCanvas>> hojas, int ppp)
     {
         var escala = ppp / 72f;
-        return Paginar(impreso).Select(pagina =>
+        return hojas.Select(hoja =>
         {
             using var mapa = new SKBitmap((int)Math.Round(Ancho * escala), (int)Math.Round(Alto * escala));
             using (var lienzo = new SKCanvas(mapa))
             {
                 lienzo.Clear(SKColors.White);
                 lienzo.Scale(escala);
-                pagina(lienzo);
+                hoja(lienzo);
             }
 
             using var datos = mapa.Encode(SKEncodedImageFormat.Png, 90);
@@ -361,14 +364,14 @@ public static class DibujanteImpreso
         }
     }
 
-    private static float Medir(string texto, float cuerpo, SKTypeface letra)
+    internal static float Medir(string texto, float cuerpo, SKTypeface letra)
     {
         using var fuente = new SKFont(letra, cuerpo);
         return fuente.MeasureText(texto);
     }
 
     /// <summary>Corta en renglones por palabras; una palabra más larga que el ancho se corta por letras.</summary>
-    private static List<string> Partir(string texto, float ancho, float cuerpo, SKTypeface? letra = null)
+    internal static List<string> Partir(string texto, float ancho, float cuerpo, SKTypeface? letra = null)
     {
         letra ??= Normal;
         var renglones = new List<string>();
@@ -411,7 +414,7 @@ public static class DibujanteImpreso
         return renglones;
     }
 
-    private static string Recortar(string texto, float ancho, float cuerpo)
+    internal static string Recortar(string texto, float ancho, float cuerpo)
     {
         if (Medir(texto, cuerpo, Normal) <= ancho)
         {
@@ -426,13 +429,13 @@ public static class DibujanteImpreso
         return texto + "…";
     }
 
-    private static void Texto(SKCanvas l, string texto, float x, float y, float cuerpo, SKTypeface letra, SKColor? color = null) =>
+    internal static void Texto(SKCanvas l, string texto, float x, float y, float cuerpo, SKTypeface letra, SKColor? color = null) =>
         Escribir(l, texto, x, y, cuerpo, letra, color ?? Tinta, SKTextAlign.Left);
 
-    private static void TextoDerecha(SKCanvas l, string texto, float x, float y, float cuerpo, SKTypeface letra, SKColor color) =>
+    internal static void TextoDerecha(SKCanvas l, string texto, float x, float y, float cuerpo, SKTypeface letra, SKColor color) =>
         Escribir(l, texto, x, y, cuerpo, letra, color, SKTextAlign.Right);
 
-    private static void TextoCentro(SKCanvas l, string texto, float x, float y, float cuerpo, SKTypeface letra, SKColor color) =>
+    internal static void TextoCentro(SKCanvas l, string texto, float x, float y, float cuerpo, SKTypeface letra, SKColor color) =>
         Escribir(l, texto, x, y, cuerpo, letra, color, SKTextAlign.Center);
 
     private static void Escribir(SKCanvas l, string texto, float x, float y, float cuerpo, SKTypeface letra, SKColor color, SKTextAlign alineacion)

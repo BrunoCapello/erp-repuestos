@@ -85,6 +85,9 @@
     <DataTemplate DataType="vm:DepositosViewModel">
       <v:VistaDepositos />
     </DataTemplate>
+    <DataTemplate DataType="vm:EtiquetasViewModel">
+      <v:VistaEtiquetas />
+    </DataTemplate>
     <DataTemplate DataType="vm:PuntosVentaViewModel">
       <v:VistaPuntosVenta />
     </DataTemplate>

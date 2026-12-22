@@ -56,6 +56,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
             foreach (PestanaViewModel nueva in e.NewItems ?? Array.Empty<PestanaViewModel>())
             {
                 nueva.ImpresionPedida += AbrirImpresion;
+                nueva.DocumentoPedido += AbrirImpresion;
             }
         };
         modo = Enum.TryParse<ModoTrabajo>(sesion.Modo, out var m) ? m : ModoTrabajo.Blanco;
@@ -140,6 +141,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var depositos = new DepositosViewModel(apiEmpresa);
                 _ = depositos.IniciarAsync();
                 return depositos;
+            case Titulos.Etiquetas when apiEmpresa is not null:
+                var etiquetas = new EtiquetasViewModel(apiArticulos, apiEmpresa);
+                _ = etiquetas.IniciarAsync();
+                return etiquetas;
             case Titulos.PuntosVenta when apiEmpresa is not null:
                 var puntos = new PuntosVentaViewModel(apiEmpresa);
                 _ = puntos.IniciarAsync();
@@ -218,6 +223,15 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                         _ = destino.TraerAsync(c.Id);
                     }
                 };
+                recibidas.EtiquetasPedidas += c =>
+                {
+                    Abrir(Titulos.Etiquetas);
+                    if (PestanaSeleccionada is EtiquetasViewModel destino)
+                    {
+                        _ = destino.TraerAsync(c);
+                    }
+                };
+                recibidas.PuedeEtiquetar = Sesion.TienePermiso(Permisos.ArticulosEditar) && apiEmpresa is not null;
                 _ = recibidas.BuscarAsync();
                 return recibidas;
             case Titulos.PlanillaPedidos when apiVentas is not null:
@@ -305,12 +319,22 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     private void AbrirImpresion(ClaseImpreso clase, Guid id)
     {
-        if (apiEmpresa is null)
+        if (apiEmpresa is not null)
         {
-            return;
+            Abrir(new ImpresionViewModel(apiEmpresa, impresora, clase, id));
         }
+    }
 
-        var nueva = new ImpresionViewModel(apiEmpresa, impresora, clase, id);
+    private void AbrirImpresion(IDocumentoImprimible documento)
+    {
+        if (apiEmpresa is not null)
+        {
+            Abrir(new ImpresionViewModel(apiEmpresa, impresora, documento));
+        }
+    }
+
+    private void Abrir(ImpresionViewModel nueva)
+    {
         nueva.Cerrada += () => Impresion = null;
         Impresion = nueva;
         _ = nueva.IniciarAsync();

@@ -37,6 +37,7 @@ public sealed class ServicioConsultaAuditoria(ErpDbContext contexto)
         [nameof(Rol)] = "Rol",
         [nameof(Deposito)] = "Depósito",
         [nameof(PuntoVentaCircuito)] = "Punto de venta",
+        [nameof(FormatoEtiquetas)] = "Formato de etiquetas",
     };
 
     public async Task<FiltrosAuditoriaDto> FiltrosAsync(CancellationToken ct = default)

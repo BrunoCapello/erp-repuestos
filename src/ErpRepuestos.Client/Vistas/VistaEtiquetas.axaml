@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:vi="using:ErpRepuestos.Client.Vistas"
+             xmlns:ar="using:ErpRepuestos.Contratos.Articulos"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaEtiquetas"
+             x:DataType="vm:EtiquetasViewModel">
+  <Grid Margin="12" ColumnDefinitions="*,12,300,12,330">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+        <TextBox x:Name="Busqueda" Text="{Binding Busqueda}" Width="280" PlaceholderText="Código o descripción, y Enter" />
+        <Button Classes="icono" Command="{Binding BuscarCommand}" ToolTip.Tip="Buscar"><PathIcon Data="{StaticResource Icono.Buscar}" /></Button>
+        <Button Command="{Binding QuitarCommand}" ToolTip.Tip="Quita el artículo elegido"><TextBlock Text="Quitar" /></Button>
+        <Button Command="{Binding VaciarCommand}"><TextBlock Text="Vaciar" /></Button>
+      </StackPanel>
+      <DataGrid x:Name="Lista" Grid.Row="1" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="vm:FilaEtiqueta" Header="Código" Binding="{Binding Codigo}" Width="90" IsReadOnly="True" />
+          <DataGridTextColumn x:DataType="vm:FilaEtiqueta" Header="Artículo" Binding="{Binding Descripcion}" Width="*" IsReadOnly="True" />
+          <DataGridTemplateColumn Header="Cantidad" Width="110">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:FilaEtiqueta">
+                <TextBox Text="{Binding Cantidad}" Tag="Cantidad" MaxLength="4" HorizontalContentAlignment="Right" Margin="2" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+      <Border Grid.Row="1" Classes="modal" Padding="10" IsVisible="{Binding Eligiendo}" VerticalAlignment="Top" MaxHeight="420">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="Elegí el artículo con las flechas y Enter. Esc vuelve." Foreground="#666" Margin="0,0,0,6" />
+          <DataGrid x:Name="Encontrados" Classes="listado" ItemsSource="{Binding Encontrados}" SelectedItem="{Binding Encontrado}">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:DataType="ar:ArticuloResumenDto" Header="Código" Binding="{Binding Codigo}" Width="90" />
+              <DataGridTextColumn x:DataType="ar:ArticuloResumenDto" Header="Artículo" Binding="{Binding Descripcion}" Width="*" />
+              <DataGridTextColumn x:DataType="ar:ArticuloResumenDto" Header="Marca" Binding="{Binding Marca}" Width="120" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </Border>
+      <StackPanel Grid.Row="2" Margin="0,8,0,0" Spacing="4">
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </Grid>
+    <Border Grid.Column="2" Classes="panel" Padding="14" VerticalAlignment="Top">
+      <StackPanel Spacing="8" c:Teclado.EnterAvanza="True">
+        <TextBlock Text="Plancha A4" FontWeight="SemiBold" FontSize="15" />
+        <ComboBox ItemsSource="{x:Static vm:EtiquetasViewModel.Medidas}" SelectedItem="{Binding Medida}" HorizontalAlignment="Stretch" />
+        <Grid ColumnDefinitions="*,8,*"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="Columnas" /><NumericUpDown Value="{Binding Columnas}" Minimum="1" Maximum="20" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Filas" /><NumericUpDown Value="{Binding FilasPlancha}" Minimum="1" Maximum="40" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel></Grid>
+        <Grid ColumnDefinitions="*,8,*"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="Ancho (mm)" /><NumericUpDown Value="{Binding Ancho}" Minimum="20" Maximum="210" FormatString="0.##" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Alto (mm)" /><NumericUpDown Value="{Binding Alto}" Minimum="10" Maximum="297" FormatString="0.##" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel></Grid>
+        <Grid ColumnDefinitions="*,8,*"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="Margen izquierdo" /><NumericUpDown Value="{Binding Izquierda}" Minimum="0" Maximum="200" FormatString="0.##" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Margen de arriba" /><NumericUpDown Value="{Binding Arriba}" Minimum="0" Maximum="280" FormatString="0.##" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel></Grid>
+        <Grid ColumnDefinitions="*,8,*"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="Entre columnas" /><NumericUpDown Value="{Binding EntreColumnas}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Entre filas" /><NumericUpDown Value="{Binding EntreFilas}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel></Grid>
+        <CheckBox Content="Logo de la empresa" IsChecked="{Binding ConLogo}" />
+        <CheckBox Content="Precio público con IVA" IsChecked="{Binding ConPrecio}" />
+        <CheckBox Content="Bordes, para recortar" IsChecked="{Binding ConBordes}" />
+        <Button Command="{Binding GuardarFormatoCommand}" ToolTip.Tip="Queda para la próxima vez, en todas las PC">
+          <StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar formato" VerticalAlignment="Center" /></StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+    <DockPanel Grid.Column="4">
+      <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="rotulo" Text="Empezar en la etiqueta n.º" />
+          <NumericUpDown Value="{Binding Primera}" Minimum="1" Maximum="800" FormatString="0" Width="110" ToolTip.Tip="Para seguir una plancha ya empezada" />
+        </StackPanel>
+        <TextBlock Text="{Binding Resumen}" TextWrapping="Wrap" />
+        <Button Classes="accent" Command="{Binding ImprimirCommand}" HorizontalAlignment="Stretch">
+          <StackPanel><PathIcon Data="{StaticResource Icono.Imprimir}" /><TextBlock Text="Vista preliminar e imprimir" VerticalAlignment="Center" /></StackPanel>
+        </Button>
+      </StackPanel>
+      <Border Background="#8A93A0" CornerRadius="4" Padding="10">
+        <Image Source="{Binding Muestra, Converter={x:Static vi:ImagenDeBytes.Unica}}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </Border>
+    </DockPanel>
+  </Grid>
+</UserControl>

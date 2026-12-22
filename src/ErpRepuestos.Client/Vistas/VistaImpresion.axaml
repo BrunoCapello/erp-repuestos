@@ -31,7 +31,7 @@
         <TextBlock Text="No se encontró ninguna impresora: abrí el PDF e imprimilo desde ahí." TextWrapping="Wrap" Foreground="#6B4E00" IsVisible="{Binding !HayImpresoras}" />
         <Button x:Name="VerPdf" Command="{Binding VerPdfCommand}" HorizontalAlignment="Stretch"><TextBlock Text="Abrir PDF" /></Button>
         <Button x:Name="GuardarPdf" HorizontalAlignment="Stretch"><TextBlock Text="Guardar PDF…" /></Button>
-        <Button x:Name="Exportar" HorizontalAlignment="Stretch"><TextBlock Text="Guardar en Excel…" /></Button>
+        <Button x:Name="Exportar" IsVisible="{Binding PuedeExportar}" HorizontalAlignment="Stretch"><TextBlock Text="Guardar en Excel…" /></Button>
         <Button Command="{Binding CerrarCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Esc"><TextBlock Text="Salir" /></Button>
         <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" Foreground="#6B4E00" IsVisible="{Binding Aviso, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />

@@ -36,8 +36,14 @@ public sealed record Impreso(
     IReadOnlyList<TotalImpreso> Totales,
     IReadOnlyList<string> Notas,
     string? Firma = null,
-    bool Anulado = false)
+    bool Anulado = false) : IDocumentoImprimible
 {
+    public string Nombre => $"{Titulo} {Numero}";
+
     /// <summary>Nombre sugerido para el archivo.</summary>
-    public string NombreArchivo => string.Concat($"{Titulo} {Numero}".Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' ? c : '-'));
+    public string NombreArchivo => string.Concat(Nombre.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' ? c : '-'));
+
+    public byte[] Pdf() => DibujanteImpreso.Pdf(this);
+
+    public IReadOnlyList<byte[]> Imagenes(int ppp) => DibujanteImpreso.Imagenes(this, ppp);
 }

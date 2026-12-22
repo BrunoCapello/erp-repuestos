@@ -38,6 +38,7 @@ public static class Titulos
     public const string ConsultaVentas = "Consulta de ventas";
     public const string Empresa = "Datos de la empresa";
     public const string Depositos = "Depósitos";
+    public const string Etiquetas = "Etiquetas";
     public const string PuntosVenta = "Puntos de venta";
     public const string LibroIvaVentas = "Libro IVA ventas";
     public const string LibroIvaCompras = "Libro IVA compras";
