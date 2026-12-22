@@ -560,6 +560,20 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("boolean")
                         .HasColumnName("activo");
 
+                    b.Property<DateOnly?>("AltaAnterior")
+                        .HasColumnType("date")
+                        .HasColumnName("alta_anterior");
+
+                    b.Property<string>("Barrio")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("barrio");
+
+                    b.Property<string>("Celular")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("celular");
+
                     b.Property<string>("Codigo")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -575,6 +589,14 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("codigo_postal");
 
+                    b.Property<string>("CondicionHabitual")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("CuentaCorriente")
+                        .HasColumnName("condicion_habitual");
+
                     b.Property<string>("CondicionIva")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -589,6 +611,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("boolean")
                         .HasColumnName("cuenta_corriente");
 
+                    b.Property<bool>("CuentaDeshabilitada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cuenta_deshabilitada");
+
                     b.Property<string>("Cuit")
                         .HasMaxLength(11)
                         .HasColumnType("character varying(11)")
@@ -598,6 +624,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasPrecision(9, 4)
                         .HasColumnType("numeric(9,4)")
                         .HasColumnName("descuento");
+
+                    b.Property<int?>("DiasVencidosMaximo")
+                        .HasColumnType("integer")
+                        .HasColumnName("dias_vencidos_maximo");
 
                     b.Property<string>("Direccion")
                         .HasMaxLength(200)
@@ -614,6 +644,16 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(200)")
                         .HasColumnName("email");
 
+                    b.Property<bool>("Facturable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("facturable");
+
+                    b.Property<DateOnly?>("FechaNacimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_nacimiento");
+
                     b.Property<string>("IngresosBrutos")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
@@ -629,6 +669,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("lista");
+
+                    b.Property<bool>("ListaFija")
+                        .HasColumnType("boolean")
+                        .HasColumnName("lista_fija");
 
                     b.Property<string>("Localidad")
                         .HasMaxLength(100)
@@ -648,6 +692,14 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("observaciones");
+
+                    b.Property<int>("PermisosWeb")
+                        .HasColumnType("integer")
+                        .HasColumnName("permisos_web");
+
+                    b.Property<int?>("PrioridadPedido")
+                        .HasColumnType("integer")
+                        .HasColumnName("prioridad_pedido");
 
                     b.Property<string>("Provincia")
                         .HasMaxLength(100)
@@ -675,14 +727,27 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(100)")
                         .HasColumnName("transporte");
 
+                    b.Property<bool>("TransporteFijo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("transporte_fijo");
+
                     b.Property<DateOnly?>("UltimaCompraAnterior")
                         .HasColumnType("date")
                         .HasColumnName("ultima_compra_anterior");
+
+                    b.Property<string>("UsuarioAlta")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("usuario_alta");
 
                     b.Property<string>("Vendedor")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("vendedor");
+
+                    b.Property<bool>("VendedorFijo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("vendedor_fijo");
 
                     b.Property<string>("Zona")
                         .HasMaxLength(100)
@@ -709,6 +774,32 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("RazonSocial"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("clientes", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Clientes.DescuentoCliente", b =>
+                {
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<string>("Tipo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<Guid>("ReferenciaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("referencia_id");
+
+                    b.Property<decimal>("Porcentaje")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("porcentaje");
+
+                    b.HasKey("ClienteId", "Tipo", "ReferenciaId")
+                        .HasName("pk_descuentos_cliente");
+
+                    b.ToTable("descuentos_cliente", (string)null);
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.AplicacionPago", b =>
@@ -3411,6 +3502,16 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasConstraintName("fk_fotos_articulo_articulos_articulo_id");
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Clientes.DescuentoCliente", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Clientes.Cliente", null)
+                        .WithMany("Descuentos")
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_descuentos_cliente_clientes_cliente_id");
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.AplicacionPago", b =>
                 {
                     b.HasOne("ErpRepuestos.Domain.Tesoreria.Cheque", null)
@@ -3897,6 +3998,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
             modelBuilder.Entity("ErpRepuestos.Domain.Articulos.Articulo", b =>
                 {
                     b.Navigation("Proveedores");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Clientes.Cliente", b =>
+                {
+                    b.Navigation("Descuentos");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.ComprobanteCompra", b =>

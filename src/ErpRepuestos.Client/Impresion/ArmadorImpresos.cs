@@ -1,4 +1,5 @@
 using System.Globalization;
+using ErpRepuestos.Contratos.Clientes;
 using ErpRepuestos.Contratos.Compras;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Tesoreria;
@@ -33,6 +34,21 @@ public static class ArmadorImpresos
         { Recibo: { } recibo } => DeRecibo(d, recibo),
         _ => throw new ArgumentException("No hay ningún comprobante para imprimir.", nameof(d)),
     };
+
+    /// <summary>El listado de la pantalla de clientes, con los filtros que tenía puestos.</summary>
+    public static Impreso ListadoClientes(EmpresaDto empresa, IReadOnlyList<ClienteResumenDto> clientes, string filtro) => new(
+        empresa, "Listado de clientes", "", null, null,
+        [new("Fecha", DateTime.Today.ToString("dd/MM/yyyy", Cultura)), new("Clientes", clientes.Count.ToString(Cultura))],
+        "Filtros", [new("Se listan", filtro)], [],
+        [
+            new("Clientes",
+                [new("Código", 0.7f), new("Razón social", 2.6f), new("CUIT", 1.55f), new("Dirección", 2.1f), new("Teléfono", 1.4f), new("Localidad", 1.5f)],
+                clientes.Select(c => new[]
+                {
+                    c.Codigo, c.RazonSocial, VistaModelos.ClientesViewModel.FormatoCuit(c.Cuit) ?? "", c.Direccion ?? "", c.Telefono ?? "", c.Localidad ?? "",
+                }).ToList()),
+        ],
+        [], []);
 
     private static Impreso DeVenta(ParaImprimirDto d, ComprobanteDto c, int plantilla)
     {

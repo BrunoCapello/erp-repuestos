@@ -265,7 +265,11 @@ public static class DibujanteImpreso
                 yd += 17;
             }
 
-            Texto(l, "N.º " + i.Numero, x, yd + 1, 12, Negrita);
+            if (i.Numero.Length > 0)
+            {
+                Texto(l, "N.º " + i.Numero, x, yd + 1, 12, Negrita);
+            }
+
             yd += 17;
             foreach (var dato in i.Datos)
             {

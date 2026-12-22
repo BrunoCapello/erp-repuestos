@@ -406,6 +406,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         {
             fila.Cantidad = 1;
             fila.Preparado = 0;
+            fila.Bonificacion = articulo.Bonificacion == 0 ? null : articulo.Bonificacion;
             if (fila == Renglones.Last())
             {
                 Agregar(new RenglonPlanilla());

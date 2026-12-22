@@ -1,6 +1,7 @@
 using System.Globalization;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Migracion;
 using FirebirdSql.Data.FirebirdClient;
 
@@ -78,11 +79,15 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
             SELECT c.CODIGOPARTICULAR, c.RAZONSOCIAL, c.NOMBREFANTASIA, c.CUIT, c.CONDICIONIVA, c.DIRECCION, c.LOCALIDAD,
                    p.NOMBRE, c.CP, c.TELEFONO, c.TELEFONOCELULAR, c.EMAIL, c.CODIGOLISTA, c.BONIFICACION,
                    c.CUENTACORRIENTE, c.LIMITECREDITO, c.COMENTARIOS, c.ACTIVO,
-                   c.DOCUMENTO, c.INGRESOSBRUTOS, z.DESCRIPCION, t.DESCRIPCION, c.FECHAULTIMACOMPRA
+                   c.DOCUMENTO, c.INGRESOSBRUTOS, z.DESCRIPCION, t.DESCRIPCION, c.FECHAULTIMACOMPRA,
+                   c.BARRIO, c.FECHANACIMIENTO, c.FECHAALTA, c.USUARIOALTA, c.FACTURABLE, m.CONTADOCTACTE, c.DESHABILITARCTACTE,
+                   c.DIASVENCIDOS, c.LISTAFIJA, c.VENDEDORFIJO, c.TRANSPORTEFIJO, c.PRIORIDAD,
+                   c.PEDIDOSWEB, c.CONSULTACTACTEWEB, c.MOVIMIENTOSWEB, c.CONSULTAPRECIOSWEB, c.CONSULTASTOCKWEB, c.CONSULTAADICIONALESWEB
             FROM CLIENTES c
             LEFT JOIN ZONAS z ON z.CODIGOZONA = c.CODIGOZONA
             LEFT JOIN TRANSPORTES t ON t.CODIGOTRANSPORTE = c.CODIGOTRANSPORTE
             LEFT JOIN PROVINCIAS p ON p.CODIGOPROVINCIA = c.CODIGOPROVINCIA
+            LEFT JOIN MULTIPLAZOS m ON m.CODIGOMULTIPLAZO = c.CODIGOMULTIPLAZO
             """;
         var clientes = new List<ClienteOrigen>();
         await using (var comando = new FbCommand(sqlClientes, conexion, transaccion))
@@ -91,7 +96,10 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
             while (await lector.ReadAsync(ct))
             {
                 var lista = (int)(Numero(lector, 12) ?? 1);
-                var telefonos = string.Join(" / ", new[] { Texto(lector, 9), Texto(lector, 10) }.Where(t => !string.IsNullOrWhiteSpace(t)));
+                var web = new[] { PermisosWeb.NotasPedido, PermisosWeb.SaldoCuenta, PermisosWeb.MovimientosCuenta, PermisosWeb.Precios, PermisosWeb.Stock, PermisosWeb.Adicionales }
+                    .Where((_, n) => Si(35 + n)).Aggregate(PermisosWeb.Ninguno, (juntos, p) => juntos | p);
+                bool Si(int columna, bool vacio = false) => Numero(lector, columna) is { } n ? n != 0 : vacio;
+                DateOnly? Fecha(int columna) => lector.IsDBNull(columna) ? null : DateOnly.FromDateTime(lector.GetDateTime(columna));
                 clientes.Add(new ClienteOrigen(
                     Texto(lector, 0) ?? "",
                     Texto(lector, 1) ?? "",
@@ -102,7 +110,7 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
                     Texto(lector, 6),
                     Texto(lector, 7),
                     Texto(lector, 8),
-                    telefonos,
+                    Texto(lector, 9),
                     Texto(lector, 11),
                     lista switch { 1 => ListaPrecio.Publico, 2 => ListaPrecio.Mecanicos, _ => ListaPrecio.Mayorista },
                     Numero(lector, 13) ?? 0,
@@ -115,7 +123,21 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
                     Texto(lector, 19),
                     Texto(lector, 20),
                     Texto(lector, 21),
-                    lector.IsDBNull(22) ? null : DateOnly.FromDateTime(lector.GetDateTime(22))));
+                    Fecha(22),
+                    Texto(lector, 23),
+                    Fecha(24),
+                    Fecha(25),
+                    Texto(lector, 26),
+                    Si(27, vacio: true),
+                    Si(28, vacio: true) ? CondicionVenta.CuentaCorriente : CondicionVenta.Contado,
+                    Si(29),
+                    (int?)Numero(lector, 30),
+                    Si(31),
+                    Si(32),
+                    Si(33),
+                    (int?)Numero(lector, 34),
+                    web,
+                    Texto(lector, 10)));
             }
         }
 

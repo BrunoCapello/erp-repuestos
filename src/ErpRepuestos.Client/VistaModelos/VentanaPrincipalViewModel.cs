@@ -1,3 +1,4 @@
+using ErpRepuestos.Contratos.Configuracion;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -204,7 +205,15 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 _ = ajusteStock.IniciarAsync();
                 return ajusteStock;
             case Titulos.Clientes when apiClientes is not null:
-                var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar), apiVentas);
+                var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar), apiVentas, apiArticulos);
+                clientes.ListadoPedido += async (filas, filtro) =>
+                {
+                    if (apiEmpresa is not null)
+                    {
+                        var empresa = (await apiEmpresa.EmpresaAsync()).Valor ?? new EmpresaDto("");
+                        AbrirImpresion(ArmadorImpresos.ListadoClientes(empresa, filas, filtro));
+                    }
+                };
                 _ = clientes.IniciarAsync();
                 return clientes;
             case Titulos.Proveedores when apiCompras is not null:

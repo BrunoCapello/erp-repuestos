@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:cl="using:ErpRepuestos.Contratos.Clientes"
+             xmlns:ar="using:ErpRepuestos.Contratos.Articulos"
+             x:Class="ErpRepuestos.Client.Vistas.PanelDescuentos"
+             x:DataType="vm:DescuentosClienteViewModel">
+  <Panel>
+    <DockPanel>
+      <!-- Carga: qué y cuánto -->
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Editable}">
+        <StackPanel IsVisible="{Binding !EsArticulo}">
+          <TextBlock Classes="etiqueta" Text="{Binding NombreCampo}" />
+          <ComboBox ItemsSource="{Binding Opciones}" SelectedItem="{Binding Opcion}" Width="320" PlaceholderText="Elegí">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="ar:ClasificacionDto"><TextBlock Text="{Binding Nombre}" /></DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel IsVisible="{Binding EsArticulo}">
+          <TextBlock Classes="etiqueta" Text="Código" />
+          <TextBox x:Name="Codigo" Text="{Binding Codigo}" Width="110" />
+        </StackPanel>
+        <StackPanel IsVisible="{Binding EsArticulo}">
+          <TextBlock Classes="etiqueta" Text="Descripción" />
+          <TextBox x:Name="Descripcion" Text="{Binding Descripcion}" Width="380" PlaceholderText="Parte del nombre y Enter (ej. cam 250)" />
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Classes="etiqueta" Text="Descuento %" />
+          <NumericUpDown x:Name="Porcentaje" Value="{Binding Porcentaje}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False" Width="90" />
+        </StackPanel>
+        <Button x:Name="Agregar" Command="{Binding AgregarCommand}" VerticalAlignment="Bottom"><TextBlock Text="Agregar" /></Button>
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Top" Classes="error" Text="{Binding Error}" Margin="0,4,0,0" TextWrapping="Wrap"
+                 IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock DockPanel.Dock="Bottom" Foreground="#777" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
+                 Text="La venta lo propone como % de bonificación del renglón y se puede cambiar ahí. No se suman entre sí: vale el del artículo, si no el de la marca, si no el del rubro." />
+      <StackPanel DockPanel.Dock="Right" Spacing="8" Margin="12,10,0,0" Width="120" IsVisible="{Binding Editable}">
+        <Button Command="{Binding ModificarCommand}" HorizontalAlignment="Stretch"><TextBlock Text="Modificar" /></Button>
+        <Button Command="{Binding QuitarCommand}" HorizontalAlignment="Stretch"><TextBlock Text="Quitar" /></Button>
+        <Button Command="{Binding QuitarTodosCommand}" HorizontalAlignment="Stretch"><TextBlock Text="Quitar todos" /></Button>
+      </StackPanel>
+      <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Margin="0,10,0,0">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Background="#F5F5F5" Padding="12,6">
+            <Grid ColumnDefinitions="100,*,110">
+              <TextBlock Text="Código" FontWeight="SemiBold" IsVisible="{Binding EsArticulo}" />
+              <TextBlock Grid.Column="1" Text="Descripción" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="2" Text="Descuento" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+          <ListBox x:Name="Lista" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="cl:DescuentoClienteDto">
+                <Grid ColumnDefinitions="100,*,110">
+                  <TextBlock Text="{Binding Codigo}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Text="{Binding Porcentaje, StringFormat='{}{0:0.##} %'}" HorizontalAlignment="Right" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <!-- Coincidencias de la descripción -->
+    <Border Classes="modal" Padding="8" Margin="0,64,140,20" IsVisible="{Binding MostrarCoincidencias}">
+      <ListBox x:Name="Coincidencias" ItemsSource="{Binding Coincidencias}" SelectedItem="{Binding Coincidencia}" Background="Transparent">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="ar:ArticuloResumenDto">
+            <Grid ColumnDefinitions="90,*,150">
+              <TextBlock Text="{Binding Codigo}" />
+              <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+              <TextBlock Grid.Column="2" Text="{Binding Marca}" TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+  </Panel>
+</UserControl>

@@ -337,6 +337,11 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
         }
 
         Agregar("texto", filtro.Texto);
+        Agregar("razonSocial", filtro.RazonSocial);
+        Agregar("nombreFantasia", filtro.NombreFantasia);
+        Agregar("cuit", filtro.Cuit);
+        Agregar("documento", filtro.Documento);
+        Agregar("email", filtro.Email);
         Agregar("localidad", filtro.Localidad);
         Agregar("provincia", filtro.Provincia);
         Agregar("zona", filtro.Zona);

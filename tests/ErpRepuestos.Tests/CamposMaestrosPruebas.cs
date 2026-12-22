@@ -58,7 +58,7 @@ public sealed class CamposMaestrosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         var vm = new ClientesViewModel(api, puedeEditar: true, api);
         await vm.IniciarAsync();
         Assert.Contains("Expreso Dos", vm.Transportes);
-        vm.Texto = "Cliente con transporte";
+        vm.FiltroRazonSocial.Texto = "Cliente con transporte";
         await vm.BuscarCommand.ExecuteAsync(null);
         for (var i = 0; i < 100 && vm.Ficha?.Id != c.Id; i++)
         {

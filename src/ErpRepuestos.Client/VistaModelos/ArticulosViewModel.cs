@@ -696,8 +696,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
         if (resultado.Correcto && Seleccionado?.Id == resumen.Id)
         {
+            MostrarEnFicha(resultado.Valor);
             Ficha = resultado.Valor;
-            MostrarEnFicha(Ficha);
         }
         else if (!resultado.Correcto)
         {
