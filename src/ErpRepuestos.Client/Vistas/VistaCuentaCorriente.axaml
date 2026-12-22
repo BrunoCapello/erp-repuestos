@@ -151,6 +151,8 @@
             <Button HorizontalAlignment="Stretch" Command="{Binding CancelarCobroCommand}"><TextBlock Text="Volver" HorizontalAlignment="Center" /></Button>
           </StackPanel>
           <StackPanel Spacing="10">
+            <v:VistaTotalesMedios DataContext="{Binding Medios}" />
+            <Border BorderBrush="#D5DAE1" BorderThickness="0,1,0,0" />
             <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
               <TextBlock Classes="fuerte" Text="Total a abonar" /><TextBlock Grid.Column="1" Classes="n fuerte pago" Text="{Binding Medios.Total, StringFormat='{}{0:C2}'}" />
               <TextBlock Grid.Row="1" Classes="fuerte" Text="Cargado" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n fuerte" Text="{Binding Medios.Cargado, StringFormat='{}{0:C2}'}" />

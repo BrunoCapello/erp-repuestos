@@ -133,6 +133,9 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
     private static DateOnly? Dia(DateTime? fecha) => fecha is { } f ? DateOnly.FromDateTime(f) : null;
 }
 
+/// <summary>Cuánto se cargó con un medio, en pesos.</summary>
+public sealed record TotalMedio(string Nombre, decimal Importe);
+
 /// <summary>Un cheque de la cartera, para tildarlo.</summary>
 public sealed partial class ChequeElegible(ChequeDto dato) : ObservableObject
 {
@@ -299,6 +302,9 @@ public sealed partial class MediosPagoViewModel : ObservableObject
 
     public decimal Diferencia => Total - Cargado;
 
+    /// <summary>Lo cargado, sumado por medio ("Total efectivo", "Total cheques"...).</summary>
+    public IReadOnlyList<TotalMedio> TotalesPorMedio => Renglones.GroupBy(r => r.Nombre).Select(g => new TotalMedio(g.Key, g.Sum(r => r.Importe))).ToList();
+
     /// <summary>Enter en un monto cuando ya está todo asignado.</summary>
     public event Action? Completo;
 
@@ -405,5 +411,6 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Cargado));
         OnPropertyChanged(nameof(Diferencia));
+        OnPropertyChanged(nameof(TotalesPorMedio));
     }
 }

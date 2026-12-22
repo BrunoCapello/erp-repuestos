@@ -9,12 +9,15 @@ using ErpRepuestos.Client.VistaModelos;
 namespace ErpRepuestos.Client.Vistas;
 
 /// <summary>
-/// Teclado de la planilla de notas de pedido. En Pendiente y Cantidad, el primer Enter selecciona lo escrito y el
+/// Teclado de la planilla de notas de pedido. En Preparado y Cantidad, el primer Enter selecciona lo escrito y el
 /// segundo confirma y pasa al campo siguiente; en el código, un Enter busca el artículo.
 /// </summary>
 public partial class VistaPlanillaPedidos : UserControl
 {
     private PlanillaPedidosViewModel? vm;
+
+    /// <summary>La celda donde ya se dio el primer Enter: lo que se escriba después se confirma con el segundo.</summary>
+    private TextBox? conPrimerEnter;
 
     public VistaPlanillaPedidos()
     {
@@ -43,6 +46,7 @@ public partial class VistaPlanillaPedidos : UserControl
                 await vm.AbrirCommand.ExecuteAsync(null);
             }
         };
+        Grilla.AddHandler(LostFocusEvent, (_, _) => conPrimerEnter = null, RoutingStrategies.Bubble, handledEventsToo: true);
         Grilla.AddHandler(KeyDownEvent, AlPresionarEnGrilla, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(KeyDownEvent, async (_, e) =>
         {
@@ -110,12 +114,15 @@ public partial class VistaPlanillaPedidos : UserControl
         }
 
         e.Handled = true;
-        if ((string)celda.Tag! != "Codigo" && origen.FindAncestorOfType<TextBox>(includeSelf: true) is { } texto && !TodoSeleccionado(texto))
+        if ((string)celda.Tag! != "Codigo" && origen.FindAncestorOfType<TextBox>(includeSelf: true) is { } texto
+            && texto != conPrimerEnter && !TodoSeleccionado(texto))
         {
+            conPrimerEnter = texto;
             texto.SelectAll(); // primer Enter: selecciona
             return;
         }
 
+        conPrimerEnter = null;
         switch (celda.Tag)
         {
             case "Codigo":
@@ -124,11 +131,11 @@ public partial class VistaPlanillaPedidos : UserControl
             case "Cantidad":
                 vm.ConfirmarCantidad(fila);
                 break;
-            case "Pendiente":
-                vm.ConfirmarPendiente(fila);
+            case "Preparado":
+                vm.ConfirmarPreparado(fila);
                 break;
             case "Bonificacion" or "Precio":
-                Enfocar("Pendiente", fila);
+                Enfocar("Preparado", fila);
                 break;
         }
     }
@@ -162,13 +169,13 @@ public partial class VistaPlanillaPedidos : UserControl
             contenedor?.BringIntoView();
             var celda = contenedor?.GetVisualDescendants().OfType<Control>()
                 .FirstOrDefault(c => c is TextBox or NumericUpDown && Equals(c.Tag, campo));
-            if (campo != "Pendiente")
+            if (campo != "Preparado")
             {
                 Teclado.Enfocar(celda);
                 return;
             }
 
-            // Pendiente, como en el sistema anterior: el foco llega sin seleccionar; el primer Enter selecciona,
+            // Preparado, como en el sistema anterior: el foco llega sin seleccionar; el primer Enter selecciona,
             // se escribe la cantidad y el segundo Enter confirma.
             celda?.Focus(NavigationMethod.Tab);
             if (celda?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } texto)

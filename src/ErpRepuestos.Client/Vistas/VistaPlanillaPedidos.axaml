@@ -38,7 +38,7 @@
     <Style Selector="Grid.renglon TextBox:focus-within, Grid.renglon NumericUpDown:focus-within">
       <Setter Property="Background" Value="#FFF8D6" />
     </Style>
-    <Style Selector="Grid.renglon NumericUpDown.pendiente">
+    <Style Selector="Grid.renglon NumericUpDown.preparado">
       <Setter Property="Background" Value="#EAF6EC" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
@@ -96,7 +96,7 @@
         </StackPanel>
       </StackPanel>
       <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="#555"
-                 Text="Doble clic o Enter abre el pedido para confirmar el pendiente (lo que hay para entregar). La factura trae solo lo confirmado." />
+                 Text="Doble clic o Enter abre el pedido para cargar lo preparado (lo que hay para entregar). La factura trae solo lo preparado." />
       <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" TextWrapping="Wrap"
                  IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <Border DockPanel.Dock="Bottom" Classes="panel" Padding="12,6" Margin="0,8,0,0" HorizontalAlignment="Right">
@@ -124,7 +124,7 @@
               <TextBlock Grid.Column="5" Text="Teléfono" />
               <TextBlock Grid.Column="6" Text="Vendedor" />
               <TextBlock Grid.Column="7" Text="Pedido" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="8" Text="Confirmado" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="8" Text="Preparado" HorizontalAlignment="Right" ToolTip.Tip="Lo que ya se preparó, incluido lo facturado" />
               <TextBlock Grid.Column="9" Text="Facturado" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="10" Text="Estado" Margin="16,0,4,0" />
               <TextBlock Grid.Column="11" Text="Total" HorizontalAlignment="Right" />
@@ -163,7 +163,7 @@
           <Button Command="{Binding PedirAnularCommand}" ToolTip.Tip="Deja el pedido sin efecto: lo que faltaba facturar ya no queda pendiente.">
             <TextBlock Text="Anular pedido" />
           </Button>
-          <Button Command="{Binding ConfirmarTodoCommand}" ToolTip.Tip="Pone en Pendiente todo lo pedido (cuando hay de todo).">
+          <Button Command="{Binding ConfirmarTodoCommand}" ToolTip.Tip="Pone en Preparado todo lo pendiente (cuando hay de todo).">
             <TextBlock Text="Hay de todo" />
           </Button>
         </StackPanel>
@@ -210,15 +210,16 @@
       <Border Classes="panel">
         <DockPanel>
           <Border DockPanel.Dock="Top" Background="#EEF1F5" BorderBrush="#D5DAE1" BorderThickness="0,0,0,1">
-            <Grid Classes="titulos" ColumnDefinitions="110,*,90,100,90,70,140,130,30" Margin="6,5">
+            <Grid Classes="titulos" ColumnDefinitions="110,*,80,70,140,130,95,90,95,30" Margin="6,5">
               <TextBlock Text="Código" />
               <TextBlock Grid.Column="1" Text="Artículo" />
-              <TextBlock Grid.Column="2" Text="Pedido" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="3" Text="Pendiente" HorizontalAlignment="Right" Foreground="#1B6A2E" />
-              <TextBlock Grid.Column="4" Text="Facturado" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="5" Text="% Bon." HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="6" Text="Precio unitario" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="7" Text="Total" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="Cantidad" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="% Bon." HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="Precio unitario" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="5" Text="Total" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="6" Text="Entregado" HorizontalAlignment="Right" ToolTip.Tip="Lo que ya se facturó" />
+              <TextBlock Grid.Column="7" Text="Pendiente" HorizontalAlignment="Right" ToolTip.Tip="Lo que falta entregar" />
+              <TextBlock Grid.Column="8" Text="Preparado" HorizontalAlignment="Right" Foreground="#1B6A2E" />
             </Grid>
           </Border>
           <ScrollViewer>
@@ -226,17 +227,20 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:RenglonPlanilla">
                   <Border Classes="fila">
-                    <Grid Classes="renglon" ColumnDefinitions="110,*,90,100,90,70,140,130,30" Margin="6,0">
+                    <Grid Classes="renglon" ColumnDefinitions="110,*,80,70,140,130,95,90,95,30" Margin="6,0">
                       <TextBox Tag="Codigo" Text="{Binding Codigo}" PlaceholderText="Código" ToolTip.Tip="Código y Enter para agregar o cambiar el artículo." />
                       <TextBlock Grid.Column="1" Text="{Binding Descripcion}" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" />
                       <NumericUpDown Grid.Column="2" Tag="Cantidad" Value="{Binding Cantidad}" FormatString="#,0.###" Minimum="0" IsVisible="{Binding Cargado}" />
-                      <NumericUpDown Grid.Column="3" Tag="Pendiente" Classes="pendiente" Value="{Binding Pendiente}" FormatString="#,0.###" Minimum="0"
+                      <NumericUpDown Grid.Column="3" Tag="Bonificacion" Value="{Binding Bonificacion}" FormatString="0.##" Minimum="0" Maximum="100" IsVisible="{Binding Cargado}" />
+                      <NumericUpDown Grid.Column="4" Tag="Precio" Value="{Binding PrecioUnitario}" FormatString="N2" Minimum="0" IsVisible="{Binding Cargado}" />
+                      <TextBlock Grid.Column="5" Classes="num" Text="{Binding Total, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" IsVisible="{Binding Cargado}" />
+                      <TextBlock Grid.Column="6" Classes="num" Text="{Binding Facturado, StringFormat='{}{0:#,0.###}'}" IsVisible="{Binding Cargado}" />
+                      <Border Grid.Column="7" Background="#ECEEF1" IsVisible="{Binding Cargado}">
+                        <TextBlock Classes="num" Text="{Binding Pendiente, StringFormat='{}{0:#,0.###}'}" Foreground="#555" />
+                      </Border>
+                      <NumericUpDown Grid.Column="8" Tag="Preparado" Classes="preparado" Value="{Binding Preparado}" FormatString="#,0.###" Minimum="0"
                                      IsVisible="{Binding Cargado}" ToolTip.Tip="Lo que hay para entregar. Enter selecciona, escribís la cantidad y Enter confirma." />
-                      <TextBlock Grid.Column="4" Classes="num" Text="{Binding Facturado, StringFormat='{}{0:#,0.###}'}" IsVisible="{Binding Cargado}" />
-                      <NumericUpDown Grid.Column="5" Tag="Bonificacion" Value="{Binding Bonificacion}" FormatString="0.##" Minimum="0" Maximum="100" IsVisible="{Binding Cargado}" />
-                      <NumericUpDown Grid.Column="6" Tag="Precio" Value="{Binding PrecioUnitario}" FormatString="N2" Minimum="0" IsVisible="{Binding Cargado}" />
-                      <TextBlock Grid.Column="7" Classes="num" Text="{Binding Total, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" IsVisible="{Binding Cargado}" />
-                      <Button Grid.Column="8" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent" IsVisible="{Binding Cargado}"
+                      <Button Grid.Column="9" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent" IsVisible="{Binding Cargado}"
                               ToolTip.Tip="Borrar el renglón (Ctrl+Supr)"
                               Command="{Binding $parent[UserControl].((vm:PlanillaPedidosViewModel)DataContext).QuitarRenglonCommand}" CommandParameter="{Binding}" />
                     </Grid>
