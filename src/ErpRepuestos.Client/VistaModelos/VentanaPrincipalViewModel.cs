@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ErpRepuestos.Client.Impresion;
 using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Seguridad;
@@ -27,6 +28,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly IApiFondos? apiFondos;
     private readonly IApiCompras? apiCompras;
     private readonly ICuentas? cuentasProveedores;
+    private readonly IApiEmpresa? apiEmpresa;
+    private readonly IImpresora impresora;
 
     /// <summary>Lo que se abre después de cambiar de modo (ej. elegir "Presupuesto" estando en blanco).</summary>
     private TipoComprobante? abrirAlCambiarModo;
@@ -39,13 +42,22 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos,
         IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null, IApiVentas? apiVentas = null,
         ICuentas? cuentasClientes = null, IApiFondos? apiFondos = null, IApiCompras? apiCompras = null,
-        ICuentas? cuentasProveedores = null)
+        ICuentas? cuentasProveedores = null, IApiEmpresa? apiEmpresa = null, IImpresora? impresora = null)
     {
         this.apiVentas = apiVentas;
         this.cuentasClientes = cuentasClientes;
         this.apiFondos = apiFondos;
         this.apiCompras = apiCompras;
         this.cuentasProveedores = cuentasProveedores;
+        this.apiEmpresa = apiEmpresa;
+        this.impresora = impresora ?? new Impresora();
+        Pestanas.CollectionChanged += (_, e) =>
+        {
+            foreach (PestanaViewModel nueva in e.NewItems ?? Array.Empty<PestanaViewModel>())
+            {
+                nueva.ImpresionPedida += AbrirImpresion;
+            }
+        };
         modo = Enum.TryParse<ModoTrabajo>(sesion.Modo, out var m) ? m : ModoTrabajo.Blanco;
         this.apiClientes = apiClientes;
         this.apiStock = apiStock;
@@ -120,6 +132,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var usuarios = new UsuariosViewModel(apiUsuarios);
                 _ = usuarios.ActualizarAsync();
                 return usuarios;
+            case Titulos.Empresa when apiEmpresa is not null:
+                var empresa = new EmpresaViewModel(apiEmpresa);
+                _ = empresa.IniciarAsync();
+                return empresa;
             case Titulos.Roles:
                 var roles = new RolesViewModel(apiRoles);
                 _ = roles.ActualizarAsync();
@@ -273,6 +289,23 @@ public partial class VentanaPrincipalViewModel : ObservableObject
             default:
                 return new PestanaViewModel(titulo, "Pantalla en construcción.");
         }
+    }
+
+    /// <summary>Vista preliminar abierta sobre la pantalla. null: ninguna.</summary>
+    [ObservableProperty]
+    private ImpresionViewModel? impresion;
+
+    private void AbrirImpresion(ClaseImpreso clase, Guid id)
+    {
+        if (apiEmpresa is null)
+        {
+            return;
+        }
+
+        var nueva = new ImpresionViewModel(apiEmpresa, impresora, clase, id);
+        nueva.Cerrada += () => Impresion = null;
+        Impresion = nueva;
+        _ = nueva.IniciarAsync();
     }
 
     /// <summary>De quién son las cuentas de esa pantalla: de clientes o de proveedores.</summary>

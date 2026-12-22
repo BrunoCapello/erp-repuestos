@@ -1,0 +1,365 @@
+using System.Globalization;
+using ErpRepuestos.Contratos.Compras;
+using ErpRepuestos.Contratos.Configuracion;
+using ErpRepuestos.Contratos.Tesoreria;
+using ErpRepuestos.Contratos.Ventas;
+using ErpRepuestos.Domain.Ventas;
+
+namespace ErpRepuestos.Client.Impresion;
+
+/// <summary>Pasa cada comprobante a un <see cref="Impreso"/>, con las plantillas que ofrece cada uno.</summary>
+public static class ArmadorImpresos
+{
+    public const string NoValido = "DOCUMENTO NO VÁLIDO COMO FACTURA";
+
+    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
+
+    /// <summary>Las plantillas del comprobante; la primera es la de siempre.</summary>
+    public static IReadOnlyList<string> Plantillas(ParaImprimirDto d) => d switch
+    {
+        { Venta.Tipo: "NotaPedido" } => ["Nota de pedido", "Nota de pedido - pendientes"],
+        { Venta.Tipo: "Remito" } => ["Remito", "Remito con precios"],
+        { Venta: { } v } => [v.Nombre],
+        { Compra.Tipo: "OrdenCompra" } => ["Orden de compra", "Orden de compra sin precios"],
+        { Compra: { } c } => [c.Nombre],
+        { EsPago: true } => ["Orden de pago"],
+        _ => ["Recibo"],
+    };
+
+    public static Impreso Armar(ParaImprimirDto d, int plantilla = 0) => d switch
+    {
+        { Venta: { } venta } => DeVenta(d, venta, plantilla),
+        { Compra: { } compra } => DeCompra(d, compra, plantilla),
+        { Recibo: { } recibo } => DeRecibo(d, recibo),
+        _ => throw new ArgumentException("No hay ningún comprobante para imprimir.", nameof(d)),
+    };
+
+    private static Impreso DeVenta(ParaImprimirDto d, ComprobanteDto c, int plantilla)
+    {
+        var pedido = c.Tipo == nameof(TipoComprobante.NotaPedido);
+        var remito = c.Tipo == nameof(TipoComprobante.Remito);
+        var fiscal = !pedido && !remito;
+        var pendientes = pedido && plantilla == 1;
+        var conPrecios = !remito || plantilla == 1;
+
+        // En la nota de pedido el código va pelado: la usa quien junta la mercadería, que lo busca así.
+        string Codigo(ItemComprobanteDto i) => i.Codigo is null ? "" : pedido ? i.Codigo : d.Empresa.PrefijoCodigo + i.Codigo;
+        var items = c.Items.Select(i => (Item: i, Cantidad: pendientes ? i.Cantidad - i.CantidadFacturada : i.Cantidad))
+            .Where(x => !pendientes || x.Cantidad > 0).ToList();
+        var conBonificacion = conPrecios && items.Any(x => x.Item.Bonificacion != 0);
+
+        var columnas = new List<ColumnaImpresa> { new("Código", 11) };
+        if (pedido)
+        {
+            columnas.Add(new("Ubic.", 8));
+        }
+
+        columnas.Add(new("Descripción", 45));
+        columnas.Add(new("Cantidad", 10, true));
+        if (conPrecios)
+        {
+            columnas.Add(new("P. unitario", 14, true));
+        }
+
+        if (conBonificacion)
+        {
+            columnas.Add(new("% Bon.", 8, true));
+        }
+
+        if (conPrecios && !pendientes)
+        {
+            columnas.Add(new("Total", 15, true));
+        }
+
+        var filas = items.Select(x =>
+        {
+            var fila = new List<string> { Codigo(x.Item) };
+            if (pedido)
+            {
+                fila.Add(x.Item.ArticuloId is { } id ? d.Ubicaciones.GetValueOrDefault(id, "") : "");
+            }
+
+            fila.Add(x.Item.Descripcion + (x.Item.GarantiaMeses is > 0 and var g ? $" (garantía {g} {(g == 1 ? "mes" : "meses")})" : ""));
+            fila.Add(Cantidad(x.Cantidad));
+            if (conPrecios)
+            {
+                fila.Add(Pesos(x.Item.PrecioUnitario));
+            }
+
+            if (conBonificacion)
+            {
+                fila.Add(x.Item.Bonificacion == 0 ? "" : x.Item.Bonificacion.ToString("0.##", Cultura));
+            }
+
+            if (conPrecios && !pendientes)
+            {
+                fila.Add(Pesos(x.Item.Total));
+            }
+
+            return fila.ToArray();
+        }).ToList();
+
+        var totales = new List<TotalImpreso>();
+        if (conPrecios && !pendientes)
+        {
+            var descuento = c.Items.Sum(i => i.Total) * c.DescuentoPorcentaje / 100m;
+            if (c.PreciosConIva)
+            {
+                // Con IVA incluido no se discrimina: del subtotal se llega al total sin mencionarlo.
+                if (c.DescuentoPorcentaje != 0 || c.Flete != 0 || c.ImpuestosInternos != 0 || c.OtrasCuentas is { Count: > 0 })
+                {
+                    totales.Add(new("Subtotal", Pesos(c.Items.Sum(i => i.Total))));
+                }
+
+                Agregar(totales, $"Descuento {c.DescuentoPorcentaje.ToString("0.##", Cultura)} %", -descuento);
+            }
+            else
+            {
+                Agregar(totales, $"Descuento {c.DescuentoPorcentaje.ToString("0.##", Cultura)} %", -descuento);
+            }
+
+            Agregar(totales, "Flete", c.Flete);
+            foreach (var cuenta in c.OtrasCuentas ?? [])
+            {
+                Agregar(totales, cuenta.Cuenta, cuenta.Importe);
+            }
+
+            if (!c.PreciosConIva)
+            {
+                totales.Add(new("Neto gravado", Pesos(c.Neto)));
+                Agregar(totales, "Exento", c.Exento);
+                Agregar(totales, "IVA 21 %", c.Iva21);
+                Agregar(totales, "IVA 10,5 %", c.Iva105);
+            }
+
+            Agregar(totales, "Impuestos internos", c.ImpuestosInternos);
+            totales.Add(new("TOTAL", Pesos(c.Total), true));
+        }
+        else if (!conPrecios || pendientes)
+        {
+            totales.Add(new("Unidades", Cantidad(items.Sum(x => x.Cantidad)), true));
+        }
+
+        var datos = new List<DatoImpreso> { new("Fecha", Dia(c.Fecha)), new("Vendedor", c.Vendedor) };
+        Agregar(datos, "Entrega", c.FechaEntrega);
+        if (fiscal)
+        {
+            datos.Add(new("Condición", c.CondicionVenta == nameof(CondicionVenta.CuentaCorriente) ? "Cuenta corriente" : "Contado"));
+            if (c.CondicionVenta == nameof(CondicionVenta.CuentaCorriente))
+            {
+                Agregar(datos, "Vence", c.FechaVencimiento);
+            }
+        }
+
+        Agregar(datos, "Transporte", c.Transporte);
+        Agregar(datos, "Bultos", c.Bultos?.ToString(Cultura));
+        if (pedido || remito)
+        {
+            Agregar(datos, "Depósito", d.Deposito);
+        }
+
+        var notas = new List<string>();
+        foreach (var campo in c.CamposDinamicos ?? [])
+        {
+            notas.Add($"{campo.Nombre}: {campo.Valor}");
+        }
+
+        if (fiscal && c.Pagos.Count > 0)
+        {
+            notas.Add("Pago: " + string.Join(" · ", c.Pagos.Select(p => $"{NombreMedio(p.Medio)} {Pesos(p.Importe)}")));
+        }
+
+        if (c is { Moneda: "Dolares", Cotizacion: > 0 and { } cotizacion } && conPrecios)
+        {
+            notas.Add($"Equivale a U$S {(c.Total / cotizacion).ToString("N2", Cultura)} (cotización {Pesos(cotizacion)}).");
+        }
+
+        if (!string.IsNullOrWhiteSpace(c.Observaciones))
+        {
+            notas.Add(c.Observaciones);
+        }
+
+        var enBlanco = c.Circuito == nameof(Circuito.Blanco);
+        var cae = fiscal && enBlanco ? c.Cae : null;
+        if (cae is not null)
+        {
+            notas.Add($"CAE {cae}");
+        }
+
+        return new Impreso(d.Empresa, (pendientes ? "Nota de pedido - pendientes" : c.Nombre).ToUpper(Cultura), Numero(c.NumeroCompleto),
+            fiscal && enBlanco ? c.Letra : "X", cae is null ? NoValido : null, datos, "CLIENTE", TitularIzquierda(d.Titular), TitularDerecha(d.Titular),
+            [new TablaImpresa("DETALLE", columnas, filas)], totales, notas, remito ? "Recibí conforme (firma, aclaración y DNI)" : null, c.Anulado);
+    }
+
+    private static Impreso DeCompra(ParaImprimirDto d, CompraDto c, int plantilla)
+    {
+        var orden = c.Tipo == "OrdenCompra";
+        var conPrecios = !orden || plantilla == 0;
+        var signo = c.Moneda == "Dolares" ? "U$S " : "$ ";
+        string Importe(decimal x) => signo + x.ToString("N2", Cultura);
+
+        var conBonificacion = conPrecios && c.Items.Any(i => i.Bonificacion != 0);
+        var columnas = new List<ColumnaImpresa> { new("Código", 11), new("Descripción", 45), new("Cantidad", 10, true) };
+        if (conPrecios)
+        {
+            columnas.Add(new("P. unitario", 14, true));
+            if (conBonificacion)
+            {
+                columnas.Add(new("% Bon.", 8, true));
+            }
+
+            columnas.Add(new("Total", 15, true));
+        }
+
+        var filas = c.Items.Select(i =>
+        {
+            var fila = new List<string> { i.Codigo ?? "", i.Descripcion, Cantidad(i.Cantidad) };
+            if (conPrecios)
+            {
+                fila.Add(Importe(i.PrecioUnitario));
+                if (conBonificacion)
+                {
+                    fila.Add(i.Bonificacion == 0 ? "" : i.Bonificacion.ToString("0.##", Cultura));
+                }
+
+                fila.Add(Importe(i.Total));
+            }
+
+            return fila.ToArray();
+        }).ToList();
+
+        var totales = new List<TotalImpreso>();
+        if (conPrecios)
+        {
+            void Agregar(string titulo, decimal importe)
+            {
+                if (importe != 0)
+                {
+                    totales.Add(new(titulo, Importe(importe)));
+                }
+            }
+
+            Agregar($"Descuento {c.DescuentoPorcentaje.ToString("0.##", Cultura)} %", -c.Items.Sum(i => i.Total) * c.DescuentoPorcentaje / 100m);
+            if (c.DiscriminaIva)
+            {
+                Agregar("Neto gravado", c.Neto);
+                Agregar("Exento", c.Exento);
+                Agregar("IVA", c.Iva);
+            }
+
+            Agregar("Impuestos internos", c.ImpuestosInternos);
+            Agregar("Percepción IVA", c.PercepcionIva);
+            Agregar("Percepción IIBB", c.PercepcionIibb);
+            Agregar("Otros", c.Otros);
+            totales.Add(new("TOTAL", Importe(c.Total), true));
+        }
+        else
+        {
+            totales.Add(new("Unidades", Cantidad(c.Items.Sum(i => i.Cantidad)), true));
+        }
+
+        var datos = new List<DatoImpreso> { new("Fecha", Dia(c.Fecha)), new("Responsable", c.Usuario) };
+        Agregar(datos, "Entrega", c.FechaEntrega);
+        Agregar(datos, "Atención", c.Atencion);
+        Agregar(datos, "Transporte", c.Transporte);
+        Agregar(datos, "Entregar en", orden ? d.Deposito : null);
+
+        var notas = new List<string>();
+        if (c is { Moneda: "Dolares", Cotizacion: { } cotizacion } && conPrecios)
+        {
+            notas.Add($"Cotización pactada: {Pesos(cotizacion)} por dólar.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(c.Observaciones))
+        {
+            notas.Add(c.Observaciones);
+        }
+
+        return new Impreso(d.Empresa, c.Nombre.ToUpper(Cultura), Numero(c.NumeroCompleto), orden ? null : c.Letra, orden ? null : "COPIA INTERNA", datos,
+            "PROVEEDOR", TitularIzquierda(d.Titular), TitularDerecha(d.Titular), [new TablaImpresa("DETALLE", columnas, filas)], totales, notas,
+            Anulado: c.Anulado);
+    }
+
+    private static Impreso DeRecibo(ParaImprimirDto d, ReciboDto r)
+    {
+        var tablas = new List<TablaImpresa>
+        {
+            new("COMPROBANTES QUE SE PAGAN",
+                [new("Comprobante", 50), new("Importe", 20, true), new("Descuento", 20, true)],
+                r.Aplicaciones.Select(a => new[] { a.Comprobante, Pesos(a.Importe), a.Descuento == 0 ? "" : Pesos(a.Descuento) })
+                    .Concat(r.ACuenta == 0 ? [] : [["A cuenta", Pesos(r.ACuenta), ""]]).ToList()),
+            new("FORMA DE PAGO",
+                [new("Medio", 22), new("Detalle", 34), new("Número", 16), new("Fecha", 12), new("Importe", 18, true)],
+                r.Pagos.Select(p => new[]
+                {
+                    NombreMedio(p.Medio),
+                    p.MontoDolares is { } dolares ? $"U$S {dolares.ToString("N2", Cultura)} a {Pesos(p.Cotizacion ?? 0)}" : p.Detalle ?? "",
+                    p.Numero ?? "", p.Fecha is { } f ? Dia(f) : "", Pesos(p.Importe),
+                }).ToList()),
+        };
+        var datos = new List<DatoImpreso> { new("Fecha", Dia(r.Fecha)), new(d.EsPago ? "Responsable" : "Cobrador", r.Cobrador ?? r.Usuario) };
+        var totales = new List<TotalImpreso>();
+        Agregar(totales, "Descuento", r.Descuento);
+        totales.Add(new("TOTAL", Pesos(r.Total), true));
+        return new Impreso(d.Empresa, d.EsPago ? "ORDEN DE PAGO" : "RECIBO", Numero(r.NumeroCompleto), "X", NoValido, datos,
+            d.EsPago ? "PROVEEDOR" : "CLIENTE", TitularIzquierda(d.Titular), TitularDerecha(d.Titular), tablas, totales,
+            string.IsNullOrWhiteSpace(r.Observaciones) ? [] : [r.Observaciones], d.EsPago ? "Recibí conforme (firma, aclaración y DNI)" : "Firma y aclaración", r.Anulado);
+    }
+
+    private static List<DatoImpreso> TitularIzquierda(DatosTitularDto t)
+    {
+        var datos = new List<DatoImpreso> { new("R. social", $"{t.Codigo} - {t.RazonSocial}") };
+        Agregar(datos, "Dirección", t.Direccion);
+        Agregar(datos, "Localidad", string.Join(" - ", new[] { t.Localidad, t.Provincia }.Where(x => !string.IsNullOrWhiteSpace(x))));
+        datos.Add(new("Condición IVA", NombreCondicion(t.CondicionIva)));
+        return datos;
+    }
+
+    private static List<DatoImpreso> TitularDerecha(DatosTitularDto t)
+    {
+        var datos = new List<DatoImpreso>();
+        Agregar(datos, "CUIT", FormatoCuit(t.Cuit));
+        Agregar(datos, "C.P.", t.CodigoPostal);
+        Agregar(datos, "Teléfono", t.Telefono);
+        return datos;
+    }
+
+    public static string NombreCondicion(string condicion) => condicion switch
+    {
+        "ResponsableInscripto" => "Responsable inscripto",
+        "ConsumidorFinal" => "Consumidor final",
+        "Exento" => "IVA exento",
+        _ => condicion,
+    };
+
+    public static string? FormatoCuit(string? cuit) => cuit is { Length: 11 } ? $"{cuit[..2]}-{cuit[2..10]}-{cuit[10..]}" : cuit;
+
+    private static string NombreMedio(string medio) => Enum.TryParse<MedioPago>(medio, out var m) ? m.Nombre() : medio;
+
+    /// <summary>"FB 0005-00000123" → "0005-00000123": la letra y el tipo ya van en el título.</summary>
+    private static string Numero(string completo) => completo[(completo.LastIndexOf(' ') + 1)..];
+
+    private static string Pesos(decimal x) => "$ " + x.ToString("N2", Cultura);
+
+    private static string Cantidad(decimal x) => x.ToString("#,0.###", Cultura);
+
+    private static string Dia(DateOnly d) => d.ToString("dd/MM/yyyy", Cultura);
+
+    private static void Agregar(List<TotalImpreso> totales, string titulo, decimal importe)
+    {
+        if (importe != 0)
+        {
+            totales.Add(new(titulo, Pesos(importe)));
+        }
+    }
+
+    private static void Agregar(List<DatoImpreso> datos, string titulo, string? valor)
+    {
+        if (!string.IsNullOrWhiteSpace(valor))
+        {
+            datos.Add(new(titulo, valor));
+        }
+    }
+
+    private static void Agregar(List<DatoImpreso> datos, string titulo, DateOnly? dia) => Agregar(datos, titulo, dia is { } d ? Dia(d) : null);
+}

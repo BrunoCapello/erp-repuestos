@@ -170,6 +170,15 @@ public sealed partial class ComprobantesViewModel : PestanaViewModel, IExportabl
     }
 
     [RelayCommand]
+    public void Imprimir()
+    {
+        if (Detalle is { } d)
+        {
+            PedirImpresion(ClaseImpreso.Venta, d.Id);
+        }
+    }
+
+    [RelayCommand]
     public async Task VolverAsync()
     {
         Detalle = null;

@@ -144,6 +144,15 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
     }
 
     [RelayCommand]
+    public void Imprimir()
+    {
+        if (Detalle is { } d)
+        {
+            PedirImpresion(ClaseImpreso.Compra, d.Id);
+        }
+    }
+
+    [RelayCommand]
     public async Task VolverAsync()
     {
         Detalle = null;

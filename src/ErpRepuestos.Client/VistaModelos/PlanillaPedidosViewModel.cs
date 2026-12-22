@@ -333,6 +333,16 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     }
 
     /// <summary>Volver a la lista (Esc).</summary>
+    /// <summary>La nota tal como está guardada (o solo lo pendiente, con la otra plantilla).</summary>
+    [RelayCommand]
+    public void Imprimir()
+    {
+        if (Nota is not null)
+        {
+            PedirImpresion(ClaseImpreso.Venta, Nota.Id);
+        }
+    }
+
     [RelayCommand]
     public async Task VolverAsync()
     {

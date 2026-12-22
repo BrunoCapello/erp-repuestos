@@ -1448,6 +1448,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             Mensaje = $"{resultado.Valor!.Nombre} {resultado.Valor.NumeroCompleto} grabado. Total {resultado.Valor.Total:C2}."
                 + (resultado.Valor.RemitoId is not null ? " También se hizo el remito." : "");
             Limpiar(mantenerMensaje: true);
+            PedirImpresion(ClaseImpreso.Venta, resultado.Valor.Id);
         }
         finally
         {

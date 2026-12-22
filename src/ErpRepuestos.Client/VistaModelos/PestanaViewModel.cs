@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using ErpRepuestos.Client.Servicios;
 
 namespace ErpRepuestos.Client.VistaModelos;
 
@@ -11,6 +12,11 @@ public partial class PestanaViewModel(string titulo, string descripcion) : Obser
 
     /// <summary>La pestaña de inicio queda siempre abierta.</summary>
     public bool SePuedeCerrar => Titulo != Titulos.Inicio;
+
+    /// <summary>La ventana abre la vista preliminar de ese comprobante.</summary>
+    public event Action<ClaseImpreso, Guid>? ImpresionPedida;
+
+    protected void PedirImpresion(ClaseImpreso clase, Guid id) => ImpresionPedida?.Invoke(clase, id);
 }
 
 /// <summary>Pantallas que muestran datos del modo actual (blanco, negro o gris): se cierran al cambiar de modo.</summary>

@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<ServicioBancos>();
         services.AddScoped<ServicioMovimientosFondos>();
         services.AddScoped<ServicioTablas>();
+        services.AddScoped<ServicioEmpresa>();
         services.AddScoped<ServicioClasificaciones<Rubro>>();
         services.AddScoped<ServicioClasificaciones<Familia>>();
         services.AddScoped<ServicioClasificaciones<Marca>>();
