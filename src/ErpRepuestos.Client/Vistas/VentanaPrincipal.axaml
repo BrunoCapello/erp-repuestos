@@ -82,6 +82,9 @@
     <DataTemplate DataType="vm:ConsultaVentasViewModel">
       <v:VistaConsultaVentas />
     </DataTemplate>
+    <DataTemplate DataType="vm:LibroIvaViewModel">
+      <v:VistaLibroIva />
+    </DataTemplate>
     <DataTemplate DataType="vm:ComprobantesViewModel">
       <v:VistaComprobantes />
     </DataTemplate>

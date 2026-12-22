@@ -117,13 +117,21 @@ public sealed partial class ComprobantesViewModel : PestanaViewModel, IExportabl
 
     public Task IniciarAsync() => BuscarAsync();
 
+    private int ultimaBusqueda;
+
     [RelayCommand]
     public async Task BuscarAsync()
     {
         Error = null;
+        var pedido = ++ultimaBusqueda;
         var r = await api.BuscarComprobantesAsync(new FiltroComprobantesDto(
             Desde is { } d ? DateOnly.FromDateTime(d) : null, Hasta is { } h ? DateOnly.FromDateTime(h) : null,
             null, TipoElegido.Valor, 1, 200, Texto, SinFacturar));
+        if (pedido != ultimaBusqueda)
+        {
+            return; // Ya se pidió otra: esta respuesta es vieja.
+        }
+
         if (!r.Correcto)
         {
             Error = r.Error;

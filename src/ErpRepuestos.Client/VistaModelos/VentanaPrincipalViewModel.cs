@@ -204,6 +204,16 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var consultaVentas = new ConsultaVentasViewModel(apiVentas, Modo);
                 _ = consultaVentas.IniciarAsync();
                 return consultaVentas;
+            case Titulos.LibroIvaVentas or Titulos.LibroIvaCompras when Modo == ModoTrabajo.Negro:
+                return new AvisoModoViewModel(titulo, "El libro IVA es de las facturas: los presupuestos no entran. Pasá a blanco o a gris con Ctrl+2.");
+            case Titulos.LibroIvaVentas when apiVentas is not null:
+                var ivaVentas = new LibroIvaViewModel(apiVentas, apiClientes, apiStock);
+                _ = ivaVentas.IniciarAsync();
+                return ivaVentas;
+            case Titulos.LibroIvaCompras when apiCompras is not null:
+                var ivaCompras = new LibroIvaViewModel(apiCompras);
+                _ = ivaCompras.IniciarAsync();
+                return ivaCompras;
             case Titulos.ComprobantesEmitidos or Titulos.RemitosSinFacturar when apiVentas is not null:
                 var emitidos = new ComprobantesViewModel(apiVentas, titulo == Titulos.RemitosSinFacturar);
                 emitidos.NotaCreditoPedida += factura =>

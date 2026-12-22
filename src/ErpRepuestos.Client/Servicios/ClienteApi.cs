@@ -60,6 +60,16 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
             ("desde", f.Desde), ("hasta", f.Hasta), ("circuito", f.Circuito), ("codigoCliente", f.CodigoCliente), ("texto", f.Texto),
             ("vendedor", f.Vendedor))));
 
+    public Task<ResultadoApi<LibroIvaDto>> LibroIvaVentasAsync(FiltroLibroIvaDto filtro) => LibroIvaAsync("/ventas/libro-iva", filtro);
+
+    public Task<ResultadoApi<LibroIvaDto>> LibroIvaComprasAsync(FiltroLibroIvaDto filtro) => LibroIvaAsync("/compras/libro-iva", filtro);
+
+    private Task<ResultadoApi<LibroIvaDto>> LibroIvaAsync(string ruta, FiltroLibroIvaDto f) =>
+        EnviarAsync<LibroIvaDto>(() => http.GetAsync(ruta + Consulta(
+            ("desde", f.Desde), ("hasta", f.Hasta), ("codigo", f.Codigo), ("texto", f.Texto), ("tipo", f.Tipo), ("letra", f.Letra),
+            ("condicion", f.Condicion), ("provincia", f.Provincia), ("localidad", f.Localidad), ("zona", f.Zona), ("vendedor", f.Vendedor),
+            ("depositoId", f.DepositoId))));
+
     public Task<ResultadoApi<IReadOnlyList<ItemTablaDto>>> ListarTablaAsync(string tipo, bool inactivos = false) =>
         EnviarAsync<IReadOnlyList<ItemTablaDto>>(() => http.GetAsync($"/tablas/{tipo}" + Consulta(("inactivos", inactivos))));
 

@@ -68,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<ServicioVentas>();
         services.AddScoped<ServicioModos>();
         services.AddScoped<ConsultasVentas>();
+        services.AddScoped<ServicioLibroIva>();
         services.AddScoped<ServicioCuentaCorriente>();
         services.AddScoped<ServicioCheques>();
         services.AddScoped<ServicioBancos>();

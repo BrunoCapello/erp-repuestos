@@ -26,6 +26,8 @@ public interface IApiCompras
 
     Task<ResultadoApi<IReadOnlyList<DepositoDto>>> ListarDepositosAsync();
 
+    Task<ResultadoApi<LibroIvaDto>> LibroIvaComprasAsync(FiltroLibroIvaDto filtro);
+
     /// <summary>Lo que se le debe, según el modo.</summary>
     Task<ResultadoApi<SaldoProveedorDto>> SaldoProveedorAsync(Guid id);
 
