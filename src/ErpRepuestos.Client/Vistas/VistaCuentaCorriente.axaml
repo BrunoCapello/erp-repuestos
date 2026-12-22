@@ -40,12 +40,14 @@
           </StackPanel>
         </StackPanel>
         <Border Grid.Column="1" Classes="panel" Padding="14,8" Width="330">
-          <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+          <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
             <TextBlock Text="Total comprobantes" /><TextBlock Grid.Column="1" Classes="n deuda" Text="{Binding Cuenta.TotalComprobantes, StringFormat='{}{0:C2}'}" />
             <TextBlock Grid.Row="1" Text="Total cheques" ToolTip.Tip="Cheques que todavía no se cobraron" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n deuda" Text="{Binding Cuenta.TotalCheques, StringFormat='{}{0:C2}'}" />
             <TextBlock Grid.Row="2" Classes="fuerte" Text="Total deuda" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n fuerte deuda" Text="{Binding Cuenta.TotalDeuda, StringFormat='{}{0:C2}'}" />
             <TextBlock Grid.Row="3" Text="Límite de crédito" /><TextBlock Grid.Row="3" Grid.Column="1" Classes="n" Text="{Binding TextoLimite}" />
-            <TextBlock Grid.Row="4" Text="Saldo disponible" /><TextBlock Grid.Row="4" Grid.Column="1" Classes="n" Text="{Binding TextoDisponible}" />
+            <TextBlock Grid.Row="4" Text="Pedidos sin facturar" ToolTip.Tip="Notas de pedido y remitos: todavía no son deuda, pero ocupan límite" IsVisible="{Binding !Textos.DeProveedores}" />
+            <TextBlock Grid.Row="4" Grid.Column="1" Classes="n" Text="{Binding Cuenta.SinFacturar, StringFormat='{}{0:C2}'}" IsVisible="{Binding !Textos.DeProveedores}" />
+            <TextBlock Grid.Row="5" Text="Saldo disponible" /><TextBlock Grid.Row="5" Grid.Column="1" Classes="n" Text="{Binding TextoDisponible}" />
           </Grid>
         </Border>
       </Grid>

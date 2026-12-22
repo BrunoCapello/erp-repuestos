@@ -29,7 +29,8 @@ public sealed record ChequeCuentaDto(Guid Id, string Banco, string Numero, DateO
 
 /// <param name="DiasPonderados">Promedio de días al vencimiento, pesado por la deuda. Negativo: vencido.</param>
 /// <param name="TotalDeuda">Comprobantes + cheques sin cobrar.</param>
-/// <param name="Disponible">Límite menos total deuda. Vacío: sin límite.</param>
+/// <param name="Disponible">Límite menos total deuda y lo que falta facturar. Vacío: sin límite.</param>
+/// <param name="SinFacturar">Notas de pedido y remitos sin facturar: no son deuda, pero ocupan límite.</param>
 public sealed record CuentaCorrienteDto(
     Guid TitularId,
     string Codigo,
@@ -44,7 +45,8 @@ public sealed record CuentaCorrienteDto(
     decimal TotalDeuda,
     decimal? LimiteCredito,
     decimal? Disponible,
-    decimal? DiasPonderados);
+    decimal? DiasPonderados,
+    decimal SinFacturar = 0);
 
 /// <param name="Movimiento">"Factura", "Recibo", "Cheque rechazado"...</param>
 public sealed record MovimientoCuentaDto(
