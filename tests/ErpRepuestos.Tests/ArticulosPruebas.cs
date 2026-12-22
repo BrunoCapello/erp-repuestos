@@ -109,7 +109,7 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     }
 
     [Fact]
-    public async Task Busca_por_partes_de_palabras_aplicaciones_marca_y_codigos_alternativos()
+    public async Task Busca_por_partes_de_palabras_de_la_descripcion_y_por_codigo_alternativo()
     {
         var marca = await CrearClasificacionAsync("/marcas", "Riffel");
         var pastillas = await CrearAsync("Pastillas de freno delanteras", aplicaciones: "Honda CG 150 Titan", marcaId: marca.Id,
@@ -117,9 +117,8 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         await CrearAsync("Pastillas de freno traseras", aplicaciones: "Yamaha YBR 125");
 
         Assert.Equal([pastillas.Id], await BuscarAsync("pastil del"));
-        Assert.Equal([pastillas.Id], await BuscarAsync("titan freno"));
-        Assert.Equal([pastillas.Id], await BuscarAsync("riffel"));
-        Assert.Equal([pastillas.Id], await BuscarAsync("fd-12"));
+        Assert.Empty(await BuscarAsync("titan freno")); // la aplicación y la marca no se mezclan: la marca tiene su filtro
+        Assert.Equal([pastillas.Id], await BuscarAsync("FD-1234"));
         Assert.Equal(pastillas.Id, (await BuscarAsync(pastillas.Codigo.ToString())).First());
         Assert.Empty(await BuscarAsync("pastillas 100%"));
     }
@@ -250,7 +249,7 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
 
         Assert.Equal(2, (await BuscarAsync("rango", "&codigoDesde=70002&codigoHasta=70003")).Count);
         Assert.Equal([dos.Id], await BuscarAsync("rango", "&soloWeb=true"));
-        Assert.Equal([dos.Id], await BuscarAsync("", "&descripcion=dos%20rango"));
+        Assert.Equal([dos.Id], await BuscarAsync("dos rango"));
 
         var hoy = DateTimeOffset.UtcNow;
         var desde = Uri.EscapeDataString(hoy.AddHours(-1).ToString("O"));

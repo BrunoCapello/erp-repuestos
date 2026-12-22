@@ -32,8 +32,8 @@
           <TextBox Text="{Binding FiltroCodigo.Desde}" Width="75" PlaceholderText="desde" />
           <TextBox Text="{Binding FiltroCodigo.Hasta}" Width="75" PlaceholderText="hasta" />
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigo.Todos}" />
-          <TextBlock Classes="rotulo" Text="Descripción" />
-          <TextBox Text="{Binding FiltroDescripcion.Texto}" Width="190" PlaceholderText="Todas" />
+          <TextBlock Classes="rotulo" Text="Artículo" />
+          <TextBox Text="{Binding FiltroTexto.Texto}" Width="290" PlaceholderText="Código, cód. de origen o descripción" ToolTip.Tip="Todas las palabras, en cualquier orden. Vacío: todos." />
           <TextBlock Classes="rotulo" Text="Marca" />
           <AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}" Width="135" MinimumPrefixLength="0" PlaceholderText="Todas" />
           <TextBlock Classes="rotulo" Text="Rubro" />

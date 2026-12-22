@@ -17,10 +17,9 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
 {
     public const int TamanoMaximo = 200;
 
-    /// <summary>
-    /// Busca por cada palabra del texto en descripción, aplicaciones, marca, códigos alternativos y código de barras.
-    /// Todas las palabras tienen que aparecer. Si el texto es un número, el artículo con ese código sale primero.
-    /// </summary>
+    private const int MaximoParaElegir = 100;
+
+    /// <summary>El listado de artículos. El texto busca por código propio, código de origen o descripción (<see cref="BuscadorArticulos"/>).</summary>
     public async Task<PaginaDto<ArticuloResumenDto>> BuscarAsync(FiltroArticulosDto filtro, CancellationToken ct = default)
     {
         var pagina = Math.Max(1, filtro.Pagina ?? 1);
@@ -84,12 +83,6 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             consulta = consulta.Where(a => !a.Activo);
         }
 
-        foreach (var palabra in Palabras(filtro.Descripcion))
-        {
-            var patron = $"%{EscaparLike(palabra)}%";
-            consulta = consulta.Where(a => EF.Functions.ILike(a.Descripcion, patron));
-        }
-
         if (!string.IsNullOrWhiteSpace(filtro.CodigoBarras))
         {
             var prefijo = $"{EscaparLike(filtro.CodigoBarras.Trim())}%";
@@ -101,36 +94,9 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             consulta = consulta.Where(a => a.Proveedores.Any(p => p.ProveedorId == idProveedor));
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.CodigoProveedor))
-        {
-            // Con el proveedor también elegido, el código tiene que ser el de ese proveedor.
-            var parte = $"%{EscaparLike(filtro.CodigoProveedor.Trim())}%";
-            consulta = consulta.Where(a => a.Proveedores.Any(p => p.CodigoArticulo != null && EF.Functions.ILike(p.CodigoArticulo, parte)
-                && (filtro.Proveedor == null || p.ProveedorId == filtro.Proveedor)));
-        }
-
-        var texto = filtro.Texto;
-        var limpio = texto?.Trim() ?? "";
-        // "9940" y "09940" pueden ser artículos distintos: el que coincide letra por letra va primero
-        // y después el que vale lo mismo como número.
-        var codigoExacto = limpio;
-        foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var patron = $"%{EscaparLike(palabra)}%";
-            long? comoNumero = Articulo.CodigoValido(palabra) && long.TryParse(palabra, out var c) ? c : null;
-            consulta = consulta.Where(a =>
-                a.Codigo == palabra
-                || a.CodigoNumero == comoNumero
-                || EF.Functions.ILike(a.Descripcion, patron)
-                || (a.Aplicaciones != null && EF.Functions.ILike(a.Aplicaciones, patron))
-                || (a.Marca != null && EF.Functions.ILike(a.Marca.Nombre, patron))
-                || a.CodigoBarras == palabra
-                || a.CodigosAlternativos.Any(alt => EF.Functions.ILike(alt, patron)));
-        }
-
-        var total = await consulta.CountAsync(ct);
-        var filas = await consulta
-            .OrderBy(a => a.Codigo == codigoExacto ? 0 : 1)
+        var (encontrados, orden) = await consulta.FiltrarPorTextoAsync(filtro.Texto, filtro.Proveedor, ct);
+        var total = await encontrados.CountAsync(ct);
+        var filas = await orden.Aplicar(encontrados)
             .ThenBy(a => a.Descripcion)
             .ThenBy(a => a.Codigo)
             .Skip((pagina - 1) * tamano)
@@ -144,23 +110,33 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             })
             .ToListAsync(ct);
 
+        var items = await AResumenAsync(filas.Select(f => (f.Articulo, f.Marca, f.Rubro, f.Familia)).ToList(), filtro.Texto, filtro.Proveedor, ct);
+        return new PaginaDto<ArticuloResumenDto>(items, total, pagina, tamano);
+    }
+
+    /// <summary>Para elegir un artículo activo desde otra pantalla: por código propio, de origen o descripción.</summary>
+    public async Task<BusquedaArticulosDto<ArticuloResumenDto>> ElegirAsync(string? texto, CancellationToken ct = default)
+    {
+        var (porCodigo, articulos) = await contexto.Articulos.AsNoTracking().Include(a => a.Marca).Include(a => a.Rubro).Include(a => a.Familia)
+            .Where(a => a.Activo).BuscarAsync(texto, null, MaximoParaElegir, ct);
+        return new BusquedaArticulosDto<ArticuloResumenDto>(porCodigo,
+            await AResumenAsync(articulos.Select(a => (a, a.Marca?.Nombre, a.Rubro?.Nombre, a.Familia?.Nombre)).ToList(), texto, null, ct));
+    }
+
+    private async Task<List<ArticuloResumenDto>> AResumenAsync(
+        IReadOnlyList<(Articulo Articulo, string? Marca, string? Rubro, string? Familia)> filas, string? texto, Guid? proveedorId, CancellationToken ct)
+    {
         var tabla = await precios.ObtenerAsync(ct);
         var proveedores = await contexto.ProveedoresDeAsync(filas.Select(f => f.Articulo.Id).ToList(), ct);
-        var items = filas.Select(f =>
+        return filas.Select(f =>
             {
-                var proveedor = ElDelFiltro(proveedores[f.Articulo.Id], filtro);
+                var proveedor = proveedores[f.Articulo.Id].DelTexto(texto, proveedorId);
                 return new ArticuloResumenDto(f.Articulo.Id, f.Articulo.Codigo, f.Articulo.Descripcion, f.Marca, f.Rubro,
                     f.Articulo.MonedaCosto.ToString(), f.Articulo.Costo, Precios(f.Articulo, tabla), f.Articulo.Activo, f.Articulo.PublicarWeb,
                     f.Articulo.PermiteStockNegativo, f.Familia, proveedor?.RazonSocial, proveedor?.CodigoArticulo);
             })
             .ToList();
-        return new PaginaDto<ArticuloResumenDto>(items, total, pagina, tamano);
     }
-
-    /// <summary>Qué proveedor se ve en la fila: el que se buscó o, si no, el del último ingreso.</summary>
-    private static ArticuloProveedorDto? ElDelFiltro(IEnumerable<ArticuloProveedorDto> proveedores, FiltroArticulosDto filtro) =>
-        proveedores.FirstOrDefault(p => (filtro.Proveedor is null || p.ProveedorId == filtro.Proveedor)
-            && (string.IsNullOrWhiteSpace(filtro.CodigoProveedor) || p.CodigoArticulo?.Contains(filtro.CodigoProveedor.Trim(), StringComparison.OrdinalIgnoreCase) == true));
 
     /// <summary>Los proveedores activos, para elegirlos en la ficha o en el filtro.</summary>
     public async Task<IReadOnlyList<OpcionProveedorDto>> ProveedoresAsync(CancellationToken ct = default) =>
@@ -548,10 +524,6 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);
 
-    private static string[] Palabras(string? texto) =>
-        texto?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
-
-    /// <summary>Para que "%" o "_" escritos por el usuario se busquen tal cual.</summary>
     private static string EscaparLike(string texto) =>
         texto.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
 }

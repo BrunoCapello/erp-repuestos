@@ -8,6 +8,9 @@ public interface IApiArticulos
 {
     Task<ResultadoApi<PaginaDto<ArticuloResumenDto>>> BuscarArticulosAsync(FiltroArticulosDto filtro);
 
+    /// <summary>Artículos activos por código propio, código de origen o descripción, para elegir uno.</summary>
+    Task<ResultadoApi<BusquedaArticulosDto<ArticuloResumenDto>>> ElegirArticuloAsync(string texto);
+
     Task<ResultadoApi<ArticuloDto>> ObtenerArticuloAsync(Guid id);
 
     /// <summary>El artículo con ese código exacto ("09940" no es "9940"); null si no existe.</summary>

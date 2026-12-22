@@ -17,7 +17,7 @@ public interface IApiVentas
     Task<ResultadoApi<ClienteDto>> ObtenerClienteVentaAsync(Guid id);
 
     /// <param name="lista">Otra lista para este comprobante; null: la del cliente.</param>
-    Task<ResultadoApi<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId, string? lista = null);
+    Task<ResultadoApi<BusquedaArticulosDto<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId, string? lista = null);
 
     /// <summary>null si no hay un artículo con ese código.</summary>
     Task<ResultadoApi<ArticuloVentaDto?>> ArticuloVentaPorCodigoAsync(string codigo, Guid clienteId, string? lista = null);

@@ -49,12 +49,12 @@
           </StackPanel>
           <TextBlock DockPanel.Dock="Right" Text="{Binding TextoCotizacion}" Foreground="#555" VerticalAlignment="Center" />
           <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
-            <TextBox Width="360" PlaceholderText="Descripción (Enter para buscar)" Text="{Binding FiltroDescripcion.Texto}">
+            <TextBox Width="400" PlaceholderText="{x:Static vm:BuscadorArticuloViewModel.Ayuda}" Text="{Binding FiltroTexto.Texto}">
               <TextBox.InnerLeftContent>
                 <PathIcon Data="{StaticResource Icono.Buscar}" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" />
               </TextBox.InnerLeftContent>
             </TextBox>
-            <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroDescripcion.Todos}" />
+            <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroTexto.Todos}" />
             <Button Classes="icono" ToolTip.Tip="Buscar (Enter / F5)" Command="{Binding BuscarCommand}">
               <PathIcon Data="{StaticResource Icono.Actualizar}" />
             </Button>
@@ -100,9 +100,6 @@
           <AutoCompleteBox ItemsSource="{Binding FiltroProveedor.Nombres}" Text="{Binding FiltroProveedor.Texto}" Width="230"
                            FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Código o razón social" />
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroProveedor.Todos}" />
-          <TextBlock Classes="filtro" Text="Código de origen" Margin="0,0,6,0" />
-          <TextBox Text="{Binding FiltroCodigoProveedor.Texto}" Width="140" ToolTip.Tip="El código que el proveedor le da al artículo" />
-          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigoProveedor.Todos}" />
           <CheckBox Content="Activos" IsChecked="{Binding MostrarActivos}" MinWidth="0" />
           <CheckBox Content="Dados de baja" IsChecked="{Binding MostrarInactivos}" MinWidth="0" Margin="10,0,0,0" />
           <CheckBox Content="Solo web" IsChecked="{Binding SoloWeb}" Margin="12,0,0,0" ToolTip.Tip="Solo los publicados en la web" MinWidth="0" />

@@ -120,7 +120,7 @@ public sealed class ValidaCuentaCorrientePruebas(BaseDeDatosDePrueba bd) : Prueb
         var vm = await PantallaAsync(TipoComprobante.NotaPedido, cliente.Codigo);
         Assert.True(vm.ValidaCuentaCorriente && vm.MuestraValidaCuenta && vm.PuedeValidarCuenta);
         vm.Renglones[0].Codigo = a.Codigo;
-        await vm.BuscarCodigoAsync(vm.Renglones[0]);
+        await vm.BuscarArticuloAsync(vm.Renglones[0]);
         vm.Renglones[0].Cantidad = 2;
         await vm.ConfirmarAsync();
         Assert.Contains("límite de crédito", vm.Error);

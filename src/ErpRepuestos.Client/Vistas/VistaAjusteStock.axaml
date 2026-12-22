@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
-             xmlns:a="using:ErpRepuestos.Contratos.Articulos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
              xmlns:i="using:ErpRepuestos.Contratos.Inventario"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaAjusteStock"
@@ -39,30 +39,12 @@
   </UserControl.Styles>
 
   <DockPanel Margin="12" c:Teclado.EnterAvanza="True">
-    <!-- 1. Primero el artículo: código + Enter, o la descripción con su desplegable. A la derecha, la fecha. -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="110,12,*,24,150" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
-      <TextBlock Classes="etiqueta" Text="Código" />
-      <TextBox Grid.Row="1" x:Name="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Escribí el código y Enter. Enter pasa al campo siguiente; Ctrl+S graba.">
-        <TextBox.KeyBindings>
-          <KeyBinding Gesture="Enter" Command="{Binding BuscarCodigoCommand}" />
-        </TextBox.KeyBindings>
-      </TextBox>
-      <TextBlock Grid.Column="2" Classes="etiqueta" Text="Descripción" />
-      <AutoCompleteBox Grid.Column="2" Grid.Row="1" x:Name="Descripcion" SelectedItem="{Binding Articulo}"
-                       MinimumPrefixLength="2" MinimumPopulateDelay="0:0:0.25" FilterMode="None"
-                       ValueMemberBinding="{Binding Descripcion, x:DataType=a:ArticuloResumenDto}"
-                       PlaceholderText="Escribí parte de la descripción">
-        <AutoCompleteBox.ItemTemplate>
-          <DataTemplate x:DataType="a:ArticuloResumenDto">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Text="{Binding Codigo}" Width="60" Foreground="#555" />
-              <TextBlock Text="{Binding Descripcion}" />
-            </StackPanel>
-          </DataTemplate>
-        </AutoCompleteBox.ItemTemplate>
-      </AutoCompleteBox>
-      <TextBlock Grid.Column="4" Classes="etiqueta" Text="Fecha" />
-      <CalendarDatePicker Grid.Column="4" Grid.Row="1" SelectedDate="{Binding Fecha}" HorizontalAlignment="Stretch" />
+    <!-- 1. Primero el artículo. A la derecha, la fecha. -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,24,150" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
+      <TextBlock Classes="etiqueta" Text="Artículo" />
+      <v:VistaBuscadorArticulo Grid.Row="1" x:Name="Buscador" DataContext="{Binding Buscador}" ToolTip.Tip="Enter busca y pasa a la cantidad; Ctrl+S graba." />
+      <TextBlock Grid.Column="2" Classes="etiqueta" Text="Fecha" />
+      <CalendarDatePicker Grid.Column="2" Grid.Row="1" SelectedDate="{Binding Fecha}" HorizontalAlignment="Stretch" />
     </Grid>
 
     <!-- Pie: grabar y mensajes -->

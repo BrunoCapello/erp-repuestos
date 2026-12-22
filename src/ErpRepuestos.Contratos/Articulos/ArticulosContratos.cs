@@ -132,14 +132,12 @@ public sealed record GuardarArticuloDto(
 /// Filtros del listado de artículos. Los vacíos no filtran. Las fechas de alta van con hora local:
 /// <paramref name="AltaHasta"/> no se incluye (para "hasta el 15" se manda el 16 a las 0 h).
 /// </summary>
-/// <param name="Texto">Palabras a buscar en código, descripción, aplicaciones, marca y códigos alternativos.</param>
+/// <param name="Texto">Código propio, código de origen (el del proveedor) o palabras de la descripción, en cualquier orden.</param>
 /// <param name="Inactivos">Incluir los dados de baja.</param>
 /// <param name="SoloInactivos">Solo los dados de baja.</param>
 /// <param name="SoloWeb">Solo los publicados en la web.</param>
-/// <param name="Descripcion">Palabras que tienen que estar todas en la descripción (en cualquier orden).</param>
 /// <param name="CodigoBarras">Código de barras que empieza con este texto.</param>
 /// <param name="Proveedor">Solo los que trae ese proveedor.</param>
-/// <param name="CodigoProveedor">Parte del código que el proveedor le da al artículo.</param>
 public sealed record FiltroArticulosDto(
     string? Texto = null,
     Guid? Rubro = null,
@@ -153,12 +151,14 @@ public sealed record FiltroArticulosDto(
     bool? SoloWeb = null,
     int? Pagina = null,
     int? Tamano = null,
-    string? Descripcion = null,
     string? CodigoBarras = null,
     bool? SoloDestacados = null,
     bool? SoloInactivos = null,
-    Guid? Proveedor = null,
-    string? CodigoProveedor = null);
+    Guid? Proveedor = null);
+
+/// <summary>Los artículos que coinciden con lo escrito, para elegir uno.</summary>
+/// <param name="PorCodigo">Lo escrito es exactamente un código (propio, de origen, de barras o alternativo). Si no, se encontró por la descripción.</param>
+public sealed record BusquedaArticulosDto<T>(bool PorCodigo, IReadOnlyList<T> Articulos);
 
 /// <summary>Rubro, familia o marca.</summary>
 public sealed record ClasificacionDto(Guid Id, string Nombre, bool Activo);

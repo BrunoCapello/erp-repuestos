@@ -136,7 +136,7 @@ public sealed class CamposMaestrosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         await vm.IniciarAsync();
         async Task<List<string>> VerAsync()
         {
-            vm.FiltroDescripcion.Texto = "tuerca filtro";
+            vm.FiltroTexto.Texto = "tuerca filtro";
             await vm.BuscarCommand.ExecuteAsync(null);
             return vm.Articulos.Select(a => a.Descripcion["Tuerca de filtro ".Length..]).Order().ToList();
         }

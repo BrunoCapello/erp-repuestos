@@ -34,8 +34,9 @@ public sealed record ArticuloCompraDto(
     DateOnly? VigenciaPrecioProveedor = null);
 
 /// <summary>Los artículos que trae un proveedor, para armarle una orden de compra.</summary>
+/// <param name="Texto">Código propio, código de origen de este proveedor o palabras de la descripción.</param>
 /// <param name="Stock">Vacío: todos. "BajoMinimo": el disponible, contando lo ya encargado, no llega al mínimo. "SinStock": no queda ninguno.</param>
-public sealed record FiltroArticulosProveedorDto(Guid ProveedorId, long? CodigoDesde = null, long? CodigoHasta = null, string? Descripcion = null,
+public sealed record FiltroArticulosProveedorDto(Guid ProveedorId, long? CodigoDesde = null, long? CodigoHasta = null, string? Texto = null,
     Guid? Marca = null, Guid? Rubro = null, string? Stock = null);
 
 /// <param name="ProveedorId">Vacío: es el costo de reposición, el que tiene hoy el artículo.</param>
@@ -189,10 +190,9 @@ public sealed record CompraResumenDto(
 /// <param name="Texto">Razón social (parte), código exacto del proveedor o número.</param>
 /// <param name="Pendientes">Órdenes de compra: solo las que esperan mercadería.</param>
 /// <param name="PorEntrega">Las fechas son las de entrega prevista, no las del comprobante.</param>
-/// <param name="CodigoArticulo">Los que incluyen ese artículo.</param>
-/// <param name="Articulo">Los que incluyen un artículo con esas palabras en la descripción.</param>
+/// <param name="Articulo">Los que incluyen ese artículo: código propio, código de origen o palabras de la descripción.</param>
 public sealed record FiltroComprasDto(string? Tipo = null, DateOnly? Desde = null, DateOnly? Hasta = null, string? Texto = null, Guid? ProveedorId = null,
-    bool Pendientes = false, bool Anulados = false, bool PorEntrega = false, string? CodigoArticulo = null, string? Articulo = null, Guid? Marca = null, Guid? Rubro = null,
+    bool Pendientes = false, bool Anulados = false, bool PorEntrega = false, string? Articulo = null, Guid? Marca = null, Guid? Rubro = null,
     long? NumeroDesde = null, long? NumeroHasta = null, Guid? DepositoId = null, string? Usuario = null);
 
 /// <param name="Saldo">En pesos, lo que se le debe.</param>

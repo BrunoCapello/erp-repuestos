@@ -10,7 +10,7 @@ namespace ErpRepuestos.Client.Vistas;
 
 /// <summary>
 /// Teclado de la planilla de notas de pedido. En Preparado y Cantidad, el primer Enter selecciona lo escrito y el
-/// segundo confirma y pasa al campo siguiente; en el código, un Enter busca el artículo.
+/// segundo confirma y pasa al campo siguiente; en el código, un Enter busca el artículo (código, código de origen o descripción).
 /// </summary>
 public partial class VistaPlanillaPedidos : UserControl
 {
@@ -53,9 +53,16 @@ public partial class VistaPlanillaPedidos : UserControl
             if (e.Key == Key.Escape && vm is { Abierta: true })
             {
                 e.Handled = true;
+                if (vm.MostrarSeleccion)
+                {
+                    vm.CancelarSeleccion();
+                    return;
+                }
+
                 await vm.VolverAsync();
             }
         }, RoutingStrategies.Tunnel);
+        Seleccion.Confirmado += () => vm?.ElegirArticulo();
         AttachedToVisualTree += (_, _) => Enfocar("Lista", null);
     }
 
@@ -126,7 +133,7 @@ public partial class VistaPlanillaPedidos : UserControl
         switch (celda.Tag)
         {
             case "Codigo":
-                await vm.BuscarCodigoAsync(fila);
+                await vm.BuscarArticuloAsync(fila);
                 break;
             case "Cantidad":
                 vm.ConfirmarCantidad(fila);
@@ -151,6 +158,11 @@ public partial class VistaPlanillaPedidos : UserControl
     {
         if (fila is null)
         {
+            if (campo == "Seleccion")
+            {
+                Seleccion.Enfocar();
+            }
+
             if (campo == "Lista")
             {
                 Dispatcher.UIThread.Post(() =>

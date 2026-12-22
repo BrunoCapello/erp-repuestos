@@ -33,11 +33,18 @@ public sealed partial class RenglonPlanilla : ObservableObject
     public long? ItemId { get; init; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado))]
+    [NotifyPropertyChangedFor(nameof(Cargado), nameof(AnchoBusqueda))]
     private Guid? articuloId;
 
+    /// <summary>Lo que se escribe para buscar: código propio, código de origen o descripción. Con el artículo cargado, su código.</summary>
     [ObservableProperty]
     private string codigo = "";
+
+    /// <summary>El del artículo cargado, aunque se esté escribiendo otro.</summary>
+    public string CodigoCargado { get; set; } = "";
+
+    /// <summary>En el renglón vacío, la celda donde se busca ocupa también la columna de la descripción.</summary>
+    public int AnchoBusqueda => Cargado ? 1 : 2;
 
     [ObservableProperty]
     private string descripcion = "";
@@ -79,7 +86,7 @@ public sealed partial class RenglonPlanilla : ObservableObject
 /// </summary>
 public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaViewModel(Titulos.PlanillaPedidos, ""), IDependeDelModo
 {
-    /// <summary>Pide llevar el foco a una celda ("Codigo", "Cantidad", "Preparado") de un renglón, o a "Lista".</summary>
+    /// <summary>Pide llevar el foco a una celda ("Codigo", "Cantidad", "Preparado") de un renglón, a "Lista" o a "Seleccion".</summary>
     public event Action<string, RenglonPlanilla?>? FocoPedido;
 
     public ObservableCollection<FilaNotaPedido> Notas { get; } = [];
@@ -297,6 +304,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
                 ItemId = i.Id,
                 ArticuloId = i.ArticuloId,
                 Codigo = i.Codigo ?? "",
+                CodigoCargado = i.Codigo ?? "",
                 Descripcion = i.Descripcion,
                 Cantidad = i.Cantidad,
                 Preparado = Math.Max(0, i.CantidadConfirmada - i.CantidadFacturada),
@@ -357,14 +365,32 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     public async Task VolverAsync()
     {
         Nota = null;
+        MostrarSeleccion = false;
+        renglonEnBusqueda = null;
         Renglones.Clear();
         Cambios = false;
         await BuscarAsync();
         Pedir("Lista");
     }
 
-    /// <summary>Enter en el código: trae el artículo (renglón nuevo o cambio de artículo).</summary>
-    public async Task BuscarCodigoAsync(RenglonPlanilla fila)
+    // ---------- Buscar un artículo ----------
+
+    public ObservableCollection<ArticuloVentaDto> Resultados { get; } = [];
+
+    [ObservableProperty]
+    private ArticuloVentaDto? resultado;
+
+    [ObservableProperty]
+    private bool mostrarSeleccion;
+
+    /// <summary>El renglón que abrió "Selección de artículos".</summary>
+    private RenglonPlanilla? renglonEnBusqueda;
+
+    /// <summary>
+    /// Enter en la celda donde se busca (renglón nuevo o cambio de artículo): código propio, código de origen o palabras de la
+    /// descripción. Si coincide uno solo se carga; si no, abre "Selección de artículos".
+    /// </summary>
+    public async Task BuscarArticuloAsync(RenglonPlanilla fila)
     {
         Error = null;
         if (Nota is null)
@@ -372,36 +398,93 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
             return;
         }
 
-        var codigo = fila.Codigo.Trim();
-        if (codigo.Length == 0)
+        var texto = fila.Codigo.Trim();
+        if (fila.Cargado && (texto.Length == 0 || texto == fila.CodigoCargado))
+        {
+            fila.Codigo = fila.CodigoCargado;
+            Pedir("Cantidad", fila);
+            return;
+        }
+
+        if (texto.Length == 0)
         {
             return;
         }
 
-        var resultado = await api.ArticuloVentaPorCodigoAsync(codigo, Nota.ClienteId);
-        if (!resultado.Correcto)
+        var r = await api.BuscarArticulosVentaAsync(texto, Nota.ClienteId);
+        if (!r.Correcto)
         {
-            Error = resultado.Error;
+            Error = r.Error;
             return;
         }
 
-        if (resultado.Valor is not { } articulo)
+        switch (r.Valor!.Articulos.Count)
         {
-            Error = $"No hay ningún artículo activo con el código {codigo}.";
+            case 0:
+                Error = BuscadorArticuloViewModel.SinResultados(texto);
+                break;
+            case 1:
+                UsarArticulo(fila, r.Valor.Articulos[0]);
+                break;
+            default:
+                Resultados.Clear();
+                foreach (var a in r.Valor.Articulos)
+                {
+                    Resultados.Add(a);
+                }
+
+                renglonEnBusqueda = fila;
+                Resultado = Resultados[0];
+                MostrarSeleccion = true;
+                Pedir("Seleccion");
+                break;
+        }
+    }
+
+    /// <summary>Enter o doble clic en la selección de artículos.</summary>
+    public void ElegirArticulo()
+    {
+        if (Resultado is not { } elegido || renglonEnBusqueda is not { } fila)
+        {
+            CancelarSeleccion();
             return;
         }
 
+        MostrarSeleccion = false;
+        renglonEnBusqueda = null;
+        UsarArticulo(fila, elegido);
+    }
+
+    public void CancelarSeleccion()
+    {
+        MostrarSeleccion = false;
+        if (renglonEnBusqueda is { } fila)
+        {
+            Restaurar(fila);
+            Pedir("Codigo", fila);
+        }
+
+        renglonEnBusqueda = null;
+    }
+
+    /// <summary>No se cambió el artículo: vuelve el código que tenía.</summary>
+    private static void Restaurar(RenglonPlanilla fila) => fila.Codigo = fila.Cargado ? fila.CodigoCargado : fila.Codigo;
+
+    private void UsarArticulo(RenglonPlanilla fila, ArticuloVentaDto articulo)
+    {
         if (fila.TieneFacturado && fila.ArticuloId != articulo.Id)
         {
             Error = $"{fila.Descripcion}: ya se facturó una parte, no se puede cambiar el artículo.";
+            Restaurar(fila);
+            Pedir("Codigo", fila);
             return;
         }
 
         var nuevo = !fila.Cargado;
         fila.ArticuloId = articulo.Id;
-        fila.Codigo = articulo.Codigo;
+        fila.Codigo = fila.CodigoCargado = articulo.Codigo;
         fila.Descripcion = articulo.Descripcion;
-        fila.PrecioUnitario = Nota.PreciosConIva ? articulo.PrecioConIva : articulo.PrecioNeto;
+        fila.PrecioUnitario = Nota!.PreciosConIva ? articulo.PrecioConIva : articulo.PrecioNeto;
         if (nuevo)
         {
             fila.Cantidad = 1;

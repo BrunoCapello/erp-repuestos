@@ -56,16 +56,14 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     public ObservableCollection<ArticuloResumenDto> Articulos { get; } = [];
 
     // Filtros: cada uno con su "Todos" al lado, como en el sistema anterior.
-    public FiltroCampo FiltroDescripcion { get; } = new();
+    /// <summary>La barra: código, código de origen o descripción.</summary>
+    public FiltroCampo FiltroTexto { get; } = new();
     public FiltroRango<string> FiltroCodigo { get; } = new();
     public FiltroCampo FiltroCodigoBarras { get; } = new();
     public FiltroLista FiltroMarca { get; } = new("marca");
     public FiltroLista FiltroRubro { get; } = new("rubro");
     public FiltroLista FiltroFamilia { get; } = new("familia");
     public FiltroProveedor FiltroProveedor { get; } = new();
-
-    /// <summary>El código que el proveedor le da al artículo.</summary>
-    public FiltroCampo FiltroCodigoProveedor { get; } = new();
     public FiltroRango<DateTime?> FiltroAlta { get; } = new();
 
     // Combos de la ficha ("Ninguno")
@@ -287,14 +285,13 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     private async Task LimpiarFiltrosAsync()
     {
         cargado = false;
-        FiltroDescripcion.Todos = true;
+        FiltroTexto.Todos = true;
         FiltroCodigo.Todos = true;
         FiltroCodigoBarras.Todos = true;
         FiltroMarca.Todos = true;
         FiltroRubro.Todos = true;
         FiltroFamilia.Todos = true;
         FiltroProveedor.Todos = true;
-        FiltroCodigoProveedor.Todos = true;
         FiltroAlta.Todos = true;
         MostrarInactivos = false;
         SoloWeb = false;
@@ -320,7 +317,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             };
         }
 
-        foreach (var campo in new[] { FiltroDescripcion, FiltroCodigoBarras, FiltroCodigoProveedor })
+        foreach (var campo in new[] { FiltroTexto, FiltroCodigoBarras })
         {
             campo.PropertyChanged += (_, e) =>
             {
@@ -629,7 +626,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             var alta = FiltroAlta.Vacio() ? (null, null) : (FiltroAlta.Desde, FiltroAlta.Hasta);
 
             var filtro = new FiltroArticulosDto(
-                null,
+                FiltroTexto.Valor,
                 FiltroRubro.Id,
                 FiltroFamilia.Id,
                 FiltroMarca.Id,
@@ -642,12 +639,10 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
                 SoloWeb ? true : null,
                 numero,
                 TamanoPagina,
-                FiltroDescripcion.Valor,
                 FiltroCodigoBarras.Valor,
                 SoloDestacados ? true : null,
                 MostrarActivos ? null : true,
-                FiltroProveedor.Id,
-                FiltroCodigoProveedor.Valor);
+                FiltroProveedor.Id);
             var resultado = await api.BuscarArticulosAsync(filtro);
             if (esta != Volatile.Read(ref ultimaBusqueda))
             {

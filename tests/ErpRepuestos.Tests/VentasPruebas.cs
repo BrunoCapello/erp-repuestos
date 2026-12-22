@@ -503,8 +503,8 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
         (await admin.GetFromJsonAsync<ArticuloVentaDto>($"/ventas/articulos/codigo/{codigo}?clienteId={cliente}", Ct))!;
 
     private async Task<List<string>> BuscarAsync(string texto, Guid cliente) =>
-        (await admin.GetFromJsonAsync<List<ArticuloVentaDto>>($"/ventas/articulos?texto={Uri.EscapeDataString(texto)}&clienteId={cliente}", Ct))!
-            .Select(a => a.Descripcion).ToList();
+        (await admin.GetFromJsonAsync<BusquedaArticulosDto<ArticuloVentaDto>>($"/ventas/articulos?texto={Uri.EscapeDataString(texto)}&clienteId={cliente}", Ct))!
+            .Articulos.Select(a => a.Descripcion).ToList();
 
     private async Task<ArticuloDto> ArticuloAsync(
         string descripcion, decimal costo, decimal publico, decimal? mayorista = null, decimal? topeMayorista = null, bool permiteNegativo = true)

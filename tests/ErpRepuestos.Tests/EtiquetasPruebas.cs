@@ -72,17 +72,14 @@ public sealed class EtiquetasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         vm.Imprimir();
         Assert.Contains("Agregá", vm.Error);
 
-        vm.Busqueda = bujia.Codigo;
-        await vm.BuscarAsync();
+        vm.Buscador.Texto = bujia.Codigo;
+        await vm.Buscador.BuscarAsync();
         vm.Filas[0].Cantidad = 20;
-        vm.Busqueda = "etiquetada larga";
-        await vm.BuscarAsync();
-        Assert.True(vm.Eligiendo);
-        Assert.Equal(otra.Id, vm.Encontrado?.Id);
-        await vm.ElegirAsync();
-        Assert.False(vm.Eligiendo);
-        vm.Busqueda = bujia.Codigo;
-        await vm.BuscarAsync(); // repetido: suma en la misma fila
+        vm.Buscador.Texto = "etiquetada larga";
+        await vm.Buscador.BuscarAsync();
+        Assert.Equal(otra.Id, vm.Filas[1].Articulo.Id); // coincide uno solo: se agrega sin preguntar
+        vm.Buscador.Texto = bujia.Codigo;
+        await vm.Buscador.BuscarAsync(); // repetido: suma en la misma fila
         Assert.Equal([21, 1], vm.Filas.Select(f => f.Cantidad));
         vm.Primera = 24;
         Assert.Equal("22 etiquetas en 2 hojas.", vm.Resumen);

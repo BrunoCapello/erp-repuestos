@@ -30,8 +30,23 @@ public sealed record MedidaPlancha(string Nombre, FormatoEtiquetasDto? Formato)
 }
 
 /// <summary>Stock → Etiquetas: se arma la lista de artículos y sale en planchas A4 autoadhesivas.</summary>
-public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa apiEmpresa) : PestanaViewModel(Titulos.Etiquetas, "")
+public sealed partial class EtiquetasViewModel : PestanaViewModel
 {
+    private readonly IApiArticulos api;
+    private readonly IApiEmpresa apiEmpresa;
+
+    public EtiquetasViewModel(IApiArticulos api, IApiEmpresa apiEmpresa)
+        : base(Titulos.Etiquetas, "")
+    {
+        this.api = api;
+        this.apiEmpresa = apiEmpresa;
+        Buscador = new BuscadorArticuloViewModel(api);
+        Buscador.Elegido += AgregarElegidoAsync;
+    }
+
+    /// <summary>La barra para agregar un artículo a la lista.</summary>
+    public BuscadorArticuloViewModel Buscador { get; }
+
     /// <summary>Tope por impresión: 2000 etiquetas son más de 80 hojas.</summary>
     public const int Maximo = 2000;
 
@@ -39,7 +54,6 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
 
     private DatosEtiquetasDto datos = new(new FormatoEtiquetasDto(), "", null);
     private bool cargando;
-    private int ultimaBusqueda;
 
     public static IReadOnlyList<MedidaPlancha> Medidas { get; } =
     [
@@ -54,24 +68,12 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
 
     public ObservableCollection<FilaEtiqueta> Filas { get; } = [];
 
-    public ObservableCollection<ArticuloResumenDto> Encontrados { get; } = [];
-
-    /// <summary>Código o parte de la descripción. Enter busca.</summary>
-    [ObservableProperty]
-    private string busqueda = "";
-
-    [ObservableProperty]
-    private ArticuloResumenDto? encontrado;
-
-    [ObservableProperty]
-    private bool eligiendo;
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(QuitarCommand))]
     private FilaEtiqueta? seleccionada;
 
-    /// <summary>"Busqueda", "Cantidad" o "Encontrados": la vista pone el foco ahí.</summary>
-    public event Action<string>? FocoPedido;
+    /// <summary>La vista pone el foco en la cantidad de la fila elegida.</summary>
+    public event Action? CantidadPedida;
 
     // ---------- Plancha ----------
 
@@ -146,7 +148,7 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
         }
 
         Actualizar();
-        FocoPedido?.Invoke("Busqueda");
+        Buscador.Enfocar();
     }
 
     private void Medir(FormatoEtiquetasDto f)
@@ -199,64 +201,10 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
         }
     }
 
-    /// <summary>Enter en el buscador: un código exacto se agrega; si no, se elige de la lista.</summary>
-    [RelayCommand]
-    public async Task BuscarAsync()
+    private async Task AgregarElegidoAsync(ArticuloResumenDto elegido)
     {
-        var texto = Busqueda.Trim();
-        if (texto.Length == 0)
-        {
-            return;
-        }
-
-        var esta = ++ultimaBusqueda;
-        Error = Mensaje = null;
-        var exacto = await api.ObtenerArticuloPorCodigoAsync(texto);
-        if (esta != ultimaBusqueda)
-        {
-            return;
-        }
-
-        if (exacto.Valor is { } articulo)
-        {
-            Agregar(articulo, 1);
-            return;
-        }
-
-        var r = await api.BuscarArticulosAsync(new FiltroArticulosDto(Descripcion: texto, Tamano: 50));
-        if (esta != ultimaBusqueda)
-        {
-            return;
-        }
-
-        Error = exacto.Error ?? r.Error;
-        Encontrados.Clear();
-        foreach (var a in r.Valor?.Items ?? [])
-        {
-            Encontrados.Add(a);
-        }
-
-        Encontrado = Encontrados.FirstOrDefault();
-        Eligiendo = Encontrado is not null;
-        if (Eligiendo)
-        {
-            FocoPedido?.Invoke("Encontrados");
-        }
-        else
-        {
-            Error ??= $"No hay un artículo con el código \"{texto}\" ni con esas palabras en la descripción.";
-        }
-    }
-
-    [RelayCommand]
-    public async Task ElegirAsync()
-    {
-        if (Encontrado is not { } e)
-        {
-            return;
-        }
-
-        var r = await api.ObtenerArticuloAsync(e.Id);
+        Mensaje = null;
+        var r = await api.ObtenerArticuloAsync(elegido.Id);
         Error = r.Error;
         if (r.Valor is { } articulo)
         {
@@ -264,17 +212,9 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
         }
     }
 
-    [RelayCommand]
-    public void CerrarBusqueda()
-    {
-        Eligiendo = false;
-        FocoPedido?.Invoke("Busqueda");
-    }
-
     private void Agregar(ArticuloDto articulo, int cantidad, bool enfocar = true)
     {
-        Eligiendo = false;
-        Busqueda = "";
+        Buscador.Limpiar();
         var fila = Filas.FirstOrDefault(f => f.Articulo.Id == articulo.Id);
         if (fila is null)
         {
@@ -291,7 +231,7 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
         Actualizar();
         if (enfocar)
         {
-            FocoPedido?.Invoke("Cantidad");
+            CantidadPedida?.Invoke();
         }
     }
 
@@ -330,7 +270,7 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
         Filas.Clear();
         Mensaje = null;
         Actualizar();
-        FocoPedido?.Invoke("Busqueda");
+        Buscador.Enfocar();
     }
 
     [RelayCommand]

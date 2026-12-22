@@ -55,7 +55,7 @@ public sealed class ProveedoresArticuloPruebas(BaseDeDatosDePrueba bd) : Pruebas
 
         var vm = new ArticulosViewModel(api, puedeEditar: true);
         await vm.IniciarAsync();
-        vm.FiltroDescripcion.Texto = "guardabarro con";
+        vm.FiltroTexto.Texto = "guardabarro con";
         await vm.BuscarCommand.ExecuteAsync(null);
         await EsperarAsync(() => vm.Ficha?.Id == a.Id);
         vm.EditarCommand.Execute(null);
@@ -72,10 +72,9 @@ public sealed class ProveedoresArticuloPruebas(BaseDeDatosDePrueba bd) : Pruebas
         Assert.Null(vm.Error);
         Assert.Equal(("8714.10.00", 2), (vm.Ficha!.PosicionArancelaria, vm.Ficha.Proveedores!.Count));
 
-        // Cada campo busca lo suyo: por proveedor y por el código que le da el proveedor.
-        vm.FiltroDescripcion.Todos = true;
+        // La barra también busca por el código que le da el proveedor (entero o una parte), y se combina con los filtros.
         vm.FiltroProveedor.Texto = "Frenos Demo";
-        vm.FiltroCodigoProveedor.Texto = "d-100";
+        vm.FiltroTexto.Texto = "d-100";
         await vm.BuscarCommand.ExecuteAsync(null);
         Assert.Equal((a.Id, "Frenos Demo SA", "FD-100/A"), Assert.Single(vm.Articulos.Select(x => (x.Id, x.Proveedor, x.CodigoProveedor))));
         vm.FiltroProveedor.Texto = dos.Codigo;

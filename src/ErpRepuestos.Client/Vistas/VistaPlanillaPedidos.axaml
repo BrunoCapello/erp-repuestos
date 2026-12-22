@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
              xmlns:cf="using:ErpRepuestos.Contratos.Configuracion"
              x:Class="ErpRepuestos.Client.Vistas.VistaPlanillaPedidos"
              x:DataType="vm:PlanillaPedidosViewModel">
@@ -230,8 +231,9 @@
                 <DataTemplate x:DataType="vm:RenglonPlanilla">
                   <Border Classes="fila">
                     <Grid Classes="renglon" ColumnDefinitions="110,*,80,70,140,130,95,90,95,30" Margin="6,0">
-                      <TextBox Tag="Codigo" Text="{Binding Codigo}" PlaceholderText="Código" ToolTip.Tip="Código y Enter para agregar o cambiar el artículo." />
-                      <TextBlock Grid.Column="1" Text="{Binding Descripcion}" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" />
+                      <TextBox Classes.cargado="{Binding Cargado}" Tag="Codigo" Text="{Binding Codigo}" Grid.ColumnSpan="{Binding AnchoBusqueda}" PlaceholderText="{x:Static vm:BuscadorArticuloViewModel.Ayuda}"
+                               ToolTip.Tip="Código, código de origen (el del proveedor) o palabras de la descripción, y Enter, para agregar o cambiar el artículo." />
+                      <TextBlock Grid.Column="1" Text="{Binding Descripcion}" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" IsVisible="{Binding Cargado}" />
                       <NumericUpDown Grid.Column="2" Tag="Cantidad" Value="{Binding Cantidad}" FormatString="#,0.###" Minimum="0" IsVisible="{Binding Cargado}" />
                       <NumericUpDown Grid.Column="3" Tag="Bonificacion" Value="{Binding Bonificacion}" FormatString="0.##" Minimum="0" Maximum="100" IsVisible="{Binding Cargado}" />
                       <NumericUpDown Grid.Column="4" Tag="Precio" Value="{Binding PrecioUnitario}" FormatString="N2" Minimum="0" IsVisible="{Binding Cargado}" />
@@ -254,5 +256,9 @@
         </DockPanel>
       </Border>
     </DockPanel>
+
+    <Border Classes="modal" IsVisible="{Binding MostrarSeleccion}" Margin="20,90,20,60">
+      <v:VistaSeleccionArticulos x:Name="Seleccion" Articulos="{Binding Resultados}" Elegido="{Binding Resultado}" ConIva="{Binding Nota.PreciosConIva, FallbackValue=False}" />
+    </Border>
   </Panel>
 </UserControl>

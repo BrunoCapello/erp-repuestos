@@ -26,6 +26,8 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
 
     private int ultimaConsulta;
 
+    /// <summary>La barra: código, código de origen o descripción.</summary>
+    public FiltroCampo FiltroTexto { get; } = new();
     public FiltroRango<string> FiltroCodigo { get; } = new();
     public FiltroLista FiltroMarca { get; } = new("marca");
     public FiltroLista FiltroFamilia { get; } = new("familia");
@@ -58,6 +60,8 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
     public string TextoResumen => Resultado switch
     {
         null => "",
+        { Items.Count: 0 } when FiltroTexto.Valor is not null && (MenorACero || IgualACero || MayorACero) && !(MenorACero && IgualACero && MayorACero)
+            => "0 artículos. Puede que exista con otro stock: probá con las otras tildes de \"Con stock\".",
         { Items.Count: 1 } r => Resumen("1 artículo", r),
         var r => Resumen($"{r.Items.Count} artículos", r),
     };
@@ -93,6 +97,7 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
     [RelayCommand]
     private async Task LimpiarFiltrosAsync()
     {
+        FiltroTexto.Todos = true;
         FiltroCodigo.Todos = true;
         FiltroMarca.Todos = true;
         FiltroFamilia.Todos = true;
@@ -125,7 +130,7 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
             var respuesta = await api.ConsultarStockAsync(new FiltroStockDto(
                 desde, hasta, FiltroMarca.Id, FiltroFamilia.Id, FiltroRubro.Id, FiltroDeposito.Id,
                 MenorACero ? true : null, IgualACero ? true : null, MayorACero ? true : null,
-                Fecha is { } dia && dia.Date < DateTime.Today ? DateOnly.FromDateTime(dia) : null, Costo.Valor.Length == 0 ? null : Costo.Valor));
+                Fecha is { } dia && dia.Date < DateTime.Today ? DateOnly.FromDateTime(dia) : null, Costo.Valor.Length == 0 ? null : Costo.Valor, FiltroTexto.Valor));
             if (esta != Volatile.Read(ref ultimaConsulta))
             {
                 return;
@@ -158,8 +163,8 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
     }
 
     TablaExportable? IExportable.Exportar() => Resultado is null ? null : new TablaExportable("Stock",
-        ["Código", "Descripción", "Rubro", "Stock", "En tránsito", "Costo unitario", "Valorizado"],
-        Resultado.Items.Select(i => new object?[] { i.Codigo, i.Descripcion, i.Rubro, i.Stock, i.EnTransito, i.CostoUnitario, i.Valorizado }).ToList());
+        ["Código", "Cód. origen", "Descripción", "Proveedor", "Rubro", "Stock", "En tránsito", "Costo unitario", "Valorizado"],
+        Resultado.Items.Select(i => new object?[] { i.Codigo, i.CodigoProveedor, i.Descripcion, i.Proveedor, i.Rubro, i.Stock, i.EnTransito, i.CostoUnitario, i.Valorizado }).ToList());
 
     private static string Resumen(string articulos, ConsultaStockDto r) =>
         r.SinCosto == 0 ? articulos : $"{articulos} · {r.SinCosto} sin costo (no suman al total)";

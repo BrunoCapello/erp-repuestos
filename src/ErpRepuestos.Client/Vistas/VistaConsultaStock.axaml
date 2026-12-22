@@ -10,7 +10,7 @@
   <DockPanel Margin="12">
     <!-- Filtros: cada uno con su "Todos" al lado. Enter o F5 actualiza. -->
     <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
-      <Grid ColumnDefinitions="Auto,32,Auto,*">
+      <Grid ColumnDefinitions="Auto,32,Auto,*" RowDefinitions="Auto,Auto">
         <Grid.Styles>
           <Style Selector="TextBlock.filtro">
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -29,7 +29,17 @@
           <KeyBinding Gesture="Enter" Command="{Binding ActualizarCommand}" />
         </Grid.KeyBindings>
 
-        <StackPanel Spacing="6">
+        <StackPanel Grid.ColumnSpan="4" Orientation="Horizontal" Margin="0,0,0,6">
+          <TextBlock Classes="filtro" Text="Artículo" />
+          <TextBox Text="{Binding FiltroTexto.Texto}" Width="460" PlaceholderText="{x:Static vm:BuscadorArticuloViewModel.Ayuda}">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{StaticResource Icono.Buscar}" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroTexto.Todos}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Spacing="6">
           <StackPanel Orientation="Horizontal">
             <TextBlock Classes="filtro" Text="Código desde" />
             <TextBox Text="{Binding FiltroCodigo.Desde}" Width="95" />
@@ -51,7 +61,7 @@
           </StackPanel>
         </StackPanel>
 
-        <StackPanel Grid.Column="2" Spacing="6">
+        <StackPanel Grid.Row="1" Grid.Column="2" Spacing="6">
           <StackPanel Orientation="Horizontal">
             <TextBlock Classes="filtro" Text="Rubro" />
             <AutoCompleteBox ItemsSource="{Binding FiltroRubro.Nombres}" Text="{Binding FiltroRubro.Texto}"
@@ -73,7 +83,7 @@
           </StackPanel>
         </StackPanel>
 
-        <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Spacing="6">
+        <StackPanel Grid.Row="1" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Spacing="6">
           <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
             <TextBlock Text="Stock al" Foreground="#555" VerticalAlignment="Center" />
             <CalendarDatePicker SelectedDate="{Binding Fecha}" Width="130" ToolTip.Tip="Un día anterior muestra el stock como quedó ese día" />
@@ -122,38 +132,44 @@
     <!-- Listado -->
     <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
       <DockPanel>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="80,*,160,110,110,130,150" Background="#F5F5F5">
+        <Border DockPanel.Dock="Top" Background="#F5F5F5" Padding="12,0">
+        <Grid ColumnDefinitions="80,120,*,150,130,90,100,125,140">
           <Grid.Styles>
             <Style Selector="TextBlock">
               <Setter Property="FontWeight" Value="SemiBold" />
-              <Setter Property="Margin" Value="12,8,0,8" />
+              <Setter Property="Margin" Value="0,8" />
             </Style>
           </Grid.Styles>
           <TextBlock Text="Código" />
-          <TextBlock Grid.Column="1" Text="Descripción" />
-          <TextBlock Grid.Column="2" Text="Rubro" />
-          <TextBlock Grid.Column="3" Text="Stock" HorizontalAlignment="Right" Margin="0,8,12,8" />
-          <TextBlock Grid.Column="4" Text="En tránsito" HorizontalAlignment="Right" Margin="0,8,12,8" ToolTip.Tip="Pedido en órdenes de compra y todavía sin recibir" />
-          <TextBlock Grid.Column="5" Text="Costo unitario" HorizontalAlignment="Right" Margin="0,8,12,8" />
-          <TextBlock Grid.Column="6" Text="Valorizado" HorizontalAlignment="Right" Margin="0,8,24,8" />
+          <TextBlock Grid.Column="1" Text="Cód. origen" ToolTip.Tip="El código que le da el proveedor" />
+          <TextBlock Grid.Column="2" Text="Descripción" />
+          <TextBlock Grid.Column="3" Text="Proveedor" />
+          <TextBlock Grid.Column="4" Text="Rubro" />
+          <TextBlock Grid.Column="5" Text="Stock" HorizontalAlignment="Right" Margin="0,8,12,8" />
+          <TextBlock Grid.Column="6" Text="En tránsito" HorizontalAlignment="Right" Margin="0,8,12,8" ToolTip.Tip="Pedido en órdenes de compra y todavía sin recibir" />
+          <TextBlock Grid.Column="7" Text="Costo unitario" HorizontalAlignment="Right" Margin="0,8,12,8" />
+          <TextBlock Grid.Column="8" Text="Valorizado" HorizontalAlignment="Right" Margin="0,8,12,8" />
         </Grid>
+        </Border>
         <ListBox ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" Background="Transparent">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:FilaStock">
-              <Grid ColumnDefinitions="80,*,160,110,110,130,150" Classes.sinCosto="{Binding SinCosto}">
+              <Grid ColumnDefinitions="80,120,*,150,130,90,100,125,140" Classes.sinCosto="{Binding SinCosto}">
                 <Grid.Styles>
                   <Style Selector="Grid.sinCosto TextBlock">
                     <Setter Property="Foreground" Value="#C62828" />
                   </Style>
                 </Grid.Styles>
                 <TextBlock Text="{Binding Dato.Codigo}" />
-                <TextBlock Grid.Column="1" Text="{Binding Dato.Descripcion}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                <TextBlock Grid.Column="2" Text="{Binding Dato.Rubro}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="3" Text="{Binding Dato.Stock, StringFormat='{}{0:#,0.###}'}" HorizontalAlignment="Right" Margin="0,0,12,0"
+                <TextBlock Grid.Column="1" Text="{Binding Dato.CodigoProveedor}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="2" Text="{Binding Dato.Descripcion}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="3" Text="{Binding Dato.Proveedor}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="4" Text="{Binding Dato.Rubro}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="5" Text="{Binding Dato.Stock, StringFormat='{}{0:#,0.###}'}" HorizontalAlignment="Right" Margin="0,0,12,0"
                            FontWeight="SemiBold" />
-                <TextBlock Grid.Column="4" Text="{Binding Dato.EnTransito, StringFormat='{}{0:#,0.###;-#,0.###;–}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="5" Text="{Binding Dato.CostoUnitario, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="6" Text="{Binding Dato.Valorizado, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="6" Text="{Binding Dato.EnTransito, StringFormat='{}{0:#,0.###;-#,0.###;–}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="7" Text="{Binding Dato.CostoUnitario, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="8" Text="{Binding Dato.Valorizado, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>

@@ -167,13 +167,13 @@ public partial class VistaCompra : UserControl
                 if (indice >= 0 && indice < vm.Filas.Count)
                 {
                     var destino = vm.Filas[indice];
-                    Enfocar(destino.Cargado || campo is "Descripcion" or "CodigoOrigen" ? campo : "Codigo", destino);
+                    Enfocar(destino.Cargado ? campo : "Codigo", destino);
                 }
 
                 break;
-            case (Key.Enter, KeyModifiers.Control) when campo == "Descripcion":
+            case (Key.Enter, KeyModifiers.Control) when campo == "Codigo":
                 e.Handled = true;
-                vm.UsarConcepto(fila);
+                vm.UsarConcepto(fila, fila.Codigo);
                 break;
             case (Key.Enter, KeyModifiers.None):
                 e.Handled = true;
@@ -188,13 +188,13 @@ public partial class VistaCompra : UserControl
         switch (campo)
         {
             case "Codigo":
-                await compra.BuscarCodigoAsync(fila);
+                await compra.BuscarArticuloAsync(fila);
                 break;
             case "CodigoOrigen":
-                await compra.BuscarCodigoOrigenAsync(fila);
+                compra.ConfirmarCodigoOrigen(fila);
                 break;
             case "Descripcion":
-                await compra.BuscarDescripcionAsync(fila);
+                Enfocar("Cantidad", fila);
                 break;
             default:
                 if (!Teclado.TodoSeleccionado(celda))

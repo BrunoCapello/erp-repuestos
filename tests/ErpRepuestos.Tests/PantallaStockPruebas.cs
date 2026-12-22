@@ -33,8 +33,8 @@ public sealed class PantallaStockPruebas(BaseDeDatosDePrueba bd) : IClassFixture
         Assert.Equal("Depósito central", ajuste.Deposito?.Nombre);
         Assert.False(ajuste.GrabarCommand.CanExecute(null));
 
-        ajuste.Codigo = "5001";
-        await ajuste.BuscarCodigoCommand.ExecuteAsync(null);
+        ajuste.Buscador.Texto = "5001";
+        await ajuste.Buscador.BuscarAsync();
         Assert.Equal("Pastilla de freno delantera", ajuste.Articulo?.Descripcion);
         Assert.Equal(0, ajuste.StockDeposito);
 
@@ -81,8 +81,8 @@ public sealed class PantallaStockPruebas(BaseDeDatosDePrueba bd) : IClassFixture
         await CrearAsync(6002, "Sin stock y sin costo", costo: 0);
         var ajuste = new AjusteStockViewModel(cliente, cliente);
         await ajuste.IniciarAsync();
-        ajuste.Codigo = "6001";
-        await ajuste.BuscarCodigoCommand.ExecuteAsync(null);
+        ajuste.Buscador.Texto = "6001";
+        await ajuste.Buscador.BuscarAsync();
         ajuste.CantidadIngreso = 5;
         await ajuste.GrabarCommand.ExecuteAsync(null);
 
@@ -120,11 +120,11 @@ public sealed class PantallaStockPruebas(BaseDeDatosDePrueba bd) : IClassFixture
     {
         var ajuste = new AjusteStockViewModel(cliente, cliente);
         await ajuste.IniciarAsync();
-        ajuste.Codigo = "99999";
+        ajuste.Buscador.Texto = "99999";
 
-        await ajuste.BuscarCodigoCommand.ExecuteAsync(null);
+        await ajuste.Buscador.BuscarAsync();
 
-        Assert.Equal("No hay ningún artículo activo con el código 99999.", ajuste.Error);
+        Assert.Contains("\"99999\"", ajuste.Buscador.Error);
         Assert.Null(ajuste.Articulo);
     }
 

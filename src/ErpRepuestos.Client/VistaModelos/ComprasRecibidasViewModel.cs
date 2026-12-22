@@ -60,9 +60,7 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
     [ObservableProperty]
     private bool porEntrega;
 
-    [ObservableProperty]
-    private string codigoArticulo = "";
-
+    /// <summary>La barra: código, código de origen o descripción de un artículo que incluyan.</summary>
     [ObservableProperty]
     private string articulo = "";
 
@@ -113,7 +111,7 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
     [RelayCommand]
     public async Task LimpiarAsync()
     {
-        Texto = CodigoArticulo = Articulo = Usuario = "";
+        Texto = Articulo = Usuario = "";
         Desde = Hasta = null;
         NumeroDesde = NumeroHasta = null;
         Facturadas = Anulados = PorEntrega = false;
@@ -125,7 +123,7 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
     private FiltroComprasDto Filtro() => !EsOrdenes
         ? new FiltroComprasDto(Tipo.Valor, Desde.ADia(), Hasta.ADia(), Texto, null, false, Anulados)
         : new FiltroComprasDto("OrdenCompra", Desde.ADia(), Hasta.ADia(), Texto, Pendientes: !Facturadas, Anulados: Anulados, PorEntrega: PorEntrega,
-            CodigoArticulo: CodigoArticulo, Articulo: Articulo, Marca: FiltroMarca.Id, Rubro: FiltroRubro.Id, NumeroDesde: (long?)NumeroDesde, NumeroHasta: (long?)NumeroHasta,
+            Articulo: Articulo, Marca: FiltroMarca.Id, Rubro: FiltroRubro.Id, NumeroDesde: (long?)NumeroDesde, NumeroHasta: (long?)NumeroHasta,
             DepositoId: Deposito?.Id, Usuario: Usuario);
 
     public ObservableCollection<CompraResumenDto> Filas { get; } = [];
@@ -207,7 +205,7 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
         Seleccionada = Filas.FirstOrDefault(f => f.Id == antes) ?? Filas.FirstOrDefault();
         Total = Filas.Where(f => !f.Estado.StartsWith("Anulad", StringComparison.Ordinal)).Sum(f => f.TotalPesos);
         TotalPendiente = Filas.Sum(f => f.PendientePesos);
-        Resumen = Filas.Count >= 1000 ? "Se ven los 1000 más nuevos: acotá con los filtros." : $"{Filas.Count} {(EsOrdenes ? "orden" : "comprobante")}{(Filas.Count == 1 ? "" : EsOrdenes ? "es" : "s")}. Doble clic o Enter para ver el detalle.";
+        Resumen = Filas.Count >= 1000 ? "Se ven los 1000 más nuevos: acotá con los filtros." : $"{Filas.Count} {(EsOrdenes ? Filas.Count == 1 ? "orden" : "órdenes" : Filas.Count == 1 ? "comprobante" : "comprobantes")}. Doble clic o Enter para ver el detalle.";
     }
 
     /// <summary>Doble clic o Enter.</summary>

@@ -153,10 +153,12 @@
                 <DataTemplate x:DataType="vm:FilaCompra">
                   <Border Classes="fila">
                     <Grid ColumnDefinitions="90,120,*,85,120,125,120,44,70,85,30" Margin="6,0">
-                      <TextBox Tag="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Tu código y Enter. Tab: código de origen o descripción. Enter con el renglón vacío: pasa a Confirmar." />
-                      <TextBox Grid.Column="1" Tag="CodigoOrigen" Text="{Binding CodigoOrigen}" MaxLength="50" ToolTip.Tip="El código que trae la factura del proveedor, y Enter" />
-                      <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                        <TextBox Tag="Descripcion" Text="{Binding Descripcion}" MaxLength="200" PlaceholderText="Palabras de la descripción y Enter, o un gasto (flete, luz)" />
+                      <TextBox Classes.cargado="{Binding Cargado}" Tag="Codigo" Text="{Binding Codigo}" Grid.ColumnSpan="{Binding AnchoBusqueda}" MaxLength="200" PlaceholderText="Código, código de origen o descripción, y Enter. También un gasto (flete, luz)"
+                               ToolTip.Tip="Tu código, el código de origen que trae la factura del proveedor o palabras de la descripción, y Enter. Ctrl+Enter: cargarlo como gasto. Enter con el renglón vacío: pasa a Confirmar." />
+                      <TextBox Grid.Column="1" Tag="CodigoOrigen" Text="{Binding CodigoOrigen}" MaxLength="50" IsVisible="{Binding EsArticulo}" IsReadOnly="{Binding TieneCodigoOrigen}" IsTabStop="{Binding !TieneCodigoOrigen}"
+                               PlaceholderText="sin cargar" ToolTip.Tip="El código que le da el proveedor. Si el artículo no lo tiene, escribilo y queda guardado. Si ya lo tiene, se cambia en Artículos." />
+                      <StackPanel Grid.Column="2" VerticalAlignment="Center" IsVisible="{Binding Cargado}">
+                        <TextBox Tag="Descripcion" Text="{Binding Descripcion}" MaxLength="200" IsReadOnly="{Binding EsArticulo}" IsTabStop="{Binding EsConcepto}" />
                         <TextBlock Text="{Binding Origen}" FontSize="11" Foreground="#6A7380" Margin="10,0,0,3" IsVisible="{Binding TieneOrigen}" />
                       </StackPanel>
                       <NumericUpDown Grid.Column="3" Tag="Cantidad" Value="{Binding Cantidad}" FormatString="#,0.###" IsVisible="{Binding Cargado}" />
@@ -191,7 +193,7 @@
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
             <TextBlock Text="Flechas y Enter para elegir · Esc cancela" Foreground="#555" VerticalAlignment="Center" />
-            <Button Command="{Binding CargarComoConceptoCommand}" IsVisible="{Binding PuedeSerGasto}" ToolTip.Tip="Ctrl+Enter en la descripción hace lo mismo"><TextBlock Text="No es un artículo: cargarlo como gasto" /></Button>
+            <Button Command="{Binding CargarComoConceptoCommand}" IsVisible="{Binding PuedeSerGasto}" ToolTip.Tip="Ctrl+Enter al buscar hace lo mismo"><TextBlock Text="No es un artículo: cargarlo como gasto" /></Button>
           </StackPanel>
           <TextBlock Text="Selección de artículos" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
         </DockPanel>

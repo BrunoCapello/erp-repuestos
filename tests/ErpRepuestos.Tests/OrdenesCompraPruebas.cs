@@ -67,7 +67,8 @@ public sealed class OrdenesCompraPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         await StockAsync(b.Id, 3);
 
         Assert.Equal(["Camara trasera 100", "Cubierta delantera 90"], (await DelProveedorAsync(p)).Select(x => x.Descripcion));
-        Assert.Equal(a.Id, Assert.Single(await DelProveedorAsync(p, "&descripcion=90 cubi")).Id);
+        Assert.Equal(a.Id, Assert.Single(await DelProveedorAsync(p, "&texto=90 cubi")).Id);
+        Assert.Equal(a.Id, Assert.Single(await DelProveedorAsync(p, "&texto=c90")).Id);
         Assert.Equal(b.Id, Assert.Single(await DelProveedorAsync(p, $"&codigoDesde={b.Codigo}")).Id);
         Assert.Equal(a.Id, Assert.Single(await DelProveedorAsync(p, "&stock=BajoMinimo")).Id);
         Assert.Equal(a.Id, Assert.Single(await DelProveedorAsync(p, "&stock=SinStock")).Id);
@@ -200,7 +201,7 @@ public sealed class OrdenesCompraPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         Assert.NotNull(fila.Deposito);
         async Task<Guid[]> Con(string filtro) => (await PlanillaAsync(base_ + "&" + filtro)).Select(x => x.Id).ToArray();
         Assert.Equal([dos.Id, una.Id], await Con(""));
-        Assert.Equal([una.Id], await Con($"codigoArticulo={a.Codigo}"));
+        Assert.Equal([una.Id], await Con($"articulo={a.Codigo}"));
         Assert.Equal([una.Id], await Con("articulo=fino tornillo"));
         Assert.Empty(await Con("articulo=fino tuerca")); // tienen que estar en el mismo renglón
         Assert.Equal([una.Id], await Con($"hasta={Hoy.AddDays(-1):yyyy-MM-dd}"));

@@ -1,3 +1,4 @@
+using ErpRepuestos.Contratos.Articulos;
 using System.Globalization;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Ventas;
@@ -31,50 +32,19 @@ public sealed class ServicioVentas(
 
     private const decimal Tolerancia = 0.01m;
 
-    /// <summary>
-    /// Busca artículos para vender por palabras sueltas, en cualquier orden: "cam 250" trae lo que tenga "cam" y "250"
-    /// en algún lugar de la descripción. Un código exacto sale primero y después lo que empieza con el texto.
-    /// Con "%" funciona como en el sistema anterior ("%CAM%250": "CAM" y después "250"), para quien tenga la costumbre.
-    /// </summary>
-    public async Task<Resultado<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosAsync(
+    /// <summary>Artículos activos por código propio, código de origen o descripción, con el precio para el cliente.</summary>
+    public async Task<Resultado<BusquedaArticulosDto<ArticuloVentaDto>>> BuscarArticulosAsync(
         string? texto, Guid clienteId, Guid? depositoId = null, CancellationToken ct = default, ListaPrecio? lista = null)
     {
         var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == clienteId, ct);
         if (cliente is null)
         {
-            return Resultado<IReadOnlyList<ArticuloVentaDto>>.Invalido("clienteId", "Elegí el cliente primero.");
+            return Resultado<BusquedaArticulosDto<ArticuloVentaDto>>.Invalido("clienteId", "Elegí el cliente primero.");
         }
 
-        var limpio = (texto ?? "").Trim();
-        if (limpio.Length == 0)
-        {
-            return Resultado<IReadOnlyList<ArticuloVentaDto>>.Ok([]);
-        }
-
-        var porDescripcion = contexto.Articulos.AsNoTracking().Where(a => a.Activo);
-        if (limpio.Contains('%'))
-        {
-            var patron = Escapar(limpio);
-            porDescripcion = porDescripcion.Where(a => EF.Functions.ILike(a.Descripcion, patron.EndsWith('%') ? patron : patron + "%", "\\"));
-        }
-        else
-        {
-            foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct().Take(8))
-            {
-                var patron = "%" + Escapar(palabra) + "%";
-                porDescripcion = porDescripcion.Where(a => EF.Functions.ILike(a.Descripcion, patron, "\\"));
-            }
-        }
-
-        var empieza = Escapar(limpio) + "%";
-        var articulos = await contexto.Articulos.AsNoTracking()
-            .Where(a => a.Activo && (a.Codigo == limpio || porDescripcion.Select(p => p.Id).Contains(a.Id)))
-            .OrderBy(a => a.Codigo == limpio ? 0 : EF.Functions.ILike(a.Descripcion, empieza, "\\") ? 1 : 2)
-            .ThenBy(a => a.Descripcion)
-            .Take(MaximoResultados)
-            .Include(a => a.Marca).Include(a => a.Rubro).Include(a => a.Familia)
-            .ToListAsync(ct);
-        return Resultado<IReadOnlyList<ArticuloVentaDto>>.Ok(await ADtoVentaAsync(articulos, cliente, depositoId, ct, lista));
+        var (porCodigo, articulos) = await contexto.Articulos.AsNoTracking().Include(a => a.Marca).Include(a => a.Rubro).Include(a => a.Familia)
+            .Where(a => a.Activo).BuscarAsync(texto, null, MaximoResultados, ct);
+        return Resultado<BusquedaArticulosDto<ArticuloVentaDto>>.Ok(new(porCodigo, await ADtoVentaAsync(articulos, cliente, depositoId, ct, lista, texto)));
     }
 
     /// <summary>
@@ -770,11 +740,14 @@ public sealed class ServicioVentas(
         var articulos = await contexto.Articulos.AsNoTracking().Include(a => a.Marca).Include(a => a.Rubro).Include(a => a.Familia)
             .Where(a => idsArticulos.Contains(a.Id)).ToListAsync(ct);
         var porId = (await ADtoVentaAsync(articulos, cliente, null, ct)).ToDictionary(a => a.Id);
+        var codigosOrigen = (await contexto.ProveedoresDeAsync(idsArticulos, ct)).ToDictionary(g => g.Key,
+            g => (IReadOnlyList<string>)g.Select(p => p.CodigoArticulo?.Trim() ?? "").Where(c => c.Length > 0).ToList());
         return Resultado<IReadOnlyList<PendienteFacturarDto>>.Ok(comprobantes.Select(c => new PendienteFacturarDto(
                 c.Id, c.Tipo.Nombre(c.Circuito), c.NumeroCompleto, c.Fecha, c.Total,
                 c.Items.Where(i => i.Pendiente > 0 && i.ArticuloId is not null && porId.ContainsKey(i.ArticuloId.Value))
                     .OrderBy(i => i.Linea)
-                    .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(c, i), i.Bonificacion, porId[i.ArticuloId!.Value], i.Linea))
+                    .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(c, i), i.Bonificacion, porId[i.ArticuloId!.Value], i.Linea,
+                        codigosOrigen.GetValueOrDefault(i.ArticuloId.Value)))
                     .ToList(),
                 c.DescuentoPorcentaje, c.ValidaCuentaCorriente, c.Tipo == TipoComprobante.Remito, c.Transporte))
             .ToList());
@@ -1106,7 +1079,7 @@ public sealed class ServicioVentas(
         }, ct);
 
     private async Task<IReadOnlyList<ArticuloVentaDto>> ADtoVentaAsync(
-        List<Articulo> articulos, Cliente cliente, Guid? depositoId, CancellationToken ct, ListaPrecio? lista = null)
+        List<Articulo> articulos, Cliente cliente, Guid? depositoId, CancellationToken ct, ListaPrecio? lista = null, string? texto = null)
     {
         var tabla = await precios.ObtenerAsync(ct);
         var ids = articulos.Select(a => a.Id).ToList();
@@ -1123,12 +1096,13 @@ public sealed class ServicioVentas(
         return articulos.Select(a =>
             {
                 var neto = PrecioNetoCliente(tabla, a, cliente, lista);
+                var proveedor = proveedores[a.Id].DelTexto(texto);
                 return new ArticuloVentaDto(a.Id, a.Codigo, a.Descripcion, a.Marca?.Nombre, a.Ubicacion, stock.GetValueOrDefault(a.Id),
                     neto, CalculadoraComprobante.Redondear(neto * (1 + a.AlicuotaIva.Porcentaje() / 100m)), a.AlicuotaIva.ToString(),
                     a.DescuentoMaximo(lista ?? cliente.Lista), a.PermiteStockNegativo, comprometido.GetValueOrDefault(a.Id),
                     a.Rubro?.Nombre, a.Familia?.Nombre, a.ImpuestoInterno, a.GarantiaMeses, a.CostoModificadoEn, porRecibir.GetValueOrDefault(a.Id),
-                    proveedores[a.Id].FirstOrDefault()?.RazonSocial, a.FotoCargadaEn is not null,
-                    DescuentoCliente.Para(descuentos, a.Id, a.MarcaId, a.RubroId));
+                    proveedor?.RazonSocial, a.FotoCargadaEn is not null,
+                    DescuentoCliente.Para(descuentos, a.Id, a.MarcaId, a.RubroId), proveedor?.CodigoArticulo);
             })
             .ToList();
     }

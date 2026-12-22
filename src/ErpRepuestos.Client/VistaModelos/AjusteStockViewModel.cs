@@ -9,14 +9,32 @@ using ErpRepuestos.Contratos.Inventario;
 namespace ErpRepuestos.Client.VistaModelos;
 
 /// <summary>
-/// Ajuste manual de stock, en el orden del sistema anterior: primero el artículo (código + Enter o descripción),
+/// Ajuste manual de stock, en el orden del sistema anterior: primero el artículo (código, código de origen o descripción, y Enter),
 /// después el depósito y la cantidad. Dos solapas: "Ingreso / Egreso" suma o resta unidades,
 /// y "Ajuste por conteo" deja el stock en lo que se contó (por ejemplo, después de un inventario).
 /// A la derecha se ve el stock actual y cómo queda antes de grabar.
 /// </summary>
-public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticulos)
-    : PestanaViewModel(Titulos.AjustesStock, "Ingresos, egresos y ajustes por inventario.")
+public partial class AjusteStockViewModel : PestanaViewModel
 {
+    private readonly IApiStock api;
+
+    public AjusteStockViewModel(IApiStock api, IApiArticulos apiArticulos)
+        : base(Titulos.AjustesStock, "Ingresos, egresos y ajustes por inventario.")
+    {
+        this.api = api;
+        Buscador = new BuscadorArticuloViewModel(apiArticulos);
+        Buscador.Elegido += a =>
+        {
+            Mensaje = null;
+            Articulo = a;
+            return Carga;
+        };
+        Buscador.Seguir += () => FocoPedido?.Invoke("Cantidad");
+    }
+
+    /// <summary>La barra para elegir el artículo.</summary>
+    public BuscadorArticuloViewModel Buscador { get; }
+
     public const int SolapaIngresoEgreso = 0;
     public const int SolapaConteo = 1;
 
@@ -38,9 +56,7 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
     public ObservableCollection<StockEnDepositoDto> StockPorDeposito { get; } = [];
     public ObservableCollection<MovimientoStockDto> Movimientos { get; } = [];
 
-    [ObservableProperty] private string codigo = "";
-
-    /// <summary>El artículo elegido (por código o por descripción).</summary>
+    /// <summary>El artículo elegido.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HayArticulo))]
     [NotifyCanExecuteChangedFor(nameof(GrabarCommand))]
@@ -94,7 +110,7 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
 
     public bool HayArticulo => Articulo is not null;
 
-    /// <summary>Pide a la vista que lleve el cursor a un campo: "Cantidad" al elegir el artículo, "Codigo" después de grabar.</summary>
+    /// <summary>Pide a la vista que lleve el cursor a la cantidad.</summary>
     public event Action<string>? FocoPedido;
 
     public decimal? StockDeposito => Detalle is null || Deposito is null
@@ -128,49 +144,6 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
         Deposito = Depositos.FirstOrDefault();
     }
 
-    /// <summary>Para el desplegable de la descripción: los artículos activos que tienen todas las palabras escritas.</summary>
-    public async Task<IEnumerable<object>> BuscarPorDescripcionAsync(string? texto, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(texto) || texto.Trim().Length < 2)
-        {
-            return [];
-        }
-
-        var resultado = await apiArticulos.BuscarArticulosAsync(new FiltroArticulosDto(Descripcion: texto, Tamano: 30));
-        return resultado.Valor?.Items ?? [];
-    }
-
-    /// <summary>Enter en el código: trae ese artículo.</summary>
-    [RelayCommand]
-    private async Task BuscarCodigoAsync()
-    {
-        Mensaje = null;
-        var codigo = Codigo.Trim();
-        if (codigo.Length == 0 || !codigo.All(char.IsAsciiDigit))
-        {
-            Error = "Escribí el código del artículo (solo números).";
-            return;
-        }
-
-        var resultado = await apiArticulos.ObtenerArticuloPorCodigoAsync(codigo);
-        if (!resultado.Correcto)
-        {
-            Error = resultado.Error;
-            return;
-        }
-
-        if (resultado.Valor is not { Activo: true } a)
-        {
-            Error = $"No hay ningún artículo activo con el código {codigo}.";
-            return;
-        }
-
-        var encontrado = new ArticuloResumenDto(a.Id, a.Codigo, a.Descripcion, null, null, a.MonedaCosto, a.Costo, a.Precios,
-            a.Activo, a.PublicarWeb, a.PermiteStockNegativo);
-        Articulo = encontrado;
-        await Carga;
-    }
-
     /// <summary>La carga del stock del artículo elegido (las pruebas la esperan).</summary>
     public Task Carga { get; private set; } = Task.CompletedTask;
 
@@ -187,7 +160,6 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
             return;
         }
 
-        Codigo = value.Codigo;
         await RecargarAsync(value.Id);
         FocoPedido?.Invoke("Cantidad");
     }
@@ -197,6 +169,13 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
     {
         if (Articulo is not { } elegido || Deposito is not { } dep)
         {
+            return;
+        }
+
+        if (!Buscador.AlDia)
+        {
+            Error = $"El ajuste es para {elegido.Codigo} · {elegido.Descripcion}, pero escribiste otra cosa. Dale Enter para buscarla.";
+            Buscador.Enfocar();
             return;
         }
 
@@ -224,7 +203,7 @@ public partial class AjusteStockViewModel(IApiStock api, IApiArticulos apiArticu
             CantidadContada = null;
             Observaciones = null;
             await RecargarAsync(elegido.Id);
-            FocoPedido?.Invoke("Codigo");
+            Buscador.Enfocar();
             Mensaje = $"Ajuste grabado. {elegido.Codigo} · {elegido.Descripcion}: en {dep.Nombre} pasó de {anterior:#,0.###} a {StockDeposito:#,0.###}.";
         }
         finally

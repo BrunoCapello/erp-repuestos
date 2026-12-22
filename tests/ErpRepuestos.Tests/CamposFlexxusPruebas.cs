@@ -112,7 +112,7 @@ public sealed class CamposFlexxusPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         vm.CodigoCliente = cliente.Codigo;
         await vm.BuscarClientePorCodigoAsync();
         vm.Renglones[0].Codigo = articulo.Codigo;
-        await vm.BuscarCodigoAsync(vm.Renglones[0]);
+        await vm.BuscarArticuloAsync(vm.Renglones[0]);
         vm.Renglones[0].Cantidad = 3;
         vm.DescuentoPorcentaje = 7;
         vm.AgregarCuenta();

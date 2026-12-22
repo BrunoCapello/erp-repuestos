@@ -55,7 +55,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         Assert.Equal(36_300m, vm.Ficha?.Precios.PublicoFinal);
         Assert.Equal(["VN-9018", "909018"], vm.Ficha?.CodigosAlternativos);
 
-        vm.FiltroDescripcion.Texto = "trasera cubierta";
+        vm.FiltroTexto.Texto = "trasera cubierta";
         await vm.BuscarCommand.ExecuteAsync(null);
         var encontrado = Assert.Single(vm.Articulos);
         Assert.Equal("Vini", encontrado.Marca);
@@ -161,7 +161,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         Assert.Equal("Espejo con regulación", vm.Ficha?.DescripcionWeb);
         Assert.False(vm.Ficha?.PermiteStockNegativo);
 
-        vm.FiltroDescripcion.Texto = "espejo filtro";
+        vm.FiltroTexto.Texto = "espejo filtro";
         vm.FiltroCodigo.Desde = "81002";
         Assert.False(vm.FiltroCodigo.Todos);
         await vm.BuscarCommand.ExecuteAsync(null);
@@ -182,8 +182,8 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         Assert.False(vm.SoloWeb);
         Assert.Null(vm.FiltroAlta.Hasta);
         Assert.True(vm.FiltroAlta.Todos);
-        Assert.Equal("", vm.FiltroDescripcion.Texto);
-        Assert.True(vm.FiltroDescripcion.Todos);
+        Assert.Equal("", vm.FiltroTexto.Texto);
+        Assert.True(vm.FiltroTexto.Todos);
 
         vm.FiltroCodigo.Hasta = "abc";
         await vm.BuscarCommand.ExecuteAsync(null);
@@ -218,10 +218,10 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         Assert.All(vm.Articulos, a => Assert.Equal("Fortaleza", a.Marca));
 
         // La búsqueda de arriba es solo por descripción: una aplicación no encuentra nada.
-        vm.FiltroDescripcion.Texto = "blitz";
+        vm.FiltroTexto.Texto = "blitz";
         await vm.BuscarCommand.ExecuteAsync(null);
         Assert.Empty(vm.Articulos);
-        vm.FiltroDescripcion.Texto = "reforzada 428";
+        vm.FiltroTexto.Texto = "reforzada 428";
         await vm.BuscarCommand.ExecuteAsync(null);
         Assert.Single(vm.Articulos);
 
@@ -231,8 +231,8 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
 
         vm.FiltroMarca.Todos = true;
         Assert.Equal("", vm.FiltroMarca.Texto);
-        vm.FiltroDescripcion.Texto = "";
-        Assert.True(vm.FiltroDescripcion.Todos);
+        vm.FiltroTexto.Texto = "";
+        Assert.True(vm.FiltroTexto.Todos);
 
         vm.FiltroCodigoBarras.Texto = "779";
         Assert.False(vm.FiltroCodigoBarras.Todos);

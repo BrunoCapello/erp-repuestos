@@ -101,13 +101,15 @@ public sealed class PedidosPendientesPruebas(BaseDeDatosDePrueba bd) : PruebasCo
         var p = vm.Pendientes;
 
         p.Alternar(p.Lineas[0]);
-        p.CodigoArticulo = a.Codigo;
+        p.Articulo = a.Codigo;
         Assert.Equal(4, p.Lineas.Count); // dos pedidos con un artículo cada uno
         Assert.Equal(1, p.TotalLineas);
+        p.Articulo = "filtro casc";
+        Assert.Equal(4, p.Lineas.Count);
         p.Agrupado = false;
         Assert.All(p.Lineas, l => Assert.True(l.EsItem));
         p.Agrupado = true;
-        p.CodigoArticulo = "";
+        p.Articulo = "";
         p.Numero = primero.NumeroCompleto;
         Assert.Equal(3, p.Lineas.Count);
         p.Numero = "";

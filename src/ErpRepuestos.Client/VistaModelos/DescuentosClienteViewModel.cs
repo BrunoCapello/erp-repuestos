@@ -11,8 +11,30 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// Una solapa "Descuentos por…" de la ficha del cliente: por rubro, por marca o por artículo. Los cambios se guardan
 /// recién al guardar la ficha.
 /// </summary>
-public partial class DescuentosClienteViewModel(string tipo, IApiArticulos? api) : ObservableObject
+public partial class DescuentosClienteViewModel : ObservableObject
 {
+    private readonly string tipo;
+    private readonly IApiArticulos? api;
+
+    public DescuentosClienteViewModel(string tipo, IApiArticulos? api)
+    {
+        this.tipo = tipo;
+        this.api = api;
+        if (EsArticulo && api is not null)
+        {
+            Buscador = new BuscadorArticuloViewModel(api);
+            Buscador.Elegido += a =>
+            {
+                Usar(a.Id, a.Codigo, a.Descripcion);
+                return Task.CompletedTask;
+            };
+            Buscador.Seguir += () => PorcentajePedido?.Invoke();
+        }
+    }
+
+    /// <summary>La barra para elegir el artículo, en "Descuentos x artículos".</summary>
+    public BuscadorArticuloViewModel? Buscador { get; }
+
     public bool EsArticulo => tipo == "Articulo";
 
     public string Titulo => tipo switch { "Rubro" => "Descuentos x rubros", "Marca" => "Descuentos x marcas", _ => "Descuentos x artículos" };
@@ -24,9 +46,6 @@ public partial class DescuentosClienteViewModel(string tipo, IApiArticulos? api)
     /// <summary>Rubros o marcas para elegir.</summary>
     public ObservableCollection<ClasificacionDto> Opciones { get; } = [];
 
-    /// <summary>Artículos que coinciden con la descripción escrita, cuando hay más de uno.</summary>
-    public ObservableCollection<ArticuloResumenDto> Coincidencias { get; } = [];
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AgregarCommand), nameof(ModificarCommand), nameof(QuitarCommand), nameof(QuitarTodosCommand))]
     private bool editable;
@@ -36,11 +55,7 @@ public partial class DescuentosClienteViewModel(string tipo, IApiArticulos? api)
     private DescuentoClienteDto? seleccionada;
 
     [ObservableProperty] private ClasificacionDto? opcion;
-    [ObservableProperty] private string codigo = "";
-    [ObservableProperty] private string descripcion = "";
     [ObservableProperty] private decimal? porcentaje;
-    [ObservableProperty] private ArticuloResumenDto? coincidencia;
-    [ObservableProperty] private bool mostrarCoincidencias;
     [ObservableProperty] private string? error;
 
     /// <summary>La vista lleva el foco al %.</summary>
@@ -78,79 +93,10 @@ public partial class DescuentosClienteViewModel(string tipo, IApiArticulos? api)
 
     public IEnumerable<DescuentoClienteDto> Datos() => Filas;
 
-    /// <summary>Enter en el código.</summary>
-    [RelayCommand]
-    public async Task BuscarCodigoAsync()
-    {
-        Error = null;
-        if (api is null || Codigo.Trim() is not { Length: > 0 } buscado)
-        {
-            return;
-        }
-
-        var resultado = await api.ObtenerArticuloPorCodigoAsync(buscado);
-        if (!resultado.Correcto || resultado.Valor is not { } a)
-        {
-            Error = resultado.Error ?? $"No hay ningún artículo con el código {buscado}.";
-            return;
-        }
-
-        Usar(a.Id, a.Codigo, a.Descripcion);
-    }
-
-    /// <summary>Enter en la descripción: si hay una sola coincidencia la usa; si no, muestra la lista.</summary>
-    [RelayCommand]
-    public async Task BuscarDescripcionAsync()
-    {
-        Error = null;
-        if (api is null || Descripcion.Trim() is not { Length: > 0 } buscada)
-        {
-            return;
-        }
-
-        var resultado = await api.BuscarArticulosAsync(new FiltroArticulosDto(Descripcion: buscada, Tamano: 50));
-        if (!resultado.Correcto)
-        {
-            Error = resultado.Error;
-            return;
-        }
-
-        Coincidencias.Clear();
-        foreach (var a in resultado.Valor!.Items)
-        {
-            Coincidencias.Add(a);
-        }
-
-        switch (Coincidencias.Count)
-        {
-            case 0:
-                Error = $"No hay ningún artículo que tenga \"{buscada}\".";
-                break;
-            case 1:
-                Usar(Coincidencias[0].Id, Coincidencias[0].Codigo, Coincidencias[0].Descripcion);
-                break;
-            default:
-                Coincidencia = Coincidencias[0];
-                MostrarCoincidencias = true;
-                break;
-        }
-    }
-
-    /// <summary>Enter o doble clic en una coincidencia.</summary>
-    [RelayCommand]
-    public void ElegirCoincidencia()
-    {
-        if (Coincidencia is { } c)
-        {
-            Usar(c.Id, c.Codigo, c.Descripcion);
-        }
-    }
-
     private void Usar(Guid id, string codigoArticulo, string descripcionArticulo)
     {
-        MostrarCoincidencias = false;
-        Codigo = codigoArticulo;
-        Descripcion = descripcionArticulo;
+        Error = null;
+        Buscador?.Mostrar(codigoArticulo, descripcionArticulo);
         articulo = (id, codigoArticulo, descripcionArticulo);
         PorcentajePedido?.Invoke();
     }
@@ -160,11 +106,11 @@ public partial class DescuentosClienteViewModel(string tipo, IApiArticulos? api)
     {
         Error = null;
         (Guid Id, string? Codigo, string Descripcion)? elegido = EsArticulo
-            ? articulo is { } a && a.Codigo == Codigo.Trim() ? a : null
+            ? Buscador is { AlDia: true } ? articulo : null
             : Opcion is { } o ? (o.Id, null, o.Nombre) : null;
         if (elegido is not { } e)
         {
-            Error = EsArticulo ? "Buscá el artículo por código o descripción (Enter) antes de agregarlo." : $"Elegí {(tipo == "Rubro" ? "el rubro" : "la marca")}.";
+            Error = EsArticulo ? "Buscá el artículo (Enter) antes de agregarlo." : $"Elegí {(tipo == "Rubro" ? "el rubro" : "la marca")}.";
             return;
         }
 
@@ -235,8 +181,8 @@ public partial class DescuentosClienteViewModel(string tipo, IApiArticulos? api)
 
     private void LimpiarCarga()
     {
-        (Opcion, articulo, Porcentaje, Codigo, Descripcion) = (null, null, null, "", "");
-        MostrarCoincidencias = false;
+        (Opcion, articulo, Porcentaje) = (null, null, null);
+        Buscador?.Limpiar();
         Error = null;
     }
 }

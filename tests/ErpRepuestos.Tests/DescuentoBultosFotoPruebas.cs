@@ -25,7 +25,7 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
         if (articulo is not null)
         {
             vm.Renglones[0].Codigo = articulo;
-            await vm.BuscarCodigoAsync(vm.Renglones[0]);
+            await vm.BuscarArticuloAsync(vm.Renglones[0]);
             vm.Renglones[0].Cantidad = cantidad;
         }
 
@@ -136,7 +136,7 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
         var otro = await ArticuloAsync("Optica sin foto");
         var vm = new ArticulosViewModel(Cliente, puedeEditar: true);
         await vm.IniciarAsync();
-        vm.FiltroDescripcion.Texto = "optica con foto";
+        vm.FiltroTexto.Texto = "optica con foto";
         await vm.BuscarCommand.ExecuteAsync(null);
         await Esperar(() => vm.Ficha?.Id == a.Id);
         Assert.False(vm.TieneFoto);
@@ -160,7 +160,7 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
         fa.RenglonActual = fa.Renglones[0];
         await Esperar(() => fa.FotoArticulo is not null);
         fa.Renglones[1].Codigo = otro.Codigo;
-        await fa.BuscarCodigoAsync(fa.Renglones[1]);
+        await fa.BuscarArticuloAsync(fa.Renglones[1]);
         fa.RenglonActual = fa.Renglones[1];
         Assert.Null(fa.FotoArticulo);
 

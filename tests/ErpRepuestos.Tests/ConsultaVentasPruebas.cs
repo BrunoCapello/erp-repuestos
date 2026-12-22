@@ -103,9 +103,9 @@ public sealed class ConsultaVentasPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         await nota.IniciarAsync();
         await nota.BuscarClientePorCodigoAsync();
         var fila = nota.Renglones[0];
-        fila.Descripcion = "Intereses por mora";
-        await nota.BuscarDescripcionAsync(fila);
-        Assert.Equal((true, 1m), (fila.EsConcepto, fila.Cantidad));
+        fila.Codigo = "Intereses por mora";
+        await nota.BuscarArticuloAsync(fila);
+        Assert.Equal((true, 1m, "", "Intereses por mora"), (fila.EsConcepto, fila.Cantidad, fila.Codigo, fila.Descripcion));
         fila.PrecioUnitario = 1210;
         Assert.Equal((1210m, 210m), (nota.Total, nota.Iva));
 

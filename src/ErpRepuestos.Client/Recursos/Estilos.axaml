@@ -219,4 +219,8 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="FontSize" Value="13" />
   </Style>
+  <!-- Con el renglón cargado la celda del código es angosta: sin el texto de ayuda, que quedaría cortado. -->
+  <Style Selector="TextBox.cargado /template/ TextBlock#PART_Placeholder">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
 </Styles>
