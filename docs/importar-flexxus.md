@@ -41,7 +41,7 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 - El código del ERP es el **código particular** de Flexxus (el que se ve en las pantallas, ej. 2832).
 - El código se copia tal cual, con los ceros adelante: `09940` y `9940` son dos artículos distintos y cada uno se
   busca por su código.
-- Proveedores de cada artículo: se traen los vigentes, con el código que le da cada uno, más los que aparecen en alguna factura
+- Proveedores de cada artículo: se traen los vigentes, con el código que le da cada uno, su precio y desde cuándo vale (un precio más nuevo cargado en el ERP no se pisa), más los que aparecen en alguna factura
   de compra. El último ingreso sale de esas facturas; con `--flexxus-compras "<conexión a DB-MLT-...gdb>"` cuenta también las de la
   segunda base. La posición arancelaria está vacía en Flexxus: se carga a mano en la ficha.
 - Listas: la 1 de Flexxus es la pública, la 2 la de mecánicos y la 3 la mayorista.
