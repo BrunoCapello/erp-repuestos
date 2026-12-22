@@ -65,7 +65,7 @@
           <DataGrid.Columns>
             <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Código" Binding="{Binding Dato.Codigo}" SortMemberPath="CodigoNumero" Width="85" />
             <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Artículo" Binding="{Binding Dato.Descripcion}" Width="330" />
-            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Cód. proveedor" Binding="{Binding Dato.CodigoProveedor}" Width="150" />
+            <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Cód. origen" Binding="{Binding Dato.CodigoProveedor}" Width="150" />
             <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Proveedor" Binding="{Binding Proveedor}" Width="170" />
             <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Precio unit." Binding="{Binding Precio, StringFormat='{}{0:N2}', TargetNullValue='Sin cotización'}" Width="125" CellStyleClasses="num" />
             <DataGridTextColumn x:DataType="vm:FilaProveedor" Header="Stock" Binding="{Binding Dato.Stock, StringFormat='{}{0:#,0.###}'}" Width="80" CellStyleClasses="num total" />
@@ -85,7 +85,7 @@
             <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Código" Binding="{Binding Origen.Dato.Codigo}" SortMemberPath="Origen.CodigoNumero" Width="85" />
             <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Artículo" Binding="{Binding Origen.Dato.Descripcion}" Width="*" />
             <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Proveedor" Binding="{Binding Origen.Proveedor}" Width="190" />
-            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Cód. proveedor" Binding="{Binding Origen.Dato.CodigoProveedor}" Width="150" />
+            <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Cód. origen" Binding="{Binding Origen.Dato.CodigoProveedor}" Width="150" />
             <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Cantidad" Binding="{Binding Cantidad, StringFormat='{}{0:#,0.###}'}" Width="100" CellStyleClasses="num" />
             <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="Precio unit." Binding="{Binding Origen.Precio, StringFormat='{}{0:N2}', TargetNullValue='Sin cotización'}" Width="125" CellStyleClasses="num" />
             <DataGridTextColumn x:DataType="vm:FilaAComprar" Header="% Bon." Binding="{Binding Bonificacion, StringFormat='{}{0:0.##}'}" Width="85" CellStyleClasses="num" />
@@ -131,7 +131,7 @@
           <DataGrid Classes="listado" ItemsSource="{Binding Precios}">
             <DataGrid.Columns>
               <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Proveedor" Binding="{Binding Dato.Proveedor}" Width="*" MinWidth="150" />
-              <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Cód. proveedor" Binding="{Binding Dato.CodigoArticulo}" Width="150" />
+              <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Cód. origen" Binding="{Binding Dato.CodigoArticulo}" Width="150" />
               <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Precio unit." Binding="{Binding Precio, StringFormat='{}{0:N2}', TargetNullValue='Sin cotización'}" Width="120" CellStyleClasses="num" />
               <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="% Bon." Binding="{Binding Dato.Bonificacion, StringFormat='{}{0:0.##}'}" Width="80" CellStyleClasses="num" />
               <DataGridTextColumn x:DataType="vm:FilaPrecio" Header="Precio total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num total" />

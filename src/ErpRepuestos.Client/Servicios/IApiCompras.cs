@@ -36,6 +36,9 @@ public interface IApiCompras
     /// <summary>null si no hay ningún artículo activo con ese código.</summary>
     Task<ResultadoApi<ArticuloCompraDto?>> ArticuloCompraPorCodigoAsync(string codigo, Guid proveedorId);
 
+    /// <summary>Los artículos a los que ese proveedor les da ese código.</summary>
+    Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> ArticulosPorCodigoOrigenAsync(string codigo, Guid proveedorId);
+
     /// <summary>Lo que conviene pedir, por los pedidos de clientes y el stock mínimo.</summary>
     Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> FaltantesAsync(Guid proveedorId, bool soloDelProveedor);
 
@@ -103,6 +106,9 @@ public sealed partial class ClienteApi : IApiCompras
 
     public Task<ResultadoApi<ArticuloCompraDto?>> ArticuloCompraPorCodigoAsync(string codigo, Guid proveedorId) =>
         ObtenerOpcionalAsync<ArticuloCompraDto>($"/compras/articulos/codigo/{Uri.EscapeDataString(codigo)}" + Consulta(("proveedorId", proveedorId)));
+
+    public Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> ArticulosPorCodigoOrigenAsync(string codigo, Guid proveedorId) =>
+        LeerAsync<IReadOnlyList<ArticuloCompraDto>>("/compras/articulos/origen" + Consulta(("codigo", codigo), ("proveedorId", proveedorId)));
 
     public Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> FaltantesAsync(Guid proveedorId, bool soloDelProveedor) =>
         LeerAsync<IReadOnlyList<ArticuloCompraDto>>("/compras/faltantes" + Consulta(("proveedorId", proveedorId), ("soloDelProveedor", soloDelProveedor)));

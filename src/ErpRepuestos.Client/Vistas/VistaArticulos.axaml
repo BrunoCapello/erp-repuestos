@@ -100,7 +100,7 @@
           <AutoCompleteBox ItemsSource="{Binding FiltroProveedor.Nombres}" Text="{Binding FiltroProveedor.Texto}" Width="230"
                            FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Código o razón social" />
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroProveedor.Todos}" />
-          <TextBlock Classes="filtro" Text="Código de proveedor" Margin="0,0,6,0" />
+          <TextBlock Classes="filtro" Text="Código de origen" Margin="0,0,6,0" />
           <TextBox Text="{Binding FiltroCodigoProveedor.Texto}" Width="140" ToolTip.Tip="El código que el proveedor le da al artículo" />
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigoProveedor.Todos}" />
           <CheckBox Content="Activos" IsChecked="{Binding MostrarActivos}" MinWidth="0" />
@@ -151,7 +151,7 @@
               <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Mayorista" Header="Con IVA" Binding="{Binding Precios.MayoristaFinal, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num total" />
               <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Mecanicos" Header="Sin IVA" Binding="{Binding Precios.MecanicosNeto, StringFormat='{}{0:N2}'}" Width="100" CellStyleClasses="num" />
               <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Mecanicos" Header="Con IVA" Binding="{Binding Precios.MecanicosFinal, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num total" />
-              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Cód. proveedor" Binding="{Binding CodigoProveedor}" Width="145" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Cód. origen" Binding="{Binding CodigoProveedor}" Width="145" />
               <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Marca" Binding="{Binding Marca}" Width="120" />
               <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Rubro" Binding="{Binding Rubro}" Width="150" />
               <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Familia" Binding="{Binding Familia}" Width="130" />
@@ -406,7 +406,7 @@
                                              IsEnabled="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).Editando}" PlaceholderText="Código o razón social" />
                             <Grid ColumnDefinitions="*,12,130">
                               <StackPanel>
-                                <TextBlock Classes="etiqueta" Text="Código de proveedor" ToolTip.Tip="El código que el proveedor le da a este artículo" />
+                                <TextBlock Classes="etiqueta" Text="Código de origen" ToolTip.Tip="El código que el proveedor le da a este artículo" />
                                 <TextBox Text="{Binding CodigoArticulo}" MaxLength="50"
                                          IsReadOnly="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).SoloLectura}" />
                               </StackPanel>

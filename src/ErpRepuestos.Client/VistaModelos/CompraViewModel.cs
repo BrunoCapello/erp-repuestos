@@ -25,6 +25,24 @@ public sealed partial class FilaCompra : ObservableObject
     [ObservableProperty]
     private string codigo = "";
 
+    /// <summary>El código que le da el proveedor, el que trae el papel.</summary>
+    [ObservableProperty]
+    private string codigoOrigen = "";
+
+    /// <summary>Se buscó y no era de ningún artículo: queda para el que se cargue en este renglón.</summary>
+    public string? OrigenSinArticulo { get; set; }
+
+    partial void OnCodigoOrigenChanged(string value)
+    {
+        if (value.Trim() != OrigenSinArticulo)
+        {
+            OrigenSinArticulo = null; // se corrigió lo escrito
+        }
+    }
+
+    /// <summary>Para guardar en el artículo, que con este proveedor todavía no tenía código.</summary>
+    public string? OrigenNuevo => Articulo is not null && string.IsNullOrWhiteSpace(Articulo.CodigoProveedor) && CodigoOrigen.Trim() is { Length: > 0 } codigo ? codigo : null;
+
     [ObservableProperty]
     private string descripcion = "";
 
@@ -33,22 +51,37 @@ public sealed partial class FilaCompra : ObservableObject
     private decimal? cantidad;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Total))]
+    [NotifyPropertyChangedFor(nameof(Total), nameof(Diferencia), nameof(Subio), nameof(Bajo), nameof(TextoDiferencia))]
     private decimal? precio;
 
     /// <summary>El costo que tiene hoy, en la moneda del comprobante.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Diferencia), nameof(Subio), nameof(Bajo), nameof(TextoDiferencia))]
     private decimal? precioAnterior;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Total))]
+    [NotifyPropertyChangedFor(nameof(Total), nameof(Diferencia), nameof(Subio), nameof(Bajo), nameof(TextoDiferencia))]
     private decimal? bonificacion;
+
+    /// <summary>Cuánto cambió, en %. El costo se guarda con la bonificación descontada, así que se compara igual.</summary>
+    public decimal Diferencia => PrecioAnterior is > 0 and var antes && Precio is > 0 and var ahora
+        ? Math.Round((ahora * (1 - (Bonificacion ?? 0) / 100m) / antes - 1) * 100, 1) : 0;
+
+    public bool Subio => Diferencia > 0;
+
+    public bool Bajo => Diferencia < 0;
+
+    public string? TextoDiferencia => Diferencia == 0 ? null : $"{(Subio ? "subió" : "bajó")} {Math.Abs(Diferencia):0.#} %";
 
     [ObservableProperty]
     private decimal porcentajeIva = 21m;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Actualiza))]
     private bool actualizaCosto;
+
+    /// <summary>"S": este precio pasa a ser el costo del artículo.</summary>
+    public string Actualiza => ActualizaCosto ? "S" : "N";
 
     /// <summary>El renglón de la orden de compra que llega.</summary>
     public long? ItemOrdenId { get; set; }
@@ -92,6 +125,9 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     private readonly Circuito circuito;
     private FilaCompra? filaEnBusqueda;
 
+    /// <summary>Con cuál de los dos códigos se viene cargando: el renglón siguiente arranca ahí.</summary>
+    private string campoCodigo = "Codigo";
+
     /// <summary>Con qué cotización están los precios de la grilla (1: en pesos).</summary>
     private decimal cambioAplicado = 1;
 
@@ -121,6 +157,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             Recalcular();
         };
         Filas.Add(new FilaCompra());
+        Fecha = EsOrden ? DateTime.Today : null;
         FechaEntrega = EntregaHabitual(Fecha);
     }
 
@@ -207,8 +244,9 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     [ObservableProperty]
     private string proximoNumero = "";
 
+    /// <summary>La que trae el comprobante: se carga a mano, como el punto de venta y el número. En una orden es la de hoy.</summary>
     [ObservableProperty]
-    private DateTime? fecha = DateTime.Today;
+    private DateTime? fecha;
 
     [ObservableProperty]
     private DateTime? fechaRecepcion = DateTime.Today;
@@ -322,6 +360,10 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     [ObservableProperty]
     private bool mostrarSeleccion;
 
+    /// <summary>Se buscó por descripción: si no es un artículo, se puede cargar como gasto.</summary>
+    [ObservableProperty]
+    private bool puedeSerGasto;
+
     [ObservableProperty]
     private string? error;
 
@@ -434,6 +476,16 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             {
                 Filas.Remove(fila);
             }
+
+            // El código de origen y el último precio cambian con el proveedor; lo que se cargó a mano queda.
+            foreach (var fila in Filas.Where(f => f.EsArticulo).ToList())
+            {
+                if ((await api.ArticuloCompraPorCodigoAsync(fila.Codigo, cuenta.Id)).Valor is { } articulo)
+                {
+                    fila.Articulo = articulo;
+                    fila.CodigoOrigen = articulo.CodigoProveedor ?? "";
+                }
+            }
         }
 
         FocoPedido?.Invoke(LlevaNumero ? "Numero" : "Codigo", LlevaNumero ? null : Filas.Last());
@@ -453,7 +505,15 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     {
         if (Fecha is { } f && Proveedor is { } p && LlevaNumero)
         {
-            FechaVencimiento = Condicion.Valor == "Contado" ? f : p.Datos.DiasVencimiento is { } dias ? f.AddDays(dias) : null;
+            // De contado vence el mismo día. En cuenta corriente se carga a mano, salvo que el proveedor tenga un plazo cargado.
+            if (Condicion.Valor == "Contado")
+            {
+                FechaVencimiento = f;
+            }
+            else if (p.Datos.DiasVencimiento is { } dias)
+            {
+                FechaVencimiento = f.AddDays(dias);
+            }
         }
     }
 
@@ -466,7 +526,11 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         }
     }
 
-    partial void OnCondicionChanged(OpcionTexto value) => Vencer();
+    partial void OnCondicionChanged(OpcionTexto value)
+    {
+        FechaVencimiento = null;
+        Vencer();
+    }
 
     partial void OnLetraChanged(string value) => Recalcular();
 
@@ -539,7 +603,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     /// </summary>
     public async Task BuscarCodigoAsync(FilaCompra fila)
     {
-        Error = null;
+        Error = Mensaje = null;
         if (!ControlarProveedor())
         {
             return;
@@ -548,11 +612,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         var codigo = fila.Codigo.Trim();
         if (codigo.Length == 0)
         {
-            if (!fila.Cargado && Cargadas.Any())
-            {
-                FocoPedido?.Invoke("Confirmar", null);
-            }
-
+            SeguirSinCodigo(fila);
             return;
         }
 
@@ -569,12 +629,95 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         }
         else if (r.Valor is null)
         {
-            Error = $"No hay ningún artículo activo con el código {codigo}. Con Tab buscás por descripción.";
+            Error = $"No hay ningún artículo activo con el código {codigo}. Con Tab buscás por código de origen o por descripción.";
         }
         else
         {
+            // Si primero se probó con el código de origen y no estaba, se viene cargando con ese.
+            campoCodigo = fila.OrigenSinArticulo is null ? "Codigo" : "CodigoOrigen";
             UsarArticulo(fila, r.Valor);
         }
+    }
+
+    private void SeguirSinCodigo(FilaCompra fila)
+    {
+        if (fila.Cargado)
+        {
+            FocoPedido?.Invoke("Cantidad", fila);
+        }
+        else if (Cargadas.Any())
+        {
+            FocoPedido?.Invoke("Confirmar", null);
+        }
+    }
+
+    /// <summary>
+    /// Enter en la celda "Cód. origen": busca entre los códigos que usa este proveedor. Si no está, se carga el artículo por
+    /// el código nuestro y el de origen queda guardado para la próxima.
+    /// </summary>
+    public async Task BuscarCodigoOrigenAsync(FilaCompra fila)
+    {
+        Error = Mensaje = null;
+        if (!ControlarProveedor())
+        {
+            return;
+        }
+
+        var codigo = fila.CodigoOrigen.Trim();
+        var conocido = fila.Articulo?.CodigoProveedor;
+        if (codigo.Length == 0 || string.Equals(codigo, conocido?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            fila.OrigenSinArticulo = null;
+            SeguirSinCodigo(fila);
+            return;
+        }
+
+        var r = await api.ArticulosPorCodigoOrigenAsync(codigo, Proveedor!.Id);
+        if (!r.Correcto)
+        {
+            Error = r.Error;
+            return;
+        }
+
+        switch (r.Valor!.Count)
+        {
+            case 1:
+                campoCodigo = "CodigoOrigen";
+                UsarArticulo(fila, r.Valor[0]);
+                break;
+            case > 1:
+                campoCodigo = "CodigoOrigen";
+                AbrirSeleccion(fila, r.Valor, gasto: false);
+                break;
+            case 0 when fila.OrigenNuevo is not null:
+                Mensaje = $"Al confirmar, {codigo} queda como código de origen de {fila.Codigo}.";
+                FocoPedido?.Invoke("Cantidad", fila);
+                break;
+            case 0 when fila.Articulo is not null:
+                fila.CodigoOrigen = conocido!;
+                Error = $"{Proveedor.RazonSocial} no tiene ningún artículo con el código {codigo}. El de {fila.Codigo} es {conocido}: se cambia en Artículos.";
+                break;
+            default:
+                fila.OrigenSinArticulo = codigo;
+                Error = $"{codigo} todavía no está en ningún artículo de {Proveedor.RazonSocial}. Cargalo por tu código o por la descripción y queda guardado para la próxima.";
+                FocoPedido?.Invoke("Codigo", fila);
+                break;
+        }
+    }
+
+    private void AbrirSeleccion(FilaCompra fila, IReadOnlyList<ArticuloCompraDto> articulos, bool gasto)
+    {
+        Resultados.Clear();
+        foreach (var a in articulos)
+        {
+            Resultados.Add(a);
+        }
+
+        filaEnBusqueda = fila;
+        PuedeSerGasto = gasto;
+        Resultado = Resultados[0];
+        MostrarSeleccion = true;
+        FocoPedido?.Invoke("Seleccion", null);
     }
 
     /// <summary>Enter en la celda Artículo: abre la selección. Si nada coincide, queda como gasto o servicio.</summary>
@@ -604,22 +747,13 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             return;
         }
 
-        Resultados.Clear();
-        foreach (var a in r.Valor!)
-        {
-            Resultados.Add(a);
-        }
-
-        if (Resultados.Count == 0)
+        if (r.Valor!.Count == 0)
         {
             UsarConcepto(fila);
             return;
         }
 
-        filaEnBusqueda = fila;
-        Resultado = Resultados[0];
-        MostrarSeleccion = true;
-        FocoPedido?.Invoke("Seleccion", null);
+        AbrirSeleccion(fila, r.Valor, gasto: true);
     }
 
     [RelayCommand]
@@ -653,7 +787,8 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         var nueva = !fila.Cargado;
         fila.Articulo = null;
         fila.EsConcepto = true;
-        fila.Codigo = "";
+        fila.Codigo = fila.CodigoOrigen = "";
+        fila.OrigenSinArticulo = null;
         fila.PrecioAnterior = null;
         fila.ActualizaCosto = false;
         if (nueva)
@@ -673,7 +808,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         var fila = filaEnBusqueda;
         MostrarSeleccion = MostrarParaTraer = MostrarFaltantes = false;
         filaEnBusqueda = null;
-        FocoPedido?.Invoke(fila is null ? "Codigo" : "Descripcion", fila ?? Filas.Last());
+        FocoPedido?.Invoke(fila is null ? "Codigo" : PuedeSerGasto ? "Descripcion" : "CodigoOrigen", fila ?? Filas.Last());
     }
 
     public bool HayVentanita => MostrarSeleccion || MostrarParaTraer || MostrarFaltantes;
@@ -691,6 +826,15 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         fila.EsConcepto = false;
         fila.Articulo = a;
         fila.Codigo = a.Codigo;
+        var escrito = fila.OrigenSinArticulo;
+        fila.CodigoOrigen = string.IsNullOrWhiteSpace(a.CodigoProveedor) ? escrito ?? "" : a.CodigoProveedor;
+        if (escrito is not null)
+        {
+            Mensaje = fila.OrigenNuevo is not null ? $"Al confirmar, {escrito} queda como código de origen de {a.Codigo}."
+                : $"{a.Codigo} ya tiene otro código de origen con este proveedor ({a.CodigoProveedor}). Si cambió, corregilo en Artículos.";
+            fila.OrigenSinArticulo = null;
+        }
+
         fila.Descripcion = a.Descripcion;
         fila.PorcentajeIva = a.PorcentajeIva;
         var costo = AMoneda(a.Costo, a.MonedaCosto);
@@ -729,7 +873,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             return;
         }
 
-        FocoPedido?.Invoke("Codigo", fila.Cargado ? Filas.Last() : fila);
+        FocoPedido?.Invoke(campoCodigo, fila.Cargado ? Filas.Last() : fila);
     }
 
     [RelayCommand]
@@ -746,7 +890,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         FocoPedido?.Invoke("Codigo", Filas[Math.Min(indice, Filas.Count - 1)]);
     }
 
-    /// <summary>Tilda "Act." en todos los artículos; si ya estaban todos, los destilda.</summary>
+    /// <summary>Pone "Act." en S en todos los artículos; si ya estaban todos, en N.</summary>
     [RelayCommand]
     public void TildarTodos()
     {
@@ -894,6 +1038,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
                 Articulo = articulo,
                 EsConcepto = articulo is null,
                 Codigo = articulo?.Codigo ?? "",
+                CodigoOrigen = articulo?.CodigoProveedor ?? "",
                 Descripcion = articulo?.Descripcion ?? item.Descripcion,
                 Cantidad = EsNotaCredito ? -item.Cantidad : item.Pendiente,
                 Precio = AMoneda(item.PrecioUnitario, c.Moneda),
@@ -1025,10 +1170,24 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             return;
         }
 
+        if (Fecha is null)
+        {
+            Error = LlevaNumero ? "Cargá la fecha que trae el comprobante." : "Cargá la fecha.";
+            FocoPedido?.Invoke("Fecha", null);
+            return;
+        }
+
+        if (LlevaNumero && !EsNotaCredito && FechaVencimiento is null)
+        {
+            Error = "Cargá la fecha de vencimiento que trae el comprobante.";
+            FocoPedido?.Invoke("Vence", null);
+            return;
+        }
+
         Ocupado = true;
         var r = await api.GrabarCompraAsync(new NuevaCompraDto(Tipo.ToString(), Proveedor!.Id,
             Cargadas.Select(f => new NuevoItemCompraDto(f.Articulo?.Id, f.Articulo is null ? f.Descripcion : null, f.Cantidad!.Value, f.Precio!.Value, f.Bonificacion ?? 0,
-                f.PorcentajeIva, f.ActualizaCosto, f.ItemOrdenId)).ToList(),
+                f.PorcentajeIva, f.ActualizaCosto, f.ItemOrdenId, f.OrigenNuevo)).ToList(),
             EsOrden ? null : Letra, (int?)PuntoVenta, (long?)Numero, Fecha.ADia(), FechaRecepcion.ADia(), FechaVencimiento.ADia(), FechaEntrega.ADia(), FechaImputable.ADia(),
             Deposito?.Id, Atencion, Condicion.Valor == "CuentaCorriente", Clase, CuentaContable, Transporte, Moneda.Valor, EsDolares ? Cotizacion : null, MueveStock,
             DescuentoPorcentaje ?? 0, ImpuestosInternos ?? 0, PercepcionIva ?? 0, PercepcionIibb ?? 0, Otros ?? 0, Original?.Id, Observaciones));
@@ -1067,7 +1226,8 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         Moneda = Monedas[0];
         Condicion = Condiciones[0];
         PuntoVenta = Numero = DescuentoPorcentaje = ImpuestosInternos = PercepcionIva = PercepcionIibb = Otros = null;
-        Fecha = FechaRecepcion = DateTime.Today;
+        Fecha = EsOrden ? DateTime.Today : null;
+        FechaRecepcion = DateTime.Today;
         FechaVencimiento = FechaImputable = null;
         FechaEntrega = EntregaHabitual(Fecha);
         Atencion = Observaciones = "";
