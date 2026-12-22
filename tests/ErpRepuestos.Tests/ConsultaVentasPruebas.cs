@@ -82,6 +82,7 @@ public sealed class ConsultaVentasPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
 
         // Otra aparte: la de la ventana ya está buscando sola, y acá no hay hilo de pantalla que ordene las dos búsquedas.
         var emitidos = new ComprobantesViewModel(api, false) { Texto = cliente.Codigo };
+        emitidos.NotaCreditoPedida += _ => { };
         await emitidos.BuscarAsync();
         await emitidos.AbrirAsync();
         Assert.True(emitidos.PuedeNotaCredito);
