@@ -65,6 +65,7 @@ internal sealed class ItemComprobanteConfiguracion : IEntityTypeConfiguration<It
         builder.HasOne<Domain.Articulos.Articulo>().WithMany().HasForeignKey(i => i.ArticuloId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(i => i.ArticuloId);
         builder.Property(i => i.CantidadFacturada).HasPrecision(18, 3);
+        builder.Property(i => i.CantidadConfirmada).HasPrecision(18, 3);
         builder.Ignore(i => i.Pendiente);
         builder.HasOne<ItemComprobante>().WithMany().HasForeignKey(i => i.ItemOrigenId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(i => i.ItemOrigenId);

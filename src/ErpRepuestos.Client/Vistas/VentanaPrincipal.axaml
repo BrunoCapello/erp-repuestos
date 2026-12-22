@@ -67,6 +67,9 @@
     <DataTemplate DataType="vm:FacturacionViewModel">
       <v:VistaFacturacion />
     </DataTemplate>
+    <DataTemplate DataType="vm:PlanillaPedidosViewModel">
+      <v:VistaPlanillaPedidos />
+    </DataTemplate>
     <DataTemplate DataType="vm:ClavesModoViewModel">
       <v:VistaClavesModo />
     </DataTemplate>

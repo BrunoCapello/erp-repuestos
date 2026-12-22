@@ -29,6 +29,14 @@ public interface IApiVentas
 
     Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido);
 
+    /// <summary>Planilla de notas de pedido.</summary>
+    Task<ResultadoApi<PaginaDto<NotaPedidoResumenDto>>> NotasPedidoAsync(string? texto, bool incluirTerminadas);
+
+    Task<ResultadoApi<ComprobanteDto>> ObtenerComprobanteAsync(Guid id);
+
+    /// <summary>Confirma el pendiente y corrige los renglones de una nota de pedido.</summary>
+    Task<ResultadoApi<ComprobanteDto>> EditarNotaPedidoAsync(Guid id, EditarNotaPedidoDto datos);
+
     /// <summary>Notas de pedido y remitos del cliente con algo sin facturar.</summary>
     Task<ResultadoApi<IReadOnlyList<PendienteFacturarDto>>> PendientesAsync(Guid clienteId);
 

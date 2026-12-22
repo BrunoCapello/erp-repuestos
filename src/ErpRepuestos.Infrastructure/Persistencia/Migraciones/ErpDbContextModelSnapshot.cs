@@ -1005,6 +1005,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("numeric(18,3)")
                         .HasColumnName("cantidad");
 
+                    b.Property<decimal>("CantidadConfirmada")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("cantidad_confirmada");
+
                     b.Property<decimal>("CantidadFacturada")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)")

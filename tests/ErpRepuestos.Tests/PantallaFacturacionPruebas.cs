@@ -195,7 +195,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
     }
 
     [Fact]
-    public async Task Nota_de_pedido_se_graba_sin_cobro_y_la_factura_la_trae_con_F7()
+    public async Task Nota_de_pedido_se_confirma_en_la_planilla_y_la_factura_trae_lo_confirmado()
     {
         var consumidor = await ClienteAsync("Cliente de pedido en pantalla", "Monotributo", cuentaCorriente: true);
         var articulo = await ArticuloAsync("MANUBRIO PANTALLA PRUEBA", 1000, 100); // $ 2.420 con IVA
@@ -210,6 +210,26 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         await np.ConfirmarAsync();
         Assert.False(np.MostrarCobro);
         Assert.Equal("Nota de pedido", np.UltimoComprobante!.Nombre);
+
+        // Sin confirmar, la factura no muestra el botón Pedidos.
+        var antes = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
+        antes.CodigoCliente = consumidor.Codigo;
+        await antes.BuscarClientePorCodigoAsync();
+        Assert.False(antes.HayPedidos);
+
+        // Planilla: pidió 3 y hay 3; se confirma con el pendiente.
+        var planilla = new PlanillaPedidosViewModel(cliente) { Texto = consumidor.RazonSocial };
+        await planilla.IniciarAsync();
+        Assert.Equal("Sin confirmar", Assert.Single(planilla.Notas).Estado);
+        await planilla.AbrirAsync();
+        var renglonNp = planilla.Renglones[0];
+        Assert.Equal((3m, 0m), (renglonNp.Cantidad, renglonNp.Pendiente));
+        renglonNp.Pendiente = 3;
+        planilla.ConfirmarPendiente(renglonNp);
+        await planilla.GuardarAsync();
+        Assert.Null(planilla.Error);
+        await planilla.VolverAsync();
+        Assert.Equal("Confirmada", Assert.Single(planilla.Notas).Estado);
 
         var fa = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
         fa.CodigoCliente = consumidor.Codigo;

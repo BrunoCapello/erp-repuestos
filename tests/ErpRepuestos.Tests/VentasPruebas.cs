@@ -310,6 +310,13 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
         var enVenta = await ArticuloVentaAsync(articulo.Codigo, cliente.Id);
         Assert.Equal((10m, 4m), (enVenta.Stock, enVenta.Comprometido));
 
+        // Hasta que no se confirma en la planilla, no hay nada para facturar.
+        Assert.Empty(await PendientesAsync(cliente.Id));
+        var renglon = Assert.Single(pedido.Items);
+        var confirmado = await admin.PutAsJsonAsync($"/comprobantes/{pedido.Id}/nota-pedido",
+            new EditarNotaPedidoDto([new(renglon.Id, null, 4, 4)]), Ct);
+        Assert.Equal(HttpStatusCode.OK, confirmado.StatusCode);
+
         var pendientes = await PendientesAsync(cliente.Id);
         var item = Assert.Single(Assert.Single(pendientes).Items);
         Assert.Equal((4m, 2420m), (item.Pendiente, item.PrecioUnitario));
@@ -325,12 +332,52 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
         var deMas = await admin.PostAsJsonAsync("/comprobantes", new NuevoComprobanteDto("Factura", cliente.Id,
             [new(articulo.Id, 2, item.PrecioUnitario, ItemOrigenId: item.ItemId)], [Efectivo(4840)]), Ct);
         Assert.Equal(HttpStatusCode.BadRequest, deMas.StatusCode);
-        Assert.Contains("sin facturar", await deMas.Content.ReadAsStringAsync(Ct));
+        Assert.Contains("confirmado sin facturar", await deMas.Content.ReadAsStringAsync(Ct));
 
         // Anulado, deja de comprometer y de aparecer pendiente.
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/comprobantes/{pedido.Id}/anular", null, Ct)).StatusCode);
         Assert.Equal(0m, (await ArticuloVentaAsync(articulo.Codigo, cliente.Id)).Comprometido);
         Assert.Empty(await PendientesAsync(cliente.Id));
+    }
+
+    [Fact]
+    public async Task En_la_planilla_se_confirma_lo_que_hay_y_se_corrigen_los_renglones()
+    {
+        var camara = await ArticuloAsync("Neumatico planilla", costo: 1000, publico: 100); // $ 2.420 con IVA
+        var bujia = await ArticuloAsync("Bujia planilla", costo: 500, publico: 100);    // $ 1.210 con IVA
+        var filtro = await ArticuloAsync("Filtro planilla", costo: 200, publico: 100);  // $ 484 con IVA
+        var cliente = await ClienteAsync("Taller planilla", "Monotributo", "Publico", cuentaCorriente: true);
+        var pedido = await ConfirmarAsync(new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(camara.Id, 10), new(bujia.Id, 2)], []));
+        Assert.All(pedido.Items, i => Assert.Equal(0m, i.CantidadConfirmada));
+
+        var planilla = await admin.GetFromJsonAsync<PaginaDto<NotaPedidoResumenDto>>("/comprobantes/notas-pedido?texto=Taller planilla", Ct);
+        var fila = Assert.Single(planilla!.Items);
+        Assert.Equal((12m, 0m, 0m), (fila.Pedido, fila.Confirmado, fila.Facturado));
+
+        // Pidió 10 cámaras y hay 7; la bujía se borra y se agrega un filtro.
+        var camaraItem = pedido.Items.Single(i => i.ArticuloId == camara.Id);
+        var respuesta = await admin.PutAsJsonAsync($"/comprobantes/{pedido.Id}/nota-pedido",
+            new EditarNotaPedidoDto([new(camaraItem.Id, null, 10, 7), new(null, filtro.Id, 3, 3)]), Ct);
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var corregido = (await respuesta.Content.ReadFromJsonAsync<ComprobanteDto>(Ct))!;
+        Assert.Equal(2, corregido.Items.Count);
+        Assert.Equal(10 * 2420m + 3 * 484m, corregido.Total);
+
+        // La factura trae solo lo confirmado: 7 cámaras, no 10.
+        var pendientes = Assert.Single(await PendientesAsync(cliente.Id));
+        Assert.Equal(7m, pendientes.Items.Single(i => i.Articulo.Id == camara.Id).Pendiente);
+        Assert.Equal(3m, pendientes.Items.Single(i => i.Articulo.Id == filtro.Id).Pendiente);
+
+        // Lo facturado no se puede sacar.
+        var itemCamara = pendientes.Items.Single(i => i.Articulo.Id == camara.Id);
+        await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id,
+            [new(camara.Id, 7, itemCamara.PrecioUnitario, ItemOrigenId: itemCamara.ItemId)], [Efectivo(7 * 2420m)]));
+        var borrarFacturado = await admin.PutAsJsonAsync($"/comprobantes/{pedido.Id}/nota-pedido",
+            new EditarNotaPedidoDto([new(corregido.Items.Single(i => i.ArticuloId == filtro.Id).Id, null, 3, 3)]), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, borrarFacturado.StatusCode);
+        var confirmarDeMas = await admin.PutAsJsonAsync($"/comprobantes/{pedido.Id}/nota-pedido",
+            new EditarNotaPedidoDto([new(camaraItem.Id, null, 10, 11), new(corregido.Items.Single(i => i.ArticuloId == filtro.Id).Id, null, 3, 3)]), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, confirmarDeMas.StatusCode);
     }
 
     [Fact]

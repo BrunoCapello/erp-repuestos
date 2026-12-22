@@ -152,6 +152,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar), apiVentas);
                 _ = clientes.IniciarAsync();
                 return clientes;
+            case Titulos.PlanillaPedidos when apiVentas is not null:
+                var planilla = new PlanillaPedidosViewModel(apiVentas);
+                _ = planilla.IniciarAsync();
+                return planilla;
             case Titulos.ClavesModo when apiVentas is not null:
                 var claves = new ClavesModoViewModel(apiVentas);
                 _ = claves.IniciarAsync();
