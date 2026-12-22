@@ -175,12 +175,20 @@ public sealed partial class CarteraChequesViewModel : PestanaViewModel, IExporta
         CuentaDeposito = Cuentas.Count > 0 ? Cuentas[0] : null;
     }
 
+    private int ultimaBusqueda;
+
     [RelayCommand]
     public async Task BuscarAsync()
     {
         Mensaje = null;
+        var pedido = ++ultimaBusqueda;
         var r = await api.ChequesAsync(new FiltroChequesDto(Estado.Valor, Numero, NumeroCuenta, Banco, Cliente, Destino, PorFecha.Valor, Desde.ADia(), Hasta.ADia(),
             Uno(Diferidos, Comunes), Uno(Electronicos, Fisicos)));
+        if (pedido != ultimaBusqueda)
+        {
+            return; // Se cambió un filtro mientras tanto: vale la búsqueda más nueva.
+        }
+
         Error = r.Error;
         foreach (var vieja in Filas)
         {
