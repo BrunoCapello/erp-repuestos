@@ -173,7 +173,7 @@ public sealed class ServicioCuentaCorriente(
         var recibo = new Recibo
         {
             Circuito = circuito,
-            PuntoVenta = opciones.PuntoVenta(circuito),
+            PuntoVenta = await contexto.PuntoVentaAsync(opciones, circuito, ct),
             Fecha = fecha,
             RegistradoEn = reloj.GetUtcNow(),
             Usuario = usuario.Nombre,
@@ -189,8 +189,7 @@ public sealed class ServicioCuentaCorriente(
             Aplicaciones = aplicaciones,
             Pagos = pagos,
         };
-        await contexto.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"recibo" + circuito}))", ct);
-        recibo.Numero = 1 + (await contexto.Recibos.Where(r => r.Circuito == circuito && r.PuntoVenta == recibo.PuntoVenta).MaxAsync(r => (long?)r.Numero, ct) ?? 0);
+        recibo.Numero = await contexto.TomarNumeroAsync(circuito, Numeracion.Recibo, "X", recibo.PuntoVenta, ct);
         contexto.Recibos.Add(recibo);
         foreach (var (pago, dato) in pagos.Zip(pedido.Pagos!))
         {

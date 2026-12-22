@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Domain.Auditoria;
+using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Infrastructure.Persistencia;
 using ErpRepuestos.Infrastructure.Seguridad;
@@ -35,6 +36,7 @@ public sealed class ServicioConsultaAuditoria(ErpDbContext contexto)
         [nameof(Usuario)] = "Usuario",
         [nameof(Rol)] = "Rol",
         [nameof(Deposito)] = "Depósito",
+        [nameof(PuntoVentaCircuito)] = "Punto de venta",
     };
 
     public async Task<FiltrosAuditoriaDto> FiltrosAsync(CancellationToken ct = default)
@@ -201,7 +203,7 @@ public sealed class ServicioConsultaAuditoria(ErpDbContext contexto)
 
     /// <summary>"NombreCompleto" → "Nombre completo".</summary>
     private static string NombreDeCampo(string campo) =>
-        string.Concat(campo.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + char.ToLowerInvariant(c) : c.ToString()));
+        string.Concat(campo.Select((c, i) => i > 0 && char.IsUpper(c) && campo[i - 1] != ' ' ? " " + char.ToLowerInvariant(c) : c.ToString()));
 
     private static string? Texto(JsonElement valor) => valor.ValueKind switch
     {

@@ -251,8 +251,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
     /// <summary>Deja el stock del depósito central igual al del origen, con un movimiento por cada diferencia.</summary>
     private async Task<int> StockAsync(List<(Articulo Articulo, ArticuloOrigen Origen)> articulos, CancellationToken ct)
     {
-        var deposito = await contexto.Depositos.FirstOrDefaultAsync(d => d.Nombre == InicializadorDatos.DepositoCentral, ct)
-            ?? await contexto.Depositos.OrderBy(d => d.Nombre).FirstAsync(d => d.Activo, ct);
+        var deposito = await contexto.Depositos.OrderByDescending(d => d.Principal).ThenBy(d => d.Nombre).FirstAsync(d => d.Activo, ct);
         var actuales = await contexto.Stock.Where(s => s.DepositoId == deposito.Id).ToDictionaryAsync(s => s.ArticuloId, ct);
         var hoy = DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
         var cotizacion = await contexto.CotizacionesDolar.OrderByDescending(c => c.Fecha).ThenByDescending(c => c.Id)

@@ -1535,6 +1535,45 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("tablas_auxiliares", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Configuracion.PuntoVentaCircuito", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Circuito")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("circuito");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset?>("ModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificado_en");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.HasKey("Id")
+                        .HasName("pk_puntos_venta");
+
+                    b.HasIndex("Circuito")
+                        .IsUnique()
+                        .HasDatabaseName("ix_puntos_venta_circuito");
+
+                    b.ToTable("puntos_venta", (string)null);
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Inventario.Deposito", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1564,6 +1603,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nombre");
+
+                    b.Property<bool>("Principal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("principal");
 
                     b.HasKey("Id")
                         .HasName("pk_depositos");

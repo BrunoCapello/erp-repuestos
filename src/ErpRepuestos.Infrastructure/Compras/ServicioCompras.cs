@@ -49,7 +49,7 @@ public sealed class ServicioCompras(
         }
 
         var depositos = contexto.Depositos.Where(x => x.Activo);
-        var depositoId = d.DepositoId ?? await depositos.OrderBy(x => x.Nombre == InicializadorDatos.DepositoCentral ? 0 : 1).ThenBy(x => x.Nombre).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        var depositoId = d.DepositoId ?? await depositos.OrderByDescending(x => x.Principal).ThenBy(x => x.Nombre).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
         if (depositoId is null || !await depositos.AnyAsync(x => x.Id == depositoId, ct))
         {
             return Mal("depositoId", "Elegí un depósito.");

@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaPuntosVenta"
+             x:DataType="vm:PuntosVentaViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12" Spacing="4">
+      <TextBlock Text="Puntos de venta" FontSize="20" FontWeight="SemiBold" />
+      <TextBlock Text="Para seguir la numeración del sistema anterior, cargá el próximo número de cada comprobante. Desde ahí corre solo." Foreground="#666" />
+      <ItemsControl ItemsSource="{Binding Paneles}" Margin="0,8,0,0">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel ItemSpacing="16" LineSpacing="16" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PanelPuntoVenta">
+            <Border Classes="panel" Padding="14" Width="500">
+              <StackPanel Spacing="5" c:Teclado.EnterAvanza="True">
+                <TextBlock Text="{Binding Titulo}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Ayuda}" Foreground="#666" FontSize="12" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Classes="rotulo" Text="Punto de venta" />
+                  <TextBox Text="{Binding Numero}" Width="90" MaxLength="5" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,110,120" Margin="0,6,0,0">
+                  <TextBlock Classes="campo" Text="Comprobante" />
+                  <TextBlock Grid.Column="1" Classes="campo" Text="Último emitido" />
+                  <TextBlock Grid.Column="2" Classes="campo" Text="Próximo número" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Numeraciones}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RenglonNumeracion">
+                      <Grid ColumnDefinitions="*,110,120" Margin="0,0,0,2">
+                        <TextBlock Text="{Binding Nombre}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Ultimo}" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="2" Text="{Binding Proximo}" MaxLength="8" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding GuardarCommand}">
+                  <StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel>
+                </Button>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

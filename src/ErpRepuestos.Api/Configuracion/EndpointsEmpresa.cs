@@ -2,6 +2,7 @@ using System.Security.Claims;
 using ErpRepuestos.Api.Tesoreria;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Domain.Seguridad;
+using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Configuracion;
 using ErpRepuestos.Infrastructure.Seguridad;
 
@@ -18,6 +19,18 @@ public static class EndpointsEmpresa
         var empresa = app.MapGroup("/configuracion/empresa").RequireAuthorization(Permisos.ConfiguracionEmpresa);
         empresa.MapGet("/", (ServicioEmpresa s, CancellationToken ct) => s.ObtenerAsync(ct));
         empresa.MapPut("/", async (EmpresaDto datos, ServicioEmpresa s, CancellationToken ct) => Respuestas.De(await s.GuardarAsync(datos, ct)));
+
+        var depositos = app.MapGroup("/configuracion/depositos").RequireAuthorization(Permisos.ConfiguracionEmpresa);
+        depositos.MapGet("/", (ServicioDepositos s, CancellationToken ct) => s.ListarAsync(ct));
+        depositos.MapPost("/", async (GuardarDepositoDto datos, ServicioDepositos s, CancellationToken ct) => Respuestas.De(await s.GuardarAsync(null, datos, ct)));
+        depositos.MapPut("/{id:guid}", async (Guid id, GuardarDepositoDto datos, ServicioDepositos s, CancellationToken ct) => Respuestas.De(await s.GuardarAsync(id, datos, ct)));
+        depositos.MapPut("/{id:guid}/activo", async (Guid id, bool valor, ServicioDepositos s, CancellationToken ct) => Respuestas.De(await s.CambiarActivoAsync(id, valor, ct)));
+
+        var puntos = app.MapGroup("/configuracion/puntos-venta").RequireAuthorization(Permisos.ConfiguracionEmpresa);
+        puntos.MapGet("/", (ServicioPuntosVenta s, CancellationToken ct) => s.ListarAsync(ct));
+        puntos.MapGet("/{circuito}", (Circuito circuito, int? numero, ServicioPuntosVenta s, CancellationToken ct) => s.ObtenerAsync(circuito, numero, ct));
+        puntos.MapPut("/{circuito}", async (Circuito circuito, GuardarPuntoVentaDto datos, ServicioPuntosVenta s, CancellationToken ct) =>
+            Respuestas.De(await s.GuardarAsync(circuito, datos, ct)));
 
         var imprimir = app.MapGroup("/impresion").RequireAuthorization();
         imprimir.MapGet("/venta/{id:guid}", async (Guid id, ClaimsPrincipal u, ServicioEmpresa s, CancellationToken ct) =>

@@ -64,6 +64,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<MovimientoFondos> MovimientosFondos => Set<MovimientoFondos>();
 
+    public DbSet<PuntoVentaCircuito> PuntosVenta => Set<PuntoVentaCircuito>();
+
     public DbSet<Numerador> Numeradores => Set<Numerador>();
 
     public DbSet<ItemTabla> TablasAuxiliares => Set<ItemTabla>();

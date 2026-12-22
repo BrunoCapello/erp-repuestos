@@ -132,7 +132,7 @@ public sealed class ServicioPagos(
         var pago = new PagoProveedor
         {
             Circuito = circuito,
-            PuntoVenta = opciones.PuntoVenta(circuito),
+            PuntoVenta = await contexto.PuntoVentaAsync(opciones, circuito, ct),
             Fecha = fecha,
             RegistradoEn = reloj.GetUtcNow(),
             Usuario = usuario.Nombre,
@@ -171,8 +171,7 @@ public sealed class ServicioPagos(
             return Invalido("pagos", falta);
         }
 
-        await contexto.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"pago" + circuito}))", ct);
-        pago.Numero = 1 + (await contexto.PagosProveedor.Where(p => p.Circuito == circuito && p.PuntoVenta == pago.PuntoVenta).MaxAsync(p => (long?)p.Numero, ct) ?? 0);
+        pago.Numero = await contexto.TomarNumeroAsync(circuito, Numeracion.OrdenPago, "X", pago.PuntoVenta, ct);
         contexto.PagosProveedor.Add(pago);
         await contexto.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
