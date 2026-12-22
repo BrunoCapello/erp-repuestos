@@ -61,7 +61,7 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         var p = await ProveedorAsync("Compras Dos");
         var a = await ArticuloAsync("Cadena de compra", costo: 50);
         var oc = await GrabarAsync(Orden(p, new NuevoItemCompraDto(a.Id, null, 10, 50)));
-        Assert.StartsWith("OC 0000-", oc.NumeroCompleto);
+        Assert.Matches(@"^OC \d{8}$", oc.NumeroCompleto);
         Assert.Equal("Pendiente", oc.Estado);
         Assert.Equal(0, await SaldoAsync(p));
         Assert.Equal((0m, 10m), ((await SituacionAsync(a)).Stock, (await SituacionAsync(a)).PorRecibir));

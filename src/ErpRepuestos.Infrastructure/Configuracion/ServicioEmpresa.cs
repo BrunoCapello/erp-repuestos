@@ -101,8 +101,7 @@ public sealed class ServicioEmpresa(
         var titular = await ClienteAsync(venta.ClienteId, ct);
 
         // En papel va el nombre, no el usuario con el que entra.
-        var vendedor = await contexto.Users.AsNoTracking().Where(u => u.UserName == venta.Vendedor).Select(u => u.NombreCompleto).FirstOrDefaultAsync(ct);
-        venta = venta with { Vendedor = vendedor ?? venta.Vendedor };
+        venta = venta with { Vendedor = await NombreAsync(venta.Vendedor, ct) };
 
         // Lo que se copió al comprobante manda sobre la ficha: así una reimpresión sale igual.
         titular = titular with
@@ -121,18 +120,22 @@ public sealed class ServicioEmpresa(
         }
 
         return new ParaImprimirDto(await ObtenerAsync(ct), await ProveedorAsync(compra.ProveedorId, ct) with { RazonSocial = compra.RazonSocial, Cuit = compra.Cuit },
-            await DepositoAsync(compra.DepositoId, ct), await UbicacionesAsync(compra.Items.Select(i => i.ArticuloId), ct), Compra: compra);
+            await DepositoAsync(compra.DepositoId, ct), await UbicacionesAsync(compra.Items.Select(i => i.ArticuloId), ct),
+            Compra: compra with { Usuario = await NombreAsync(compra.Usuario, ct) });
     }
 
     public async Task<ParaImprimirDto?> ReciboAsync(Guid id, CancellationToken ct = default) =>
         await cobros.ObtenerReciboAsync(id, ct) is { } recibo
-            ? new ParaImprimirDto(await ObtenerAsync(ct), await ClienteAsync(recibo.TitularId, ct), null, new Dictionary<Guid, string>(), Recibo: recibo)
+            ? new ParaImprimirDto(await ObtenerAsync(ct), await ClienteAsync(recibo.TitularId, ct), null, new Dictionary<Guid, string>(), Recibo: recibo with { Usuario = await NombreAsync(recibo.Usuario, ct) })
             : null;
 
     public async Task<ParaImprimirDto?> PagoAsync(Guid id, CancellationToken ct = default) =>
         await pagos.ObtenerPagoAsync(id, ct) is { } pago
-            ? new ParaImprimirDto(await ObtenerAsync(ct), await ProveedorAsync(pago.TitularId, ct), null, new Dictionary<Guid, string>(), Recibo: pago, EsPago: true)
+            ? new ParaImprimirDto(await ObtenerAsync(ct), await ProveedorAsync(pago.TitularId, ct), null, new Dictionary<Guid, string>(), Recibo: pago with { Usuario = await NombreAsync(pago.Usuario, ct) }, EsPago: true)
             : null;
+
+    private async Task<string> NombreAsync(string usuario, CancellationToken ct) =>
+        await contexto.Users.AsNoTracking().Where(u => u.UserName == usuario).Select(u => u.NombreCompleto).FirstOrDefaultAsync(ct) ?? usuario;
 
     private Task<DatosTitularDto> ClienteAsync(Guid id, CancellationToken ct) =>
         contexto.Clientes.AsNoTracking().Where(c => c.Id == id)

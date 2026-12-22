@@ -153,7 +153,8 @@ public class ComprobanteCompra
     /// <summary>Pesos por cada unidad de la moneda del comprobante.</summary>
     public decimal Cambio => Moneda == Moneda.Dolares ? Cotizacion ?? 0 : 1;
 
-    public static string FormatoNumero(TipoCompra tipo, string letra, int puntoVenta, long numero) => $"{tipo.Abreviatura(letra)} {puntoVenta:0000}-{numero:00000000}";
+    public static string FormatoNumero(TipoCompra tipo, string letra, int puntoVenta, long numero) =>
+        tipo == TipoCompra.OrdenCompra ? $"{tipo.Abreviatura(letra)} {numero:00000000}" : $"{tipo.Abreviatura(letra)} {puntoVenta:0000}-{numero:00000000}";
 }
 
 public class ItemCompra

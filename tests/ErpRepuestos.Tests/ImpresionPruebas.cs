@@ -123,6 +123,7 @@ public sealed class ImpresionPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         var recibo = await EnviarAsync<ReciboDto>("/recibos", new NuevoReciboDto(cliente.Id, [], [Efectivo(500)]));
         var papel = ArmadorImpresos.Armar(await LeerAsync<ParaImprimirDto>($"/impresion/recibo/{recibo.Id}"));
         Assert.Equal("RECIBO", papel.Titulo);
+        Assert.Contains(new DatoImpreso("Cobrador", "Administrador"), papel.Datos);
         Assert.Equal(["A cuenta", "$ 500,00", ""], papel.Tablas[0].Filas[0]);
         Assert.Equal("Efectivo", papel.Tablas[1].Filas[0][0]);
     }
