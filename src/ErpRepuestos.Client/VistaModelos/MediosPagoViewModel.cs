@@ -46,6 +46,13 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
     /// <summary>El de un cheque de la cartera no se cambia: se entrega entero.</summary>
     public bool MontoFijo => EsDeCartera;
 
+    /// <summary>En una transferencia, la cuenta propia que se escribió en Detalle: de ahí salen la sucursal, el número y la moneda.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MonedaCuenta))]
+    private CuentaBancariaDto? cuentaPropia;
+
+    public string? MonedaCuenta => CuentaPropia is { } c ? (c.Moneda == "Dolares" ? "Dólares" : c.Moneda) : null;
+
     public string RotuloCuenta => AProveedor ? "Cuenta de la que sale" : "Cuenta donde entró";
 
     /// <summary>De qué cuenta es el cheque propio.</summary>
@@ -73,7 +80,7 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
     [ObservableProperty]
     private string detalle = "";
 
-    /// <summary>Cupón, número de cheque, de transferencia o de certificado.</summary>
+    /// <summary>Cupón, número de cheque o de certificado.</summary>
     [ObservableProperty]
     private string numero = "";
 
@@ -127,6 +134,7 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
         MedioPago.Cheque => new(Medio.ToString(), Importe, Detalle, Numero, Fecha: Dia(Fecha),
             Cheque: new DatosChequeDto(Sucursal, Dia(FechaClearing), DelCliente, Electronico, CodigoElectronico, NoALaOrden, Cruzado, Cuit, NumeroCuenta, Titular)),
         MedioPago.Efectivo => new(Medio.ToString(), Importe),
+        MedioPago.Transferencia => new(Medio.ToString(), Importe, Detalle),
         _ => new(Medio.ToString(), Importe, Detalle, Numero, Fecha: Dia(Fecha)),
     };
 
@@ -165,14 +173,15 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         Reiniciar(0, null);
     }
 
-    /// <summary>Tarjetas y planes que se ofrecen; se puede escribir otro.</summary>
-    public static IReadOnlyList<string> PlanesTarjeta { get; } = ["Mercado Pago débito", "Mercado Pago crédito"];
+    public static IReadOnlyList<string> TiposTarjeta { get; } = ["Débito", "Crédito"];
 
     public static IReadOnlyList<string> Impuestos { get; } = ["IVA", "Ganancias", "Ingresos Brutos", "SUSS"];
 
     /// <summary>Las cuentas propias en pesos, para elegir dónde entró una transferencia.</summary>
     [ObservableProperty]
     private IReadOnlyList<string> cuentas = [];
+
+    private IReadOnlyList<CuentaBancariaDto> cuentasPropias = [];
 
     [ObservableProperty]
     private IReadOnlyList<string> bancos = [];
@@ -184,7 +193,13 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         fondos = api;
         this.compras = compras;
         var propias = (await api.CuentasBancariasAsync()).Valor ?? [];
-        Cuentas = propias.Where(c => c.Moneda == "Pesos").Select(c => c.Nombre).ToList();
+        cuentasPropias = propias.Where(c => c.Moneda == "Pesos").ToList();
+        Cuentas = cuentasPropias.Select(c => c.Nombre).ToList();
+        foreach (var r in Renglones)
+        {
+            BuscarCuenta(r);
+        }
+
         CuentasCheque = propias.Where(c => c.EmiteCheques).ToList();
         Bancos = (await api.BancosAsync()).Valor?.Select(b => b.Nombre).ToList() ?? [];
         if (compras is not null)
@@ -351,6 +366,30 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// La opción con la que se completa lo escrito ("merc": Mercado Pago; "deb": Débito). La cuenta también se encuentra
+    /// por el banco o el número, aunque se llame de otra forma. Null: no hay ninguna.
+    /// </summary>
+    public string? Sugerir(RenglonMedio renglon, string? texto)
+    {
+        if (renglon.EsTransferencia)
+        {
+            return Sugerencias.Mejor(Cuentas, texto, c => c)
+                ?? Sugerencias.Mejor(cuentasPropias, texto, c => $"{c.Banco} {c.Sucursal} {c.Numero}")?.Nombre;
+        }
+
+        var opciones = renglon.EsTarjeta ? TiposTarjeta : renglon.EsRetencion ? Impuestos : renglon.EsCheque ? Bancos : [];
+        return Sugerencias.Mejor(opciones, texto, o => o);
+    }
+
+    private void BuscarCuenta(RenglonMedio renglon)
+    {
+        if (renglon.EsTransferencia)
+        {
+            renglon.CuentaPropia = cuentasPropias.FirstOrDefault(c => c.Nombre.Equals(renglon.Detalle?.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     /// <summary>El segundo Enter: con el monto vacío carga lo que falta; con todo asignado, cierra.</summary>
     /// <returns>false si no hizo nada (sigue al campo que viene).</returns>
     public bool Enter(RenglonMedio renglon)
@@ -400,6 +439,10 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         if (e.PropertyName == nameof(RenglonMedio.Importe))
         {
             Avisar();
+        }
+        else if (e.PropertyName == nameof(RenglonMedio.Detalle))
+        {
+            BuscarCuenta((RenglonMedio)sender!);
         }
         else if (e.PropertyName == nameof(RenglonMedio.CuentaCheque))
         {

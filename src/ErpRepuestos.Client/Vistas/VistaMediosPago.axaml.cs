@@ -5,15 +5,42 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ErpRepuestos.Client.Comportamientos;
+using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Client.VistaModelos;
 
 namespace ErpRepuestos.Client.Vistas;
 
 public partial class VistaMediosPago : UserControl
 {
+    /// <summary>Filtra lo que se despliega igual que Enter: "debito" encuentra "Débito".</summary>
+    public static AutoCompleteFilterPredicate<object?> Coincide { get; } = (texto, opcion) => Sugerencias.Contiene(opcion as string, texto);
+
     public VistaMediosPago()
     {
         InitializeComponent();
+
+        // En un campo con opciones, el primer Enter completa lo que se empezó a escribir; el segundo pasa al siguiente.
+        Lista.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && (e.Source as Control)?.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { } campo)
+            {
+                e.Handled = Completar(campo);
+                campo.IsDropDownOpen = false;
+                if (e.Handled)
+                {
+                    Teclado.TodoSeleccionado(campo);
+                }
+            }
+        }, RoutingStrategies.Tunnel);
+
+        // Si se sale con Tab o con el mouse, también: "merc" a medias no es ninguna cuenta.
+        Lista.AddHandler(LostFocusEvent, (_, e) =>
+        {
+            if ((e.Source as Control)?.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { IsDropDownOpen: false, DataContext: RenglonMedio { EsTransferencia: true } or RenglonMedio { EsTarjeta: true } } campo)
+            {
+                Completar(campo);
+            }
+        });
 
         // Va antes que el monto: con el campo vacío, Enter carga lo que falta.
         Lista.AddHandler(KeyDownEvent, (_, e) =>
@@ -47,6 +74,19 @@ public partial class VistaMediosPago : UserControl
                 todos.ElementAtOrDefault(destino)?.Focus(NavigationMethod.Directional);
             }
         }, RoutingStrategies.Tunnel);
+    }
+
+    /// <returns>false si no había nada para completar: ya estaba, está vacío o no coincide con ninguna opción.</returns>
+    private bool Completar(AutoCompleteBox campo)
+    {
+        if (campo.DataContext is not RenglonMedio renglon || (DataContext as MediosPagoViewModel)?.Sugerir(renglon, campo.Text) is not { } opcion
+            || (opcion == campo.Text && !campo.IsDropDownOpen))
+        {
+            return false;
+        }
+
+        campo.Text = opcion;
+        return true;
     }
 
     private MediosPagoViewModel? anterior;
