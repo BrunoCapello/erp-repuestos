@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaCarteraCheques"
+             x:DataType="vm:CarteraChequesViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
+  </UserControl.KeyBindings>
+  <Panel Margin="12">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8" x:Name="Filtros">
+        <WrapPanel ItemSpacing="8" LineSpacing="6">
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Estado" /><ComboBox ItemsSource="{x:Static vm:CarteraChequesViewModel.Estados}" SelectedItem="{Binding Estado}" Width="190" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="N.º de cheque" /><TextBox Text="{Binding Numero}" Width="120" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cuenta" /><TextBox Text="{Binding NumeroCuenta}" Width="110" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Banco" /><AutoCompleteBox Text="{Binding Banco}" ItemsSource="{Binding Bancos}" FilterMode="Contains" MinimumPrefixLength="0" Width="150" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cliente" /><TextBox Text="{Binding Cliente}" Width="190" PlaceholderText="Código o razón social" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Depositado / entregado a" /><TextBox Text="{Binding Destino}" Width="150" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Filtro fecha" /><ComboBox ItemsSource="{x:Static vm:CarteraChequesViewModel.Fechas}" SelectedItem="{Binding PorFecha}" Width="155" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Desde" /><CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Hasta" /><CalendarDatePicker SelectedDate="{Binding Hasta}" Width="130" PlaceholderText="dd/mm/aaaa" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom"><CheckBox Content="Común" IsChecked="{Binding Comunes}" /><CheckBox Content="Diferido" IsChecked="{Binding Diferidos}" /><CheckBox Content="Electrónicos" IsChecked="{Binding Electronicos}" /><CheckBox Content="Físicos" IsChecked="{Binding Fisicos}" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom"><Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button><Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button></StackPanel>
+        </WrapPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Command="{Binding PedirDepositoCommand}"><TextBlock Text="Depositar marcados" /></Button>
+          <Button Command="{Binding ModificarCommand}" IsEnabled="{Binding PuedeModificar}"><TextBlock Text="Modificar" /></Button>
+          <Button Command="{Binding PedirRechazoCommand}" IsEnabled="{Binding PuedeRechazar}"><TextBlock Text="Rechazar" /></Button>
+          <Button Command="{Binding VolverACarteraCommand}" IsEnabled="{Binding PuedeVolverACartera}"><TextBlock Text="Volver a cartera" /></Button>
+          <Button Command="{Binding DeshacerRechazoCommand}" IsEnabled="{Binding PuedeDeshacerRechazo}"><TextBlock Text="Deshacer rechazo" /></Button>
+          <Button Command="{Binding NuevoCommand}" ToolTip.Tip="Uno que ya tenías antes de usar el sistema"><TextBlock Text="Ingresar cheque" /></Button>
+          <TextBlock Text="{Binding TextoMarcados}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#0F5FB8" />
+        </StackPanel>
+      </StackPanel>
+      <Border DockPanel.Dock="Bottom" Classes="panel" Padding="14,8" Margin="0,8,0,0">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" FontSize="17" Margin="20,0,0,0"><Run Text="{Binding TextoCantidad, Mode=OneWay}" Foreground="#666" /><Run Text="    Total  " Foreground="#666" /><Run Text="{Binding Total, StringFormat='{}{0:C2}', Mode=OneWay}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
+          <TextBlock Text="{Binding TextoSeleccionado}" Foreground="#444" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,4">
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+      <DataGrid x:Name="Lista" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn x:DataType="vm:FilaCheque" Header="" Width="40" IsVisible="{Binding $parent[UserControl].((vm:CarteraChequesViewModel)DataContext).VeMarca}"><DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="vm:FilaCheque"><CheckBox IsChecked="{Binding Marcado}" IsEnabled="{Binding SePuedeMarcar}" MinWidth="0" HorizontalAlignment="Center" ToolTip.Tip="Marcar para depositar" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="F. rechazo" Binding="{Binding Dato.FechaRechazo, StringFormat='{}{0:dd/MM/yyyy}'}" Width="112" IsVisible="{Binding $parent[UserControl].((vm:CarteraChequesViewModel)DataContext).VeRechazo}" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="F. ingreso" Binding="{Binding Dato.FechaIngreso, StringFormat='{}{0:dd/MM/yyyy}'}" Width="112" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="F. cheque" Binding="{Binding Dato.FechaCheque, StringFormat='{}{0:dd/MM/yyyy}'}" Width="112" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="F. clearing" Binding="{Binding Dato.Datos.FechaClearing, StringFormat='{}{0:dd/MM/yyyy}'}" Width="112" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Número" Binding="{Binding Dato.Numero}" Width="130" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Banco" Binding="{Binding BancoCompleto}" Width="1.2*" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Cliente" Binding="{Binding Dato.RazonSocial}" Width="1.4*" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Tipo" Binding="{Binding Tipo}" Width="140" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Importe" Binding="{Binding Dato.Importe, StringFormat='{}{0:N2}'}" Width="125" CellStyleClasses="num total" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Acumulado" Binding="{Binding Acumulado, StringFormat='{}{0:N2}'}" Width="125" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Destino" Binding="{Binding Dato.Destino}" Width="140" IsVisible="{Binding $parent[UserControl].((vm:CarteraChequesViewModel)DataContext).VeEgreso}" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Motivo" Binding="{Binding Dato.MotivoRechazo}" Width="140" IsVisible="{Binding $parent[UserControl].((vm:CarteraChequesViewModel)DataContext).VeRechazo}" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+
+    <Border Classes="modal" Width="420" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EnDeposito}" c:Teclado.EnterAvanza="True">
+      <StackPanel Spacing="10">
+        <TextBlock FontSize="17" FontWeight="SemiBold" Text="Depósito de cheques" />
+        <TextBlock Text="{Binding TextoMarcados}" Foreground="#0F5FB8" FontWeight="SemiBold" />
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cuenta" /><ComboBox ItemsSource="{Binding Cuentas}" SelectedItem="{Binding CuentaDeposito}" DisplayMemberBinding="{Binding Nombre}" PlaceholderText="Todas" HorizontalAlignment="Stretch" /></StackPanel>
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Fecha del depósito" /><CalendarDatePicker SelectedDate="{Binding FechaDeposito}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" /></StackPanel>
+        <TextBlock Classes="error" Text="{Binding ErrorFormulario}" TextWrapping="Wrap" IsVisible="{Binding ErrorFormulario, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="accent" Command="{Binding DepositarCommand}"><TextBlock Text="Depositar" /></Button>
+          <Button Command="{Binding CancelarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <Border Classes="modal" Width="620" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EnDatos}" c:Teclado.EnterAvanza="True">
+      <StackPanel Spacing="10">
+        <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding TituloDatos}" />
+        <v:VistaBuscadorCuenta DataContext="{Binding Buscador}" IsVisible="{Binding $parent[UserControl].((vm:CarteraChequesViewModel)DataContext).Datos.EsNuevo}" />
+        <StackPanel Spacing="8" DataContext="{Binding Datos}">
+          <Grid ColumnDefinitions="*,8,*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Banco" /><AutoCompleteBox Text="{Binding Banco}" ItemsSource="{Binding $parent[UserControl].((vm:CarteraChequesViewModel)DataContext).Bancos}" FilterMode="Contains" MinimumPrefixLength="0" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Sucursal" /><TextBox Text="{Binding Sucursal}" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Número" /><TextBox Text="{Binding Numero}" /></StackPanel></Grid>
+          <Grid ColumnDefinitions="*,8,*,8,*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Importe" /><NumericUpDown Classes="importe" Value="{Binding Importe}" FormatString="N2" IsEnabled="{Binding EsNuevo}" ToolTip.Tip="Es parte del cobro: no se modifica" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="F. ingreso" /><CalendarDatePicker SelectedDate="{Binding FechaIngreso}" IsEnabled="{Binding EsNuevo}" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Fecha cheque" /><CalendarDatePicker SelectedDate="{Binding FechaCheque}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" /></StackPanel><StackPanel Grid.Column="6" Spacing="2"><TextBlock Classes="campo" Text="Fecha clearing" /><CalendarDatePicker SelectedDate="{Binding FechaClearing}" HorizontalAlignment="Stretch" PlaceholderText="La del cheque" /></StackPanel></Grid>
+          <WrapPanel ItemSpacing="14"><CheckBox Content="Cheque propio del cliente" IsChecked="{Binding DelCliente}" /><CheckBox Content="No a la orden" IsChecked="{Binding NoALaOrden}" /><CheckBox Content="Cruzado" IsChecked="{Binding Cruzado}" /><CheckBox Content="Es electrónico" IsChecked="{Binding Electronico}" /><TextBox Text="{Binding CodigoElectronico}" Width="130" PlaceholderText="Código electrónico" IsEnabled="{Binding Electronico}" /></WrapPanel>
+          <Grid ColumnDefinitions="*,8,*,8,1.6*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="CUIT" /><TextBox Text="{Binding Cuit}" MaxLength="13" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Número de cuenta" /><TextBox Text="{Binding NumeroCuenta}" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Titular de la cuenta" /><TextBox Text="{Binding Titular}" /></StackPanel></Grid>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Observaciones" /><TextBox Text="{Binding Observaciones}" /></StackPanel>
+        </StackPanel>
+        <TextBlock Classes="error" Text="{Binding ErrorFormulario}" TextWrapping="Wrap" IsVisible="{Binding ErrorFormulario, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="accent" Command="{Binding GuardarDatosCommand}"><TextBlock Text="Grabar" /></Button>
+          <Button Command="{Binding CancelarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <Border Classes="modal" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EnRechazo}" c:Teclado.EnterAvanza="True">
+      <StackPanel Spacing="10">
+        <TextBlock FontSize="17" FontWeight="SemiBold" Text="Rechazo de cheque" />
+        <TextBlock Text="El importe vuelve a ser deuda en la cuenta corriente del cliente." TextWrapping="Wrap" Foreground="#555" />
+        <Grid ColumnDefinitions="140,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Fecha del rechazo" /><CalendarDatePicker SelectedDate="{Binding FechaRechazo}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Entidad que lo rechazó" /><TextBox Text="{Binding Entidad}" /></StackPanel></Grid>
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Motivo" /><AutoCompleteBox Text="{Binding Motivo}" ItemsSource="{x:Static vm:CarteraChequesViewModel.Motivos}" FilterMode="Contains" MinimumPrefixLength="0" /></StackPanel>
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Observaciones" /><TextBox Text="{Binding ObservacionesRechazo}" /></StackPanel>
+        <TextBlock Classes="error" Text="{Binding ErrorFormulario}" TextWrapping="Wrap" IsVisible="{Binding ErrorFormulario, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="accent" Command="{Binding RechazarCommand}"><TextBlock Text="Rechazar cheque" /></Button>
+          <Button Command="{Binding CancelarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

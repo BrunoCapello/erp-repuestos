@@ -101,6 +101,13 @@ public sealed partial class BuscadorCuentaViewModel(ICuentas cuentas) : Observab
         }
     }
 
+    public void Limpiar()
+    {
+        Elegida = null;
+        Codigo = RazonSocial = "";
+        Error = null;
+    }
+
     public async Task ElegirAsync(CuentaElegida? cuenta = null)
     {
         cuenta ??= Coincidencia;

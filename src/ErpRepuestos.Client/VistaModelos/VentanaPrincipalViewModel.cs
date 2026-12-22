@@ -23,6 +23,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly IApiClientes? apiClientes;
     private readonly IApiVentas? apiVentas;
     private readonly ICuentas? cuentasClientes;
+    private readonly IApiFondos? apiFondos;
 
     /// <summary>Lo que se abre después de cambiar de modo (ej. elegir "Presupuesto" estando en blanco).</summary>
     private TipoComprobante? abrirAlCambiarModo;
@@ -34,10 +35,11 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     public VentanaPrincipalViewModel(
         Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos,
         IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null, IApiVentas? apiVentas = null,
-        ICuentas? cuentasClientes = null)
+        ICuentas? cuentasClientes = null, IApiFondos? apiFondos = null)
     {
         this.apiVentas = apiVentas;
         this.cuentasClientes = cuentasClientes;
+        this.apiFondos = apiFondos;
         modo = Enum.TryParse<ModoTrabajo>(sesion.Modo, out var m) ? m : ModoTrabajo.Blanco;
         this.apiClientes = apiClientes;
         this.apiStock = apiStock;
@@ -175,6 +177,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
             case Titulos.CuentaCorriente when cuentasClientes is not null:
                 var cuenta = new CuentaCorrienteViewModel(cuentasClientes, CotizacionAsync, PuedeCobrar);
                 cuenta.MovimientosPedidos += c => AbrirPara<MovimientosCuentaViewModel>(Titulos.MovimientosCuenta, m => m.Buscador, c);
+                OfrecerCuentas(cuenta.Medios);
                 return cuenta;
             case Titulos.MovimientosCuenta when cuentasClientes is not null:
                 return new MovimientosCuentaViewModel(cuentasClientes);
@@ -187,6 +190,22 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var cobros = new PlanillaCobrosViewModel(cuentasClientes, PuedeCobrar);
                 _ = cobros.BuscarAsync();
                 return cobros;
+            case Titulos.CarteraCheques or Titulos.ChequesRechazados when apiFondos is not null && cuentasClientes is not null:
+                var cartera = new CarteraChequesViewModel(apiFondos, cuentasClientes, titulo == Titulos.ChequesRechazados);
+                _ = cartera.IniciarAsync();
+                return cartera;
+            case Titulos.ChequesPropios when apiFondos is not null:
+                var propios = new ChequesPropiosViewModel(apiFondos);
+                _ = propios.IniciarAsync();
+                return propios;
+            case Titulos.CuentasBancarias when apiFondos is not null:
+                var bancarias = new CuentasBancariasViewModel(apiFondos);
+                _ = bancarias.IniciarAsync();
+                return bancarias;
+            case Titulos.MovimientosBancarios or Titulos.CajaDiaria when apiFondos is not null:
+                var movimientos = new MovimientosFondosViewModel(apiFondos, titulo == Titulos.CajaDiaria, Modo != ModoTrabajo.Gris);
+                _ = movimientos.IniciarAsync();
+                return movimientos;
             case Titulos.Tablas when apiVentas is not null:
                 var tablas = new TablasViewModel(apiVentas);
                 _ = tablas.IniciarAsync();
@@ -206,6 +225,14 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     private bool PuedeCobrar => Modo != ModoTrabajo.Gris
         && (Sesion.TienePermiso(Permisos.FacturasCrear) || Sesion.TienePermiso(Permisos.PresupuestosCrear));
+
+    private void OfrecerCuentas(MediosPagoViewModel medios)
+    {
+        if (apiFondos is not null)
+        {
+            _ = medios.CargarOpcionesAsync(apiFondos);
+        }
+    }
 
     private async Task<decimal?> CotizacionAsync() => (await apiArticulos.CotizacionVigenteAsync()).Valor?.Valor;
 
@@ -381,6 +408,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
             if (existente is FacturacionViewModel comprobante)
             {
                 _ = comprobante.IniciarAsync(); // vendedores, cotización y opciones de los combos
+                OfrecerCuentas(comprobante.Medios);
             }
         }
 

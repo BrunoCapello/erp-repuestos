@@ -85,20 +85,16 @@ public static class MenuModulos
             [
                 ("Cheques", "Icono.Cheques",
                 [
-                    ("Cartera de cheques", Permisos.BancosGestionar),
-                    ("Ingreso de cheque", Permisos.BancosGestionar),
-                    ("Cheques emitidos", Permisos.BancosGestionar),
+                    (Titulos.CarteraCheques, Permisos.BancosGestionar),
+                    (Titulos.ChequesRechazados, Permisos.BancosGestionar),
+                    (Titulos.ChequesPropios, Permisos.BancosGestionar),
                 ]),
                 ("Bancos", "Icono.Bancos",
                 [
-                    ("Cuentas bancarias", Permisos.BancosGestionar),
-                    ("Movimientos bancarios", Permisos.BancosGestionar),
+                    (Titulos.MovimientosBancarios, Permisos.BancosGestionar),
+                    (Titulos.CuentasBancarias, Permisos.BancosGestionar),
                 ]),
-                ("Caja", "Icono.Caja",
-                [
-                    ("Caja diaria", Permisos.BancosGestionar),
-                    ("Movimientos de caja", Permisos.BancosGestionar),
-                ]),
+                (Titulos.CajaDiaria, "Icono.Caja", [(Titulos.CajaDiaria, Permisos.BancosGestionar)]),
             ]),
             ("Stock", "Icono.Stock",
             [

@@ -78,6 +78,15 @@ public class Cheque
 
     public string? Observaciones { get; set; }
 
+    /// <summary>Cuenta donde se depositó.</summary>
+    public Guid? CuentaBancariaId { get; set; }
+
+    /// <summary>Cuándo salió de la cartera.</summary>
+    public DateOnly? FechaEgreso { get; set; }
+
+    /// <summary>La cuenta o el proveedor al que fue.</summary>
+    public string? Destino { get; set; }
+
     /// <summary>Al rechazarse, el importe vuelve a ser deuda del cliente (se cobra como otra partida de su cuenta).</summary>
     public DateOnly? FechaRechazo { get; set; }
 

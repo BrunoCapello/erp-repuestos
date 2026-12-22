@@ -60,6 +60,7 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
         await SembrarTablaAsync(TipoTabla.ClaseComprobante, "Bienes de cambio", ct);
         await SembrarTablaAsync(TipoTabla.CuentaContable, "Ventas", ct);
         await SembrarTablaAsync(TipoTabla.Transporte, "Propio", ct);
+        await SembrarBancosAsync(ct);
 
         if (!usuarios.Users.Any())
         {
@@ -83,6 +84,20 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
             contexto.TablasAuxiliares.Add(new ItemTabla { Tipo = tipo, Nombre = nombre, PorDefecto = true });
             await contexto.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>Los bancos más usados, para no escribirlos al cargar un cheque. Se cambian en Tablas auxiliares.</summary>
+    private async Task SembrarBancosAsync(CancellationToken ct)
+    {
+        if (await contexto.TablasAuxiliares.AnyAsync(t => t.Tipo == TipoTabla.Banco, ct))
+        {
+            return;
+        }
+
+        string[] bancos = ["Nación", "Provincia de Buenos Aires", "Ciudad", "Galicia", "Santander", "BBVA", "Macro", "Credicoop", "ICBC", "Patagonia",
+            "Supervielle", "Comafi", "Hipotecario", "Bancor (Córdoba)", "Mercado Pago"];
+        contexto.TablasAuxiliares.AddRange(bancos.Select(b => new ItemTabla { Tipo = TipoTabla.Banco, Nombre = b }));
+        await contexto.SaveChangesAsync(ct);
     }
 
     private static void ValidarResultado(IdentityResult resultado)

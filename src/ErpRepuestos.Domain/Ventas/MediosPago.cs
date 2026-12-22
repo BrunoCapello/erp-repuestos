@@ -30,6 +30,9 @@ public abstract class LineaPago
     /// <summary>Tarjeta: tarjeta y plan (ej. "Mercado Pago débito"). Transferencia: cuenta donde entró. Cheque: banco. Retención: impuesto.</summary>
     public string? Detalle { get; set; }
 
+    /// <summary>Transferencia: la cuenta propia, si está cargada en Cuentas bancarias.</summary>
+    public Guid? CuentaBancariaId { get; set; }
+
     public int? Cuotas { get; set; }
 
     /// <summary>Tarjeta: número de cupón del posnet. En una devolución, el cupón de la venta original. Cheque: número. Retención: certificado.</summary>

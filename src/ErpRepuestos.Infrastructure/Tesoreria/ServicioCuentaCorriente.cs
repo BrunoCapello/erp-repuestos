@@ -215,6 +215,7 @@ public sealed class ServicioCuentaCorriente(
             });
         }
 
+        await contexto.AsignarCuentasAsync(pagos, ct);
         var total = pagos.Sum(p => p.Importe);
         var aplicado = aplicaciones.Sum(a => a.Importe);
         if (aplicaciones.Count == 0 && total == 0)

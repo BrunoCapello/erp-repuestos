@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaChequesPropios"
+             x:DataType="vm:ChequesPropiosViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
+  </UserControl.KeyBindings>
+  <Panel Margin="12">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8" x:Name="Filtros">
+        <WrapPanel ItemSpacing="8" LineSpacing="6">
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="N.º desde" /><NumericUpDown Classes="importe" Value="{Binding NumeroDesde}" FormatString="0" Width="110" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="N.º hasta" /><NumericUpDown Classes="importe" Value="{Binding NumeroHasta}" FormatString="0" Width="110" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cuenta" /><StackPanel Orientation="Horizontal" Spacing="4"><ComboBox ItemsSource="{Binding Cuentas}" SelectedItem="{Binding CuentaFiltro}" DisplayMemberBinding="{Binding Nombre}" PlaceholderText="Todas" Width="180" /><Button Command="{Binding TodasLasCuentasCommand}"><TextBlock Text="Todas" /></Button></StackPanel></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Proveedor / a nombre de" /><TextBox Text="{Binding Destinatario}" Width="190" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Filtro fecha" /><ComboBox ItemsSource="{x:Static vm:ChequesPropiosViewModel.Fechas}" SelectedItem="{Binding PorFecha}" Width="150" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Desde" /><CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Hasta" /><CalendarDatePicker SelectedDate="{Binding Hasta}" Width="130" PlaceholderText="dd/mm/aaaa" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom"><CheckBox Content="Electrónicos" IsChecked="{Binding Electronicos}" /><CheckBox Content="Físicos" IsChecked="{Binding Fisicos}" /><CheckBox Content="Muestra rechazados" IsChecked="{Binding MuestraRechazados}" /><CheckBox Content="Muestra anulados" IsChecked="{Binding MuestraAnulados}" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom"><Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button><Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button></StackPanel>
+        </WrapPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Command="{Binding NuevoCommand}" ToolTip.Tip="Sin pago a proveedor: un servicio, un retiro o uno anterior al sistema"><TextBlock Text="Emitir cheque" /></Button>
+          <Button Command="{Binding PedirDebitoCommand}" IsEnabled="{Binding PuedeDebitar}"><TextBlock Text="Lo debitó el banco" /></Button>
+          <Button Command="{Binding PedirBajaCommand}" CommandParameter="si" IsEnabled="{Binding PuedeDarDeBaja}"><TextBlock Text="Rechazado" /></Button>
+          <Button Command="{Binding PedirBajaCommand}" CommandParameter="no" IsEnabled="{Binding PuedeDarDeBaja}"><TextBlock Text="Anular" /></Button>
+          <Button Command="{Binding VolverAPendienteCommand}" IsEnabled="{Binding PuedeVolver}"><TextBlock Text="Volver a pendiente" /></Button>
+        </StackPanel>
+      </StackPanel>
+      <Border DockPanel.Dock="Bottom" Classes="panel" Padding="14,8" Margin="0,8,0,0">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" FontSize="17"><Run Text="Total  " Foreground="#666" /><Run Text="{Binding Total, StringFormat='{}{0:C2}', Mode=OneWay}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
+          <TextBlock Text="{Binding TextoCantidad}" Foreground="#444" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,4">
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+      <TabStrip DockPanel.Dock="Top" SelectedIndex="{Binding Solapa}" Margin="0,0,0,4">
+        <TabStrip.Styles><Style Selector="TabStripItem"><Setter Property="FontSize" Value="14" /><Setter Property="MinHeight" Value="32" /></Style></TabStrip.Styles>
+        <TabStripItem Content="Cheques pendientes" />
+        <TabStripItem Content="Cheques históricos" />
+      </TabStrip>
+      <DataGrid x:Name="Lista" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionado}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="F. egreso" Binding="{Binding FechaEmision, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="F. cheque" Binding="{Binding FechaCheque, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="F. débito" Binding="{Binding FechaDebito, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="Número" Binding="{Binding Numero}" Width="110" />
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="Cuenta" Binding="{Binding Cuenta}" Width="1.2*" />
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="Proveedor / a nombre de" Binding="{Binding Destinatario}" Width="1.5*" />
+          <DataGridCheckBoxColumn x:DataType="te:ChequePropioDto" Header="E-cheq" Binding="{Binding Electronico}" Width="85" />
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="Estado" Binding="{Binding Estado}" Width="105" />
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="Motivo" Binding="{Binding MotivoBaja}" Width="*" />
+          <DataGridTextColumn x:DataType="te:ChequePropioDto" Header="Importe" Binding="{Binding Importe, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num total" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+
+    <Border Classes="modal" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EnNuevo}" c:Teclado.EnterAvanza="True">
+      <StackPanel Spacing="10">
+        <TextBlock FontSize="17" FontWeight="SemiBold" Text="Emitir cheque propio" />
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cuenta" /><ComboBox ItemsSource="{Binding Cuentas}" SelectedItem="{Binding Cuenta}" DisplayMemberBinding="{Binding Nombre}" PlaceholderText="Todas" HorizontalAlignment="Stretch" /></StackPanel>
+        <Grid ColumnDefinitions="*,8,*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Número" /><NumericUpDown Classes="importe" Value="{Binding Numero}" FormatString="0" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Importe" /><NumericUpDown Classes="importe" Value="{Binding Importe}" FormatString="N2" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Fecha del cheque" /><CalendarDatePicker SelectedDate="{Binding FechaCheque}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" /></StackPanel></Grid>
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="A nombre de" /><TextBox Text="{Binding ANombreDe}" /></StackPanel>
+        <CheckBox Content="Es electrónico" IsChecked="{Binding Electronico}" />
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Observaciones" /><TextBox Text="{Binding Observaciones}" /></StackPanel>
+        <TextBlock Classes="error" Text="{Binding ErrorFormulario}" TextWrapping="Wrap" IsVisible="{Binding ErrorFormulario, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="accent" Command="{Binding EmitirCommand}"><TextBlock Text="Emitir" /></Button>
+          <Button Command="{Binding CancelarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <Border Classes="modal" Width="360" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EnDebito}" c:Teclado.EnterAvanza="True">
+      <StackPanel Spacing="10">
+        <TextBlock FontSize="17" FontWeight="SemiBold" Text="El banco lo pagó" />
+        <TextBlock Text="{Binding Seleccionado.Importe, StringFormat='Sale de la cuenta: {0:C2}'}" />
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Fecha del débito" /><CalendarDatePicker SelectedDate="{Binding FechaDebito}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" /></StackPanel>
+        <TextBlock Classes="error" Text="{Binding ErrorFormulario}" TextWrapping="Wrap" IsVisible="{Binding ErrorFormulario, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="accent" Command="{Binding DebitarCommand}"><TextBlock Text="Debitar" /></Button>
+          <Button Command="{Binding CancelarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <Border Classes="modal" Width="420" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EnBaja}" c:Teclado.EnterAvanza="True">
+      <StackPanel Spacing="10">
+        <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding Seleccionado.Numero, StringFormat='Dar de baja el cheque {0}'}" />
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Motivo" /><TextBox Text="{Binding Motivo}" MaxLength="300" /></StackPanel>
+        <TextBlock Classes="error" Text="{Binding ErrorFormulario}" TextWrapping="Wrap" IsVisible="{Binding ErrorFormulario, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="accent" Command="{Binding DarDeBajaCommand}"><TextBlock Text="Confirmar" /></Button>
+          <Button Command="{Binding CancelarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

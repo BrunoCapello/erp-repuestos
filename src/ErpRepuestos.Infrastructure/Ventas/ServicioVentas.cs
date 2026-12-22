@@ -400,6 +400,8 @@ public sealed class ServicioVentas(
             pagos.Add(pago!);
         }
 
+        await contexto.AsignarCuentasAsync(pagos, ct);
+
         if (condicion == CondicionVenta.CuentaCorriente)
         {
             pagos.Add(new PagoComprobante { Medio = MedioPago.CuentaCorriente, Importe = totales.Total });

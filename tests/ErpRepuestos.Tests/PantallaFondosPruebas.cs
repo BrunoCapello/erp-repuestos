@@ -1,0 +1,149 @@
+using ErpRepuestos.Client.Servicios;
+using ErpRepuestos.Client.VistaModelos;
+using ErpRepuestos.Contratos.Tesoreria;
+using ErpRepuestos.Domain.Ventas;
+
+namespace ErpRepuestos.Tests;
+
+/// <summary>Las pantallas de cheques, bancos y caja contra la API real.</summary>
+public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
+{
+    private ClienteApi Cliente => new(Admin);
+
+    private async Task<CuentaBancariaDto> CuentaAsync(string nombre)
+    {
+        var vm = new CuentasBancariasViewModel(Cliente);
+        await vm.IniciarAsync();
+        Assert.Contains("Galicia", vm.Bancos);
+        vm.NuevaCuenta();
+        (vm.Banco, vm.NumeroCuenta, vm.Nombre, vm.EmiteCheques) = ("Galicia", "1-" + nombre, nombre, true);
+        await vm.GuardarCuentaAsync();
+        Assert.Null(vm.ErrorCuenta);
+
+        vm.NuevaChequera();
+        vm.CuentaChequera = vm.CuentasConCheques.Single(c => c.Nombre == nombre);
+        (vm.NumeroChequera, vm.Desde, vm.Hasta) = ("1", 1, 10);
+        await vm.GuardarChequeraAsync();
+        Assert.Null(vm.ErrorChequera);
+        Assert.Equal(1, vm.ChequeraElegida!.Proximo);
+        return vm.CuentaElegida!;
+    }
+
+    [Fact]
+    public async Task Cartera_ingresar_modificar_depositar_y_rechazar()
+    {
+        var cuenta = await CuentaAsync("Cuenta de la cartera");
+        var cliente = await ClienteAsync("Taller de cartera", "Monotributo", cuentaCorriente: true);
+        var vm = new CarteraChequesViewModel(Cliente, Cliente.CuentasClientes);
+        await vm.IniciarAsync();
+        Assert.False(vm.PedirDepositoCommand.CanExecute(null));
+
+        foreach (var (numero, importe) in new[] { ("501", 100m), ("502", 250m) })
+        {
+            vm.Nuevo();
+            vm.Buscador.Codigo = cliente.Codigo;
+            await vm.Buscador.BuscarCodigoAsync();
+            (vm.Datos.Banco, vm.Datos.Numero, vm.Datos.Importe, vm.Datos.FechaCheque) = ("Macro", numero, importe, DateTime.Today);
+            await vm.GuardarDatosAsync();
+            Assert.Null(vm.ErrorFormulario);
+            Assert.False(vm.EnDatos);
+        }
+
+        Assert.Equal([100m, 350m], vm.Filas.Select(f => f.Acumulado));
+        vm.Seleccionada = vm.Filas[0];
+        vm.Modificar();
+        Assert.Equal(DateTime.Today, vm.Datos.FechaIngreso);
+        vm.Datos.Titular = "Titular inventado";
+        await vm.GuardarDatosAsync();
+        Assert.Contains("Titular inventado", vm.TextoSeleccionado);
+
+        vm.Filas[0].Marcado = vm.Filas[1].Marcado = true;
+        Assert.StartsWith("2 marcados", vm.TextoMarcados);
+        vm.PedirDeposito();
+        vm.CuentaDeposito = vm.Cuentas.Single(c => c.Id == cuenta.Id);
+        await vm.DepositarAsync();
+        Assert.Contains("Depositado en Cuenta de la cartera", vm.Mensaje);
+        Assert.Empty(vm.Filas);
+
+        vm.Estado = CarteraChequesViewModel.Estados.Single(e => e.Valor == "Depositado");
+        await vm.BuscarAsync();
+        vm.Seleccionada = vm.Filas.Single(f => f.Dato.Numero == "502");
+        vm.PedirRechazo();
+        await vm.RechazarAsync();
+        Assert.True(vm.EnRechazo); // falta el motivo
+        vm.Motivo = "Sin fondos";
+        await vm.RechazarAsync();
+        Assert.Null(vm.Formulario);
+
+        var rechazados = new CarteraChequesViewModel(Cliente, Cliente.CuentasClientes, rechazados: true);
+        await rechazados.IniciarAsync();
+        Assert.Equal("502", Assert.Single(rechazados.Filas).Dato.Numero);
+        await rechazados.DeshacerRechazoAsync();
+        Assert.Empty(rechazados.Filas);
+    }
+
+    [Fact]
+    public async Task Cheques_propios_sugiere_el_numero_y_se_debita()
+    {
+        await CuentaAsync("Cuenta de propios");
+        var vm = new ChequesPropiosViewModel(Cliente);
+        await vm.IniciarAsync();
+        vm.Cuenta = vm.Cuentas.Single(c => c.Nombre == "Cuenta de propios");
+        await vm.NuevoAsync();
+        Assert.Equal(1, vm.Numero);
+        await vm.EmitirAsync();
+        Assert.NotNull(vm.ErrorFormulario);
+        (vm.Importe, vm.ANombreDe) = (700, "Servicio inventado");
+        await vm.EmitirAsync();
+        Assert.Null(vm.ErrorFormulario);
+        await vm.NuevoAsync();
+        Assert.Equal(2, vm.Numero);
+        vm.Cancelar();
+
+        vm.CuentaFiltro = vm.Cuentas.Single(c => c.Nombre == "Cuenta de propios");
+        await vm.BuscarAsync();
+        Assert.Equal(700m, vm.Total);
+        vm.PedirDebito();
+        await vm.DebitarAsync();
+        Assert.Empty(vm.Filas);
+        vm.Solapa = 1;
+        await vm.BuscarAsync();
+        Assert.True(vm.PuedeVolver);
+    }
+
+    [Fact]
+    public async Task Caja_carga_a_mano_y_el_cobro_ofrece_las_cuentas()
+    {
+        var cuenta = await CuentaAsync("Cuenta para la caja");
+        var caja = new MovimientosFondosViewModel(Cliente, caja: true, puedeCargar: true);
+        await caja.IniciarAsync();
+        var antes = caja.Resultado!.Saldo;
+        caja.Nuevo();
+        (caja.Concepto, caja.Importe) = ("Yerba", 30);
+        await caja.GuardarAsync();
+        Assert.Equal(antes - 30, caja.Resultado.Saldo);
+
+        caja.Nuevo();
+        caja.Tipo = caja.Tipos.Single(t => t.Valor == "Deposito");
+        Assert.True(caja.PideCuenta);
+        (caja.CuentaPase, caja.Importe) = (caja.Cuentas.Single(c => c.Id == cuenta.Id), 70);
+        await caja.GuardarAsync();
+        Assert.Equal(antes - 100, caja.Resultado.Saldo);
+
+        var banco = new MovimientosFondosViewModel(Cliente, caja: false, puedeCargar: true);
+        await banco.IniciarAsync();
+        banco.Cuenta = banco.Cuentas.Single(c => c.Id == cuenta.Id);
+        await banco.BuscarAsync();
+        Assert.Equal(70m, banco.Resultado!.Saldo);
+        banco.Seleccionado = banco.Filas[0];
+        Assert.True(banco.PuedeAnular);
+        await banco.AnularAsync();
+        await caja.BuscarAsync();
+        Assert.Equal(antes - 30, caja.Resultado.Saldo);
+
+        var medios = new MediosPagoViewModel();
+        await medios.CargarOpcionesAsync(Cliente);
+        Assert.Contains("Cuenta para la caja", medios.Cuentas);
+        Assert.Equal(MedioPago.Transferencia, medios.Primero(MedioPago.Transferencia).Medio);
+    }
+}

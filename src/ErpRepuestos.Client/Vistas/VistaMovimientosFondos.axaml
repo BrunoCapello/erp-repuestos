@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaMovimientosFondos"
+             x:DataType="vm:MovimientosFondosViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
+  </UserControl.KeyBindings>
+  <Panel Margin="12">
+    <DockPanel>
+      <WrapPanel DockPanel.Dock="Top" ItemSpacing="8" LineSpacing="6" Margin="0,0,0,8" x:Name="Filtros">
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding EsBanco}"><TextBlock Classes="rotulo" Text="Cuenta" /><ComboBox ItemsSource="{Binding Cuentas}" SelectedItem="{Binding Cuenta}" DisplayMemberBinding="{Binding Nombre}" PlaceholderText="Elegí la cuenta" Width="230" /></StackPanel>
+        <TextBlock Classes="rotulo" Text="Desde" />
+        <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
+        <TextBlock Classes="rotulo" Text="hasta" />
+        <CalendarDatePicker SelectedDate="{Binding Hasta}" Width="130" PlaceholderText="dd/mm/aaaa" />
+        <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button>
+        <Button Command="{Binding NuevoCommand}" IsVisible="{Binding PuedeCargar}"><TextBlock Text="Cargar movimiento" /></Button>
+        <Button Command="{Binding AnularCommand}" IsEnabled="{Binding PuedeAnular}"><TextBlock Text="Anular" /></Button>
+        <Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button>
+      </WrapPanel>
+      <Border DockPanel.Dock="Bottom" Classes="panel" Padding="14,8" Margin="0,8,0,0">
+        <StackPanel Orientation="Horizontal" Spacing="26" HorizontalAlignment="Right">
+          <TextBlock IsVisible="{Binding EsCaja}" FontSize="15"><Run Text="Saldo US$  " Foreground="#666" /><Run Text="{Binding Resultado.SaldoDolares, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" /></TextBlock>
+          <TextBlock FontSize="15"><Run Text="Saldo anterior  " Foreground="#666" /><Run Text="{Binding Resultado.SaldoInicial, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" /></TextBlock>
+          <TextBlock FontSize="15"><Run Text="Ingresos  " Foreground="#666" /><Run Text="{Binding Ingresos, StringFormat='{}{0:C2}', Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+          <TextBlock FontSize="15"><Run Text="Egresos  " Foreground="#666" /><Run Text="{Binding Egresos, StringFormat='{}{0:C2}', Mode=OneWay}" FontWeight="SemiBold" Foreground="#B4361F" /></TextBlock>
+          <TextBlock FontSize="17"><Run Text="Saldo  " Foreground="#666" /><Run Text="{Binding Resultado.Saldo, StringFormat='{}{0:C2}'}" FontWeight="Bold" Foreground="#0F5FB8" /></TextBlock>
+        </StackPanel>
+      </Border>
+      <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,4">
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+      <DataGrid Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionado}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="Concepto" Binding="{Binding Concepto}" Width="1.2*" />
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="Detalle" Binding="{Binding Detalle}" Width="1.5*" />
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="Titular" Binding="{Binding Titular}" Width="1.3*" />
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="Ingreso" Binding="{Binding Ingreso, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="Egreso" Binding="{Binding Egreso, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num rojo" />
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="Saldo" Binding="{Binding Saldo, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num total" />
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="US$" Binding="{Binding Dolares, StringFormat='{}{0:N2}'}" Width="85" CellStyleClasses="num" IsVisible="{Binding $parent[UserControl].((vm:MovimientosFondosViewModel)DataContext).EsCaja}" />
+          <DataGridTextColumn x:DataType="te:MovimientoFondosDto" Header="Saldo US$" Binding="{Binding SaldoDolares, StringFormat='{}{0:N2}'}" Width="110" CellStyleClasses="num total" IsVisible="{Binding $parent[UserControl].((vm:MovimientosFondosViewModel)DataContext).EsCaja}" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+
+    <Border Classes="modal" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding MostrarCarga}" c:Teclado.EnterAvanza="True">
+      <StackPanel Spacing="10">
+        <TextBlock FontSize="17" FontWeight="SemiBold" Text="Cargar movimiento" />
+        <Grid ColumnDefinitions="*,8,140"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Tipo" /><ComboBox ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Fecha" /><CalendarDatePicker SelectedDate="{Binding Fecha}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" /></StackPanel></Grid>
+        <StackPanel Spacing="2" IsVisible="{Binding PideCuenta}"><TextBlock Classes="campo" Text="Cuenta bancaria" /><ComboBox ItemsSource="{Binding Cuentas}" SelectedItem="{Binding CuentaPase}" DisplayMemberBinding="{Binding Nombre}" PlaceholderText="Todas" HorizontalAlignment="Stretch" /></StackPanel>
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Concepto" /><TextBox Text="{Binding Concepto}" PlaceholderText="Ej. Gastos varios, comisión, saldo inicial" /></StackPanel>
+        <Grid ColumnDefinitions="*,8,Auto"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Importe" /><NumericUpDown Classes="importe" Value="{Binding Importe}" FormatString="N2" /></StackPanel><CheckBox Grid.Column="2" Content="En dólares" IsChecked="{Binding EnDolares}" IsVisible="{Binding PideMoneda}" VerticalAlignment="Bottom" /></Grid>
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Detalle" /><TextBox Text="{Binding Detalle}" /></StackPanel>
+        <TextBlock Classes="error" Text="{Binding ErrorCarga}" TextWrapping="Wrap" IsVisible="{Binding ErrorCarga, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="accent" Command="{Binding GuardarCommand}"><TextBlock Text="Guardar" /></Button>
+          <Button Command="{Binding CancelarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

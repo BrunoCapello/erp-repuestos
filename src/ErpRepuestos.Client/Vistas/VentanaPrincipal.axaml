@@ -88,6 +88,18 @@
     <DataTemplate DataType="vm:PlanillaCobrosViewModel">
       <v:VistaPlanillaCobros />
     </DataTemplate>
+    <DataTemplate DataType="vm:CarteraChequesViewModel">
+      <v:VistaCarteraCheques />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ChequesPropiosViewModel">
+      <v:VistaChequesPropios />
+    </DataTemplate>
+    <DataTemplate DataType="vm:CuentasBancariasViewModel">
+      <v:VistaCuentasBancarias />
+    </DataTemplate>
+    <DataTemplate DataType="vm:MovimientosFondosViewModel">
+      <v:VistaMovimientosFondos />
+    </DataTemplate>
     <DataTemplate DataType="vm:TablasViewModel">
       <v:VistaTablas />
     </DataTemplate>

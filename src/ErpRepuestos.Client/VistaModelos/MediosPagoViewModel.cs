@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Ventas;
 
@@ -123,6 +124,20 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     public static IReadOnlyList<string> PlanesTarjeta { get; } = ["Mercado Pago débito", "Mercado Pago crédito"];
 
     public static IReadOnlyList<string> Impuestos { get; } = ["IVA", "Ganancias", "Ingresos Brutos", "SUSS"];
+
+    /// <summary>Las cuentas propias en pesos, para elegir dónde entró una transferencia.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<string> cuentas = [];
+
+    [ObservableProperty]
+    private IReadOnlyList<string> bancos = [];
+
+    /// <summary>Trae las cuentas y los bancos que se ofrecen. Sin ellos igual se puede escribir.</summary>
+    public async Task CargarOpcionesAsync(IApiFondos api)
+    {
+        Cuentas = (await api.CuentasBancariasAsync()).Valor?.Where(c => c.Moneda == "Pesos").Select(c => c.Nombre).ToList() ?? [];
+        Bancos = (await api.BancosAsync()).Valor?.Select(b => b.Nombre).ToList() ?? [];
+    }
 
     public ObservableCollection<RenglonMedio> Renglones { get; } = [];
 

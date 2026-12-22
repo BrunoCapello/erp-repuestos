@@ -16,6 +16,9 @@ public enum TipoTabla
 
     /// <summary>Datos propios del comercio que se agregan al comprobante (ej. "Patente", "Orden de trabajo").</summary>
     CampoDinamico = 4,
+
+    /// <summary>Bancos que se ofrecen al cargar un cheque.</summary>
+    Banco = 5,
 }
 
 /// <summary>
