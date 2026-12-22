@@ -20,7 +20,11 @@ public static class Titulos
     public const string NotaCredito = "Nota de crédito";
     public const string Presupuesto = "Presupuesto";
     public const string NotaPedido = "Nota de pedido";
+    public const string NotaDebito = "Nota de débito";
     public const string Remito = "Remito";
+    public const string ComprobantesEmitidos = "Comprobantes emitidos";
+    public const string RemitosSinFacturar = "Remitos sin facturar";
+    public const string ConsultaVentas = "Consulta de ventas";
     public const string PlanillaPedidos = "Planilla de notas de pedido";
     public const string Tablas = "Tablas auxiliares";
     public const string ClavesModo = "Claves de modo";

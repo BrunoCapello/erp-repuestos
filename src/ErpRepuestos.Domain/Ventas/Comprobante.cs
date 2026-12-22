@@ -196,6 +196,13 @@ public class Comprobante
     /// <summary>Nota de pedido o remito anulado: lo que faltaba facturar ya no queda pendiente.</summary>
     public bool Anulado { get; set; }
 
+    /// <summary>Por qué se anuló, quién y cuándo.</summary>
+    public string? MotivoAnulacion { get; set; }
+
+    public string? AnuladoPor { get; set; }
+
+    public DateTimeOffset? AnuladoEn { get; set; }
+
     public DateOnly? CaeVencimiento { get; set; }
 
     public List<ItemComprobante> Items { get; set; } = [];
@@ -203,7 +210,10 @@ public class Comprobante
     public List<PagoComprobante> Pagos { get; set; } = [];
 
     /// <summary>Ej. "FB 0005-00000123".</summary>
-    public string NumeroCompleto => $"{Tipo.Abreviatura(Letra)} {PuntoVenta:0000}-{Numero:00000000}";
+    public string NumeroCompleto => FormatoNumero(Tipo, Letra, PuntoVenta, Numero);
+
+    public static string FormatoNumero(TipoComprobante tipo, string letra, int puntoVenta, long numero) =>
+        $"{tipo.Abreviatura(letra)} {puntoVenta:0000}-{numero:00000000}";
 }
 
 /// <summary>Un importe que va a otra cuenta contable. Como se ve en pantalla (con IVA si los precios van con IVA), gravado al 21 %.</summary>

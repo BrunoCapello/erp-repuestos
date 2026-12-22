@@ -74,7 +74,7 @@ public sealed partial class RenglonPlanilla : ObservableObject
 /// confirma y pasa al renglón siguiente. También se cambian artículos y cantidades y se borran renglones.
 /// La factura (botón Pedidos) trae solo lo confirmado.
 /// </summary>
-public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaViewModel(Titulos.PlanillaPedidos, "")
+public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaViewModel(Titulos.PlanillaPedidos, ""), IDependeDelModo
 {
     /// <summary>Pide llevar el foco a una celda ("Codigo", "Cantidad", "Pendiente") de un renglón, o a "Lista".</summary>
     public event Action<string, RenglonPlanilla?>? FocoPedido;
@@ -457,8 +457,15 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     [ObservableProperty]
     private bool mostrarAnular;
 
+    [ObservableProperty]
+    private string motivoAnulacion = "";
+
     [RelayCommand(CanExecute = nameof(Editable))]
-    public void PedirAnular() => MostrarAnular = true;
+    public void PedirAnular()
+    {
+        MotivoAnulacion = "";
+        MostrarAnular = true;
+    }
 
     [RelayCommand]
     public void NoAnular() => MostrarAnular = false;
@@ -469,7 +476,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         MostrarAnular = false;
         Error = null;
         Mensaje = null;
-        var resultado = await api.AnularComprobanteAsync(Nota!.Id);
+        var resultado = await api.AnularComprobanteAsync(Nota!.Id, MotivoAnulacion);
         if (!resultado.Correcto)
         {
             Error = resultado.Error;

@@ -9,7 +9,6 @@
              x:DataType="vm:FacturacionViewModel">
   <UserControl.KeyBindings>
     <KeyBinding Gesture="F12" Command="{Binding ConfirmarCommand}" />
-    <KeyBinding Gesture="F7" Command="{Binding TraerPendientesCommand}" CommandParameter="{x:Null}" />
   </UserControl.KeyBindings>
   <UserControl.Styles>
     <Style Selector="TextBlock.rotulo">
@@ -150,6 +149,12 @@
               <Button Command="{Binding TraerPendientesCommand}" CommandParameter="Remito" IsVisible="{Binding HayRemitos}" ToolTip.Tip="Trae lo que falta facturar de un remito del cliente.">
                 <TextBlock Text="Remitos" />
               </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding LlevaOriginal}">
+              <Button Command="{Binding BuscarFacturasCommand}" ToolTip.Tip="F7. Elegís la factura que se corrige; en la nota de crédito trae sus artículos en negativo.">
+                <TextBlock Text="Traer factura" />
+              </Button>
+              <TextBlock Classes="rotulo" Text="{Binding TextoOriginal}" FontSize="12" Width="180" TextWrapping="Wrap" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding EsNotaPedido}">
               <TextBlock Classes="rotulo" Text="Prioridad" />
@@ -346,7 +351,7 @@
                       <Grid Classes="renglon" ColumnDefinitions="110,*,90,70,130,60,60,120,30" Margin="6,0">
                         <TextBox Tag="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Código y Enter. Tab: buscar por descripción. Enter con el renglón vacío: confirmar." />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                          <TextBox Tag="Descripcion" Text="{Binding Descripcion}" PlaceholderText="Palabras de la descripción y Enter (ej. cam 250)" />
+                          <TextBox Tag="Descripcion" Text="{Binding Descripcion}" PlaceholderText="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).AyudaDescripcion}" />
                           <TextBlock Text="{Binding Origen}" FontSize="11" Foreground="#6A7380" Margin="10,0,0,3" IsVisible="{Binding TieneOrigen}" />
                         </StackPanel>
                         <NumericUpDown Grid.Column="2" Tag="Cantidad" Value="{Binding Cantidad}" FormatString="#,0.###" IsVisible="{Binding Cargado}" />
@@ -426,6 +431,28 @@
                              IsVisible="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).PreciosConIva}" />
                   <TextBlock Grid.Column="7" Classes="num" Text="{Binding PrecioNeto, StringFormat='{}{0:C2}'}"
                              IsVisible="{Binding !$parent[UserControl].((vm:FacturacionViewModel)DataContext).PreciosConIva}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- Facturas del cliente, para la nota de crédito o de débito (F7) -->
+      <Border Classes="modal" IsVisible="{Binding MostrarFacturas}" Margin="160,110,160,120">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock DockPanel.Dock="Right" Text="Flechas y Enter para traerla · Esc cancela" Foreground="#555" />
+            <TextBlock Text="Factura que se corrige" FontSize="16" FontWeight="SemiBold" />
+          </DockPanel>
+          <ListBox x:Name="ListaFacturas" ItemsSource="{Binding Facturas}" SelectedItem="{Binding FacturaElegida}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="ve:ComprobanteResumenDto">
+                <Grid ColumnDefinitions="130,*,110,150">
+                  <TextBlock Text="{Binding Nombre}" />
+                  <TextBlock Grid.Column="1" Text="{Binding NumeroCompleto}" />
+                  <TextBlock Grid.Column="2" Text="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" />
+                  <TextBlock Grid.Column="3" Classes="num" Text="{Binding Total, StringFormat='{}{0:C2}'}" />
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>

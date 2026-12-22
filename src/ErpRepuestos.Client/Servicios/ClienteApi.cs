@@ -47,8 +47,18 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
             ("sinEmpezar", f.SinEmpezar), ("enProceso", f.EnProceso), ("finalizados", f.Finalizados), ("anulados", f.Anulados),
             ("pagina", f.Pagina), ("tamanoPagina", f.TamanoPagina))));
 
-    public Task<ResultadoApi<ComprobanteDto>> AnularComprobanteAsync(Guid id) =>
-        EnviarAsync<ComprobanteDto>(() => http.PostAsync($"/comprobantes/{id}/anular", null));
+    public Task<ResultadoApi<ComprobanteDto>> AnularComprobanteAsync(Guid id, string? motivo = null) =>
+        EnviarAsync<ComprobanteDto>(() => http.PostAsJsonAsync($"/comprobantes/{id}/anular", new AnularDto(motivo)));
+
+    public Task<ResultadoApi<PaginaDto<ComprobanteResumenDto>>> BuscarComprobantesAsync(FiltroComprobantesDto f) =>
+        EnviarAsync<PaginaDto<ComprobanteResumenDto>>(() => http.GetAsync("/comprobantes" + Consulta(
+            ("desde", f.Desde), ("hasta", f.Hasta), ("clienteId", f.ClienteId), ("tipo", f.Tipo), ("texto", f.Texto),
+            ("sinFacturar", f.SinFacturar), ("pagina", f.Pagina), ("tamanoPagina", f.TamanoPagina))));
+
+    public Task<ResultadoApi<ConsultaVentasDto>> ConsultarVentasAsync(FiltroConsultaVentasDto f) =>
+        EnviarAsync<ConsultaVentasDto>(() => http.GetAsync("/ventas/consulta" + Consulta(
+            ("desde", f.Desde), ("hasta", f.Hasta), ("circuito", f.Circuito), ("codigoCliente", f.CodigoCliente), ("texto", f.Texto),
+            ("vendedor", f.Vendedor))));
 
     public Task<ResultadoApi<IReadOnlyList<ItemTablaDto>>> ListarTablaAsync(string tipo, bool inactivos = false) =>
         EnviarAsync<IReadOnlyList<ItemTablaDto>>(() => http.GetAsync($"/tablas/{tipo}" + Consulta(("inactivos", inactivos))));

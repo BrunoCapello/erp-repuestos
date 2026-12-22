@@ -23,6 +23,11 @@ public sealed partial class RenglonVenta : ObservableObject
     [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total))]
     private ArticuloVentaDto? articulo;
 
+    /// <summary>Nota de débito: un concepto sin artículo (ej. "Intereses por mora"). Lleva IVA al 21 %.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total))]
+    private bool esConcepto;
+
     /// <summary>Lo que se escribe en la celda Código.</summary>
     [ObservableProperty]
     private string codigo = "";
@@ -54,9 +59,13 @@ public sealed partial class RenglonVenta : ObservableObject
 
     public bool TieneOrigen => Origen is not null;
 
-    public bool Cargado => Articulo is not null;
+    public bool Cargado => Articulo is not null || EsConcepto;
 
-    public decimal Total => Articulo is null ? 0
+    public string Nombre => Articulo?.Codigo ?? Descripcion;
+
+    public AlicuotaIva Alicuota => Articulo is null ? AlicuotaIva.General : Enum.Parse<AlicuotaIva>(Articulo.AlicuotaIva);
+
+    public decimal Total => !Cargado ? 0
         : CalculadoraComprobante.Redondear((Cantidad ?? 0) * (PrecioUnitario ?? 0) * (1 - (Bonificacion ?? 0) / 100m));
 }
 
@@ -93,7 +102,7 @@ public sealed record OpcionCondicion(CondicionVenta Valor, string Texto)
 /// Confirmar abre el cobro (Movimientos de caja) en la factura contado; la cuenta corriente, la nota de pedido y el
 /// remito se graban directo.
 /// </summary>
-public sealed partial class FacturacionViewModel : PestanaViewModel
+public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDelModo
 {
     /// <summary>Tarjetas y planes que se ofrecen al cobrar; se puede escribir otro.</summary>
     public static IReadOnlyList<string> PlanesTarjeta { get; } = ["Mercado Pago débito", "Mercado Pago crédito"];
@@ -144,7 +153,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     /// <summary>
     /// Pide que la vista lleve el foco a un campo: "Cliente", "RazonSocial", "Coincidencias", "Vendedor", "Seleccion",
-    /// "Pendientes", "Cobro", o una celda del renglón: "Codigo", "Descripcion", "Cantidad", "Bonificacion".
+    /// "Pendientes", "Facturas", "Cobro", o una celda del renglón: "Codigo", "Descripcion", "Cantidad", "Bonificacion".
     /// </summary>
     public event Action<string, RenglonVenta?>? FocoPedido;
 
@@ -994,6 +1003,12 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             return;
         }
 
+        if (AdmiteConceptos)
+        {
+            UsarConcepto(fila);
+            return;
+        }
+
         var resultado = await api.BuscarArticulosVentaAsync(texto, Cliente!.Id, ListaDistinta);
         if (!resultado.Correcto)
         {
@@ -1054,8 +1069,173 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         renglonEnBusqueda = null;
     }
 
+    /// <summary>La nota de débito cobra conceptos (intereses, gastos): lo escrito en la descripción va como está.</summary>
+    public bool AdmiteConceptos => Tipo == TipoComprobante.NotaDebito;
+
+    public string AyudaDescripcion => AdmiteConceptos ? "Concepto y Enter (ej. Intereses por mora)" : "Palabras de la descripción y Enter (ej. cam 250)";
+
+    private void UsarConcepto(RenglonVenta fila)
+    {
+        if (fila.Articulo is null && !fila.EsConcepto)
+        {
+            fila.EsConcepto = true;
+            fila.Cantidad = 1;
+            if (fila == Renglones.Last())
+            {
+                Renglones.Add(new RenglonVenta());
+            }
+        }
+
+        RenglonActual = fila;
+        Pedir("Precio", fila);
+    }
+
+    // ---------- Comprobante original (nota de crédito y nota de débito) ----------
+
+    /// <summary>La factura que se corrige. Sus datos viajan con la nota.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoOriginal))]
+    private ComprobanteDto? original;
+
+    public string? TextoOriginal => Original is not { } o ? null : $"Corrige {o.Nombre.ToLowerInvariant()} {o.NumeroCompleto} del {o.Fecha:dd/MM/yyyy}";
+
+    public bool LlevaOriginal => Tipo is TipoComprobante.NotaCredito or TipoComprobante.NotaDebito;
+
+    public ObservableCollection<ComprobanteResumenDto> Facturas { get; } = [];
+
+    [ObservableProperty]
+    private ComprobanteResumenDto? facturaElegida;
+
+    [ObservableProperty]
+    private bool mostrarFacturas;
+
+    /// <summary>Botón "Traer factura" (o F7): lista las facturas del cliente para elegir la que se corrige.</summary>
+    [RelayCommand]
+    public async Task BuscarFacturasAsync()
+    {
+        Error = null;
+        if (!LlevaOriginal || !ControlarCliente())
+        {
+            return;
+        }
+
+        var resultado = await api.BuscarComprobantesAsync(new FiltroComprobantesDto(ClienteId: Cliente!.Id, Tipo: nameof(TipoComprobante.Factura), TamanoPagina: 100));
+        if (!resultado.Correcto)
+        {
+            Error = resultado.Error;
+            return;
+        }
+
+        Facturas.Clear();
+        foreach (var f in resultado.Valor!.Items)
+        {
+            Facturas.Add(f);
+        }
+
+        if (Facturas.Count == 0)
+        {
+            Error = "El cliente no tiene facturas.";
+            return;
+        }
+
+        FacturaElegida = Facturas[0];
+        MostrarFacturas = true;
+        Pedir("Facturas");
+    }
+
+    [RelayCommand]
+    public async Task ElegirFacturaAsync()
+    {
+        MostrarFacturas = false;
+        if (FacturaElegida is null)
+        {
+            return;
+        }
+
+        var resultado = await api.ObtenerComprobanteAsync(FacturaElegida.Id);
+        if (!resultado.Correcto)
+        {
+            Error = resultado.Error;
+            return;
+        }
+
+        await TraerOriginalAsync(resultado.Valor!);
+    }
+
+    /// <summary>
+    /// Asocia la factura. En la nota de crédito trae además sus artículos en negativo, con el precio y la bonificación
+    /// con que se vendieron: si la devolución es parcial, se corrige la cantidad o se quita el renglón.
+    /// </summary>
+    public async Task TraerOriginalAsync(ComprobanteDto factura)
+    {
+        if (Cliente?.Id != factura.ClienteId)
+        {
+            Limpiar(mantenerMensaje: false);
+            var cliente = await api.ObtenerClienteVentaAsync(factura.ClienteId);
+            if (!cliente.Correcto)
+            {
+                Error = cliente.Error;
+                return;
+            }
+
+            await UsarClienteAsync(cliente.Valor!);
+            if (Cliente is null)
+            {
+                return;
+            }
+        }
+
+        Original = factura;
+        VendedorElegido = Vendedores.FirstOrDefault(v => v.Usuario == factura.Vendedor) ?? VendedorElegido;
+        if (factura.CondicionVenta == nameof(CondicionVenta.CuentaCorriente) && PuedeCuentaCorriente)
+        {
+            CondicionElegida = Condiciones.FirstOrDefault(c => c.Valor == CondicionVenta.CuentaCorriente);
+        }
+
+        if (!EsNotaCredito)
+        {
+            Pedir("Codigo", Renglones.Last());
+            return;
+        }
+
+        foreach (var vieja in Cargados.ToList())
+        {
+            Renglones.Remove(vieja);
+        }
+
+        DescuentoPorcentaje = factura.DescuentoPorcentaje == 0 ? null : factura.DescuentoPorcentaje;
+        var faltan = new List<string>();
+        foreach (var item in factura.Items)
+        {
+            var articulo = item.Codigo is null ? null : (await api.ArticuloVentaPorCodigoAsync(item.Codigo, factura.ClienteId)).Valor;
+            if (articulo is null)
+            {
+                faltan.Add(item.Codigo ?? item.Descripcion);
+                continue;
+            }
+
+            Renglones.Insert(Renglones.Count - 1, new RenglonVenta
+            {
+                Articulo = articulo with { ImpuestoInterno = item.ImpuestoInterno, AlicuotaIva = item.AlicuotaIva },
+                Codigo = articulo.Codigo,
+                Descripcion = item.Descripcion,
+                Cantidad = -item.Cantidad,
+                Bonificacion = item.Bonificacion == 0 ? null : item.Bonificacion,
+                PrecioUnitario = item.PrecioUnitario,
+            });
+        }
+
+        if (faltan.Count > 0)
+        {
+            Error = $"No se pudieron traer (dados de baja): {string.Join(", ", faltan)}.";
+        }
+
+        Pedir("Cantidad", Renglones[0].Cargado ? Renglones[0] : null);
+    }
+
     private void UsarArticulo(RenglonVenta fila, ArticuloVentaDto articulo)
     {
+        fila.EsConcepto = false;
         var eraNuevo = !fila.Cargado;
         fila.Articulo = articulo;
         fila.Codigo = articulo.Codigo;
@@ -1116,7 +1296,6 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
     private (string Texto, string Campo)? ErrorDeFila(RenglonVenta fila)
     {
-        var articulo = fila.Articulo!;
         var cant = fila.Cantidad ?? 0;
         if (EsNotaCredito && cant > 0)
         {
@@ -1125,21 +1304,21 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
 
         if (cant == 0 || (!EsNotaCredito && cant < 0))
         {
-            return ($"{articulo.Codigo}: " + (EsNotaCredito ? "cargá la cantidad que se devuelve." : "la cantidad tiene que ser mayor a cero."), "Cantidad");
+            return ($"{fila.Nombre}: " + (EsNotaCredito ? "cargá la cantidad que se devuelve." : "la cantidad tiene que ser mayor a cero."), "Cantidad");
         }
 
         var bonif = fila.Bonificacion ?? 0;
         if (bonif is < 0 or > 100)
         {
-            return ($"{articulo.Codigo}: la bonificación tiene que estar entre 0 % y 100 %.", "Bonificacion");
+            return ($"{fila.Nombre}: la bonificación tiene que estar entre 0 % y 100 %.", "Bonificacion");
         }
 
-        if (fila.PrecioUnitario is null or < 0)
+        if (fila.PrecioUnitario is null or < 0 || (fila.EsConcepto && fila.PrecioUnitario == 0))
         {
-            return ($"{articulo.Codigo}: falta el precio.", "Cantidad");
+            return ($"{fila.Nombre}: falta el precio.", "Precio");
         }
 
-        if (!EsNotaCredito && Tope(articulo, fila.PrecioUnitario.Value, bonif) is { } aviso)
+        if (!EsNotaCredito && fila.Articulo is { } articulo && Tope(articulo, fila.PrecioUnitario.Value, bonif) is { } aviso)
         {
             return (aviso, "Bonificacion");
         }
@@ -1150,7 +1329,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
     /// <summary>Al cambiar la lista: vuelve a pedir el precio de los renglones (los traídos de un pedido o remito quedan).</summary>
     private async Task ActualizarPreciosAsync()
     {
-        foreach (var fila in Cargados.Where(r => !r.TieneOrigen).ToList())
+        foreach (var fila in Cargados.Where(r => !r.TieneOrigen && r.Articulo is not null).ToList())
         {
             var resultado = await api.ArticuloVentaPorCodigoAsync(fila.Articulo!.Codigo, Cliente!.Id, ListaDistinta);
             if (resultado is { Correcto: true, Valor: { } articulo })
@@ -1295,7 +1474,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         var pedido = new NuevoComprobanteDto(
             Tipo.ToString(),
             Cliente.Id,
-            Cargados.Select(r => new NuevoItemDto(r.Articulo!.Id, r.Cantidad ?? 0, APesos(r.PrecioUnitario ?? 0), r.Bonificacion ?? 0, ItemOrigenId: r.ItemOrigenId)).ToList(),
+            Cargados.Select(r => new NuevoItemDto(r.Articulo?.Id, r.Cantidad ?? 0, APesos(r.PrecioUnitario ?? 0), r.Bonificacion ?? 0,
+                r.EsConcepto ? r.Descripcion.Trim() : null, r.ItemOrigenId)).ToList(),
             conCobro ? Pagos() : [],
             DescuentoPorcentaje ?? 0,
             Vendedor: VendedorElegido?.Usuario ?? Usuario,
@@ -1314,7 +1494,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
             OtrasCuentas: OtrasCuentas.Where(o => o.Importe is not (null or 0)).Select(o => new OtraCuentaDto(o.Cuenta.Trim(), APesos(o.Importe!.Value))).ToList(),
             CamposDinamicos: CamposDinamicos.Where(c => !string.IsNullOrWhiteSpace(c.Valor)).Select(c => new CampoDinamicoDto(c.Nombre, c.Valor.Trim())).ToList(),
             FechaEntrega: EsNotaPedido && FechaEntrega is { } fe ? DateOnly.FromDateTime(fe) : null,
-            Prioridad: EsNotaPedido ? Prioridad : null);
+            Prioridad: EsNotaPedido ? Prioridad : null,
+            ComprobanteAsociadoId: Original?.Id);
 
         Ocupado = true;
         try
@@ -1360,6 +1541,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         DescuentoPorcentaje = null;
         Flete = null;
         Vencimiento = null;
+        Original = null;
+        MostrarFacturas = false;
         FechaEntrega = null;
         Prioridad = null;
         OtrasCuentas.Clear();
@@ -1444,7 +1627,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         var otras = TotalOtrasCuentas;
         var t = CalculadoraComprobante.Calcular(PreciosConIva,
             Cargados.Select(r => new RenglonACalcular(r.Cantidad ?? 0, r.PrecioUnitario ?? 0, r.Bonificacion ?? 0,
-                Enum.Parse<AlicuotaIva>(r.Articulo!.AlicuotaIva), r.Articulo.ImpuestoInterno)).ToList(),
+                r.Alicuota, r.Articulo?.ImpuestoInterno ?? 0)).ToList(),
             DescuentoPorcentaje is >= 0 and <= 100 ? DescuentoPorcentaje.Value : 0,
             (Flete is > 0 ? Flete.Value : 0) + otras);
         Subtotal = t.Subtotal;
@@ -1456,7 +1639,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel
         Total = t.Total;
         TotalPesos = !EsDolares ? t.Total : CalculadoraComprobante.Calcular(PreciosConIva,
             Cargados.Select(r => new RenglonACalcular(r.Cantidad ?? 0, APesos(r.PrecioUnitario ?? 0), r.Bonificacion ?? 0,
-                Enum.Parse<AlicuotaIva>(r.Articulo!.AlicuotaIva), r.Articulo.ImpuestoInterno)).ToList(),
+                r.Alicuota, r.Articulo?.ImpuestoInterno ?? 0)).ToList(),
             DescuentoPorcentaje is >= 0 and <= 100 ? DescuentoPorcentaje.Value : 0,
             (Flete is > 0 ? APesos(Flete.Value) : 0) + OtrasCuentas.Sum(o => APesos(o.Importe ?? 0))).Total;
         OnPropertyChanged(nameof(TotalOtrasCuentas));

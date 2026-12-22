@@ -42,6 +42,49 @@
     <Setter Property="Margin" Value="0,6,0,2" />
   </Style>
 
+  <Style Selector="TextBlock.rotulo">
+    <Setter Property="Foreground" Value="#555" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- Listados de solo lectura: DataGrid con títulos para ordenar. Las columnas de números llevan CellStyleClasses="num". -->
+  <Style Selector="DataGrid.listado">
+    <Setter Property="IsReadOnly" Value="True" />
+    <Setter Property="AutoGenerateColumns" Value="False" />
+    <Setter Property="CanUserResizeColumns" Value="True" />
+    <Setter Property="GridLinesVisibility" Value="Horizontal" />
+    <Setter Property="HorizontalGridLinesBrush" Value="#EDF0F4" />
+    <Setter Property="BorderBrush" Value="#D5DAE1" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="White" />
+    <Setter Property="RowHeight" Value="30" />
+    <Setter Property="SelectionMode" Value="Single" />
+  </Style>
+  <Style Selector="DataGrid.listado DataGridColumnHeader">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="#444" />
+    <Setter Property="Background" Value="#EEF1F5" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="MinHeight" Value="32" />
+  </Style>
+  <Style Selector="DataGrid.listado DataGridCell">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="MinHeight" Value="28" />
+  </Style>
+  <Style Selector="DataGrid.listado DataGridCell.num">
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+  </Style>
+  <Style Selector="DataGrid.listado DataGridCell.num TextBlock">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="DataGrid.listado DataGridCell.total TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="DataGrid.listado DataGridCell.rojo TextBlock">
+    <Setter Property="Foreground" Value="#B4361F" />
+  </Style>
+
   <!-- Pestañas de módulo del menú superior -->
   <Style Selector="ListBox.modulos">
     <Setter Property="Background" Value="Transparent" />

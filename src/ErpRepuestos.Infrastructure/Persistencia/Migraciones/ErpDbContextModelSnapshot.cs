@@ -842,6 +842,15 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("boolean")
                         .HasColumnName("anulado");
 
+                    b.Property<DateTimeOffset?>("AnuladoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anulado_en");
+
+                    b.Property<string>("AnuladoPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("anulado_por");
+
                     b.Property<int?>("Bultos")
                         .HasColumnType("integer")
                         .HasColumnName("bultos");
@@ -980,6 +989,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("moneda");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo_anulacion");
 
                     b.Property<decimal>("Neto")
                         .HasPrecision(18, 2)

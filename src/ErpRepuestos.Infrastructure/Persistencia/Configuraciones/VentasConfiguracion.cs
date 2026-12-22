@@ -41,6 +41,8 @@ internal sealed class ComprobanteConfiguracion : IEntityTypeConfiguration<Compro
         builder.Property(c => c.ClaseComprobante).HasMaxLength(100);
         builder.Property(c => c.CuentaContable).HasMaxLength(100);
         builder.Property(c => c.Transporte).HasMaxLength(100);
+        builder.Property(c => c.MotivoAnulacion).HasMaxLength(300);
+        builder.Property(c => c.AnuladoPor).HasMaxLength(100);
         builder.Property(c => c.ImpuestosInternos).HasPrecision(18, 2);
         builder.OwnsMany(c => c.OtrasCuentas, o => o.ToJson("otras_cuentas"));
         builder.OwnsMany(c => c.CamposDinamicos, o => o.ToJson("campos_dinamicos"));

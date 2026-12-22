@@ -35,7 +35,13 @@ public interface IApiVentas
     Task<ResultadoApi<ComprobanteDto>> ObtenerComprobanteAsync(Guid id);
 
     /// <summary>Anula una nota de pedido o un remito.</summary>
-    Task<ResultadoApi<ComprobanteDto>> AnularComprobanteAsync(Guid id);
+    Task<ResultadoApi<ComprobanteDto>> AnularComprobanteAsync(Guid id, string? motivo = null);
+
+    /// <summary>Comprobantes emitidos (facturas, notas, pedidos y remitos).</summary>
+    Task<ResultadoApi<PaginaDto<ComprobanteResumenDto>>> BuscarComprobantesAsync(FiltroComprobantesDto filtro);
+
+    /// <summary>Consulta de ventas (Ctrl+F10).</summary>
+    Task<ResultadoApi<ConsultaVentasDto>> ConsultarVentasAsync(FiltroConsultaVentasDto filtro);
 
     /// <summary>Confirma el pendiente y corrige los renglones de una nota de pedido.</summary>
     Task<ResultadoApi<ComprobanteDto>> EditarNotaPedidoAsync(Guid id, EditarNotaPedidoDto datos);

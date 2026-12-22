@@ -70,6 +70,12 @@
     <DataTemplate DataType="vm:PlanillaPedidosViewModel">
       <v:VistaPlanillaPedidos />
     </DataTemplate>
+    <DataTemplate DataType="vm:ConsultaVentasViewModel">
+      <v:VistaConsultaVentas />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ComprobantesViewModel">
+      <v:VistaComprobantes />
+    </DataTemplate>
     <DataTemplate DataType="vm:TablasViewModel">
       <v:VistaTablas />
     </DataTemplate>
