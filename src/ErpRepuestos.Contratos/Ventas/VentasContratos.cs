@@ -184,7 +184,13 @@ public sealed record ComprobanteDto(
     IReadOnlyList<CampoDinamicoDto>? CamposDinamicos = null,
     DateOnly? FechaEntrega = null,
     int? Prioridad = null,
-    bool Anulado = false);
+    bool Anulado = false,
+    string? MotivoAnulacion = null,
+    string? AnuladoPor = null,
+    DateTimeOffset? AnuladoEn = null);
+
+/// <summary>Motivo de la anulación de una nota de pedido o un remito.</summary>
+public sealed record AnularDto(string? Motivo);
 
 public sealed record ComprobanteResumenDto(
     Guid Id,
@@ -194,16 +200,74 @@ public sealed record ComprobanteResumenDto(
     string ClienteCodigo,
     string RazonSocial,
     decimal Total,
-    string Vendedor);
+    string Vendedor,
+    string Tipo = "",
+    string CondicionVenta = "",
+    bool Anulado = false,
+    bool SinFacturar = false);
 
-/// <param name="Tipo">"Factura", "NotaCredito" o "NotaDebito". Vacío: todos.</param>
+/// <param name="Tipo">"Factura", "NotaCredito", "NotaDebito", "NotaPedido" o "Remito". Vacío: todos.</param>
+/// <param name="Texto">Razón social (parte), código exacto del cliente o número del comprobante.</param>
+/// <param name="SinFacturar">Solo notas de pedido y remitos vigentes con algo sin facturar.</param>
 public sealed record FiltroComprobantesDto(
     DateOnly? Desde = null,
     DateOnly? Hasta = null,
     Guid? ClienteId = null,
     string? Tipo = null,
     int Pagina = 1,
-    int TamanoPagina = 50);
+    int TamanoPagina = 50,
+    string? Texto = null,
+    bool SinFacturar = false);
+
+/// <param name="Circuito">"Blanco" (facturas), "Negro" (presupuestos) o vacío (los dos). Solo cuenta en modo gris: en blanco y en negro se ve lo de cada uno.</param>
+/// <param name="CodigoCliente">Código exacto.</param>
+/// <param name="Texto">Parte de la razón social.</param>
+public sealed record FiltroConsultaVentasDto(
+    DateOnly? Desde = null,
+    DateOnly? Hasta = null,
+    string? Circuito = null,
+    string? CodigoCliente = null,
+    string? Texto = null,
+    string? Vendedor = null);
+
+/// <summary>Una venta de la consulta. Las notas de crédito van en negativo.</summary>
+public sealed record VentaDto(
+    Guid Id,
+    string Nombre,
+    string NumeroCompleto,
+    DateOnly Fecha,
+    string ClienteCodigo,
+    string RazonSocial,
+    string? Cuit,
+    string Vendedor,
+    string CondicionVenta,
+    decimal Neto,
+    decimal Iva21,
+    decimal Iva105,
+    decimal Exento,
+    decimal ImpuestosInternos,
+    decimal Total);
+
+/// <summary>Lo vendido agrupado por artículo, cliente, vendedor o medio de pago.</summary>
+/// <param name="Cantidad">Unidades (por artículo) o comprobantes (en los demás).</param>
+/// <param name="Neto">Sin IVA. En los medios de pago, vacío.</param>
+/// <param name="Comision">Por vendedor: su porcentaje sobre el neto.</param>
+public sealed record GrupoVentaDto(string? Codigo, string Nombre, decimal Cantidad, decimal? Neto, decimal Total, decimal? Comision = null);
+
+/// <param name="Comprobantes">Los más nuevos primero, hasta un máximo; los totales y los resúmenes son de todos.</param>
+public sealed record ConsultaVentasDto(
+    IReadOnlyList<VentaDto> Comprobantes,
+    int Cantidad,
+    decimal Neto,
+    decimal Iva21,
+    decimal Iva105,
+    decimal Exento,
+    decimal ImpuestosInternos,
+    decimal Total,
+    IReadOnlyList<GrupoVentaDto> PorArticulo,
+    IReadOnlyList<GrupoVentaDto> PorCliente,
+    IReadOnlyList<GrupoVentaDto> PorVendedor,
+    IReadOnlyList<GrupoVentaDto> PorMedio);
 
 /// <summary>Una nota de pedido o un remito con renglones sin facturar, para traerlos a la factura.</summary>
 public sealed record PendienteFacturarDto(

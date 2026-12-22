@@ -27,6 +27,9 @@ public static class EndpointsVentas
         vender.MapGet("/vendedores", async (ClaimsPrincipal usuario, ServicioUsuarios servicio, CancellationToken ct) =>
             PuedeVender(usuario) ? Results.Ok(await servicio.VendedoresAsync(ct)) : Results.Forbid());
 
+        vender.MapGet("/consulta", async ([AsParameters] FiltroConsultaVentasDto filtro, ClaimsPrincipal usuario, ConsultasVentas servicio, CancellationToken ct) =>
+            PuedeConsultar(usuario) ? Results.Ok(await servicio.ConsultarAsync(filtro, ct)) : Results.Forbid());
+
         comprobantes.MapPost("/", async (NuevoComprobanteDto pedido, ClaimsPrincipal usuario, IModoActual modo, ServicioVentas servicio, CancellationToken ct) =>
         {
             // En negro la factura es un presupuesto: lleva su propio permiso.
@@ -52,9 +55,9 @@ public static class EndpointsVentas
             usuario.HasClaim(ClaimsErp.Permiso, Permisos.PedidosCrear) ? Results.Ok(await servicio.NotasPedidoAsync(filtro, ct)) : Results.Forbid());
         comprobantes.MapPut("/{id:guid}/nota-pedido", async (Guid id, EditarNotaPedidoDto datos, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
             usuario.HasClaim(ClaimsErp.Permiso, Permisos.PedidosCrear) ? Responder(await servicio.EditarNotaPedidoAsync(id, datos, ct)) : Results.Forbid());
-        comprobantes.MapPost("/{id:guid}/anular", async (Guid id, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+        comprobantes.MapPost("/{id:guid}/anular", async (Guid id, AnularDto? datos, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
             usuario.HasClaim(ClaimsErp.Permiso, Permisos.PedidosCrear) || usuario.HasClaim(ClaimsErp.Permiso, Permisos.RemitosCrear)
-                ? Responder(await servicio.AnularAsync(id, ct))
+                ? Responder(await servicio.AnularAsync(id, datos?.Motivo, ct))
                 : Results.Forbid());
         comprobantes.MapGet("/", async ([AsParameters] FiltroComprobantesDto filtro, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
             PuedeConsultar(usuario) ? Results.Ok(await servicio.BuscarAsync(filtro, ct)) : Results.Forbid());

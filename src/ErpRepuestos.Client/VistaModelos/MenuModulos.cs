@@ -41,8 +41,8 @@ public static class MenuModulos
                 [
                     (Titulos.Factura, Permisos.FacturasCrear),
                     (Titulos.NotaCredito, Permisos.FacturasCrear),
-                    ("Nota de débito", Permisos.FacturasCrear),
-                    ("Comprobantes emitidos", Permisos.FacturasCrear),
+                    (Titulos.NotaDebito, Permisos.FacturasCrear),
+                    (Titulos.ComprobantesEmitidos, Permisos.FacturasCrear),
                 ]),
                 ("Pedidos", "Icono.Pedidos",
                 [
@@ -54,7 +54,7 @@ public static class MenuModulos
                 ("Remitos", "Icono.Remitos",
                 [
                     (Titulos.Remito, Permisos.RemitosCrear),
-                    ("Remitos sin facturar", Permisos.RemitosCrear),
+                    (Titulos.RemitosSinFacturar, Permisos.RemitosCrear),
                 ]),
                 ("Clientes", "Icono.Clientes",
                 [
@@ -62,7 +62,7 @@ public static class MenuModulos
                     ("Cuentas corrientes", Permisos.ClientesVer),
                     ("Cobranzas", Permisos.FacturasCrear),
                 ]),
-                ("Consulta de ventas", "Icono.ConsultaVentas", [("Consulta de ventas", Permisos.VentasConsultar)]),
+                ("Consulta de ventas", "Icono.ConsultaVentas", [(Titulos.ConsultaVentas, Permisos.VentasConsultar)]),
             ]),
             ("Compras", "Icono.Compras",
             [

@@ -34,6 +34,8 @@ public partial class VistaFacturacion : UserControl
         Enter(Seleccion, () => { Vm.ElegirArticulo(null); return Task.CompletedTask; });
         Seleccion.DoubleTapped += (_, _) => Vm.ElegirArticulo(null);
         Enter(ListaPendientes, () => { Vm.ElegirPendiente(null); return Task.CompletedTask; });
+        Enter(ListaFacturas, async () => await Vm.ElegirFacturaAsync());
+        ListaFacturas.DoubleTapped += async (_, _) => await Vm.ElegirFacturaAsync();
         ListaPendientes.DoubleTapped += (_, _) => Vm.ElegirPendiente(null);
         Coincidencias.DoubleTapped += async (_, _) => await Vm.ElegirClienteAsync(null);
 
@@ -73,6 +75,13 @@ public partial class VistaFacturacion : UserControl
         // Esc cierra la ventanita que esté abierta.
         AddHandler(KeyDownEvent, (_, e) =>
         {
+            if (e.Key == Key.F7 && vm is not null)
+            {
+                e.Handled = true;
+                _ = vm.LlevaOriginal ? vm.BuscarFacturasAsync() : vm.TraerPendientesAsync(null);
+                return;
+            }
+
             if (e.Key != Key.Escape || vm is null)
             {
                 return;
@@ -83,9 +92,9 @@ public partial class VistaFacturacion : UserControl
                 vm.CancelarCobro();
                 e.Handled = true;
             }
-            else if (vm.MostrarPendientes)
+            else if (vm.MostrarPendientes || vm.MostrarFacturas)
             {
-                vm.MostrarPendientes = false;
+                vm.MostrarPendientes = vm.MostrarFacturas = false;
                 Enfocar("Codigo", vm.Renglones.LastOrDefault());
                 e.Handled = true;
             }
@@ -96,17 +105,20 @@ public partial class VistaFacturacion : UserControl
             }
         }, RoutingStrategies.Tunnel);
 
-        AttachedToVisualTree += (_, _) =>
+        AttachedToVisualTree += (_, _) => EnfocarInicio();
+    }
+
+    /// <summary>Al entrar: el cliente, o la grilla si ya está elegido.</summary>
+    private void EnfocarInicio()
+    {
+        if (vm?.Cliente is null)
         {
-            if (vm?.Cliente is null)
-            {
-                Teclado.Enfocar(CodigoCliente);
-            }
-            else
-            {
-                Enfocar("Codigo", vm.Renglones.LastOrDefault());
-            }
-        };
+            Teclado.Enfocar(CodigoCliente);
+        }
+        else
+        {
+            Enfocar("Codigo", vm.Renglones.LastOrDefault());
+        }
     }
 
     private FacturacionViewModel Vm => vm!;
@@ -123,6 +135,12 @@ public partial class VistaFacturacion : UserControl
         if (vm is not null)
         {
             vm.FocoPedido += Enfocar;
+
+            // Entre dos comprobantes abiertos la vista es la misma: solo cambian los datos.
+            if (this.IsAttachedToVisualTree())
+            {
+                EnfocarInicio();
+            }
         }
     }
 
@@ -255,6 +273,7 @@ public partial class VistaFacturacion : UserControl
             "Vendedor" => CodigoVendedor,
             "Seleccion" => Seleccion,
             "Pendientes" => ListaPendientes,
+            "Facturas" => ListaFacturas,
             "Cobro" => MontoEfectivo,
             _ => null,
         };

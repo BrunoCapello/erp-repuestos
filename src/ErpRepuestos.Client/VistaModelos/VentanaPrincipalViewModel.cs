@@ -76,11 +76,12 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     [RelayCommand]
     private void Abrir(string titulo)
     {
-        if (apiVentas is not null && titulo is Titulos.Factura or Titulos.NotaCredito or Titulos.Presupuesto or Titulos.NotaPedido or Titulos.Remito)
+        if (apiVentas is not null && titulo is Titulos.Factura or Titulos.NotaCredito or Titulos.NotaDebito or Titulos.Presupuesto or Titulos.NotaPedido or Titulos.Remito)
         {
             var tipo = titulo switch
             {
                 Titulos.NotaCredito => TipoComprobante.NotaCredito,
+                Titulos.NotaDebito => TipoComprobante.NotaDebito,
                 Titulos.NotaPedido => TipoComprobante.NotaPedido,
                 Titulos.Remito => TipoComprobante.Remito,
                 _ => TipoComprobante.Factura,
@@ -94,10 +95,6 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         {
             existente = Crear(titulo);
             Pestanas.Add(existente);
-            if (existente is FacturacionViewModel nueva)
-            {
-                _ = nueva.IniciarAsync();
-            }
         }
 
         PestanaSeleccionada = existente;
@@ -156,6 +153,22 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var planilla = new PlanillaPedidosViewModel(apiVentas);
                 _ = planilla.IniciarAsync();
                 return planilla;
+            case Titulos.ConsultaVentas when apiVentas is not null:
+                var consultaVentas = new ConsultaVentasViewModel(apiVentas, Modo);
+                _ = consultaVentas.IniciarAsync();
+                return consultaVentas;
+            case Titulos.ComprobantesEmitidos or Titulos.RemitosSinFacturar when apiVentas is not null:
+                var emitidos = new ComprobantesViewModel(apiVentas, titulo == Titulos.RemitosSinFacturar);
+                emitidos.NotaCreditoPedida += factura =>
+                {
+                    AbrirComprobante(TipoComprobante.NotaCredito, false);
+                    if (PestanaSeleccionada is FacturacionViewModel nota)
+                    {
+                        _ = nota.TraerOriginalAsync(factura);
+                    }
+                };
+                _ = emitidos.IniciarAsync();
+                return emitidos;
             case Titulos.Tablas when apiVentas is not null:
                 var tablas = new TablasViewModel(apiVentas);
                 _ = tablas.IniciarAsync();
@@ -175,7 +188,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     /// <summary>Atajo Ctrl+F10, para todos los que pueden consultar ventas.</summary>
     [RelayCommand(CanExecute = nameof(PuedeConsultarVentas))]
-    private void AbrirConsultaVentas() => Abrir("Consulta de ventas");
+    private void AbrirConsultaVentas() => Abrir(Titulos.ConsultaVentas);
 
     [RelayCommand(CanExecute = nameof(PuedeCambiarClave))]
     private void AbrirMiClave() => Abrir(Titulos.MiClave);
@@ -271,8 +284,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         ClaveModo = "";
         MostrarCambioModo = false;
 
-        // Los comprobantes a medio cargar eran del modo anterior.
-        foreach (var abierta in Pestanas.OfType<FacturacionViewModel>().ToList())
+        // Lo que se estaba cargando o mirando era del modo anterior.
+        foreach (var abierta in Pestanas.Where(p => p is IDependeDelModo).ToList())
         {
             Pestanas.Remove(abierta);
         }

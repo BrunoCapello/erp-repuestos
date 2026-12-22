@@ -610,24 +610,35 @@ public sealed class ServicioVentas(
             consulta = consulta.Where(c => c.Tipo == tipo);
         }
 
+        if (!string.IsNullOrWhiteSpace(filtro.Texto))
+        {
+            var texto = filtro.Texto.Trim();
+            var patron = Busqueda.Contiene(texto);
+            var numero = long.TryParse(texto, out var n) ? n : -1;
+            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\") || c.ClienteCodigo == texto || c.Numero == numero);
+        }
+
+        if (filtro.SinFacturar)
+        {
+            consulta = consulta.Where(c => (c.Tipo == TipoComprobante.NotaPedido || c.Tipo == TipoComprobante.Remito) && !c.Anulado
+                && c.Items.Any(i => i.CantidadFacturada < i.Cantidad));
+        }
+
         var pagina = Math.Max(1, filtro.Pagina);
         var tamano = Math.Clamp(filtro.TamanoPagina, 1, 200);
         var total = await consulta.CountAsync(ct);
         var filas = await consulta.OrderByDescending(c => c.Fecha).ThenByDescending(c => c.RegistradoEn)
-            .Skip((pagina - 1) * tamano).Take(tamano).ToListAsync(ct);
+            .Skip((pagina - 1) * tamano).Take(tamano)
+            .Select(c => new { Comprobante = c, Falta = c.Items.Any(i => i.CantidadFacturada < i.Cantidad) }).ToListAsync(ct);
         return new PaginaDto<ComprobanteResumenDto>(
-            filas.Select(c => new ComprobanteResumenDto(c.Id, c.Tipo.Nombre(c.Circuito), c.NumeroCompleto, c.Fecha, c.ClienteCodigo,
-                c.RazonSocial, c.Total, c.Vendedor)).ToList(),
+            filas.Select(f => (c: f.Comprobante, f.Falta)).Select(x => new ComprobanteResumenDto(x.c.Id, x.c.Tipo.Nombre(x.c.Circuito), x.c.NumeroCompleto,
+                x.c.Fecha, x.c.ClienteCodigo, x.c.RazonSocial, x.c.Total, x.c.Vendedor, x.c.Tipo.ToString(), x.c.CondicionVenta.ToString(), x.c.Anulado,
+                x.c.Tipo.EsPendienteDeFacturar() && !x.c.Anulado && x.Falta)).ToList(),
             total, pagina, tamano);
     }
 
     /// <summary>Lo que se puede ver según el modo: blanco y negro, cada uno lo suyo; gris, los dos.</summary>
-    private IQueryable<Comprobante> Visibles() => modoActual.Modo switch
-    {
-        ModoTrabajo.Blanco => contexto.Comprobantes.Where(c => c.Circuito == Circuito.Blanco),
-        ModoTrabajo.Negro => contexto.Comprobantes.Where(c => c.Circuito == Circuito.Negro),
-        _ => contexto.Comprobantes,
-    };
+    private IQueryable<Comprobante> Visibles() => contexto.Comprobantes.Visibles(modoActual.Modo);
 
     /// <summary>
     /// Renglones de la factura que vienen de una nota de pedido o un remito: suma lo facturado en el original.
@@ -741,7 +752,7 @@ public sealed class ServicioVentas(
             var texto = filtro.Texto.Trim();
             var patron = $"%{Escapar(texto)}%";
             var numero = long.TryParse(texto, out var n) ? n : -1;
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron) || c.ClienteCodigo == texto || c.Numero == numero);
+            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\") || c.ClienteCodigo == texto || c.Numero == numero);
         }
 
         var conEstado = consulta.Select(c => new
@@ -959,7 +970,7 @@ public sealed class ServicioVentas(
     }
 
     /// <summary>Anula una nota de pedido o un remito: lo que faltaba facturar deja de estar pendiente. Lo facturado queda.</summary>
-    public async Task<Resultado<ComprobanteDto>> AnularAsync(Guid id, CancellationToken ct = default)
+    public async Task<Resultado<ComprobanteDto>> AnularAsync(Guid id, string? motivo = null, CancellationToken ct = default)
     {
         var c = await Visibles().Include(x => x.Items).Include(x => x.Pagos).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null)
@@ -977,7 +988,20 @@ public sealed class ServicioVentas(
             return Invalido("modo", "En modo gris no se modifican comprobantes.");
         }
 
+        if (c.Anulado)
+        {
+            return Invalido("id", "Ya estaba anulado.");
+        }
+
+        if (motivo?.Trim().Length > 300)
+        {
+            return Invalido("motivo", "El motivo admite hasta 300 letras.");
+        }
+
         c.Anulado = true;
+        c.MotivoAnulacion = Limpio(motivo);
+        c.AnuladoPor = usuarioActual.Nombre;
+        c.AnuladoEn = reloj.GetUtcNow();
         await contexto.SaveChangesAsync(ct);
         var subtotal = CalculadoraComprobante.Calcular(CalculadoraComprobante.PreciosConIva(c.Circuito, c.Letra),
             c.Items.Select(i => new RenglonACalcular(i.Cantidad, PrecioMostrado(c, i), i.Bonificacion, i.AlicuotaIva)).ToList(), c.DescuentoPorcentaje).Subtotal;
@@ -1159,13 +1183,14 @@ public sealed class ServicioVentas(
             ClaseComprobante: c.ClaseComprobante, CuentaContable: c.CuentaContable, Transporte: c.Transporte, ImpuestosInternos: c.ImpuestosInternos,
             OtrasCuentas: c.OtrasCuentas.Select(o => new OtraCuentaDto(o.Cuenta, o.Importe)).ToList(),
             CamposDinamicos: c.CamposDinamicos.Select(d => new CampoDinamicoDto(d.Nombre, d.Valor)).ToList(),
-            FechaEntrega: c.FechaEntrega, Prioridad: c.Prioridad, Anulado: c.Anulado);
+            FechaEntrega: c.FechaEntrega, Prioridad: c.Prioridad, Anulado: c.Anulado,
+            MotivoAnulacion: c.MotivoAnulacion, AnuladoPor: c.AnuladoPor, AnuladoEn: c.AnuladoEn);
     }
 
     private static string? Limpio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 
     /// <summary>"_" y "\\" se buscan como letras; "%" queda como comodín.</summary>
-    private static string Escapar(string texto) => texto.Replace("\\", "\\\\").Replace("_", "\\_");
+    private static string Escapar(string texto) => Busqueda.Escapar(texto);
 
     private static bool CodigoValidoComoNumero(string texto, out long numero)
     {

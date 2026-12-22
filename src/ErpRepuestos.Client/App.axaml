@@ -8,9 +8,12 @@
         <ResourceInclude Source="avares://ErpRepuestos/Recursos/Iconos.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
+    <!-- El lugar que los títulos de los listados reservan para la flecha de orden. -->
+    <x:Double x:Key="DataGridSortIconMinWidth">14</x:Double>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
     <StyleInclude Source="avares://ErpRepuestos/Recursos/Estilos.axaml" />
   </Application.Styles>
 </Application>
