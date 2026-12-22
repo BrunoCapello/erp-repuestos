@@ -44,7 +44,7 @@ public partial class VistaCompra : UserControl
         Grilla.AddHandler(TextInputEvent, (_, e) => e.Handled |= CambiarActualiza(e.Source, e.Text), RoutingStrategies.Tunnel);
         Grilla.AddHandler(DoubleTappedEvent, (_, e) => CambiarActualiza(e.Source, " "), RoutingStrategies.Bubble, handledEventsToo: true);
 
-        // Con el número ya está la cabecera: el Enter que lo confirma pasa a los artículos.
+        // La cabecera se carga a mano del papel: punto de venta, número, fecha, vencimiento y recién ahí los artículos.
         NumeroPapel.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Handled: false })
@@ -52,10 +52,22 @@ public partial class VistaCompra : UserControl
                 e.Handled = true;
                 if (Teclado.TodoSeleccionado(NumeroPapel))
                 {
-                    Enfocar("Codigo", vm?.Filas.LastOrDefault());
+                    Enfocar("Fecha", null);
                 }
             }
         }, RoutingStrategies.Bubble);
+        Teclado.AlEnterEnFecha(FechaPapel, () =>
+        {
+            if (vm is { LlevaNumero: true })
+            {
+                Enfocar("Vence", null);
+            }
+            else
+            {
+                Enfocar("Codigo", vm?.Filas.LastOrDefault());
+            }
+        });
+        Teclado.AlEnterEnFecha(Vence, () => Enfocar("Codigo", vm?.Filas.LastOrDefault()));
         AttachedToVisualTree += (_, _) => EnfocarInicio();
     }
 
@@ -109,6 +121,12 @@ public partial class VistaCompra : UserControl
                 break;
             case "Numero":
                 Teclado.Enfocar(PuntoVenta);
+                break;
+            case "Fecha":
+                Teclado.Enfocar(FechaPapel);
+                break;
+            case "Vence":
+                Teclado.Enfocar(Vence);
                 break;
             case "Confirmar":
                 Teclado.Enfocar(Confirmar);

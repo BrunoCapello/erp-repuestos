@@ -33,6 +33,39 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
     private async Task<decimal> SaldoAsync(ProveedorDto p, HttpClient? http = null) => (await LeerAsync<SaldoProveedorDto>($"/compras/proveedores/{p.Id}/saldo", http)).Saldo;
 
     [Fact]
+    public async Task La_fecha_y_el_vencimiento_se_cargan_del_papel()
+    {
+        var p = await ProveedorAsync("Fechas a mano");
+        var a = await ArticuloAsync("ARTICULO CON FECHA A MANO");
+        var vm = new CompraViewModel(new ClienteApi(Admin), TipoCompra.Factura, ModoTrabajo.Blanco, "x");
+        string? foco = null;
+        vm.FocoPedido += (campo, _) => foco = campo;
+        await vm.IniciarAsync();
+        await vm.Buscador.ElegirAsync(new CuentaElegida(p.Id, p.Codigo, p.RazonSocial, null));
+        vm.Condicion = CompraViewModel.Condiciones[0];
+        Assert.True(vm.Fecha is null && vm.FechaVencimiento is null);
+        vm.Filas[0].Codigo = a.Codigo;
+        await vm.BuscarCodigoAsync(vm.Filas[0]);
+        (vm.Filas[0].Cantidad, vm.Filas[0].Precio, vm.PuntoVenta, vm.Numero) = (1, 100, 7, 880011);
+        await vm.ConfirmarAsync();
+        Assert.Equal("Fecha", foco);
+        var emitida = DateTime.Today.AddDays(-3);
+        vm.Fecha = emitida;
+        await vm.ConfirmarAsync();
+        Assert.Equal("Vence", foco);
+
+        // De contado vence el mismo día; al volver a cuenta corriente hay que cargarlo.
+        vm.Condicion = CompraViewModel.Condiciones[1];
+        Assert.Equal(emitida, vm.FechaVencimiento);
+        vm.Condicion = CompraViewModel.Condiciones[0];
+        Assert.Null(vm.FechaVencimiento);
+        vm.FechaVencimiento = emitida.AddDays(45);
+        await vm.ConfirmarAsync();
+        Assert.Null(vm.Error);
+        Assert.Null(vm.Fecha);
+    }
+
+    [Fact]
     public async Task La_factura_entra_stock_promedia_el_costo_y_deja_la_deuda()
     {
         var p = await ProveedorAsync("Compras Uno");
@@ -218,7 +251,7 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         factura.Filas[1].Precio = 40;
         await factura.ConfirmarAsync();
         Assert.Contains("punto de venta", factura.Error);
-        (factura.PuntoVenta, factura.Numero) = (2, 77);
+        (factura.PuntoVenta, factura.Numero, factura.Fecha, factura.FechaVencimiento) = (2, 77, DateTime.Today, DateTime.Today);
         factura.Condicion = CompraViewModel.Condiciones[1];
         await factura.ConfirmarAsync();
         Assert.Null(factura.Error);
@@ -230,7 +263,7 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await nota.TraerAsync(aPagar.Id);
         nota.QuitarFila(nota.Filas[1]);
         nota.Filas[0].Cantidad = 1; // se pasa sola a negativo
-        (nota.PuntoVenta, nota.Numero) = (2, 5);
+        (nota.PuntoVenta, nota.Numero, nota.Fecha, nota.FechaVencimiento) = (2, 5, DateTime.Today, DateTime.Today);
         await nota.ConfirmarAsync();
         Assert.Null(nota.Error);
         Assert.Equal(3, (await SituacionAsync(a)).Stock);
@@ -297,7 +330,7 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await vm.BuscarCodigoAsync(vm.Filas[2]);
         Assert.Contains("ZZ-1 queda como código de origen", vm.Mensaje);
 
-        (vm.PuntoVenta, vm.Numero) = (7, 7001);
+        (vm.PuntoVenta, vm.Numero, vm.Fecha, vm.FechaVencimiento) = (7, 7001, DateTime.Today, DateTime.Today);
         await vm.ConfirmarAsync();
         Assert.Null(vm.Error);
         var ficha = await LeerAsync<ArticuloDto>($"/articulos/{nuevo.Id}");

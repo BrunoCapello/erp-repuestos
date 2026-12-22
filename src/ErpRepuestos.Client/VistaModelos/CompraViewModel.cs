@@ -157,6 +157,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             Recalcular();
         };
         Filas.Add(new FilaCompra());
+        Fecha = EsOrden ? DateTime.Today : null;
         FechaEntrega = EntregaHabitual(Fecha);
     }
 
@@ -243,8 +244,9 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     [ObservableProperty]
     private string proximoNumero = "";
 
+    /// <summary>La que trae el comprobante: se carga a mano, como el punto de venta y el número. En una orden es la de hoy.</summary>
     [ObservableProperty]
-    private DateTime? fecha = DateTime.Today;
+    private DateTime? fecha;
 
     [ObservableProperty]
     private DateTime? fechaRecepcion = DateTime.Today;
@@ -503,7 +505,15 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     {
         if (Fecha is { } f && Proveedor is { } p && LlevaNumero)
         {
-            FechaVencimiento = Condicion.Valor == "Contado" ? f : p.Datos.DiasVencimiento is { } dias ? f.AddDays(dias) : null;
+            // De contado vence el mismo día. En cuenta corriente se carga a mano, salvo que el proveedor tenga un plazo cargado.
+            if (Condicion.Valor == "Contado")
+            {
+                FechaVencimiento = f;
+            }
+            else if (p.Datos.DiasVencimiento is { } dias)
+            {
+                FechaVencimiento = f.AddDays(dias);
+            }
         }
     }
 
@@ -516,7 +526,11 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         }
     }
 
-    partial void OnCondicionChanged(OpcionTexto value) => Vencer();
+    partial void OnCondicionChanged(OpcionTexto value)
+    {
+        FechaVencimiento = null;
+        Vencer();
+    }
 
     partial void OnLetraChanged(string value) => Recalcular();
 
@@ -1156,6 +1170,20 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             return;
         }
 
+        if (Fecha is null)
+        {
+            Error = LlevaNumero ? "Cargá la fecha que trae el comprobante." : "Cargá la fecha.";
+            FocoPedido?.Invoke("Fecha", null);
+            return;
+        }
+
+        if (LlevaNumero && !EsNotaCredito && FechaVencimiento is null)
+        {
+            Error = "Cargá la fecha de vencimiento que trae el comprobante.";
+            FocoPedido?.Invoke("Vence", null);
+            return;
+        }
+
         Ocupado = true;
         var r = await api.GrabarCompraAsync(new NuevaCompraDto(Tipo.ToString(), Proveedor!.Id,
             Cargadas.Select(f => new NuevoItemCompraDto(f.Articulo?.Id, f.Articulo is null ? f.Descripcion : null, f.Cantidad!.Value, f.Precio!.Value, f.Bonificacion ?? 0,
@@ -1198,7 +1226,8 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         Moneda = Monedas[0];
         Condicion = Condiciones[0];
         PuntoVenta = Numero = DescuentoPorcentaje = ImpuestosInternos = PercepcionIva = PercepcionIibb = Otros = null;
-        Fecha = FechaRecepcion = DateTime.Today;
+        Fecha = EsOrden ? DateTime.Today : null;
+        FechaRecepcion = DateTime.Today;
         FechaVencimiento = FechaImputable = null;
         FechaEntrega = EntregaHabitual(Fecha);
         Atencion = Observaciones = "";
