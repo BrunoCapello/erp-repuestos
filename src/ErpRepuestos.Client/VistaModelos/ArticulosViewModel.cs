@@ -62,6 +62,10 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     public FiltroLista FiltroMarca { get; } = new("marca");
     public FiltroLista FiltroRubro { get; } = new("rubro");
     public FiltroLista FiltroFamilia { get; } = new("familia");
+    public FiltroProveedor FiltroProveedor { get; } = new();
+
+    /// <summary>El código que el proveedor le da al artículo.</summary>
+    public FiltroCampo FiltroCodigoProveedor { get; } = new();
     public FiltroRango<DateTime?> FiltroAlta { get; } = new();
 
     // Combos de la ficha ("Ninguno")
@@ -111,7 +115,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NuevoCommand), nameof(EditarCommand), nameof(GuardarCommand),
-        nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
+        nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand), nameof(AgregarProveedorCommand), nameof(QuitarProveedorCommand))]
     [NotifyPropertyChangedFor(nameof(SoloLectura), nameof(PuedeCambiarCodigo), nameof(TituloFicha))]
     private bool editando;
 
@@ -148,6 +152,10 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private bool publicarWeb;
     [ObservableProperty] private bool destacadoWeb;
     [ObservableProperty] private string descripcionWeb = "";
+    [ObservableProperty] private string posicionArancelaria = "";
+
+    /// <summary>Los de la ficha, primero el del último ingreso.</summary>
+    public ObservableCollection<RenglonProveedor> Proveedores { get; } = [];
 
     [ObservableProperty] private string? ubicacion;
 
@@ -255,6 +263,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         FiltroMarca.Todos = true;
         FiltroRubro.Todos = true;
         FiltroFamilia.Todos = true;
+        FiltroProveedor.Todos = true;
+        FiltroCodigoProveedor.Todos = true;
         FiltroAlta.Todos = true;
         MostrarInactivos = false;
         SoloWeb = false;
@@ -280,7 +290,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             };
         }
 
-        foreach (var campo in new FiltroCampo[] { FiltroDescripcion, FiltroCodigoBarras })
+        foreach (var campo in new[] { FiltroDescripcion, FiltroCodigoBarras, FiltroCodigoProveedor })
         {
             campo.PropertyChanged += (_, e) =>
             {
@@ -291,6 +301,13 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             };
         }
 
+        FiltroProveedor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FiltroCampo.Texto) && (FiltroProveedor.Elegido || FiltroProveedor.Valor is null))
+            {
+                BuscarSiCargado();
+            }
+        };
         FiltroCodigo.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(FiltroCodigo.Todos) && FiltroCodigo.Todos)
@@ -393,6 +410,14 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             }
         }
 
+        // Un renglón sin proveedor no cuenta, salvo que le hayan puesto un código.
+        var elegidos = Proveedores.Where(p => p.Proveedor.Valor is not null || p.CodigoArticulo.Trim().Length > 0).ToList();
+        if (elegidos.FirstOrDefault(p => p.Proveedor.Id is null) is { } sinElegir)
+        {
+            Error = sinElegir.Proveedor.Valor is { } escrito ? $"Solapa Proveedores: elegí de la lista el proveedor \"{escrito}\"." : "Solapa Proveedores: falta elegir un proveedor.";
+            return;
+        }
+
         var datos = new GuardarArticuloDto(
             EsNuevo ? codigoPedido : Ficha?.Codigo,
             Descripcion,
@@ -421,7 +446,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             ImpuestoInterno ?? 0,
             GarantiaMeses,
             StockOptimo ?? 0,
-            StockMaximo ?? 0);
+            StockMaximo ?? 0,
+            PosicionArancelaria,
+            elegidos.Select(p => new GuardarArticuloProveedorDto(p.Proveedor.Id!.Value, p.CodigoArticulo)).ToList());
 
         Ocupado = true;
         try
@@ -452,6 +479,18 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     }
 
     private bool PuedeGuardar() => Editando && !Ocupado;
+
+    [RelayCommand(CanExecute = nameof(EstaEditando))]
+    private void AgregarProveedor() => Proveedores.Add(new RenglonProveedor(FiltroProveedor.Opciones));
+
+    [RelayCommand(CanExecute = nameof(EstaEditando))]
+    private void QuitarProveedor(RenglonProveedor? renglon)
+    {
+        if (renglon is not null)
+        {
+            Proveedores.Remove(renglon);
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(EstaEditando))]
     private void Cancelar()
@@ -509,6 +548,12 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
                 return;
             }
 
+            if (FiltroProveedor.Invalido)
+            {
+                Error = $"Elegí el proveedor de la lista: \"{FiltroProveedor.Valor}\" no es el código ni el nombre de uno solo.";
+                return;
+            }
+
             var alta = FiltroAlta.Vacio() ? (null, null) : (FiltroAlta.Desde, FiltroAlta.Hasta);
 
             var filtro = new FiltroArticulosDto(
@@ -528,7 +573,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
                 FiltroDescripcion.Valor,
                 FiltroCodigoBarras.Valor,
                 SoloDestacados ? true : null,
-                MostrarActivos ? null : true);
+                MostrarActivos ? null : true,
+                FiltroProveedor.Id,
+                FiltroCodigoProveedor.Valor);
             var resultado = await api.BuscarArticulosAsync(filtro);
             if (esta != Volatile.Read(ref ultimaBusqueda))
             {
@@ -587,6 +634,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         await Llenar("familias", Familias, FiltroFamilia);
         await Llenar("marcas", Marcas, FiltroMarca);
         await CargarUbicacionesAsync();
+        FiltroProveedor.Cargar(((await api.ProveedoresDeArticulosAsync()).Valor ?? [])
+            .Select(p => new Opcion(p.Id, VistaModelos.FiltroProveedor.Rotulo(p.Codigo, p.RazonSocial))));
 
         async Task Llenar(string tipo, ObservableCollection<Opcion> ficha, FiltroLista filtro)
         {
@@ -626,7 +675,9 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         var resumen = new ArticuloResumenDto(a.Id, a.Codigo, a.Descripcion,
             Marcas.FirstOrDefault(m => m.Id == a.MarcaId && m.Id != null)?.Nombre,
             Rubros.FirstOrDefault(r => r.Id == a.RubroId && r.Id != null)?.Nombre,
-            a.MonedaCosto, a.Costo, a.Precios, a.Activo, a.PublicarWeb, a.PermiteStockNegativo);
+            a.MonedaCosto, a.Costo, a.Precios, a.Activo, a.PublicarWeb, a.PermiteStockNegativo,
+            Familias.FirstOrDefault(f => f.Id == a.FamiliaId && f.Id != null)?.Nombre,
+            a.Proveedores?.FirstOrDefault()?.RazonSocial, a.Proveedores?.FirstOrDefault()?.CodigoArticulo);
 
         // Al cambiar la fila, el listado se queda un instante sin selección: no hay que vaciar la ficha ni volver a pedirla.
         sinCargarFicha = true;
@@ -677,6 +728,16 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         PublicarWeb = a?.PublicarWeb ?? false;
         DestacadoWeb = a?.DestacadoWeb ?? false;
         DescripcionWeb = a?.DescripcionWeb ?? "";
+        PosicionArancelaria = a?.PosicionArancelaria ?? "";
+        Proveedores.Clear();
+        foreach (var p in a?.Proveedores ?? [])
+        {
+            // Uno dado de baja no está para elegir, pero el que ya lo tiene lo conserva.
+            var opcion = new Opcion(p.ProveedorId, VistaModelos.FiltroProveedor.Rotulo(p.Codigo, p.RazonSocial));
+            var opciones = FiltroProveedor.Opciones.Any(o => o.Id == p.ProveedorId) ? FiltroProveedor.Opciones : [.. FiltroProveedor.Opciones, opcion];
+            Proveedores.Add(new RenglonProveedor(opciones, opcion.Nombre, p.CodigoArticulo ?? "", p.UltimoIngreso));
+        }
+
         Ubicacion = a?.Ubicacion;
     }
 

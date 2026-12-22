@@ -1,6 +1,8 @@
 namespace ErpRepuestos.Contratos.Articulos;
 
 /// <summary>Fila del listado / resultado de búsqueda.</summary>
+/// <param name="Proveedor">El del último ingreso.</param>
+/// <param name="CodigoProveedor">El código que ese proveedor le da al artículo.</param>
 public sealed record ArticuloResumenDto(
     Guid Id,
     string Codigo,
@@ -12,7 +14,21 @@ public sealed record ArticuloResumenDto(
     PreciosDto Precios,
     bool Activo,
     bool PublicarWeb = false,
-    bool PermiteStockNegativo = true);
+    bool PermiteStockNegativo = true,
+    string? Familia = null,
+    string? Proveedor = null,
+    string? CodigoProveedor = null);
+
+/// <summary>Un proveedor del artículo.</summary>
+/// <param name="Codigo">El código del proveedor en el sistema.</param>
+/// <param name="CodigoArticulo">Cómo llama el proveedor a este artículo.</param>
+/// <param name="UltimoIngreso">La última vez que entró mercadería de este proveedor. Vacío: nunca.</param>
+public sealed record ArticuloProveedorDto(Guid ProveedorId, string Codigo, string RazonSocial, string? CodigoArticulo, DateOnly? UltimoIngreso);
+
+public sealed record GuardarArticuloProveedorDto(Guid ProveedorId, string? CodigoArticulo);
+
+/// <summary>Un proveedor para elegir en la ficha o filtrar el listado.</summary>
+public sealed record OpcionProveedorDto(Guid Id, string Codigo, string RazonSocial);
 
 /// <summary>
 /// Precios de venta en pesos de las dos listas, sin y con IVA, y el porcentaje que se aplicó a cada una
@@ -65,12 +81,15 @@ public sealed record ArticuloDto(
     decimal ImpuestoInterno = 0,
     int? GarantiaMeses = null,
     decimal StockOptimo = 0,
-    decimal StockMaximo = 0);
+    decimal StockMaximo = 0,
+    string? PosicionArancelaria = null,
+    IReadOnlyList<ArticuloProveedorDto>? Proveedores = null);
 
 /// <param name="Codigo">Solo al crear: vacío toma el siguiente número libre. Solo dígitos; los ceros adelante se respetan. Después no se cambia.</param>
 /// <param name="MargenPublico">Porcentaje propio para la lista pública; vacío usa el tramo de costo.</param>
 /// <param name="MargenMayorista">Porcentaje propio para la lista mayorista; vacío usa el tramo de costo.</param>
 /// <param name="DescripcionWeb">Texto largo para la web; vacío usa la descripción.</param>
+/// <param name="Proveedores">La lista completa: los que no vienen se quitan. null no toca los que tiene.</param>
 public sealed record GuardarArticuloDto(
     string? Codigo,
     string Descripcion,
@@ -99,7 +118,9 @@ public sealed record GuardarArticuloDto(
     decimal ImpuestoInterno = 0,
     int? GarantiaMeses = null,
     decimal StockOptimo = 0,
-    decimal StockMaximo = 0);
+    decimal StockMaximo = 0,
+    string? PosicionArancelaria = null,
+    IReadOnlyList<GuardarArticuloProveedorDto>? Proveedores = null);
 
 /// <summary>
 /// Filtros del listado de artículos. Los vacíos no filtran. Las fechas de alta van con hora local:
@@ -111,6 +132,8 @@ public sealed record GuardarArticuloDto(
 /// <param name="SoloWeb">Solo los publicados en la web.</param>
 /// <param name="Descripcion">Palabras que tienen que estar todas en la descripción (en cualquier orden).</param>
 /// <param name="CodigoBarras">Código de barras que empieza con este texto.</param>
+/// <param name="Proveedor">Solo los que trae ese proveedor.</param>
+/// <param name="CodigoProveedor">Parte del código que el proveedor le da al artículo.</param>
 public sealed record FiltroArticulosDto(
     string? Texto = null,
     Guid? Rubro = null,
@@ -127,7 +150,9 @@ public sealed record FiltroArticulosDto(
     string? Descripcion = null,
     string? CodigoBarras = null,
     bool? SoloDestacados = null,
-    bool? SoloInactivos = null);
+    bool? SoloInactivos = null,
+    Guid? Proveedor = null,
+    string? CodigoProveedor = null);
 
 /// <summary>Rubro, familia o marca.</summary>
 public sealed record ClasificacionDto(Guid Id, string Nombre, bool Activo);

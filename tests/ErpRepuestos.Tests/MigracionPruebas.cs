@@ -187,6 +187,36 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     }
 
     [Fact]
+    public async Task Une_los_articulos_con_sus_proveedores_y_repetir_no_pisa_lo_cargado_a_mano()
+    {
+        ProveedorOrigen P(string codigo) => new(codigo, "Proveedor " + codigo, null, null, CondicionIva.ResponsableInscripto, null, null, null, null, null, null, null, true, 0, 0, 0, null, true);
+        var datos = new DatosOrigen([A("9501", "Con proveedor")], null, null, [P("701"), P("702")],
+        [
+            new("9501", "701", "AB-1", null),
+            new("9501", "701", null, new DateOnly(2026, 3, 5)), // el mismo, visto en una compra
+            new("9501", "702", null, new DateOnly(2025, 1, 2)),
+            new("9999", "701", "nada", null), // el artículo no se importó
+        ]);
+        var informe = await Importar(datos, new OpcionesMigracion());
+        Assert.Equal((2, 0, 0), (informe.VinculosNuevos, informe.VinculosActualizados, informe.VinculosSinCambios));
+        await using (var alcance = servicios.CreateAsyncScope())
+        {
+            var contexto = Contexto(alcance);
+            var vinculos = await contexto.ArticulosProveedor.Include(v => v.Proveedor).Where(v => v.Articulo!.Codigo == "9501").OrderBy(v => v.Proveedor!.Codigo).ToListAsync(Ct);
+            Assert.Equal(("AB-1", new DateOnly(2026, 3, 5)), (vinculos[0].CodigoArticulo, vinculos[0].UltimoIngresoAnterior));
+            vinculos[1].CodigoArticulo = "A MANO";
+            await contexto.SaveChangesAsync(Ct);
+        }
+
+        informe = await Importar(datos, new OpcionesMigracion());
+        Assert.Equal((0, 0, 2), (informe.VinculosNuevos, informe.VinculosActualizados, informe.VinculosSinCambios));
+        await using (var alcance = servicios.CreateAsyncScope())
+        {
+            Assert.True(await Contexto(alcance).ArticulosProveedor.AnyAsync(v => v.CodigoArticulo == "A MANO", Ct));
+        }
+    }
+
+    [Fact]
     public async Task Con_tramos_no_copia_los_margenes()
     {
         await Importar(new DatosOrigen([A("9001", "Sin margen propio", margen: 80)], null), new OpcionesMigracion(UsarMargenesDeOrigen: false));

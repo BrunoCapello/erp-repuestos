@@ -21,6 +21,8 @@ public static class EndpointsArticulos
 
         ver.MapGet("/ubicaciones", (ServicioArticulos servicio, CancellationToken ct) => servicio.UbicacionesAsync(ct));
 
+        ver.MapGet("/proveedores", (ServicioArticulos servicio, CancellationToken ct) => servicio.ProveedoresAsync(ct));
+
         ver.MapGet("/codigo/{codigo}", async (string codigo, ServicioArticulos servicio, CancellationToken ct) =>
             await servicio.ObtenerPorCodigoAsync(codigo, ct) is { } a ? Results.Ok(a) : Results.NotFound());
 

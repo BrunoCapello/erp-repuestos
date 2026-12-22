@@ -1058,13 +1058,15 @@ public sealed class ServicioVentas(
 
         var comprometido = await contexto.ComprometidoAsync(ids, ct);
         var porRecibir = await contexto.PorRecibirAsync(ids, ct);
+        var proveedores = await contexto.ProveedoresDeAsync(ids, ct);
         return articulos.Select(a =>
             {
                 var neto = PrecioNetoCliente(tabla, a, cliente, lista);
                 return new ArticuloVentaDto(a.Id, a.Codigo, a.Descripcion, a.Marca?.Nombre, a.Ubicacion, stock.GetValueOrDefault(a.Id),
                     neto, CalculadoraComprobante.Redondear(neto * (1 + a.AlicuotaIva.Porcentaje() / 100m)), a.AlicuotaIva.ToString(),
                     a.DescuentoMaximo(lista ?? cliente.Lista), a.PermiteStockNegativo, comprometido.GetValueOrDefault(a.Id),
-                    a.Rubro?.Nombre, a.Familia?.Nombre, a.ImpuestoInterno, a.GarantiaMeses, a.CostoModificadoEn, porRecibir.GetValueOrDefault(a.Id));
+                    a.Rubro?.Nombre, a.Familia?.Nombre, a.ImpuestoInterno, a.GarantiaMeses, a.CostoModificadoEn, porRecibir.GetValueOrDefault(a.Id),
+                    proveedores[a.Id].FirstOrDefault()?.RazonSocial);
             })
             .ToList();
     }

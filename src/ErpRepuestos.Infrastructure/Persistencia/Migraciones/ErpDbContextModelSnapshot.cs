@@ -165,6 +165,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("boolean")
                         .HasColumnName("permite_stock_negativo");
 
+                    b.Property<string>("PosicionArancelaria")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("posicion_arancelaria");
+
                     b.Property<bool>("PublicarWeb")
                         .HasColumnType("boolean")
                         .HasColumnName("publicar_web");
@@ -236,6 +241,40 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_articulos_ubicacion");
 
                     b.ToTable("articulos", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Articulos.ArticuloProveedor", b =>
+                {
+                    b.Property<Guid>("ArticuloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("articulo_id");
+
+                    b.Property<Guid>("ProveedorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<string>("CodigoArticulo")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("codigo_articulo");
+
+                    b.Property<DateOnly?>("UltimoIngresoAnterior")
+                        .HasColumnType("date")
+                        .HasColumnName("ultimo_ingreso_anterior");
+
+                    b.HasKey("ArticuloId", "ProveedorId")
+                        .HasName("pk_articulos_proveedor");
+
+                    b.HasIndex("CodigoArticulo")
+                        .HasDatabaseName("ix_articulos_proveedor_codigo_articulo");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("CodigoArticulo"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("CodigoArticulo"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("ProveedorId")
+                        .HasDatabaseName("ix_articulos_proveedor_proveedor_id");
+
+                    b.ToTable("articulos_proveedor", (string)null);
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Articulos.CotizacionDolar", b =>
@@ -3296,6 +3335,27 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.Navigation("Rubro");
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Articulos.ArticuloProveedor", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Articulos.Articulo", "Articulo")
+                        .WithMany("Proveedores")
+                        .HasForeignKey("ArticuloId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_articulos_proveedor_articulos_articulo_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_articulos_proveedor_proveedores_proveedor_id");
+
+                    b.Navigation("Articulo");
+
+                    b.Navigation("Proveedor");
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.AplicacionPago", b =>
                 {
                     b.HasOne("ErpRepuestos.Domain.Tesoreria.Cheque", null)
@@ -3777,6 +3837,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_usuarios_tokens_usuarios_user_id");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Articulos.Articulo", b =>
+                {
+                    b.Navigation("Proveedores");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.ComprobanteCompra", b =>

@@ -15,7 +15,8 @@ namespace ErpRepuestos.Importador;
 /// Descuento máximo por lista: DTOMAXIMO1 (público), DTOMAXIMO2 (mecánicos) y DTOMAXIMO3 (mayorista).
 /// El PPP de Flexxus (PRECIOPPP) no se trae: no coincide con el costo actual y se recalcula con las compras.
 /// </summary>
-public sealed class LectorFlexxus(string cadenaConexion)
+/// <param name="cadenaCompras">La segunda base (DB-MLT), que tiene más compras y ningún maestro. Solo se usa para la fecha del último ingreso.</param>
+public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras = null)
 {
     // Los textos de Flexxus vienen en la página de códigos de Windows (WIN1252), que .NET no trae cargada de fábrica.
     static LectorFlexxus() => System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
@@ -152,7 +153,88 @@ public sealed class LectorFlexxus(string cadenaConexion)
             }
         }
 
-        return new DatosOrigen(articulos, cotizacion, clientes, proveedores);
+        return new DatosOrigen(articulos, cotizacion, clientes, proveedores, await ProveedoresDeArticulosAsync(conexion, transaccion, ct));
+    }
+
+    /// <summary>
+    /// Los proveedores vigentes de cada artículo (ARTICULOSPROVEEDOR) más los que figuran en alguna factura de compra, con la
+    /// fecha de la última. Las compras usan los códigos internos: acá se pasan a los visibles.
+    /// </summary>
+    private async Task<List<ArticuloProveedorOrigen>> ProveedoresDeArticulosAsync(FbConnection conexion, FbTransaction transaccion, CancellationToken ct)
+    {
+        var articulos = await CodigosAsync("SELECT CODIGOARTICULO, CODIGOPARTICULAR FROM ARTICULOS");
+        var proveedores = await CodigosAsync("SELECT CODIGOPROVEEDOR, CODIGOPARTICULAR FROM PROVEEDORES");
+
+        var ingresos = new Dictionary<(string Articulo, string Proveedor), DateOnly>();
+        await SumarComprasAsync(conexion, transaccion, ingresos, ct);
+        if (cadenaCompras is not null)
+        {
+            await using var otra = new FbConnection(cadenaCompras);
+            await otra.OpenAsync(ct);
+            await using var lectura = await otra.BeginTransactionAsync(
+                new FbTransactionOptions { TransactionBehavior = FbTransactionBehavior.Read | FbTransactionBehavior.Concurrency }, ct);
+            await SumarComprasAsync(otra, lectura, ingresos, ct);
+        }
+
+        var vinculos = new Dictionary<(string Articulo, string Proveedor), string?>();
+        await using (var comando = new FbCommand(
+            "SELECT CODIGOARTICULO, CODIGOPROVEEDOR, CODIGOPARTICULARPROVEEDOR FROM ARTICULOSPROVEEDOR WHERE ACTIVO <> 0 ORDER BY FECHAVIGENCIA", conexion, transaccion))
+        await using (var lector = await comando.ExecuteReaderAsync(ct))
+        {
+            while (await lector.ReadAsync(ct))
+            {
+                var clave = (Texto(lector, 0) ?? "", Texto(lector, 1) ?? "");
+                vinculos[clave] = Texto(lector, 2) is { Length: > 0 } codigo ? codigo : vinculos.GetValueOrDefault(clave);
+            }
+        }
+
+        return vinculos.Keys.Union(ingresos.Keys)
+            .Where(c => articulos.ContainsKey(c.Articulo) && proveedores.ContainsKey(c.Proveedor))
+            .Select(c => new ArticuloProveedorOrigen(articulos[c.Articulo], proveedores[c.Proveedor], vinculos.GetValueOrDefault(c),
+                ingresos.TryGetValue(c, out var fecha) ? fecha : null))
+            .ToList();
+
+        async Task<Dictionary<string, string>> CodigosAsync(string sql)
+        {
+            var codigos = new Dictionary<string, string>();
+            await using var comando = new FbCommand(sql, conexion, transaccion);
+            await using var lector = await comando.ExecuteReaderAsync(ct);
+            while (await lector.ReadAsync(ct))
+            {
+                codigos[Texto(lector, 0) ?? ""] = Texto(lector, 1) ?? "";
+            }
+
+            return codigos;
+        }
+    }
+
+    /// <summary>La última factura de compra (FA, FB o FC) de cada artículo a cada proveedor. La recepción sin cargar viene como 30/12/1899.</summary>
+    private static async Task SumarComprasAsync(FbConnection conexion, FbTransaction transaccion, Dictionary<(string, string), DateOnly> ingresos, CancellationToken ct)
+    {
+        const string sql = """
+            SELECT b.CODIGOARTICULO, b.CODIGOPROVEEDOR,
+                   MAX(CASE WHEN c.FECHARECEPCION > '2000-01-01' THEN c.FECHARECEPCION ELSE c.FECHACOMPROBANTE END)
+            FROM CUERPOCOMPRAS b
+            JOIN CABEZACOMPRAS c ON c.TIPOCOMPROBANTE = b.TIPOCOMPROBANTE AND c.NUMEROCOMPROBANTE = b.NUMEROCOMPROBANTE AND c.CODIGOPROVEEDOR = b.CODIGOPROVEEDOR
+            WHERE b.TIPOCOMPROBANTE IN ('FA', 'FB', 'FC') AND COALESCE(c.ANULADA, 0) = 0
+            GROUP BY b.CODIGOARTICULO, b.CODIGOPROVEEDOR
+            """;
+        await using var comando = new FbCommand(sql, conexion, transaccion);
+        await using var lector = await comando.ExecuteReaderAsync(ct);
+        while (await lector.ReadAsync(ct))
+        {
+            if (lector.IsDBNull(2))
+            {
+                continue;
+            }
+
+            var clave = (Texto(lector, 0) ?? "", Texto(lector, 1) ?? "");
+            var fecha = DateOnly.FromDateTime(lector.GetDateTime(2));
+            if (!ingresos.TryGetValue(clave, out var anterior) || fecha > anterior)
+            {
+                ingresos[clave] = fecha;
+            }
+        }
     }
 
     private static CondicionIva Condicion(string? codigo) => codigo?.ToUpperInvariant() switch

@@ -274,8 +274,13 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
         Agregar("tamano", filtro.Tamano?.ToString(CultureInfo.InvariantCulture));
         Agregar("descripcion", filtro.Descripcion);
         Agregar("codigoBarras", filtro.CodigoBarras);
+        Agregar("proveedor", filtro.Proveedor?.ToString());
+        Agregar("codigoProveedor", filtro.CodigoProveedor);
         return EnviarAsync<PaginaDto<ArticuloResumenDto>>(() => http.GetAsync("/articulos?" + string.Join("&", parametros)));
     }
+
+    public Task<ResultadoApi<IReadOnlyList<OpcionProveedorDto>>> ProveedoresDeArticulosAsync() =>
+        EnviarAsync<IReadOnlyList<OpcionProveedorDto>>(() => http.GetAsync("/articulos/proveedores"));
 
     public Task<ResultadoApi<ArticuloDto>> ObtenerArticuloAsync(Guid id) =>
         EnviarAsync<ArticuloDto>(() => http.GetAsync($"/articulos/{id}"));

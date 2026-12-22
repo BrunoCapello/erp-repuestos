@@ -96,6 +96,19 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             consulta = consulta.Where(a => a.CodigoBarras != null && EF.Functions.ILike(a.CodigoBarras, prefijo));
         }
 
+        if (filtro.Proveedor is { } idProveedor)
+        {
+            consulta = consulta.Where(a => a.Proveedores.Any(p => p.ProveedorId == idProveedor));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.CodigoProveedor))
+        {
+            // Con el proveedor también elegido, el código tiene que ser el de ese proveedor.
+            var parte = $"%{EscaparLike(filtro.CodigoProveedor.Trim())}%";
+            consulta = consulta.Where(a => a.Proveedores.Any(p => p.CodigoArticulo != null && EF.Functions.ILike(p.CodigoArticulo, parte)
+                && (filtro.Proveedor == null || p.ProveedorId == filtro.Proveedor)));
+        }
+
         var texto = filtro.Texto;
         var limpio = texto?.Trim() ?? "";
         // "9940" y "09940" pueden ser artículos distintos: el que coincide letra por letra va primero
@@ -127,30 +140,37 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
                 Articulo = a,
                 Marca = a.Marca != null ? a.Marca.Nombre : null,
                 Rubro = a.Rubro != null ? a.Rubro.Nombre : null,
+                Familia = a.Familia != null ? a.Familia.Nombre : null,
             })
             .ToListAsync(ct);
 
         var tabla = await precios.ObtenerAsync(ct);
-        var items = filas.Select(f => new ArticuloResumenDto(
-                f.Articulo.Id,
-                f.Articulo.Codigo,
-                f.Articulo.Descripcion,
-                f.Marca,
-                f.Rubro,
-                f.Articulo.MonedaCosto.ToString(),
-                f.Articulo.Costo,
-                Precios(f.Articulo, tabla),
-                f.Articulo.Activo,
-                f.Articulo.PublicarWeb,
-                f.Articulo.PermiteStockNegativo))
+        var proveedores = await contexto.ProveedoresDeAsync(filas.Select(f => f.Articulo.Id).ToList(), ct);
+        var items = filas.Select(f =>
+            {
+                var proveedor = ElDelFiltro(proveedores[f.Articulo.Id], filtro);
+                return new ArticuloResumenDto(f.Articulo.Id, f.Articulo.Codigo, f.Articulo.Descripcion, f.Marca, f.Rubro,
+                    f.Articulo.MonedaCosto.ToString(), f.Articulo.Costo, Precios(f.Articulo, tabla), f.Articulo.Activo, f.Articulo.PublicarWeb,
+                    f.Articulo.PermiteStockNegativo, f.Familia, proveedor?.RazonSocial, proveedor?.CodigoArticulo);
+            })
             .ToList();
         return new PaginaDto<ArticuloResumenDto>(items, total, pagina, tamano);
     }
 
+    /// <summary>Qué proveedor se ve en la fila: el que se buscó o, si no, el del último ingreso.</summary>
+    private static ArticuloProveedorDto? ElDelFiltro(IEnumerable<ArticuloProveedorDto> proveedores, FiltroArticulosDto filtro) =>
+        proveedores.FirstOrDefault(p => (filtro.Proveedor is null || p.ProveedorId == filtro.Proveedor)
+            && (string.IsNullOrWhiteSpace(filtro.CodigoProveedor) || p.CodigoArticulo?.Contains(filtro.CodigoProveedor.Trim(), StringComparison.OrdinalIgnoreCase) == true));
+
+    /// <summary>Los proveedores activos, para elegirlos en la ficha o en el filtro.</summary>
+    public async Task<IReadOnlyList<OpcionProveedorDto>> ProveedoresAsync(CancellationToken ct = default) =>
+        await contexto.Proveedores.AsNoTracking().Where(p => p.Activo).OrderBy(p => p.RazonSocial).ThenBy(p => p.Codigo)
+            .Select(p => new OpcionProveedorDto(p.Id, p.Codigo, p.RazonSocial)).ToListAsync(ct);
+
     public async Task<ArticuloDto?> ObtenerAsync(Guid id, CancellationToken ct = default)
     {
         var articulo = await contexto.Articulos.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
-        return articulo is null ? null : ADto(articulo, await precios.ObtenerAsync(ct));
+        return articulo is null ? null : await FichaAsync(articulo, ct);
     }
 
     /// <summary>Ubicaciones que ya usa algún artículo, para elegirlas de una lista.</summary>
@@ -171,7 +191,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             articulo = mismos.Count == 1 ? mismos[0] : null;
         }
 
-        return articulo is null ? null : ADto(articulo, await precios.ObtenerAsync(ct));
+        return articulo is null ? null : await FichaAsync(articulo, ct);
     }
 
     public async Task<Resultado<ArticuloDto>> CrearAsync(GuardarArticuloDto datos)
@@ -207,7 +227,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             try
             {
                 await contexto.SaveChangesAsync();
-                return Resultado<ArticuloDto>.Ok(ADto(articulo, await precios.ObtenerAsync()));
+                return Resultado<ArticuloDto>.Ok(await FichaAsync(articulo));
             }
             catch (DbUpdateException e) when (pedido is null && intento < 3
                 && e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -223,7 +243,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
 
     public async Task<Resultado<ArticuloDto>> EditarAsync(Guid id, GuardarArticuloDto datos)
     {
-        var articulo = await contexto.Articulos.FirstOrDefaultAsync(a => a.Id == id);
+        var articulo = await contexto.Articulos.Include(a => a.Proveedores).FirstOrDefaultAsync(a => a.Id == id);
         if (articulo is null)
         {
             return Resultado<ArticuloDto>.NoEncontrado();
@@ -242,7 +262,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
 
         Aplicar(articulo, datos, nuevo: false);
         await contexto.SaveChangesAsync();
-        return Resultado<ArticuloDto>.Ok(ADto(articulo, await precios.ObtenerAsync()));
+        return Resultado<ArticuloDto>.Ok(await FichaAsync(articulo));
     }
 
     public async Task<Resultado<ArticuloDto>> CambiarActivoAsync(Guid id, bool activo)
@@ -263,7 +283,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         }
 
         await contexto.SaveChangesAsync();
-        return Resultado<ArticuloDto>.Ok(ADto(articulo, await precios.ObtenerAsync()));
+        return Resultado<ArticuloDto>.Ok(await FichaAsync(articulo));
     }
 
     private async Task<Resultado<ArticuloDto>?> ValidarAsync(GuardarArticuloDto d, Guid? idActual)
@@ -319,6 +339,30 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         if (d.Ubicacion?.Trim().Length > Articulo.LargoMaximoUbicacion)
         {
             return Resultado<ArticuloDto>.Invalido("ubicacion", $"La ubicación admite hasta {Articulo.LargoMaximoUbicacion} letras.");
+        }
+
+        if (d.PosicionArancelaria?.Trim().Length > Articulo.LargoMaximoPosicionArancelaria)
+        {
+            return Resultado<ArticuloDto>.Invalido("posicionArancelaria", $"La posición arancelaria admite hasta {Articulo.LargoMaximoPosicionArancelaria} letras.");
+        }
+
+        if (d.Proveedores is { Count: > 0 } proveedores)
+        {
+            var ids = proveedores.Select(p => p.ProveedorId).ToHashSet();
+            if (ids.Count < proveedores.Count)
+            {
+                return Resultado<ArticuloDto>.Invalido("proveedores", "Hay un proveedor repetido.");
+            }
+
+            if (proveedores.Any(p => p.CodigoArticulo?.Trim().Length > ArticuloProveedor.LargoMaximoCodigo))
+            {
+                return Resultado<ArticuloDto>.Invalido("proveedores", $"El código del proveedor admite hasta {ArticuloProveedor.LargoMaximoCodigo} letras.");
+            }
+
+            if (await contexto.Proveedores.CountAsync(p => ids.Contains(p.Id)) < ids.Count)
+            {
+                return Resultado<ArticuloDto>.Invalido("proveedores", "Uno de los proveedores no existe.");
+            }
         }
 
         if (d.DescripcionWeb?.Trim().Length > 4000)
@@ -406,6 +450,22 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         a.DescripcionWeb = string.IsNullOrWhiteSpace(d.DescripcionWeb) ? null : d.DescripcionWeb.Trim();
         a.Ubicacion = string.IsNullOrWhiteSpace(d.Ubicacion) ? null : d.Ubicacion.Trim().ToUpperInvariant();
 
+        a.PosicionArancelaria = string.IsNullOrWhiteSpace(d.PosicionArancelaria) ? null : d.PosicionArancelaria.Trim();
+        if (d.Proveedores is not null)
+        {
+            a.Proveedores.RemoveAll(v => d.Proveedores.All(p => p.ProveedorId != v.ProveedorId));
+            foreach (var p in d.Proveedores)
+            {
+                var vinculo = a.Proveedores.FirstOrDefault(v => v.ProveedorId == p.ProveedorId);
+                if (vinculo is null)
+                {
+                    a.Proveedores.Add(vinculo = new ArticuloProveedor { ProveedorId = p.ProveedorId });
+                }
+
+                vinculo.CodigoArticulo = string.IsNullOrWhiteSpace(p.CodigoArticulo) ? null : p.CodigoArticulo.Trim();
+            }
+        }
+
         var alternativos = (d.CodigosAlternativos ?? [])
             .Select(c => c.Trim()).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
@@ -427,6 +487,9 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         tabla.PrecioNeto(a, ListaPrecio.Mecanicos),
         tabla.PrecioFinal(a, ListaPrecio.Mecanicos));
 
+    private async Task<ArticuloDto> FichaAsync(Articulo articulo, CancellationToken ct = default) =>
+        ADto(articulo, await precios.ObtenerAsync(ct)) with { Proveedores = (await contexto.ProveedoresDeAsync([articulo.Id], ct))[articulo.Id].ToList() };
+
     private static ArticuloDto ADto(Articulo a, TablaPrecios tabla) => new(
         a.Id, a.Codigo, a.Descripcion, a.RubroId, a.FamiliaId, a.MarcaId,
         a.MonedaCosto.ToString(), a.Costo, a.MargenPublico, a.MargenMayorista, a.AlicuotaIva.ToString(),
@@ -434,7 +497,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         Precios(a, tabla), tabla.CotizacionDolar == 0 ? null : tabla.CotizacionDolar,
         a.CreadoEn, a.CostoModificadoEn, a.PermiteStockNegativo, a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb, a.Ubicacion, a.MargenMecanicos,
         a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista, a.DescuentoMaximoMecanicos, a.CostoPromedio,
-        a.ImpuestoInterno, a.GarantiaMeses, a.StockOptimo, a.StockMaximo);
+        a.ImpuestoInterno, a.GarantiaMeses, a.StockOptimo, a.StockMaximo, a.PosicionArancelaria);
 
     /// <summary>Solo acepta el nombre exacto: Enum.TryParse aceptaría también números como "27".</summary>
     private static bool EsNombreDe<T>(string? valor) where T : struct, Enum => Enum.GetNames<T>().Contains(valor);

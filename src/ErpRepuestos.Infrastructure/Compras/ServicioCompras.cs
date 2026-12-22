@@ -145,6 +145,13 @@ public sealed class ServicioCompras(
             return Mal("items", errorOrden);
         }
 
+        if (tipo == TipoCompra.Factura && mueveStock)
+        {
+            // Lo que se le compra a un proveedor queda en la solapa Proveedores del artículo.
+            var yaEstan = await contexto.ArticulosProveedor.Where(v => v.ProveedorId == proveedor.Id && ids.Contains(v.ArticuloId)).Select(v => v.ArticuloId).ToListAsync(ct);
+            contexto.ArticulosProveedor.AddRange(ids.Except(yaEstan).Select(a => new ArticuloProveedor { ArticuloId = a, ProveedorId = proveedor.Id }));
+        }
+
         if (mueveStock && await MoverAsync(compra, articulos, anula: false, ct) is { } errorStock)
         {
             return Mal("items", errorStock);
