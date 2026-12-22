@@ -70,9 +70,15 @@ public static class MenuModulos
             [
                 ("Comprobantes", "Icono.Facturas",
                 [
-                    ("Factura de proveedor", Permisos.ComprasGestionar),
-                    ("Nota de crédito de proveedor", Permisos.ComprasGestionar),
-                    ("Comprobantes recibidos", Permisos.ComprasGestionar),
+                    (Titulos.FacturaProveedor, Permisos.ComprasGestionar),
+                    (Titulos.NotaCreditoProveedor, Permisos.ComprasGestionar),
+                    (Titulos.NotaDebitoProveedor, Permisos.ComprasGestionar),
+                    (Titulos.ComprobantesRecibidos, Permisos.ComprasGestionar),
+                ]),
+                ("Órdenes de compra", "Icono.Pedidos",
+                [
+                    (Titulos.OrdenCompra, Permisos.ComprasGestionar),
+                    (Titulos.OrdenesCompra, Permisos.ComprasGestionar),
                 ]),
                 ("Proveedores", "Icono.Proveedores",
                 [

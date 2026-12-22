@@ -62,6 +62,8 @@ public static class DependencyInjection
         services.AddScoped<ServicioMigracion>();
         services.AddScoped<ServicioClientes>();
         services.AddScoped<ServicioProveedores>();
+        services.AddScoped<ServicioCompras>();
+        services.AddScoped<ConsultasCompras>();
         services.AddScoped<ServicioVentas>();
         services.AddScoped<ServicioModos>();
         services.AddScoped<ConsultasVentas>();

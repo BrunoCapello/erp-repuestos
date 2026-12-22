@@ -30,6 +30,10 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
 
+    public DbSet<ComprobanteCompra> Compras => Set<ComprobanteCompra>();
+
+    public DbSet<ItemCompra> ItemsCompra => Set<ItemCompra>();
+
     public DbSet<Rubro> Rubros => Set<Rubro>();
 
     public DbSet<Familia> Familias => Set<Familia>();

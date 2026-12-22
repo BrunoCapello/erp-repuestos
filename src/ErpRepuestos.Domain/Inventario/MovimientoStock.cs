@@ -41,6 +41,9 @@ public class MovimientoStock
 
     /// <summary>Comprobante de venta que generó el movimiento (factura, presupuesto o nota de crédito).</summary>
     public Guid? ComprobanteId { get; set; }
+
+    /// <summary>Comprobante de compra que generó el movimiento.</summary>
+    public Guid? CompraId { get; set; }
 }
 
 public enum TipoMovimientoStock
@@ -68,4 +71,13 @@ public enum MotivoMovimientoStock
 
     /// <summary>Entrada por una nota de crédito (devolución del cliente).</summary>
     DevolucionVenta = 5,
+
+    /// <summary>Entrada por una factura de proveedor.</summary>
+    Compra = 6,
+
+    /// <summary>Salida por una nota de crédito de proveedor (se le devuelve mercadería).</summary>
+    DevolucionCompra = 7,
+
+    /// <summary>Se anuló un comprobante de compra que había movido stock.</summary>
+    AnulacionCompra = 8,
 }

@@ -178,7 +178,7 @@
                     <Run Text="{Binding DatosArticulo.Codigo}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding DatosArticulo.Descripcion}" />
                   </TextBlock>
                   <TextBlock Foreground="#333"><Run Text="Ubicación: " /><Run Text="{Binding DatosArticulo.Ubicacion, TargetNullValue='—'}" FontWeight="SemiBold" FontSize="15" /></TextBlock>
-                  <TextBlock Foreground="#333"><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /><Run Text="  ·  comprometido: " /><Run Text="{Binding DatosArticulo.Comprometido, StringFormat='{}{0:#,0.###}'}" /><Run Text="  ·  remanente: " /><Run Text="{Binding DatosArticulo.Remanente, StringFormat='{}{0:#,0.###}', Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                  <TextBlock Foreground="#333"><Run Text="Stock: " /><Run Text="{Binding DatosArticulo.Stock, StringFormat='{}{0:#,0.###}'}" FontWeight="SemiBold" /><Run Text="  ·  comprometido: " /><Run Text="{Binding DatosArticulo.Comprometido, StringFormat='{}{0:#,0.###}'}" /><Run Text="  ·  remanente: " /><Run Text="{Binding DatosArticulo.Remanente, StringFormat='{}{0:#,0.###}', Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  ·  ing. pend.: " /><Run Text="{Binding DatosArticulo.PorRecibir, StringFormat='{}{0:#,0.###}'}" /></TextBlock>
                   <TextBlock Foreground="#333" TextTrimming="CharacterEllipsis"><Run Text="Marca: " /><Run Text="{Binding DatosArticulo.Marca, TargetNullValue='—'}" /><Run Text="  ·  rubro: " /><Run Text="{Binding DatosArticulo.Rubro, TargetNullValue='—'}" /><Run Text="  ·  familia: " /><Run Text="{Binding DatosArticulo.Familia, TargetNullValue='—'}" /></TextBlock>
                   <TextBlock Foreground="#333"><Run Text="Últ. actualización del precio: " /><Run Text="{Binding PrecioActualizadoEl, Mode=OneWay}" /></TextBlock>
                   <TextBlock Foreground="#333"><Run Text="Descuento máximo: " /><Run Text="{Binding DatosArticulo.DescuentoMaximo, StringFormat='{}{0:0.##} %', TargetNullValue='sin tope'}" /></TextBlock>
@@ -401,7 +401,7 @@
             <TextBlock DockPanel.Dock="Right" Text="Flechas y Enter para elegir · Esc cancela" Foreground="#555" />
             <TextBlock Text="Selección de artículos" FontSize="16" FontWeight="SemiBold" />
           </DockPanel>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="80,*,140,90,95,80,125,120" Margin="10,0,10,4">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="80,*,130,90,95,80,120,95,120" Margin="10,0,10,4">
             <Grid.Styles>
               <Style Selector="TextBlock">
                 <Setter Property="Foreground" Value="#555" />
@@ -415,12 +415,13 @@
             <TextBlock Grid.Column="4" Text="Remanente" HorizontalAlignment="Right" ToolTip.Tip="Stock real menos lo comprometido" />
             <TextBlock Grid.Column="5" Text="Real" HorizontalAlignment="Right" />
             <TextBlock Grid.Column="6" Text="Comprometido" HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="7" Text="Precio" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="7" Text="Ing. pend." HorizontalAlignment="Right" ToolTip.Tip="Ingreso pendiente: pedido al proveedor y sin llegar" />
+            <TextBlock Grid.Column="8" Text="Precio" HorizontalAlignment="Right" />
           </Grid>
           <ListBox x:Name="Seleccion" ItemsSource="{Binding ResultadosArticulos}" SelectedItem="{Binding ResultadoElegido}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="ve:ArticuloVentaDto">
-                <Grid ColumnDefinitions="80,*,140,90,95,80,125,120">
+                <Grid ColumnDefinitions="80,*,130,90,95,80,120,95,120">
                   <TextBlock Text="{Binding Codigo}" />
                   <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Text="{Binding Marca}" TextTrimming="CharacterEllipsis" />
@@ -428,9 +429,10 @@
                   <TextBlock Grid.Column="4" Classes="num" FontWeight="SemiBold" Text="{Binding Remanente, StringFormat='{}{0:#,0.###}'}" />
                   <TextBlock Grid.Column="5" Classes="num" Text="{Binding Stock, StringFormat='{}{0:#,0.###}'}" />
                   <TextBlock Grid.Column="6" Classes="num" Text="{Binding Comprometido, StringFormat='{}{0:#,0.###}'}" />
-                  <TextBlock Grid.Column="7" Classes="num" Text="{Binding PrecioConIva, StringFormat='{}{0:C2}'}"
+                  <TextBlock Grid.Column="7" Classes="num" Text="{Binding PorRecibir, StringFormat='{}{0:#,0.###}'}" />
+                  <TextBlock Grid.Column="8" Classes="num" Text="{Binding PrecioConIva, StringFormat='{}{0:C2}'}"
                              IsVisible="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).PreciosConIva}" />
-                  <TextBlock Grid.Column="7" Classes="num" Text="{Binding PrecioNeto, StringFormat='{}{0:C2}'}"
+                  <TextBlock Grid.Column="8" Classes="num" Text="{Binding PrecioNeto, StringFormat='{}{0:C2}'}"
                              IsVisible="{Binding !$parent[UserControl].((vm:FacturacionViewModel)DataContext).PreciosConIva}" />
                 </Grid>
               </DataTemplate>

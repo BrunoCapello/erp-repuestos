@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ErpRepuestos.Client.Comportamientos;
 using ErpRepuestos.Client.VistaModelos;
@@ -127,7 +126,7 @@ public partial class VistaFacturacion : UserControl
 
     private async void AlPresionarEnGrilla(object? sender, KeyEventArgs e)
     {
-        if (vm is null || e.Source is not Control origen || CeldaDe(origen) is not { } celda || FilaDe(celda) is not { } fila)
+        if (vm is null || CeldasGrilla.De<RenglonVenta>(e.Source) is not var (celda, fila))
         {
             return;
         }
@@ -139,14 +138,14 @@ public partial class VistaFacturacion : UserControl
             return;
         }
 
-        if (e.Key == Key.Up && e.KeyModifiers == KeyModifiers.None && celda is TextBox or NumericUpDown)
+        if (e.Key == Key.Up && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
             Mover(fila, (string)celda.Tag!, -1);
             return;
         }
 
-        if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.None && celda is TextBox or NumericUpDown)
+        if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
             Mover(fila, (string)celda.Tag!, +1);
@@ -167,12 +166,12 @@ public partial class VistaFacturacion : UserControl
             case "Descripcion":
                 await vm.BuscarDescripcionAsync(fila);
                 break;
-            case "Cantidad" when SoloSelecciona(origen):
+            case "Cantidad" when !Teclado.TodoSeleccionado(celda):
                 break;
             case "Cantidad":
                 Enfocar("Bonificacion", fila);
                 break;
-            case "Bonificacion" or "Precio" when SoloSelecciona(origen):
+            case "Bonificacion" or "Precio" when !Teclado.TodoSeleccionado(celda):
                 break;
             case "Bonificacion" or "Precio":
                 vm.ConfirmarFila(fila);
@@ -191,23 +190,6 @@ public partial class VistaFacturacion : UserControl
         }
     }
 
-    /// <summary>Doble Enter: si lo escrito no está todo seleccionado, el primer Enter solo lo selecciona.</summary>
-    private static bool SoloSelecciona(Control origen)
-    {
-        if (origen.FindAncestorOfType<TextBox>(includeSelf: true) is { } texto && !TodoSeleccionado(texto))
-        {
-            texto.SelectAll();
-            return true;
-        }
-
-        return false;
-    }
-
-    private static Control? CeldaDe(object? origen) =>
-        (origen as Control)?.GetSelfAndVisualAncestors().OfType<Control>()
-            .FirstOrDefault(c => c is TextBox or NumericUpDown && c.Tag is string && c.DataContext is RenglonVenta
-                && c.FindAncestorOfType<NumericUpDown>() is null);
-
     private static RenglonVenta? FilaDe(object? origen) => (origen as Control)?.DataContext as RenglonVenta;
 
     /// <summary>Enter en el control ejecuta la acción (después de que el control tomó lo escrito).</summary>
@@ -223,26 +205,11 @@ public partial class VistaFacturacion : UserControl
             await accion();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
 
-    private static bool TodoSeleccionado(TextBox texto)
-    {
-        var largo = texto.Text?.Length ?? 0;
-        return largo == 0 || (Math.Min(texto.SelectionStart, texto.SelectionEnd) == 0
-            && Math.Max(texto.SelectionStart, texto.SelectionEnd) == largo);
-    }
-
     private void Enfocar(string campo, RenglonVenta? fila)
     {
         if (fila is not null)
         {
-            // El renglón nuevo todavía no tiene su contenedor: se espera a que la grilla lo arme.
-            Dispatcher.UIThread.Post(() =>
-            {
-                var contenedor = Grilla.ContainerFromItem(fila);
-                contenedor?.BringIntoView();
-                var celda = contenedor?.GetVisualDescendants().OfType<Control>()
-                    .FirstOrDefault(c => c is TextBox or NumericUpDown && Equals(c.Tag, campo == "Precio" ? "Precio" : campo));
-                Teclado.Enfocar(celda);
-            }, DispatcherPriority.Background);
+            CeldasGrilla.Enfocar(Grilla, fila, campo);
             return;
         }
 
@@ -265,11 +232,7 @@ public partial class VistaFacturacion : UserControl
         };
         if (destino is ListBox lista)
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                lista.Focus();
-                (lista.ContainerFromIndex(Math.Max(0, lista.SelectedIndex)) as Control)?.Focus();
-            });
+            CeldasGrilla.EnfocarLista(lista);
             return;
         }
 

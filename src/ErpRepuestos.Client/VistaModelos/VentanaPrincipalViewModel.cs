@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErpRepuestos.Client.Servicios;
+using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Domain.Ventas;
 
@@ -160,6 +161,30 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var proveedores = new ProveedoresViewModel(apiCompras);
                 _ = proveedores.IniciarAsync();
                 return proveedores;
+            case Titulos.OrdenCompra or Titulos.FacturaProveedor or Titulos.NotaCreditoProveedor or Titulos.NotaDebitoProveedor when apiCompras is not null && Modo != ModoTrabajo.Gris:
+                var compra = new CompraViewModel(apiCompras, titulo switch
+                {
+                    Titulos.OrdenCompra => TipoCompra.OrdenCompra,
+                    Titulos.NotaCreditoProveedor => TipoCompra.NotaCredito,
+                    Titulos.NotaDebitoProveedor => TipoCompra.NotaDebito,
+                    _ => TipoCompra.Factura,
+                }, Modo, Sesion.NombreCompleto, CotizacionAsync);
+                _ = compra.IniciarAsync();
+                return compra;
+            case Titulos.OrdenCompra or Titulos.FacturaProveedor or Titulos.NotaCreditoProveedor or Titulos.NotaDebitoProveedor when apiCompras is not null:
+                return new AvisoModoViewModel(titulo, "En modo gris no se cargan compras. Cambiá de modo con Ctrl+2.");
+            case Titulos.ComprobantesRecibidos or Titulos.OrdenesCompra when apiCompras is not null:
+                var recibidas = new ComprasRecibidasViewModel(apiCompras, titulo == Titulos.OrdenesCompra, Modo != ModoTrabajo.Gris);
+                recibidas.SiguientePedido += c =>
+                {
+                    Abrir(recibidas.EsOrdenes ? Titulos.FacturaProveedor : Titulos.NotaCreditoProveedor);
+                    if (PestanaSeleccionada is CompraViewModel destino)
+                    {
+                        _ = destino.TraerAsync(c.Id);
+                    }
+                };
+                _ = recibidas.BuscarAsync();
+                return recibidas;
             case Titulos.PlanillaPedidos when apiVentas is not null:
                 var planilla = new PlanillaPedidosViewModel(apiVentas);
                 _ = planilla.IniciarAsync();

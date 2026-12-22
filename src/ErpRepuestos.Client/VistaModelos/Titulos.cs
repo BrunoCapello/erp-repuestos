@@ -17,6 +17,12 @@ public static class Titulos
     public const string AjustesStock = "Ajustes de stock";
     public const string Clientes = "Clientes";
     public const string Proveedores = "Proveedores";
+    public const string OrdenCompra = "Orden de compra";
+    public const string OrdenesCompra = "Consulta de órdenes de compra";
+    public const string FacturaProveedor = "Factura de proveedor";
+    public const string NotaCreditoProveedor = "Nota de crédito de proveedor";
+    public const string NotaDebitoProveedor = "Nota de débito de proveedor";
+    public const string ComprobantesRecibidos = "Comprobantes recibidos";
     public const string Factura = "Factura";
     public const string NotaCredito = "Nota de crédito";
     public const string Presupuesto = "Presupuesto";

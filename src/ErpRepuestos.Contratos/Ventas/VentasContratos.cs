@@ -15,6 +15,7 @@ public sealed record EstadoClavesModoDto(bool NegroConfigurado, bool GrisConfigu
 /// <param name="PrecioConIva">Precio final de la lista del cliente.</param>
 /// <param name="PrecioNeto">El mismo precio sin IVA.</param>
 /// <param name="DescuentoMaximo">Tope de descuento del artículo para la lista del cliente. Vacío: sin tope.</param>
+/// <param name="PorRecibir">Ingreso pendiente: pedido en órdenes de compra y todavía sin llegar.</param>
 public sealed record ArticuloVentaDto(
     Guid Id,
     string Codigo,
@@ -32,7 +33,8 @@ public sealed record ArticuloVentaDto(
     string? Familia = null,
     decimal ImpuestoInterno = 0,
     int? GarantiaMeses = null,
-    DateTimeOffset? CostoModificadoEn = null)
+    DateTimeOffset? CostoModificadoEn = null,
+    decimal PorRecibir = 0)
 {
     /// <summary>Lo que queda para vender: el stock menos lo comprometido en notas de pedido.</summary>
     public decimal Remanente => Stock - Comprometido;

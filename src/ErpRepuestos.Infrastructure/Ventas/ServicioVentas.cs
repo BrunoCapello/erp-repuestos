@@ -8,6 +8,7 @@ using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Articulos;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Comun;
+using ErpRepuestos.Infrastructure.Inventario;
 using ErpRepuestos.Infrastructure.Persistencia;
 using ErpRepuestos.Infrastructure.Tesoreria;
 using Microsoft.EntityFrameworkCore;
@@ -1049,38 +1050,19 @@ public sealed class ServicioVentas(
         return numerador.Ultimo;
     }
 
-    private async Task<string?> MoverStockAsync(Articulo articulo, Comprobante comprobante, decimal cantidad, TablaPrecios tabla, CancellationToken ct)
-    {
-        await contexto.Database.ExecuteSqlInterpolatedAsync(
-            $"INSERT INTO stock_depositos (articulo_id, deposito_id, cantidad) VALUES ({articulo.Id}, {comprobante.DepositoId}, 0) ON CONFLICT DO NOTHING", ct);
-        var stock = await contexto.Stock
-            .FromSqlInterpolated($"SELECT *, xmin FROM stock_depositos WHERE articulo_id = {articulo.Id} AND deposito_id = {comprobante.DepositoId} FOR UPDATE")
-            .SingleAsync(ct);
-        var anterior = stock.Cantidad;
-        var nuevo = anterior + cantidad;
-        if (nuevo < 0 && cantidad < 0 && !articulo.PermiteStockNegativo)
-        {
-            return $"{articulo.Codigo} {articulo.Descripcion}: hay {anterior.ToString("0.###", Cultura)} en stock y este artículo no permite stock negativo.";
-        }
-
-        stock.Cantidad = nuevo;
-        contexto.MovimientosStock.Add(new MovimientoStock
+    private Task<string?> MoverStockAsync(Articulo articulo, Comprobante comprobante, decimal cantidad, TablaPrecios tabla, CancellationToken ct) =>
+        contexto.MoverStockAsync(articulo, new MovimientoStock
         {
             ArticuloId = articulo.Id,
             DepositoId = comprobante.DepositoId,
             Fecha = comprobante.Fecha,
             RegistradoEn = comprobante.RegistradoEn,
             Usuario = comprobante.Usuario,
-            Tipo = cantidad > 0 ? TipoMovimientoStock.Ingreso : TipoMovimientoStock.Egreso,
             Motivo = comprobante.Tipo == TipoComprobante.NotaCredito ? MotivoMovimientoStock.DevolucionVenta : MotivoMovimientoStock.Venta,
             Cantidad = cantidad,
-            StockAnterior = anterior,
-            StockNuevo = nuevo,
             CostoUnitario = Math.Round(tabla.CostoEnPesos(articulo), 4, MidpointRounding.AwayFromZero),
             ComprobanteId = comprobante.Id,
-        });
-        return null;
-    }
+        }, ct);
 
     private async Task<IReadOnlyList<ArticuloVentaDto>> ADtoVentaAsync(
         List<Articulo> articulos, Cliente cliente, Guid? depositoId, CancellationToken ct, ListaPrecio? lista = null)
@@ -1093,21 +1075,15 @@ public sealed class ServicioVentas(
             .Select(g => new { Id = g.Key, Cantidad = g.Sum(s => s.Cantidad) })
             .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
 
-        // Comprometido: lo pedido en notas de pedido vigentes que todavía no se facturó.
-        var comprometido = await contexto.Comprobantes.AsNoTracking()
-            .Where(c => c.Tipo == TipoComprobante.NotaPedido && !c.Anulado)
-            .SelectMany(c => c.Items)
-            .Where(i => i.ArticuloId != null && ids.Contains(i.ArticuloId.Value) && i.CantidadFacturada < i.Cantidad)
-            .GroupBy(i => i.ArticuloId!.Value)
-            .Select(g => new { Id = g.Key, Cantidad = g.Sum(i => i.Cantidad - i.CantidadFacturada) })
-            .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
+        var comprometido = await contexto.ComprometidoAsync(ids, ct);
+        var porRecibir = await contexto.PorRecibirAsync(ids, ct);
         return articulos.Select(a =>
             {
                 var neto = PrecioNetoCliente(tabla, a, cliente, lista);
                 return new ArticuloVentaDto(a.Id, a.Codigo, a.Descripcion, a.Marca?.Nombre, a.Ubicacion, stock.GetValueOrDefault(a.Id),
                     neto, CalculadoraComprobante.Redondear(neto * (1 + a.AlicuotaIva.Porcentaje() / 100m)), a.AlicuotaIva.ToString(),
                     a.DescuentoMaximo(lista ?? cliente.Lista), a.PermiteStockNegativo, comprometido.GetValueOrDefault(a.Id),
-                    a.Rubro?.Nombre, a.Familia?.Nombre, a.ImpuestoInterno, a.GarantiaMeses, a.CostoModificadoEn);
+                    a.Rubro?.Nombre, a.Familia?.Nombre, a.ImpuestoInterno, a.GarantiaMeses, a.CostoModificadoEn, porRecibir.GetValueOrDefault(a.Id));
             })
             .ToList();
     }

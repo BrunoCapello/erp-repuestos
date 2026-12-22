@@ -15,3 +15,6 @@ public partial class PestanaViewModel(string titulo, string descripcion) : Obser
 
 /// <summary>Pantallas que muestran datos del modo actual (blanco, negro o gris): se cierran al cambiar de modo.</summary>
 public interface IDependeDelModo;
+
+/// <summary>Una pantalla que en este modo no se puede usar: solo muestra el aviso.</summary>
+public sealed class AvisoModoViewModel(string titulo, string aviso) : PestanaViewModel(titulo, aviso), IDependeDelModo;
