@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
              xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaMediosPago"
              x:DataType="vm:MediosPagoViewModel"
@@ -41,8 +42,8 @@
 
               <Grid Grid.Column="2" ColumnDefinitions="2*,8,60,8,*" IsVisible="{Binding EsTarjeta}">
                 <StackPanel Spacing="1">
-                  <TextBlock Classes="campo" Text="Tarjeta / plan" />
-                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{x:Static vm:MediosPagoViewModel.PlanesTarjeta}" FilterMode="Contains" MinimumPrefixLength="0" PlaceholderText="Ej. MERC" />
+                  <TextBlock Classes="campo" Text="Débito o crédito" />
+                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{x:Static vm:MediosPagoViewModel.TiposTarjeta}" FilterMode="Custom" ItemFilter="{x:Static v:VistaMediosPago.Coincide}" MinimumPrefixLength="0" PlaceholderText="Débito o crédito" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="1">
                   <TextBlock Classes="campo" Text="Cuotas" />
@@ -54,21 +55,29 @@
                 </StackPanel>
               </Grid>
 
-              <Grid Grid.Column="2" ColumnDefinitions="2*,8,*" IsVisible="{Binding EsTransferencia}">
-                <StackPanel Spacing="1">
-                  <TextBlock Classes="campo" Text="{Binding RotuloCuenta}" />
-                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).Cuentas}" FilterMode="Contains" MinimumPrefixLength="0" PlaceholderText="Banco o Mercado Pago" />
+              <Grid Grid.Column="2" ColumnDefinitions="1.5*,12,*,12,*,12,60" IsVisible="{Binding EsTransferencia}">
+                <StackPanel Spacing="1" ToolTip.Tip="{Binding RotuloCuenta}">
+                  <TextBlock Classes="campo" Text="Banco" />
+                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).Cuentas}" FilterMode="Custom" ItemFilter="{x:Static v:VistaMediosPago.Coincide}" MinimumPrefixLength="0" PlaceholderText="Banco o Mercado Pago" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="1">
-                  <TextBlock Classes="campo" Text="N.º de operación" />
-                  <TextBox Text="{Binding Numero}" />
+                  <TextBlock Classes="campo" Text="Sucursal" />
+                  <TextBlock Text="{Binding CuentaPropia.Sucursal, FallbackValue='', TargetNullValue='—'}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Spacing="1">
+                  <TextBlock Classes="campo" Text="N.º de cuenta" />
+                  <TextBlock Text="{Binding CuentaPropia.Numero, FallbackValue=''}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="6" Spacing="1">
+                  <TextBlock Classes="campo" Text="Moneda" />
+                  <TextBlock Text="{Binding MonedaCuenta}" Margin="0,7,0,0" />
                 </StackPanel>
               </Grid>
 
               <Grid Grid.Column="2" ColumnDefinitions="*,8,*,8,130,30" IsVisible="{Binding EsCheque}">
                 <StackPanel Spacing="1">
                   <TextBlock Classes="campo" Text="Banco" />
-                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).Bancos}" FilterMode="Contains" MinimumPrefixLength="0" />
+                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).Bancos}" FilterMode="Custom" ItemFilter="{x:Static v:VistaMediosPago.Coincide}" MinimumPrefixLength="0" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="1">
                   <TextBlock Classes="campo" Text="N.º de cheque" />
@@ -110,7 +119,7 @@
               <Grid Grid.Column="2" ColumnDefinitions="*,8,*" IsVisible="{Binding EsRetencion}">
                 <StackPanel Spacing="1">
                   <TextBlock Classes="campo" Text="Impuesto" />
-                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{x:Static vm:MediosPagoViewModel.Impuestos}" FilterMode="Contains" MinimumPrefixLength="0" />
+                  <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{x:Static vm:MediosPagoViewModel.Impuestos}" FilterMode="Custom" ItemFilter="{x:Static v:VistaMediosPago.Coincide}" MinimumPrefixLength="0" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="1">
                   <TextBlock Classes="campo" Text="N.º de certificado" />
