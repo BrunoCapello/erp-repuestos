@@ -508,6 +508,8 @@
                 <TextBlock Text="Volver" HorizontalAlignment="Center" />
               </Button>
             </StackPanel>
+            <v:VistaTotalesMedios DockPanel.Dock="Top" DataContext="{Binding Medios}" />
+            <Border DockPanel.Dock="Top" BorderBrush="#D5DAE1" BorderThickness="0,1,0,0" Margin="0,8" />
             <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" VerticalAlignment="Top">
               <Grid.Styles>
                 <Style Selector="TextBlock">

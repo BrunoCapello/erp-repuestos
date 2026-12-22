@@ -217,19 +217,22 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         await antes.BuscarClientePorCodigoAsync();
         Assert.False(antes.HayPedidos);
 
-        // Planilla: pidió 3 y hay 3; se confirma con el pendiente.
+        // Planilla: pidió 3 y hay 3; se carga en Preparado.
         var planilla = new PlanillaPedidosViewModel(cliente) { Texto = consumidor.RazonSocial };
         await planilla.IniciarAsync();
         Assert.Equal("Sin empezar", Assert.Single(planilla.Notas).Estado);
         await planilla.AbrirAsync();
         var renglonNp = planilla.Renglones[0];
-        Assert.Equal((3m, 0m), (renglonNp.Cantidad, renglonNp.Pendiente));
-        renglonNp.Pendiente = 3;
-        planilla.ConfirmarPendiente(renglonNp);
+        Assert.Equal((3m, 3m, 0m), (renglonNp.Cantidad, renglonNp.Pendiente, renglonNp.Preparado));
+        renglonNp.Preparado = 4;
+        planilla.ConfirmarPreparado(renglonNp);
+        Assert.Contains("lo pendiente (3)", planilla.Error);
+        renglonNp.Preparado = 3;
+        planilla.ConfirmarPreparado(renglonNp);
         await planilla.GuardarAsync();
         Assert.Null(planilla.Error);
         await planilla.VolverAsync();
-        Assert.Equal("Confirmado", Assert.Single(planilla.Notas).Estado);
+        Assert.Equal("Preparado", Assert.Single(planilla.Notas).Estado);
 
         var fa = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
         fa.CodigoCliente = consumidor.Codigo;
@@ -255,6 +258,17 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
 
         var quedan = await cliente.PendientesAsync(consumidor.Id);
         Assert.Equal(1m, Assert.Single(Assert.Single(quedan.Valor!).Items).Pendiente);
+
+        // En la planilla queda 1 pendiente, ya preparado; se puede volver atrás sin tocar lo entregado.
+        await planilla.AbrirAsync();
+        renglonNp = planilla.Renglones[0];
+        Assert.Equal((2m, 1m, 1m), (renglonNp.Facturado, renglonNp.Pendiente, renglonNp.Preparado));
+        renglonNp.Preparado = 0;
+        await planilla.GuardarAsync();
+        Assert.Null(planilla.Error);
+        Assert.Empty((await cliente.PendientesAsync(consumidor.Id)).Valor!);
+        planilla.ConfirmarTodo();
+        Assert.Equal(1m, planilla.Renglones[0].Preparado);
     }
 
     private async Task<ClienteDto> ClienteAsync(string razonSocial, string condicionIva = "ConsumidorFinal", bool cuentaCorriente = false)

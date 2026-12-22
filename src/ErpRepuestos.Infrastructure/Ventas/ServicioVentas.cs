@@ -810,7 +810,7 @@ public sealed class ServicioVentas(
     }
 
     /// <summary>
-    /// Planilla de notas de pedido: confirma lo que hay para entregar (Pendiente) y corrige artículos y cantidades.
+    /// Planilla de notas de pedido: confirma lo que hay para entregar (Preparado) y corrige artículos y cantidades.
     /// Los renglones que no vienen se borran. Lo ya facturado de un renglón no se puede sacar.
     /// </summary>
     public async Task<Resultado<ComprobanteDto>> EditarNotaPedidoAsync(Guid id, EditarNotaPedidoDto datos, CancellationToken ct = default)
@@ -883,7 +883,7 @@ public sealed class ServicioVentas(
 
             if (d.CantidadConfirmada < 0 || d.CantidadConfirmada > d.Cantidad || decimal.Round(d.CantidadConfirmada, 3) != d.CantidadConfirmada)
             {
-                return Invalido(campo, "El pendiente confirmado va de 0 a la cantidad pedida.");
+                return Invalido(campo, "Lo preparado va de 0 a la cantidad pedida.");
             }
 
             if (d.Bonificacion is < 0 or > 100)

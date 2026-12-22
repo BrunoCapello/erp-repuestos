@@ -104,6 +104,7 @@
     <Setter Property="Margin" Value="4,0" />
   </Style>
   <Style Selector="Border.fila">
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="#E4E8EE" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="MinHeight" Value="30" />

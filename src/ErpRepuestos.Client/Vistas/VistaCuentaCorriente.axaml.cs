@@ -37,6 +37,16 @@ public partial class VistaCuentaCorriente : UserControl
             }
         }, RoutingStrategies.Bubble, handledEventsToo: true);
 
+        // Un clic en cualquier parte de la factura la elige: el foco va a su Pago y con Enter se carga la deuda.
+        Grilla.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left && e.Source is Control { DataContext: RenglonDeuda { SePaga: true } renglon } origen
+                && origen.FindAncestorOfType<NumericUpDown>(includeSelf: true) is null)
+            {
+                Enfocar("Pago", renglon);
+            }
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+
         Listado.AlEscape(this, () =>
         {
             if (Vm is not { MostrarCobro: true } vm)
