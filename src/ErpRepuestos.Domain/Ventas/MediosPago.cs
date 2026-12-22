@@ -11,6 +11,9 @@ public enum MedioPago
 
     /// <summary>Impuesto que retuvo el que paga (solo en cobranzas y pagos de cuenta corriente).</summary>
     Retencion = 7,
+
+    /// <summary>De una chequera de la empresa (solo en pagos a proveedores).</summary>
+    ChequePropio = 8,
 }
 
 /// <summary>Un medio de pago con sus datos: lo comparten el cobro de una factura y los recibos.</summary>
@@ -49,6 +52,7 @@ public static class MedioPagoExtensiones
         MedioPago.Dolares => "Dólares (en pesos)",
         MedioPago.CuentaCorriente => "Cuenta corriente",
         MedioPago.Retencion => "Retención",
+        MedioPago.ChequePropio => "Cheque propio",
         _ => medio.ToString(),
     };
 }

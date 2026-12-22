@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -23,6 +24,54 @@ public partial class VistaMediosPago : UserControl
                 e.Handled = vm.Enter(renglon);
             }
         }, RoutingStrategies.Tunnel);
+
+        // La lista de cheques: flechas para moverse, espacio tilda, Enter acepta.
+        ListaCartera.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (DataContext is not MediosPagoViewModel vm || (e.Source as Control)?.FindAncestorOfType<CheckBox>(includeSelf: true) is not { } actual)
+            {
+                return;
+            }
+
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                vm.AceptarCartera();
+                EnfocarPrimero();
+            }
+            else if (e.Key is Key.Down or Key.Up)
+            {
+                e.Handled = true;
+                var todos = ListaCartera.GetVisualDescendants().OfType<CheckBox>().ToList();
+                var destino = todos.IndexOf(actual) + (e.Key == Key.Down ? 1 : -1);
+                todos.ElementAtOrDefault(destino)?.Focus(NavigationMethod.Directional);
+            }
+        }, RoutingStrategies.Tunnel);
+    }
+
+    private MediosPagoViewModel? anterior;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (anterior is not null)
+        {
+            anterior.PropertyChanged -= AlCambiar;
+        }
+
+        anterior = DataContext as MediosPagoViewModel;
+        if (anterior is not null)
+        {
+            anterior.PropertyChanged += AlCambiar;
+        }
+    }
+
+    private void AlCambiar(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MediosPagoViewModel.MostrarCartera) && anterior is { MostrarCartera: true })
+        {
+            Dispatcher.UIThread.Post(() => ListaCartera.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault()?.Focus(NavigationMethod.Directional), DispatcherPriority.Background);
+        }
     }
 
     /// <summary>Lleva el foco al primer monto (efectivo).</summary>

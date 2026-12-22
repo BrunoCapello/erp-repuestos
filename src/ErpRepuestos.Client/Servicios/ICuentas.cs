@@ -1,3 +1,4 @@
+using ErpRepuestos.Client.VistaModelos;
 using ErpRepuestos.Contratos.Tesoreria;
 
 namespace ErpRepuestos.Client.Servicios;
@@ -14,9 +15,22 @@ public interface IBuscadorCuentas
     Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> PorTextoAsync(string texto);
 }
 
+/// <summary>Los textos que cambian según la cuenta sea de un cliente (se cobra) o de un proveedor (se paga).</summary>
+public sealed record TextosCuentas(
+    bool DeProveedores, string Cuenta, string Movimientos, string Deudas, string Planilla, string Titular, string Boton, string Persona, string Recibo, string ACuenta)
+{
+    public static TextosCuentas Clientes { get; } = new(false, Titulos.CuentaCorriente, Titulos.MovimientosCuenta, Titulos.DeudasClientes, Titulos.PlanillaCobros,
+        "Cliente", "Cobro", "Cobrador", "Recibo", "Si se carga de más, la diferencia queda a cuenta y se usa en el próximo cobro.");
+
+    public static TextosCuentas Proveedores { get; } = new(true, Titulos.CuentaProveedores, Titulos.MovimientosProveedor, Titulos.DeudasProveedores, Titulos.PlanillaPagos,
+        "Proveedor", "Pago", "Responsable", "Pago", "Si se carga de más, la diferencia queda a favor nuestro y se usa en el próximo pago.");
+}
+
 /// <summary>Cuentas corrientes con sus cobranzas. Las pantallas no saben si son de clientes o de proveedores.</summary>
 public interface ICuentas : IBuscadorCuentas
 {
+    TextosCuentas Textos { get; }
+
     Task<ResultadoApi<CuentaCorrienteDto>> CuentaAsync(Guid id, bool remitos, bool todas);
 
     Task<ResultadoApi<MovimientosCuentaDto>> MovimientosAsync(Guid id, DateOnly? desde, DateOnly? hasta);

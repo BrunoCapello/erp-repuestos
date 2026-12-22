@@ -11,6 +11,8 @@ public sealed partial class ClienteApi
 
     private sealed class Cuentas(ClienteApi api) : ICuentas
     {
+        public TextosCuentas Textos => TextosCuentas.Clientes;
+
         public async Task<ResultadoApi<CuentaElegida?>> PorCodigoAsync(string codigo)
         {
             var r = await api.ObtenerClientePorCodigoAsync(codigo);

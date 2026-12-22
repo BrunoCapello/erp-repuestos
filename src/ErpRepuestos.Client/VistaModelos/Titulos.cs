@@ -23,6 +23,10 @@ public static class Titulos
     public const string NotaCreditoProveedor = "Nota de crédito de proveedor";
     public const string NotaDebitoProveedor = "Nota de débito de proveedor";
     public const string ComprobantesRecibidos = "Comprobantes recibidos";
+    public const string CuentaProveedores = "Cuentas corrientes de proveedores";
+    public const string MovimientosProveedor = "Movimientos de proveedores";
+    public const string DeudasProveedores = "Deudas con proveedores";
+    public const string PlanillaPagos = "Planilla de pagos";
     public const string Factura = "Factura";
     public const string NotaCredito = "Nota de crédito";
     public const string Presupuesto = "Presupuesto";

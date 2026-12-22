@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaMediosPago"
              x:DataType="vm:MediosPagoViewModel"
@@ -11,6 +12,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Right" />
     </Style>
   </UserControl.Styles>
+  <Panel>
   <DockPanel>
     <Grid DockPanel.Dock="Top" ColumnDefinitions="150,*,140">
       <TextBlock Text="Medio" Foreground="#555" />
@@ -54,7 +56,7 @@
 
               <Grid Grid.Column="2" ColumnDefinitions="2*,8,*" IsVisible="{Binding EsTransferencia}">
                 <StackPanel Spacing="1">
-                  <TextBlock Classes="campo" Text="Cuenta donde entró" />
+                  <TextBlock Classes="campo" Text="{Binding RotuloCuenta}" />
                   <AutoCompleteBox Text="{Binding Detalle}" ItemsSource="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).Cuentas}" FilterMode="Contains" MinimumPrefixLength="0" PlaceholderText="Banco o Mercado Pago" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="1">
@@ -79,6 +81,32 @@
                 <ToggleButton Grid.Column="5" Content="…" IsChecked="{Binding MasDatos}" IsTabStop="False" Padding="6,2" Margin="4,0,0,2" VerticalAlignment="Bottom" Background="Transparent" ToolTip.Tip="Más datos del cheque: sucursal, clearing, firmante, electrónico" />
               </Grid>
 
+              <Button Grid.Column="2" Tag="Cartera" IsVisible="{Binding EsElegirCartera}" HorizontalAlignment="Left"
+                      Command="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).ElegirCarteraCommand}">
+                <TextBlock Text="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).TextoCartera}" />
+              </Button>
+              <DockPanel Grid.Column="2" IsVisible="{Binding EsDeCartera}">
+                <Button DockPanel.Dock="Right" Content="×" Padding="7,1" Background="Transparent" IsTabStop="False" ToolTip.Tip="Sacarlo del pago"
+                        Command="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).QuitarCommand}" CommandParameter="{Binding}" />
+                <TextBlock Text="{Binding TextoCartera}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </DockPanel>
+              <Grid Grid.Column="2" ColumnDefinitions="2*,8,*,8,130,34" IsVisible="{Binding EsChequePropio}">
+                <StackPanel Spacing="1">
+                  <TextBlock Classes="campo" Text="Cuenta" />
+                  <ComboBox ItemsSource="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).CuentasCheque}" SelectedItem="{Binding CuentaCheque}" DisplayMemberBinding="{Binding Nombre, DataType=te:CuentaBancariaDto}"
+                            HorizontalAlignment="Stretch" PlaceholderText="Cuenta con chequera" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="1">
+                  <TextBlock Classes="campo" Text="N.º de cheque" />
+                  <TextBox Text="{Binding Numero}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Spacing="1">
+                  <TextBlock Classes="campo" Text="Fecha del cheque" />
+                  <CalendarDatePicker SelectedDate="{Binding Fecha}" PlaceholderText="dd/mm/aaaa" HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <ToggleButton Grid.Column="5" Content="e" IsChecked="{Binding Electronico}" IsTabStop="False" Padding="8,3" Margin="4,0,0,1" VerticalAlignment="Bottom" ToolTip.Tip="Cheque electrónico" />
+              </Grid>
+
               <Grid Grid.Column="2" ColumnDefinitions="*,8,*" IsVisible="{Binding EsRetencion}">
                 <StackPanel Spacing="1">
                   <TextBlock Classes="campo" Text="Impuesto" />
@@ -90,9 +118,9 @@
                 </StackPanel>
               </Grid>
 
-              <StackPanel Grid.Column="4" VerticalAlignment="Bottom" Spacing="1">
+              <StackPanel Grid.Column="4" VerticalAlignment="Bottom" Spacing="1" IsVisible="{Binding !EsElegirCartera}">
                 <TextBlock Classes="campo" Text="US$" HorizontalAlignment="Right" IsVisible="{Binding EsDolares}" />
-                <NumericUpDown Tag="Monto" Value="{Binding Monto}" FormatString="N2" />
+                <NumericUpDown Tag="Monto" Value="{Binding Monto}" FormatString="N2" IsReadOnly="{Binding MontoFijo}" />
               </StackPanel>
 
               <Border Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Background="#F4F6F9" CornerRadius="4" Padding="8,6" Margin="0,4,0,2">
@@ -127,4 +155,50 @@
       </ItemsControl>
     </ScrollViewer>
   </DockPanel>
+
+  <!-- Cheques de la cartera -->
+  <Border Classes="modal" IsVisible="{Binding MostrarCartera}">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+        <TextBlock DockPanel.Dock="Right" Text="Espacio tilda, Enter acepta" Foreground="#555" VerticalAlignment="Center" />
+        <TextBlock Text="Cheques en cartera" FontSize="16" FontWeight="SemiBold" />
+      </DockPanel>
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button Classes="accent" Content="Aceptar" Command="{Binding AceptarCarteraCommand}" />
+          <Button Content="Cancelar" Command="{Binding CerrarCarteraCommand}" />
+        </StackPanel>
+        <TextBlock VerticalAlignment="Center" FontSize="15"><Run Text="Elegidos  " Foreground="#666" /><Run Text="{Binding TotalMarcado, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" /><Run Text="    A pagar  " Foreground="#666" /><Run Text="{Binding Total, StringFormat='{}{0:C2}'}" /></TextBlock>
+      </DockPanel>
+      <Border DockPanel.Dock="Top" Classes="titulos">
+        <Grid ColumnDefinitions="28,95,*,120,1.3*,130" Margin="6,6">
+          <TextBlock Grid.Column="1" Text="Fecha" />
+          <TextBlock Grid.Column="2" Text="Banco" />
+          <TextBlock Grid.Column="3" Text="Número" />
+          <TextBlock Grid.Column="4" Text="Recibido de" />
+          <TextBlock Grid.Column="5" Classes="n" Text="Importe" />
+        </Grid>
+      </Border>
+      <ScrollViewer>
+        <ItemsControl x:Name="ListaCartera" ItemsSource="{Binding EnCartera}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ChequeElegible">
+              <Border Classes="fila">
+                <CheckBox IsChecked="{Binding Marcado}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="6,0" Padding="8,0,0,0">
+                  <Grid ColumnDefinitions="95,*,120,1.3*,130">
+                    <TextBlock Text="{Binding Dato.FechaCheque, StringFormat='{}{0:dd/MM/yyyy}'}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Dato.Banco}" />
+                    <TextBlock Grid.Column="2" Text="{Binding Dato.Numero}" />
+                    <TextBlock Grid.Column="3" Text="{Binding Dato.RazonSocial}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="4" Classes="n" Text="{Binding Dato.Importe, StringFormat='{}{0:N2}'}" />
+                  </Grid>
+                </CheckBox>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+  </Panel>
 </UserControl>

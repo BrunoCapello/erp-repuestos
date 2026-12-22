@@ -83,9 +83,14 @@ public static class MenuModulos
                 ("Proveedores", "Icono.Proveedores",
                 [
                     (Titulos.Proveedores, Permisos.ComprasGestionar),
-                    ("Cuentas corrientes de proveedores", Permisos.ComprasGestionar),
+                    (Titulos.MovimientosProveedor, Permisos.ComprasGestionar),
+                    (Titulos.DeudasProveedores, Permisos.ComprasGestionar),
                 ]),
-                ("Pagos", "Icono.Pagos", [("Órdenes de pago", Permisos.ComprasGestionar)]),
+                ("Pagos", "Icono.Pagos",
+                [
+                    (Titulos.CuentaProveedores, Permisos.ComprasGestionar),
+                    (Titulos.PlanillaPagos, Permisos.ComprasGestionar),
+                ]),
             ]),
             ("Bancos y cheques", "Icono.Bancos",
             [

@@ -1,4 +1,5 @@
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
 using Microsoft.EntityFrameworkCore;
@@ -99,6 +100,8 @@ internal sealed class ChequeConfiguracion : IEntityTypeConfiguration<Cheque>
         builder.HasOne<Cliente>().WithMany().HasForeignKey(c => c.ClienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Comprobante>().WithMany().HasForeignKey(c => c.ComprobanteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Recibo>().WithMany().HasForeignKey(c => c.ReciboId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Proveedor>().WithMany().HasForeignKey(c => c.ProveedorId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PagoProveedor>().WithMany().HasForeignKey(c => c.PagoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(c => new { c.Estado, c.FechaCheque });
         builder.HasIndex(c => c.ClienteId);
     }
@@ -147,6 +150,9 @@ internal sealed class ChequePropioConfiguracion : IEntityTypeConfiguration<Chequ
         builder.Property(c => c.MotivoBaja).HasMaxLength(300);
         builder.Property(c => c.Usuario).HasMaxLength(100);
         builder.HasOne(c => c.Cuenta).WithMany().HasForeignKey(c => c.CuentaBancariaId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Proveedor>().WithMany().HasForeignKey(c => c.ProveedorId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PagoProveedor>().WithMany().HasForeignKey(c => c.PagoId).OnDelete(DeleteBehavior.Restrict);
 
         // Un número por cuenta: tampoco se reusa el de un cheque anulado, porque el papel ya está escrito.
         builder.HasIndex(c => new { c.CuentaBancariaId, c.Numero }).IsUnique();

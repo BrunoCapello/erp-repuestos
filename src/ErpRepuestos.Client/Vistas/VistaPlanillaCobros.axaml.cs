@@ -27,4 +27,15 @@ public partial class VistaPlanillaCobros : UserControl
     }
 
     private PlanillaCobrosViewModel? Vm => DataContext as PlanillaCobrosViewModel;
+
+    /// <summary>Cheques propios solo hay en los pagos; tarjetas, solo en las cobranzas.</summary>
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (Vm is { } vm)
+        {
+            Lista.Columns.First(c => Equals(c.Header, "Ch. propio")).IsVisible = vm.Textos.DeProveedores;
+            Lista.Columns.First(c => Equals(c.Header, "Tarjeta")).IsVisible = !vm.Textos.DeProveedores;
+        }
+    }
 }

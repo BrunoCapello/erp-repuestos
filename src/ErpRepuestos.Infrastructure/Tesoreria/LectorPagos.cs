@@ -26,12 +26,17 @@ internal static class LectorPagos
             return (null, "Las retenciones se cargan en la cobranza de la cuenta corriente.");
         }
 
+        if (medio == MedioPago.ChequePropio)
+        {
+            return (null, "Los cheques propios se cargan en el pago a un proveedor.");
+        }
+
         var importe = p.Importe;
         if (medio == MedioPago.Dolares)
         {
             if (p.MontoDolares is not { } usd || usd == 0 || p.Cotizacion is not > 0)
             {
-                return (null, "Para cobrar en dólares cargá el monto en dólares y la cotización.");
+                return (null, "Para usar dólares cargá el monto en dólares y la cotización.");
             }
 
             importe = CalculadoraComprobante.Redondear(usd * p.Cotizacion.Value);
@@ -58,7 +63,7 @@ internal static class LectorPagos
             case MedioPago.Tarjeta when p.Cuotas is < 1 or > 99:
                 return (null, "Las cuotas tienen que estar entre 1 y 99.");
             case MedioPago.Transferencia when detalle is null:
-                return (null, "Elegí la cuenta donde entró la transferencia.");
+                return (null, "Elegí la cuenta de la transferencia.");
             case MedioPago.Cheque when detalle is null || numero is null || p.Fecha is null:
                 return (null, "Del cheque cargá el banco, el número y la fecha de cobro.");
             case MedioPago.Retencion when detalle is null || numero is null:

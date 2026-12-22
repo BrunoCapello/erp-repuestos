@@ -1,8 +1,10 @@
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Auditoria;
+using ErpRepuestos.Infrastructure.Compras;
 using ErpRepuestos.Infrastructure.Comun;
 using ErpRepuestos.Infrastructure.Persistencia;
 using ErpRepuestos.Infrastructure.Ventas;
@@ -164,6 +166,14 @@ public sealed class ServicioMovimientosFondos(ErpDbContext contexto, IUsuarioAct
                 .ToListAsync(ct))
             .Select(x => new Fila(null, x.Fecha, x.RegistradoEn, "Cobranza", Con(Recibo.FormatoNumero(x.PuntoVenta, x.Numero), esCaja ? null : x.Referencia), x.RazonSocial,
                 x.Medio == MedioPago.Dolares ? 0 : x.Importe, x.Medio == MedioPago.Dolares ? x.MontoDolares ?? 0 : 0)));
+
+        filas.AddRange((await (from o in contexto.PagosProveedor.AsNoTracking().Visibles(Modo).Where(o => !o.Anulado)
+                               from p in o.Medios
+                               where esCaja ? p.Medio == MedioPago.Efectivo || p.Medio == MedioPago.Dolares : p.CuentaBancariaId == cuentaId && p.Medio == MedioPago.Transferencia
+                               select new { o.Fecha, o.RegistradoEn, o.PuntoVenta, o.Numero, o.RazonSocial, p.Medio, p.Importe, p.MontoDolares, Referencia = p.Numero })
+                .ToListAsync(ct))
+            .Select(x => new Fila(null, x.Fecha, x.RegistradoEn, "Pago a proveedor", Con(PagoProveedor.FormatoNumero(x.PuntoVenta, x.Numero), esCaja ? null : x.Referencia), x.RazonSocial,
+                x.Medio == MedioPago.Dolares ? 0 : -x.Importe, x.Medio == MedioPago.Dolares ? -x.MontoDolares ?? 0 : 0)));
 
         filas.AddRange((await Manuales().AsNoTracking().Where(m => m.CuentaBancariaId == cuentaId).ToListAsync(ct))
             .Select(m => new Fila(m.Id, m.Fecha, m.RegistradoEn, m.Concepto, m.Detalle, null, esCaja && m.Moneda == Moneda.Dolares ? 0 : m.Importe,

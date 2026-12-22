@@ -1,4 +1,3 @@
-using System.Globalization;
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Clientes;
@@ -19,9 +18,6 @@ namespace ErpRepuestos.Infrastructure.Tesoreria;
 public sealed class ServicioCuentaCorriente(
     ErpDbContext contexto, IUsuarioActual usuario, IModoActual modoActual, OpcionesVentas opciones, TimeProvider reloj)
 {
-    private const decimal Tolerancia = 0.01m;
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
-
     private DateOnly Hoy => DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
 
     private ModoTrabajo Modo => modoActual.Modo;
@@ -48,12 +44,10 @@ public sealed class ServicioCuentaCorriente(
             .ToListAsync(ct);
         var comprobantes = partidas.Sum(p => p.Deuda);
         var totalCheques = cheques.Sum(c => c.Importe);
-        var conVencimiento = partidas.Where(p => p.Deuda > 0 && p.Vencimiento is not null).ToList();
-        var peso = conVencimiento.Sum(p => p.Deuda);
         return new CuentaCorrienteDto(cliente.Id, cliente.Codigo, cliente.RazonSocial, cliente.Cuit, cliente.Telefono, cliente.CuentaCorriente,
             visibles.OrderBy(p => p.Fecha).ThenBy(p => p.Numero).ToList(), cheques, comprobantes, totalCheques, comprobantes + totalCheques,
             cliente.LimiteCredito, cliente.LimiteCredito - comprobantes - totalCheques,
-            peso == 0 ? null : Math.Round(conVencimiento.Sum(p => p.Deuda * (p.Vencimiento!.Value.DayNumber - Hoy.DayNumber)) / peso, 2));
+            Cuentas.DiasPonderados(partidas, Hoy));
     }
 
     /// <summary>Debe, haber y saldo, del más viejo al más nuevo.</summary>
@@ -70,25 +64,13 @@ public sealed class ServicioCuentaCorriente(
             .Select(c => new { Fecha = c.FechaRechazo!.Value, c.Banco, c.Numero, c.Importe })
             .ToListAsync(ct);
 
-        var todos = comprobantes.Select(c => (c.Fecha, c.RegistradoEn, Movimiento: c.Tipo.Nombre(c.Circuito),
-                Comprobante: Comprobante.FormatoNumero(c.Tipo, c.Letra, c.PuntoVenta, c.Numero), Moneda: c.Moneda.ToString(), c.Cotizacion, c.Importe))
-            .Concat(recibos.Where(r => r.Total != 0).Select(r => (r.Fecha, r.RegistradoEn, "Recibo", Recibo.FormatoNumero(r.PuntoVenta, r.Numero), "Pesos", (decimal?)null, -r.Total)))
-            .Concat(recibos.Where(r => r.Descuento != 0).Select(r => (r.Fecha, r.RegistradoEn, "Descuento por pago", Recibo.FormatoNumero(r.PuntoVenta, r.Numero), "Pesos", (decimal?)null, -r.Descuento)))
-            .Concat(rechazados.Select(c => (c.Fecha, new DateTimeOffset(c.Fecha.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), "Cheque rechazado",
-                $"{c.Banco} {c.Numero}", "Pesos", (decimal?)null, c.Importe)))
-            .OrderBy(m => m.Item1).ThenBy(m => m.Item2)
-            .ToList();
-
-        var inicial = todos.Where(m => desde is { } d && m.Item1 < d).Sum(m => m.Item7);
-        var saldo = inicial;
-        var filas = new List<MovimientoCuentaDto>();
-        foreach (var (fecha, registrado, movimiento, numero, moneda, cotizacion, importe) in todos.Where(m => (desde is null || m.Item1 >= desde) && (hasta is null || m.Item1 <= hasta)))
-        {
-            saldo += importe;
-            filas.Add(new MovimientoCuentaDto(fecha, registrado, movimiento, numero, moneda, cotizacion, Math.Max(importe, 0), Math.Max(-importe, 0), saldo));
-        }
-
-        return new MovimientosCuentaDto(inicial, filas, filas.Sum(f => f.Debe), filas.Sum(f => f.Haber), saldo);
+        return Cuentas.Movimientos(
+            comprobantes.Select(c => new MovimientoCuenta(c.Fecha, c.RegistradoEn, c.Tipo.Nombre(c.Circuito),
+                    Comprobante.FormatoNumero(c.Tipo, c.Letra, c.PuntoVenta, c.Numero), c.Importe, c.Moneda.ToString(), c.Cotizacion))
+                .Concat(recibos.Where(r => r.Total != 0).Select(r => new MovimientoCuenta(r.Fecha, r.RegistradoEn, "Recibo", Recibo.FormatoNumero(r.PuntoVenta, r.Numero), -r.Total)))
+                .Concat(recibos.Where(r => r.Descuento != 0).Select(r => new MovimientoCuenta(r.Fecha, r.RegistradoEn, "Descuento por pago", Recibo.FormatoNumero(r.PuntoVenta, r.Numero), -r.Descuento)))
+                .Concat(rechazados.Select(c => new MovimientoCuenta(c.Fecha, MovimientoCuenta.Comienzo(c.Fecha), "Cheque rechazado", $"{c.Banco} {c.Numero}", c.Importe))),
+            desde, hasta);
     }
 
     /// <summary>Todos los clientes con saldo, por antigüedad.</summary>
@@ -113,19 +95,11 @@ public sealed class ServicioCuentaCorriente(
         var partidas = await PartidasAsync(filtra ? datos.Keys.ToList() : null, ct);
         var cobros = await contexto.Recibos.AsNoTracking().Visibles(Modo).Where(r => !r.Anulado && r.Total > 0)
             .GroupBy(r => r.ClienteId).Select(g => new { g.Key, Fecha = g.Max(r => r.Fecha) }).ToDictionaryAsync(g => g.Key, g => g.Fecha, ct);
-        return partidas.Where(p => p.Deuda != 0).GroupBy(p => p.ClienteId)
-            .Select(g =>
-            {
-                var c = datos[g.Key];
-                decimal Tramo(int desde, int hasta) => g.Where(p => p.Deuda > 0 && Dias(p) >= desde && Dias(p) <= hasta).Sum(p => p.Deuda);
-                return new DeudaDto(c.Id, c.Codigo, c.RazonSocial, c.Telefono, c.Vendedor, Tramo(int.MinValue, 0), Tramo(1, 30), Tramo(31, 60),
-                    Tramo(61, 90), Tramo(91, int.MaxValue), g.Where(p => p.Deuda < 0).Sum(p => p.Deuda), g.Sum(p => p.Deuda),
-                    cobros.TryGetValue(c.Id, out var fecha) ? fecha : null);
-            })
-            .Where(d => !soloVencidas || d.Hasta30 + d.Hasta60 + d.Hasta90 + d.Mas90 > 0)
+        return partidas.Where(p => p.Deuda != 0).GroupBy(p => p.TitularId)
+            .Select(g => Cuentas.Deuda(g.ToList(), Hoy, g.Key, datos[g.Key].Codigo, datos[g.Key].RazonSocial, datos[g.Key].Telefono, datos[g.Key].Vendedor,
+                cobros.TryGetValue(g.Key, out var fecha) ? fecha : null))
+            .Where(d => !soloVencidas || d.TieneVencido())
             .OrderByDescending(d => d.Saldo).ToList();
-
-        int Dias(Partida p) => Hoy.DayNumber - (p.Vencimiento ?? p.Fecha).DayNumber;
     }
 
     public async Task<Resultado<ReciboDto>> CobrarAsync(NuevoReciboDto pedido, CancellationToken ct = default)
@@ -174,60 +148,26 @@ public sealed class ServicioCuentaCorriente(
             return Invalido("clienteId", "Elegí el cliente.");
         }
 
-        var partidas = (await PartidasAsync([cliente.Id], ct)).ToDictionary(p => (p.Origen, p.Id));
-        var aplicaciones = new List<AplicacionRecibo>();
-        foreach (var a in (pedido.Aplicaciones ?? []).Where(a => a.Importe != 0 || a.Descuento != 0))
+        var (leidas, malaAplicacion) = Cuentas.LeerAplicaciones(pedido.Aplicaciones, await PartidasAsync([cliente.Id], ct));
+        if (malaAplicacion is not null)
         {
-            if (!partidas.Remove((a.Origen, a.Id), out var p) || p.Deuda == 0)
-            {
-                return Invalido("aplicaciones", "Uno de los comprobantes ya está pago o no es del cliente. Actualizá la cuenta.");
-            }
-
-            if (decimal.Round(a.Importe, 2) != a.Importe || decimal.Round(a.Descuento, 2) != a.Descuento)
-            {
-                return Invalido("aplicaciones", $"{p.Numero}: los importes admiten hasta 2 decimales.");
-            }
-
-            if (a.Descuento < 0 || (a.Descuento > 0 && p.Deuda < 0))
-            {
-                return Invalido("aplicaciones", $"{p.Numero}: el descuento va en positivo y solo sobre lo que debe.");
-            }
-
-            if (a.Importe != 0 && Math.Sign(a.Importe) != Math.Sign(p.Deuda))
-            {
-                return Invalido("aplicaciones", p.Deuda < 0
-                    ? $"{p.Numero} es un crédito a favor del cliente: va en negativo."
-                    : $"{p.Numero}: el pago tiene que ser mayor a cero.");
-            }
-
-            if (Math.Abs(a.Importe + a.Descuento) > Math.Abs(p.Deuda) + Tolerancia)
-            {
-                return Invalido("aplicaciones", $"{p.Numero}: se paga {Pesos(a.Importe + a.Descuento)} y debe {Pesos(p.Deuda)}.");
-            }
-
-            aplicaciones.Add(new AplicacionRecibo
-            {
-                ComprobanteId = p.Origen == Partida.DeComprobante ? p.Id : null,
-                ReciboOrigenId = p.Origen == Partida.DeRecibo ? p.Id : null,
-                ChequeId = p.Origen == Partida.DeCheque ? p.Id : null,
-                Importe = a.Importe,
-                Descuento = a.Descuento,
-            });
+            return Invalido("aplicaciones", malaAplicacion);
         }
 
+        var aplicaciones = leidas.Select(a => new AplicacionRecibo
+        {
+            ComprobanteId = a.Partida.Origen == Partida.DeComprobante ? a.Partida.Id : null,
+            ReciboOrigenId = a.Partida.Origen == Partida.DeRecibo ? a.Partida.Id : null,
+            ChequeId = a.Partida.Origen == Partida.DeCheque ? a.Partida.Id : null,
+            Importe = a.Importe,
+            Descuento = a.Descuento,
+        }).ToList();
         await contexto.AsignarCuentasAsync(pagos, ct);
         var total = pagos.Sum(p => p.Importe);
         var aplicado = aplicaciones.Sum(a => a.Importe);
-        if (aplicaciones.Count == 0 && total == 0)
+        if (Cuentas.ControlarTotal(total, aplicado, aplicaciones.Count > 0) is { } falta)
         {
-            return Invalido("aplicaciones", "Cargá cuánto se paga de cada comprobante, o un pago a cuenta.");
-        }
-
-        if (aplicado > total + Tolerancia || aplicado < -Tolerancia)
-        {
-            return Invalido("pagos", aplicado < 0
-                ? "Los créditos usados superan lo que se paga."
-                : $"Lo cobrado ({Pesos(total)}) no alcanza para lo que se paga ({Pesos(aplicado)}). Faltan {Pesos(aplicado - total)}.");
+            return Invalido("pagos", falta);
         }
 
         var recibo = new Recibo
@@ -435,21 +375,6 @@ public sealed class ServicioCuentaCorriente(
     }
 
     private static Resultado<ReciboDto> Invalido(string campo, string mensaje) => Resultado<ReciboDto>.Invalido(campo, mensaje);
-
-    private static string Pesos(decimal importe) => importe.ToString("C2", Cultura);
-
-    private sealed record Partida(string Origen, Guid Id, Guid ClienteId, string Tipo, string Nombre, string Numero, DateOnly Fecha, DateOnly? Vencimiento,
-        decimal Total, decimal Pagado, string? Clase)
-    {
-        public const string DeComprobante = "Comprobante";
-        public const string DeRecibo = "Recibo";
-        public const string DeCheque = "Cheque";
-
-        public decimal Deuda => Total - Pagado;
-
-        public PartidaDto ADto(DateOnly hoy) => new(Origen, Id, Tipo, Nombre, Numero, Fecha, Vencimiento, Total, Pagado, Deuda,
-            Vencimiento is { } v ? hoy.DayNumber - v.DayNumber : null, Clase);
-    }
 }
 
 internal static class ExtensionesTesoreria
@@ -462,6 +387,13 @@ internal static class ExtensionesTesoreria
     };
 
     public static IQueryable<Cheque> Visibles(this IQueryable<Cheque> cheques, ModoTrabajo modo) => modo switch
+    {
+        ModoTrabajo.Blanco => cheques.Where(c => c.Circuito == Circuito.Blanco),
+        ModoTrabajo.Negro => cheques.Where(c => c.Circuito == Circuito.Negro),
+        _ => cheques,
+    };
+
+    public static IQueryable<ChequePropio> Visibles(this IQueryable<ChequePropio> cheques, ModoTrabajo modo) => modo switch
     {
         ModoTrabajo.Blanco => cheques.Where(c => c.Circuito == Circuito.Blanco),
         ModoTrabajo.Negro => cheques.Where(c => c.Circuito == Circuito.Negro),

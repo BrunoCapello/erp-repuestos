@@ -602,6 +602,69 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("clientes", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.AplicacionPago", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("ChequeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cheque_id");
+
+                    b.Property<Guid?>("ChequePropioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cheque_propio_id");
+
+                    b.Property<Guid?>("CompraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("compra_id");
+
+                    b.Property<decimal>("Descuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("descuento");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("importe");
+
+                    b.Property<Guid>("PagoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pago_id");
+
+                    b.Property<Guid?>("PagoOrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pago_origen_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_aplicaciones_pago");
+
+                    b.HasIndex("ChequeId")
+                        .HasDatabaseName("ix_aplicaciones_pago_cheque_id");
+
+                    b.HasIndex("ChequePropioId")
+                        .HasDatabaseName("ix_aplicaciones_pago_cheque_propio_id");
+
+                    b.HasIndex("CompraId")
+                        .HasDatabaseName("ix_aplicaciones_pago_compra_id");
+
+                    b.HasIndex("PagoId")
+                        .HasDatabaseName("ix_aplicaciones_pago_pago_id");
+
+                    b.HasIndex("PagoOrigenId")
+                        .HasDatabaseName("ix_aplicaciones_pago_pago_origen_id");
+
+                    b.ToTable("aplicaciones_pago", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_aplicaciones_pago_una_partida", "num_nonnulls(compra_id, pago_origen_id, cheque_id, cheque_propio_id) = 1");
+                        });
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.ComprobanteCompra", b =>
                 {
                     b.Property<Guid>("Id")
@@ -929,6 +992,202 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_items_compra_item_orden_id");
 
                     b.ToTable("items_compra", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.MedioPagoProveedor", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("ChequeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cheque_id");
+
+                    b.Property<Guid?>("ChequePropioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cheque_propio_id");
+
+                    b.Property<decimal?>("Cotizacion")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("cotizacion");
+
+                    b.Property<Guid?>("CuentaBancariaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cuenta_bancaria_id");
+
+                    b.Property<int?>("Cuotas")
+                        .HasColumnType("integer")
+                        .HasColumnName("cuotas");
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("detalle");
+
+                    b.Property<DateOnly?>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("importe");
+
+                    b.Property<string>("Medio")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("medio");
+
+                    b.Property<decimal?>("MontoDolares")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monto_dolares");
+
+                    b.Property<string>("Numero")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("numero");
+
+                    b.Property<Guid>("PagoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pago_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_medios_pago_proveedor");
+
+                    b.HasIndex("ChequeId")
+                        .HasDatabaseName("ix_medios_pago_proveedor_cheque_id");
+
+                    b.HasIndex("ChequePropioId")
+                        .HasDatabaseName("ix_medios_pago_proveedor_cheque_propio_id");
+
+                    b.HasIndex("CuentaBancariaId")
+                        .HasDatabaseName("ix_medios_pago_proveedor_cuenta_bancaria_id");
+
+                    b.HasIndex("PagoId")
+                        .HasDatabaseName("ix_medios_pago_proveedor_pago_id");
+
+                    b.ToTable("medios_pago_proveedor", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.PagoProveedor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("ACuenta")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("a_cuenta");
+
+                    b.Property<bool>("Anulado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("anulado");
+
+                    b.Property<DateTimeOffset?>("AnuladoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anulado_en");
+
+                    b.Property<string>("AnuladoPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("anulado_por");
+
+                    b.Property<string>("Circuito")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("circuito");
+
+                    b.Property<string>("Cuit")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("cuit");
+
+                    b.Property<decimal>("Descuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("descuento");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo_anulacion");
+
+                    b.Property<long>("Numero")
+                        .HasColumnType("bigint")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("observaciones");
+
+                    b.Property<string>("ProveedorCodigo")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("proveedor_codigo");
+
+                    b.Property<Guid>("ProveedorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<int>("PuntoVenta")
+                        .HasColumnType("integer")
+                        .HasColumnName("punto_venta");
+
+                    b.Property<string>("RazonSocial")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("razon_social");
+
+                    b.Property<DateTimeOffset>("RegistradoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_en");
+
+                    b.Property<string>("Responsable")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("responsable");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("usuario");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pagos_proveedor");
+
+                    b.HasIndex("Fecha")
+                        .HasDatabaseName("ix_pagos_proveedor_fecha");
+
+                    b.HasIndex("ProveedorId", "Circuito")
+                        .HasDatabaseName("ix_pagos_proveedor_proveedor_id_circuito");
+
+                    b.HasIndex("Circuito", "PuntoVenta", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pagos_proveedor_circuito_punto_venta_numero");
+
+                    b.ToTable("pagos_proveedor", (string)null);
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.Proveedor", b =>
@@ -1486,6 +1745,14 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("observaciones");
 
+                    b.Property<Guid?>("PagoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pago_id");
+
+                    b.Property<Guid?>("ProveedorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proveedor_id");
+
                     b.Property<string>("RazonSocial")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1517,6 +1784,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("CuentaBancariaId")
                         .HasDatabaseName("ix_cheques_cuenta_bancaria_id");
+
+                    b.HasIndex("PagoId")
+                        .HasDatabaseName("ix_cheques_pago_id");
+
+                    b.HasIndex("ProveedorId")
+                        .HasDatabaseName("ix_cheques_proveedor_id");
 
                     b.HasIndex("ReciboId")
                         .HasDatabaseName("ix_cheques_recibo_id");
@@ -1571,6 +1844,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("date")
                         .HasColumnName("fecha_emision");
 
+                    b.Property<DateOnly?>("FechaRechazo")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_rechazo");
+
                     b.Property<decimal>("Importe")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -1590,6 +1867,14 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("observaciones");
 
+                    b.Property<Guid?>("PagoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pago_id");
+
+                    b.Property<Guid?>("ProveedorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proveedor_id");
+
                     b.Property<string>("Usuario")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1598,6 +1883,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_cheques_propios");
+
+                    b.HasIndex("PagoId")
+                        .HasDatabaseName("ix_cheques_propios_pago_id");
+
+                    b.HasIndex("ProveedorId")
+                        .HasDatabaseName("ix_cheques_propios_proveedor_id");
 
                     b.HasIndex("CuentaBancariaId", "Numero")
                         .IsUnique()
@@ -2753,6 +3044,42 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.Navigation("Rubro");
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.AplicacionPago", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Tesoreria.Cheque", null)
+                        .WithMany()
+                        .HasForeignKey("ChequeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_aplicaciones_pago_cheques_cheque_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Tesoreria.ChequePropio", null)
+                        .WithMany()
+                        .HasForeignKey("ChequePropioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_aplicaciones_pago_cheques_propios_cheque_propio_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.ComprobanteCompra", null)
+                        .WithMany()
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_aplicaciones_pago_compras_compra_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.PagoProveedor", "Pago")
+                        .WithMany("Aplicaciones")
+                        .HasForeignKey("PagoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_aplicaciones_pago_pagos_proveedor_pago_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.PagoProveedor", null)
+                        .WithMany()
+                        .HasForeignKey("PagoOrigenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_aplicaciones_pago_pagos_proveedor_pago_origen_id");
+
+                    b.Navigation("Pago");
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.ComprobanteCompra", b =>
                 {
                     b.HasOne("ErpRepuestos.Domain.Compras.ComprobanteCompra", null)
@@ -2798,6 +3125,44 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasConstraintName("fk_items_compra_items_compra_item_orden_id");
 
                     b.Navigation("Comprobante");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.MedioPagoProveedor", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Tesoreria.Cheque", null)
+                        .WithMany()
+                        .HasForeignKey("ChequeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_medios_pago_proveedor_cheques_cheque_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Tesoreria.ChequePropio", null)
+                        .WithMany()
+                        .HasForeignKey("ChequePropioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_medios_pago_proveedor_cheques_propios_cheque_propio_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Tesoreria.CuentaBancaria", null)
+                        .WithMany()
+                        .HasForeignKey("CuentaBancariaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_medios_pago_proveedor_cuentas_bancarias_cuenta_bancaria_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.PagoProveedor", null)
+                        .WithMany("Medios")
+                        .HasForeignKey("PagoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_medios_pago_proveedor_pagos_proveedor_pago_id");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.PagoProveedor", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Compras.Proveedor", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pagos_proveedor_proveedores_proveedor_id");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Inventario.MovimientoStock", b =>
@@ -2897,6 +3262,18 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_cheques_cuentas_bancarias_cuenta_bancaria_id");
 
+                    b.HasOne("ErpRepuestos.Domain.Compras.PagoProveedor", null)
+                        .WithMany()
+                        .HasForeignKey("PagoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cheques_pagos_proveedor_pago_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.Proveedor", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cheques_proveedores_proveedor_id");
+
                     b.HasOne("ErpRepuestos.Domain.Tesoreria.Recibo", null)
                         .WithMany()
                         .HasForeignKey("ReciboId")
@@ -2912,6 +3289,18 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cheques_propios_cuentas_bancarias_cuenta_bancaria_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.PagoProveedor", null)
+                        .WithMany()
+                        .HasForeignKey("PagoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cheques_propios_pagos_proveedor_pago_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.Proveedor", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cheques_propios_proveedores_proveedor_id");
 
                     b.Navigation("Cuenta");
                 });
@@ -3141,6 +3530,13 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
             modelBuilder.Entity("ErpRepuestos.Domain.Compras.ComprobanteCompra", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Compras.PagoProveedor", b =>
+                {
+                    b.Navigation("Aplicaciones");
+
+                    b.Navigation("Medios");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Tesoreria.Recibo", b =>

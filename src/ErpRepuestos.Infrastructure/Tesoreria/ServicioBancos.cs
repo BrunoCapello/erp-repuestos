@@ -1,5 +1,6 @@
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Domain.Articulos;
+using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Comun;
 using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
@@ -76,6 +77,7 @@ public sealed class ServicioBancos(ErpDbContext contexto, IUsuarioActual usuario
     private async Task<bool> TieneMovimientosAsync(Guid id, CancellationToken ct) =>
         await contexto.MovimientosFondos.AnyAsync(m => m.CuentaBancariaId == id, ct) || await contexto.ChequesPropios.AnyAsync(c => c.CuentaBancariaId == id, ct)
         || await contexto.Cheques.AnyAsync(c => c.CuentaBancariaId == id, ct) || await contexto.Set<PagoRecibo>().AnyAsync(p => p.CuentaBancariaId == id, ct)
+        || await contexto.Set<MedioPagoProveedor>().AnyAsync(p => p.CuentaBancariaId == id, ct)
         || await contexto.Set<PagoComprobante>().AnyAsync(p => p.CuentaBancariaId == id, ct);
 
     // ---------- Chequeras ----------
@@ -296,15 +298,21 @@ public sealed class ServicioBancos(ErpDbContext contexto, IUsuarioActual usuario
     }, ct);
 
     /// <summary>Deshace un débito o un rechazo cargado por error.</summary>
-    public Task<Resultado<ChequePropioDto>> VolverAPendienteAsync(Guid id, CancellationToken ct = default) => CambiarAsync(id, c =>
+    public Task<Resultado<ChequePropioDto>> VolverAPendienteAsync(Guid id, CancellationToken ct = default) => CambiarAsync(id, async c =>
     {
         if (c.Estado is not (EstadoChequePropio.Debitado or EstadoChequePropio.Rechazado))
         {
             return "El cheque no está debitado ni rechazado.";
         }
 
+        if (await contexto.AplicacionesPago.AnyAsync(a => a.ChequePropioId == id && !a.Pago!.Anulado, ct))
+        {
+            return "El rechazo ya se le pagó al proveedor: anulá primero ese pago.";
+        }
+
         c.Estado = EstadoChequePropio.Pendiente;
         c.FechaDebito = null;
+        c.FechaRechazo = null;
         c.MotivoBaja = null;
         return null;
     }, ct);
@@ -322,12 +330,21 @@ public sealed class ServicioBancos(ErpDbContext contexto, IUsuarioActual usuario
             return "Cargá el motivo.";
         }
 
+        if (!rechazo && c.PagoId is not null)
+        {
+            return "Salió con un pago a un proveedor: anulá ese pago.";
+        }
+
         c.Estado = rechazo ? EstadoChequePropio.Rechazado : EstadoChequePropio.Anulado;
         c.MotivoBaja = LectorPagos.Texto(motivo, 300);
+        c.FechaRechazo = rechazo ? Hoy : null;
         return null;
     }, ct);
 
-    private async Task<Resultado<ChequePropioDto>> CambiarAsync(Guid id, Func<ChequePropio, string?> cambio, CancellationToken ct)
+    private Task<Resultado<ChequePropioDto>> CambiarAsync(Guid id, Func<ChequePropio, string?> cambio, CancellationToken ct) =>
+        CambiarAsync(id, c => Task.FromResult(cambio(c)), ct);
+
+    private async Task<Resultado<ChequePropioDto>> CambiarAsync(Guid id, Func<ChequePropio, Task<string?>> cambio, CancellationToken ct)
     {
         await using var transaccion = await contexto.Database.BeginTransactionAsync(ct);
         await contexto.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM cheques_propios WHERE id = {id} FOR UPDATE", ct);
@@ -337,7 +354,7 @@ public sealed class ServicioBancos(ErpDbContext contexto, IUsuarioActual usuario
             return Resultado<ChequePropioDto>.NoEncontrado();
         }
 
-        if ((Modo == ModoTrabajo.Gris ? "En modo gris solo se consulta." : cambio(cheque)) is { } error)
+        if ((Modo == ModoTrabajo.Gris ? "En modo gris solo se consulta." : await cambio(cheque)) is { } error)
         {
             return Mal("id", error);
         }
@@ -347,12 +364,7 @@ public sealed class ServicioBancos(ErpDbContext contexto, IUsuarioActual usuario
         return Resultado<ChequePropioDto>.Ok(ADto(cheque));
     }
 
-    private IQueryable<ChequePropio> Visibles() => Modo switch
-    {
-        ModoTrabajo.Blanco => contexto.ChequesPropios.Where(c => c.Circuito == Circuito.Blanco),
-        ModoTrabajo.Negro => contexto.ChequesPropios.Where(c => c.Circuito == Circuito.Negro),
-        _ => contexto.ChequesPropios,
-    };
+    private IQueryable<ChequePropio> Visibles() => contexto.ChequesPropios.Visibles(Modo);
 
     private static void PonerActivo(Entidad entidad, bool activo)
     {
@@ -372,5 +384,5 @@ public sealed class ServicioBancos(ErpDbContext contexto, IUsuarioActual usuario
         c.EmiteCheques, c.Activo);
 
     private static ChequePropioDto ADto(ChequePropio c) => new(c.Id, c.Estado.ToString(), c.CuentaBancariaId, c.Cuenta!.Nombre, c.Cuenta.Banco, c.Numero.ToString("00000000"),
-        c.Importe, c.FechaEmision, c.FechaCheque, c.FechaDebito, c.Destinatario, c.Electronico, c.Observaciones, c.MotivoBaja, false);
+        c.Importe, c.FechaEmision, c.FechaCheque, c.FechaDebito, c.Destinatario, c.Electronico, c.Observaciones, c.MotivoBaja, c.PagoId is not null);
 }

@@ -84,6 +84,11 @@ public class Cheque
     /// <summary>Cuándo salió de la cartera.</summary>
     public DateOnly? FechaEgreso { get; set; }
 
+    /// <summary>Si se entregó en un pago: a quién y con cuál. Si vuelve rechazado, se le debe de nuevo.</summary>
+    public Guid? ProveedorId { get; set; }
+
+    public Guid? PagoId { get; set; }
+
     /// <summary>La cuenta o el proveedor al que fue.</summary>
     public string? Destino { get; set; }
 
