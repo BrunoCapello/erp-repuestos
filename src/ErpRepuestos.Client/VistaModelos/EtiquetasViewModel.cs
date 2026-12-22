@@ -43,9 +43,10 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
 
     public static IReadOnlyList<MedidaPlancha> Medidas { get; } =
     [
-        new("24 por hoja (70 x 37 mm)", new(3, 8, 70, 37, 0, 0.5m)),
-        new("21 por hoja (63,5 x 38,1 mm)", new(3, 7, 63.5m, 38.1m, 7.25m, 15.15m, 2.5m)),
-        new("65 por hoja (38,1 x 21,2 mm)", new(5, 13, 38.1m, 21.2m, 4.75m, 10.7m, 2.5m)),
+        new("44 por hoja (47 x 20,8 mm)", new()), // hoja común, para recortar
+        new("24 por hoja (70 x 37 mm)", new(3, 8, 70, 37, 0, 0.5m, 0, 0, ConBordes: false)),
+        new("21 por hoja (63,5 x 38,1 mm)", new(3, 7, 63.5m, 38.1m, 7.25m, 15.15m, 2.5m, 0, ConBordes: false)),
+        new("65 por hoja (38,1 x 21,2 mm)", new(5, 13, 38.1m, 21.2m, 4.75m, 10.7m, 2.5m, 0, ConBordes: false)),
         Otra,
     ];
 
@@ -78,28 +79,28 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
     private MedidaPlancha medida = Medidas[0];
 
     [ObservableProperty]
-    private decimal? columnas = 3;
+    private decimal? columnas = 4;
 
     [ObservableProperty]
-    private decimal? filasPlancha = 8;
+    private decimal? filasPlancha = 11;
 
     [ObservableProperty]
-    private decimal? ancho = 70;
+    private decimal? ancho = 47;
 
     [ObservableProperty]
-    private decimal? alto = 37;
+    private decimal? alto = 20.8m;
 
     [ObservableProperty]
-    private decimal? izquierda = 0;
+    private decimal? izquierda = 4.4m;
 
     [ObservableProperty]
-    private decimal? arriba = 0.5m;
+    private decimal? arriba = 9.1m;
 
     [ObservableProperty]
-    private decimal? entreColumnas = 0;
+    private decimal? entreColumnas = 4.4m;
 
     [ObservableProperty]
-    private decimal? entreFilas = 0;
+    private decimal? entreFilas = 5;
 
     [ObservableProperty]
     private bool conLogo = true;
@@ -108,7 +109,7 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
     private bool conPrecio;
 
     [ObservableProperty]
-    private bool conBordes;
+    private bool conBordes = true;
 
     /// <summary>Para seguir una plancha ya empezada.</summary>
     [ObservableProperty]
@@ -159,8 +160,9 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
 
     private MedidaPlancha Parecida()
     {
-        var actual = Formato with { ConLogo = true, ConPrecio = false, ConBordes = false };
-        return Medidas.FirstOrDefault(m => m.Formato == actual) ?? Otra;
+        var actual = Formato;
+        return Medidas.FirstOrDefault(m => m.Formato is { } f
+            && f with { ConLogo = actual.ConLogo, ConPrecio = actual.ConPrecio, ConBordes = actual.ConBordes } == actual) ?? Otra;
     }
 
     partial void OnMedidaChanged(MedidaPlancha value)
@@ -168,6 +170,9 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
         if (!cargando && value?.Formato is { } f)
         {
             Medir(f);
+            cargando = true;
+            ConBordes = f.ConBordes; // en una plancha troquelada el borde sobra
+            cargando = false;
             Actualizar();
         }
     }
@@ -218,7 +223,7 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
             return;
         }
 
-        var r = await api.BuscarArticulosAsync(new FiltroArticulosDto(texto, Tamano: 50));
+        var r = await api.BuscarArticulosAsync(new FiltroArticulosDto(Descripcion: texto, Tamano: 50));
         if (esta != ultimaBusqueda)
         {
             return;
@@ -239,7 +244,7 @@ public sealed partial class EtiquetasViewModel(IApiArticulos api, IApiEmpresa ap
         }
         else
         {
-            Error ??= $"No hay artículos con \"{texto}\".";
+            Error ??= $"No hay un artículo con el código \"{texto}\" ni con esas palabras en la descripción.";
         }
     }
 
