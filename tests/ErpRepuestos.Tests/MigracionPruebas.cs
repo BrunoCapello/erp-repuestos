@@ -157,6 +157,28 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     }
 
     [Fact]
+    public async Task Importa_proveedores_y_repetir_no_los_duplica()
+    {
+        ProveedorOrigen P(string codigo, string razon, string? cuit) => new(codigo, razon, null, cuit, CondicionIva.ResponsableInscripto, "901-1", "Calle 2", "Ciudad",
+            "Provincia", "1000", "11 0000-0000", null, true, 0, 0, 0, null, true);
+        var datos = new DatosOrigen([], null, null, [P("00121", "Distribuidora Demo", "20-12345678-6"), P("122", "Con CUIT mal", "20123456787"), P("122", "Repetido", null)]);
+
+        var informe = await Importar(datos, new OpcionesMigracion());
+
+        Assert.Equal(2, informe.ProveedoresNuevos);
+        Assert.Contains(informe.Avisos, a => a.Contains("CUIT del proveedor 122"));
+        Assert.Contains(informe.Avisos, a => a.Contains("\"Repetido\""));
+        await using (var alcance = servicios.CreateAsyncScope())
+        {
+            var p = await Contexto(alcance).Proveedores.SingleAsync(x => x.Codigo == "00121", Ct);
+            Assert.Equal(("20123456786", (int?)null, (decimal?)null), (p.Cuit, p.DiasVencimiento, p.LimiteCredito));
+        }
+
+        var repetido = await Importar(datos, new OpcionesMigracion());
+        Assert.Equal((0, 0, 2), (repetido.ProveedoresNuevos, repetido.ProveedoresActualizados, repetido.ProveedoresSinCambios));
+    }
+
+    [Fact]
     public async Task Con_tramos_no_copia_los_margenes()
     {
         await Importar(new DatosOrigen([A("9001", "Sin margen propio", margen: 80)], null), new OpcionesMigracion(UsarMargenesDeOrigen: false));

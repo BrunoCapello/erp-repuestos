@@ -24,7 +24,7 @@ if (opciones is null)
 
 Console.WriteLine("Leyendo Flexxus...");
 var origen = await new LectorFlexxus(opciones.Flexxus).LeerAsync();
-Console.WriteLine($"  {origen.Articulos.Count} artículos, {origen.Clientes?.Count ?? 0} clientes, dólar {origen.CotizacionDolar}");
+Console.WriteLine($"  {origen.Articulos.Count} artículos, {origen.Clientes?.Count ?? 0} clientes, {origen.Proveedores?.Count ?? 0} proveedores, dólar {origen.CotizacionDolar}");
 
 var servicios = new ServiceCollection();
 servicios.AgregarInfraestructura(opciones.Erp);
@@ -38,6 +38,7 @@ Console.WriteLine(informe.Simulado ? "SIMULACIÓN (no se grabó nada; usá --apl
 Console.WriteLine($"  Artículos nuevos: {informe.ArticulosNuevos}, actualizados: {informe.ArticulosActualizados}, sin cambios: {informe.ArticulosSinCambios}");
 Console.WriteLine($"  Rubros nuevos: {informe.RubrosNuevos}, marcas nuevas: {informe.MarcasNuevas}");
 Console.WriteLine($"  Clientes nuevos: {informe.ClientesNuevos}, actualizados: {informe.ClientesActualizados}, sin cambios: {informe.ClientesSinCambios}");
+Console.WriteLine($"  Proveedores nuevos: {informe.ProveedoresNuevos}, actualizados: {informe.ProveedoresActualizados}, sin cambios: {informe.ProveedoresSinCambios}");
 Console.WriteLine($"  Ajustes de stock: {informe.AjustesDeStock}, cotización cargada: {(informe.CotizacionCargada ? "sí" : "no (ya había)")}");
 foreach (var aviso in informe.Avisos)
 {

@@ -1,5 +1,6 @@
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Comun;
 using ErpRepuestos.Infrastructure.Clientes;
 using ErpRepuestos.Domain.Inventario;
@@ -57,7 +58,29 @@ public sealed record ClienteOrigen(
     string? Observaciones,
     bool Activo);
 
-public sealed record DatosOrigen(IReadOnlyList<ArticuloOrigen> Articulos, decimal? CotizacionDolar, IReadOnlyList<ClienteOrigen>? Clientes = null);
+/// <summary>Un proveedor tal como viene del sistema anterior.</summary>
+public sealed record ProveedorOrigen(
+    string Codigo,
+    string RazonSocial,
+    string? NombreFantasia,
+    string? Cuit,
+    CondicionIva CondicionIva,
+    string? IngresosBrutos,
+    string? Direccion,
+    string? Localidad,
+    string? Provincia,
+    string? CodigoPostal,
+    string? Telefono,
+    string? Email,
+    bool CuentaCorriente,
+    int? DiasVencimiento,
+    decimal? LimiteCredito,
+    decimal Bonificacion,
+    string? Observaciones,
+    bool Activo);
+
+public sealed record DatosOrigen(IReadOnlyList<ArticuloOrigen> Articulos, decimal? CotizacionDolar, IReadOnlyList<ClienteOrigen>? Clientes = null,
+    IReadOnlyList<ProveedorOrigen>? Proveedores = null);
 
 /// <param name="UsarMargenesDeOrigen">Si cada artículo conserva su % del sistema anterior como margen propio; si no, mandan los tramos.</param>
 /// <param name="Simular">Hace todo y al final lo deshace: sirve para ver el informe sin cambiar la base.</param>
@@ -75,10 +98,13 @@ public sealed record InformeMigracion(
     bool Simulado,
     int ClientesNuevos = 0,
     int ClientesActualizados = 0,
-    int ClientesSinCambios = 0);
+    int ClientesSinCambios = 0,
+    int ProveedoresNuevos = 0,
+    int ProveedoresActualizados = 0,
+    int ProveedoresSinCambios = 0);
 
 /// <summary>
-/// Pasa los artículos y los clientes del sistema anterior a esta base. Se puede correr varias veces: los artículos se buscan por código
+/// Pasa los artículos, los clientes y los proveedores del sistema anterior a esta base. Se puede correr varias veces: los artículos se buscan por código
 /// (letra por letra, así "09940" y "9940" quedan separados)
 /// y se actualizan; el stock solo se toca si es distinto, con un movimiento "Saldo inicial". Todo va en una transacción:
 /// o entra todo o nada.
@@ -195,6 +221,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         await contexto.SaveChangesAsync(ct);
         var ajustes = await StockAsync(articulos, ct);
         var (clientesNuevos, clientesActualizados, clientesIguales) = await ClientesAsync(origen.Clientes ?? [], avisos, ct);
+        var (proveedoresNuevos, proveedoresActualizados, proveedoresIguales) = await ProveedoresAsync(origen.Proveedores ?? [], avisos, ct);
         await contexto.SaveChangesAsync(ct);
 
         if (opciones.Simular)
@@ -208,7 +235,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
 
         contexto.ChangeTracker.Clear();
         return new InformeMigracion(nuevos, actualizados, iguales, rubrosNuevos, marcasNuevas, ajustes, cotizacionCargada, avisos, opciones.Simular,
-            clientesNuevos, clientesActualizados, clientesIguales);
+            clientesNuevos, clientesActualizados, clientesIguales, proveedoresNuevos, proveedoresActualizados, proveedoresIguales);
     }
 
     /// <summary>Deja el stock del depósito central igual al del origen, con un movimiento por cada diferencia.</summary>
@@ -340,6 +367,79 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
 
         return (nuevos, actualizados, iguales);
     }
+
+    /// <summary>Igual que los clientes: se buscan por código y se actualizan.</summary>
+    private async Task<(int Nuevos, int Actualizados, int Iguales)> ProveedoresAsync(IReadOnlyList<ProveedorOrigen> origen, List<string> avisos, CancellationToken ct)
+    {
+        var existentes = await contexto.Proveedores.ToDictionaryAsync(p => p.Codigo, ct);
+        var vistos = new HashSet<string>(StringComparer.Ordinal);
+        int nuevos = 0, actualizados = 0, iguales = 0;
+        foreach (var o in origen)
+        {
+            var codigo = o.Codigo.Trim();
+            var razon = Cortar(o.RazonSocial, 200) ?? "Sin razón social";
+            if (!CodigoVisible.Valido(codigo) || !vistos.Add(codigo))
+            {
+                avisos.Add($"Se salteó el proveedor \"{razon}\": el código \"{codigo}\" no es válido o está repetido.");
+                continue;
+            }
+
+            var cuit = ServicioClientes.NormalizarCuit(o.Cuit);
+            if (cuit is not null && !ServicioClientes.CuitValido(cuit))
+            {
+                avisos.Add($"El CUIT del proveedor {codigo} no es válido (\"{o.Cuit?.Trim()}\"): quedó vacío.");
+                cuit = null;
+            }
+
+            var nuevo = !existentes.TryGetValue(codigo, out var proveedor);
+            proveedor ??= new Proveedor { Codigo = codigo, RazonSocial = razon };
+            var antes = nuevo ? null : Huella(proveedor);
+            proveedor.RazonSocial = razon;
+            proveedor.NombreFantasia = Cortar(o.NombreFantasia, 200);
+            proveedor.Cuit = cuit;
+            proveedor.CondicionIva = o.CondicionIva;
+            proveedor.IngresosBrutos = Cortar(o.IngresosBrutos, 50);
+            proveedor.Direccion = Cortar(o.Direccion, 200);
+            proveedor.Localidad = Cortar(o.Localidad, 100);
+            proveedor.Provincia = Cortar(o.Provincia, 100);
+            proveedor.CodigoPostal = Cortar(o.CodigoPostal, 20);
+            proveedor.Telefono = Cortar(o.Telefono, 100);
+            proveedor.Email = Cortar(o.Email, 200);
+            proveedor.CuentaCorriente = o.CuentaCorriente;
+            proveedor.DiasVencimiento = o.DiasVencimiento is > 0 and <= 720 ? o.DiasVencimiento : null;
+            proveedor.LimiteCredito = o.LimiteCredito is > 0 and var l ? Math.Round(l, 2) : null;
+            proveedor.Bonificacion = Math.Clamp(Math.Round(o.Bonificacion, 4), 0, 100);
+            proveedor.Observaciones = Cortar(o.Observaciones, 2000);
+            if (o.Activo)
+            {
+                proveedor.Reactivar();
+            }
+            else
+            {
+                proveedor.DarDeBaja();
+            }
+
+            if (nuevo)
+            {
+                contexto.Proveedores.Add(proveedor);
+                nuevos++;
+            }
+            else if (!Equals(antes, Huella(proveedor)))
+            {
+                actualizados++;
+            }
+            else
+            {
+                iguales++;
+            }
+        }
+
+        return (nuevos, actualizados, iguales);
+    }
+
+    private static object Huella(Proveedor p) =>
+        (p.RazonSocial, p.NombreFantasia, p.Cuit, p.CondicionIva, p.IngresosBrutos, p.Direccion, p.Localidad, p.Provincia, p.CodigoPostal,
+            (p.Telefono, p.Email, p.CuentaCorriente, p.DiasVencimiento, p.LimiteCredito, p.Bonificacion, p.Observaciones, p.Activo));
 
     private static string? Cortar(string? texto, int largo) =>
         Limpiar(texto) is { Length: > 0 } t ? t.Length > largo ? t[..largo] : t : null;

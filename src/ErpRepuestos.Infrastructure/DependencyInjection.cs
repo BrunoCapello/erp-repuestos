@@ -2,6 +2,7 @@ using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Infrastructure.Articulos;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Clientes;
+using ErpRepuestos.Infrastructure.Compras;
 using ErpRepuestos.Infrastructure.Configuracion;
 using ErpRepuestos.Infrastructure.Inventario;
 using ErpRepuestos.Infrastructure.Migracion;
@@ -60,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ServicioStock>();
         services.AddScoped<ServicioMigracion>();
         services.AddScoped<ServicioClientes>();
+        services.AddScoped<ServicioProveedores>();
         services.AddScoped<ServicioVentas>();
         services.AddScoped<ServicioModos>();
         services.AddScoped<ConsultasVentas>();

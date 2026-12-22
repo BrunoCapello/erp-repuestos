@@ -24,6 +24,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     private readonly IApiVentas? apiVentas;
     private readonly ICuentas? cuentasClientes;
     private readonly IApiFondos? apiFondos;
+    private readonly IApiCompras? apiCompras;
 
     /// <summary>Lo que se abre después de cambiar de modo (ej. elegir "Presupuesto" estando en blanco).</summary>
     private TipoComprobante? abrirAlCambiarModo;
@@ -35,11 +36,12 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     public VentanaPrincipalViewModel(
         Sesion sesion, IApiUsuarios apiUsuarios, IApiRoles apiRoles, IApiAuditoria apiAuditoria, IApiArticulos apiArticulos,
         IClienteApi? apiSesion = null, IApiStock? apiStock = null, IApiClientes? apiClientes = null, IApiVentas? apiVentas = null,
-        ICuentas? cuentasClientes = null, IApiFondos? apiFondos = null)
+        ICuentas? cuentasClientes = null, IApiFondos? apiFondos = null, IApiCompras? apiCompras = null)
     {
         this.apiVentas = apiVentas;
         this.cuentasClientes = cuentasClientes;
         this.apiFondos = apiFondos;
+        this.apiCompras = apiCompras;
         modo = Enum.TryParse<ModoTrabajo>(sesion.Modo, out var m) ? m : ModoTrabajo.Blanco;
         this.apiClientes = apiClientes;
         this.apiStock = apiStock;
@@ -154,6 +156,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar), apiVentas);
                 _ = clientes.IniciarAsync();
                 return clientes;
+            case Titulos.Proveedores when apiCompras is not null:
+                var proveedores = new ProveedoresViewModel(apiCompras);
+                _ = proveedores.IniciarAsync();
+                return proveedores;
             case Titulos.PlanillaPedidos when apiVentas is not null:
                 var planilla = new PlanillaPedidosViewModel(apiVentas);
                 _ = planilla.IniciarAsync();
