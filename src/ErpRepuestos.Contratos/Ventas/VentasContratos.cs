@@ -36,7 +36,8 @@ public sealed record ArticuloVentaDto(
     int? GarantiaMeses = null,
     DateTimeOffset? CostoModificadoEn = null,
     decimal PorRecibir = 0,
-    string? Proveedor = null)
+    string? Proveedor = null,
+    bool TieneFoto = false)
 {
     /// <summary>Lo que queda para vender: el stock menos lo comprometido en notas de pedido.</summary>
     public decimal Remanente => Stock - Comprometido;
@@ -108,6 +109,7 @@ public sealed record CampoDinamicoDto(string Nombre, string Valor);
 /// <param name="Moneda">"Pesos" o "Dolares": cómo se muestra. Los importes van siempre en pesos; en dólares, Cotizacion es obligatoria.</param>
 /// <param name="FechaEntrega">Nota de pedido: para cuándo se prometió.</param>
 /// <param name="Prioridad">Nota de pedido: de 1 (urgente) a 9.</param>
+/// <param name="DescuentoImporte">Descuento general en pesos, positivo y como se ve en pantalla. Va en lugar de DescuentoPorcentaje, no se suman.</param>
 /// <param name="GeneraRemito">Factura: hace también el remito, ya facturado, para acompañar la mercadería.</param>
 public sealed record NuevoComprobanteDto(
     string Tipo,
@@ -134,7 +136,8 @@ public sealed record NuevoComprobanteDto(
     IReadOnlyList<OtraCuentaDto>? OtrasCuentas = null,
     IReadOnlyList<CampoDinamicoDto>? CamposDinamicos = null,
     DateOnly? FechaEntrega = null,
-    int? Prioridad = null);
+    int? Prioridad = null,
+    decimal DescuentoImporte = 0);
 
 public sealed record ItemComprobanteDto(
     int Linea,
@@ -216,7 +219,8 @@ public sealed record ComprobanteDto(
     bool Anulado = false,
     string? MotivoAnulacion = null,
     string? AnuladoPor = null,
-    DateTimeOffset? AnuladoEn = null);
+    DateTimeOffset? AnuladoEn = null,
+    decimal DescuentoImporte = 0);
 
 /// <summary>Motivo de la anulación de una nota de pedido o un remito.</summary>
 public sealed record AnularDto(string? Motivo);
@@ -305,7 +309,8 @@ public sealed record PendienteFacturarDto(
     string NumeroCompleto,
     DateOnly Fecha,
     decimal Total,
-    IReadOnlyList<ItemPendienteDto> Items);
+    IReadOnlyList<ItemPendienteDto> Items,
+    decimal DescuentoPorcentaje = 0);
 
 /// <param name="ItemId">Va en NuevoItemDto.ItemOrigenId al facturar.</param>
 /// <param name="PrecioUnitario">El del pedido o remito, como se ve en la factura (con o sin IVA).</param>

@@ -43,7 +43,7 @@ public sealed class ServicioEmpresa(
         }
 
         var logo = datos.Logo is { Length: > 0 } ? datos.Logo : null;
-        if (logo is not null && (logo.Length > Empresa.TamanoMaximoLogo || !EsImagen(logo)))
+        if (logo is not null && (logo.Length > Empresa.TamanoMaximoLogo || !Imagenes.EsImagen(logo)))
         {
             return Resultado<EmpresaDto>.Invalido("logo", "El logo tiene que ser una imagen PNG o JPG de hasta 512 KB.");
         }
@@ -156,9 +156,6 @@ public sealed class ServicioEmpresa(
         return await contexto.Articulos.AsNoTracking().Where(a => ids.Contains(a.Id) && a.Ubicacion != null)
             .ToDictionaryAsync(a => a.Id, a => a.Ubicacion!, ct);
     }
-
-    private static bool EsImagen(byte[] datos) =>
-        datos.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) || datos.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]);
 
     private static string? Limpio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 

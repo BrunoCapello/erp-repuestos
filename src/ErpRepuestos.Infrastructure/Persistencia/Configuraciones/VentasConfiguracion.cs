@@ -29,7 +29,8 @@ internal sealed class ComprobanteConfiguracion : IEntityTypeConfiguration<Compro
         builder.Property(c => c.CondicionIva).HasConversion<string>().HasMaxLength(30);
         builder.Property(c => c.Direccion).HasMaxLength(200);
         builder.Property(c => c.Lista).HasConversion<string>().HasMaxLength(20);
-        builder.Property(c => c.DescuentoPorcentaje).HasPrecision(5, 2);
+        builder.Property(c => c.DescuentoPorcentaje).HasPrecision(11, 8);
+        builder.Property(c => c.DescuentoImporte).HasPrecision(18, 2);
         builder.Property(c => c.Neto).HasPrecision(18, 2);
         builder.Property(c => c.Iva21).HasPrecision(18, 2);
         builder.Property(c => c.Iva105).HasPrecision(18, 2);

@@ -155,6 +155,11 @@ public sealed class ServicioVentas(
             return Invalido("descuentoPorcentaje", "El descuento tiene que estar entre 0 % y 100 %.");
         }
 
+        if (pedido.DescuentoImporte < 0 || (pedido.DescuentoImporte > 0 && pedido.DescuentoPorcentaje != 0))
+        {
+            return Invalido("descuentoImporte", "El descuento va en % o en pesos, no los dos, y no puede ser negativo.");
+        }
+
         var depositoId = pedido.DepositoId
             ?? await contexto.Depositos.Where(d => d.Activo).OrderByDescending(d => d.Principal).ThenBy(d => d.Nombre).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct);
         if (depositoId is null || !await contexto.Depositos.AnyAsync(d => d.Id == depositoId && d.Activo, ct))
@@ -363,8 +368,15 @@ public sealed class ServicioVentas(
         }
 
         var flete = CalculadoraComprobante.Redondear(pedido.Flete);
+        var descuentoImporte = CalculadoraComprobante.Redondear(pedido.DescuentoImporte);
         var totales = CalculadoraComprobante.Calcular(conIva, renglones.Select(r => r.Calculo).ToList(), pedido.DescuentoPorcentaje,
-            flete + otrasCuentas.Sum(o => CalculadoraComprobante.Redondear(o.Importe)));
+            flete + otrasCuentas.Sum(o => CalculadoraComprobante.Redondear(o.Importe)), descuentoImporte);
+        if (descuentoImporte > Math.Abs(totales.Subtotal))
+        {
+            return Invalido("descuentoImporte", $"El descuento no puede superar el subtotal ({Pesos(Math.Abs(totales.Subtotal))}).");
+        }
+
+        var descuento = descuentoImporte > 0 ? CalculadoraComprobante.PorcentajeDe(descuentoImporte, totales.Subtotal) : pedido.DescuentoPorcentaje;
 
         // Tope de descuento: el menor entre el del usuario y el del artículo para la lista del cliente.
         if (tipo is TipoComprobante.Factura or TipoComprobante.NotaPedido or TipoComprobante.Remito)
@@ -378,7 +390,7 @@ public sealed class ServicioVentas(
                 }
 
                 var tope = Minimo(articulo.DescuentoMaximo(lista ?? cliente.Lista), topeUsuario);
-                var efectivo = CalculadoraComprobante.DescuentoEfectivo(listaNeto, totales.Renglones[n].PrecioUnitarioNeto, calculo.Bonificacion, pedido.DescuentoPorcentaje);
+                var efectivo = CalculadoraComprobante.DescuentoEfectivo(listaNeto, totales.Renglones[n].PrecioUnitarioNeto, calculo.Bonificacion, descuento);
                 if (tope is { } t && efectivo > t + 0.01m)
                 {
                     return Invalido($"items[{n}]",
@@ -465,7 +477,8 @@ public sealed class ServicioVentas(
             Direccion = cliente.Direccion,
             Lista = lista ?? cliente.Lista,
             DepositoId = depositoId.Value,
-            DescuentoPorcentaje = pedido.DescuentoPorcentaje,
+            DescuentoPorcentaje = descuento,
+            DescuentoImporte = descuentoImporte,
             Neto = totales.Neto,
             Iva21 = totales.Iva21,
             Iva105 = totales.Iva105,
@@ -549,7 +562,8 @@ public sealed class ServicioVentas(
                 Fecha = comprobante.Fecha, RegistradoEn = comprobante.RegistradoEn, Usuario = comprobante.Usuario, Vendedor = comprobante.Vendedor,
                 ClienteId = comprobante.ClienteId, ClienteCodigo = comprobante.ClienteCodigo, RazonSocial = comprobante.RazonSocial,
                 Cuit = comprobante.Cuit, CondicionIva = comprobante.CondicionIva, Direccion = comprobante.Direccion, Lista = comprobante.Lista,
-                DepositoId = comprobante.DepositoId, DescuentoPorcentaje = comprobante.DescuentoPorcentaje, Neto = comprobante.Neto,
+                DepositoId = comprobante.DepositoId, DescuentoPorcentaje = comprobante.DescuentoPorcentaje,
+                DescuentoImporte = comprobante.DescuentoImporte, Neto = comprobante.Neto,
                 Iva21 = comprobante.Iva21, Iva105 = comprobante.Iva105, Exento = comprobante.Exento, Total = comprobante.Total,
                 Flete = comprobante.Flete, Bultos = comprobante.Bultos, ComprobanteAsociadoId = comprobante.Id,
                 Observaciones = comprobante.Observaciones, ClaseComprobante = comprobante.ClaseComprobante,
@@ -740,7 +754,8 @@ public sealed class ServicioVentas(
                 c.Items.Where(i => i.Pendiente > 0 && i.ArticuloId is not null && porId.ContainsKey(i.ArticuloId.Value))
                     .OrderBy(i => i.Linea)
                     .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(c, i), i.Bonificacion, porId[i.ArticuloId!.Value]))
-                    .ToList()))
+                    .ToList(),
+                c.DescuentoPorcentaje))
             .ToList());
     }
 
@@ -956,7 +971,17 @@ public sealed class ServicioVentas(
         }
 
         var totales = CalculadoraComprobante.Calcular(conIva, quedan.Select(q => q.Calculo).ToList(), c.DescuentoPorcentaje,
-            c.Flete + c.OtrasCuentas.Sum(o => o.Importe));
+            c.Flete + c.OtrasCuentas.Sum(o => o.Importe), c.DescuentoImporte);
+        if (c.DescuentoImporte > totales.Subtotal)
+        {
+            return Invalido("items", $"La nota de pedido tiene un descuento de {Pesos(c.DescuentoImporte)}, que supera lo que queda ({Pesos(totales.Subtotal)}).");
+        }
+
+        if (c.DescuentoImporte > 0)
+        {
+            c.DescuentoPorcentaje = CalculadoraComprobante.PorcentajeDe(c.DescuentoImporte, totales.Subtotal);
+        }
+
         for (var n = 0; n < quedan.Count; n++)
         {
             var item = quedan[n].Item;
@@ -1066,7 +1091,7 @@ public sealed class ServicioVentas(
                     neto, CalculadoraComprobante.Redondear(neto * (1 + a.AlicuotaIva.Porcentaje() / 100m)), a.AlicuotaIva.ToString(),
                     a.DescuentoMaximo(lista ?? cliente.Lista), a.PermiteStockNegativo, comprometido.GetValueOrDefault(a.Id),
                     a.Rubro?.Nombre, a.Familia?.Nombre, a.ImpuestoInterno, a.GarantiaMeses, a.CostoModificadoEn, porRecibir.GetValueOrDefault(a.Id),
-                    proveedores[a.Id].FirstOrDefault()?.RazonSocial);
+                    proveedores[a.Id].FirstOrDefault()?.RazonSocial, a.FotoCargadaEn is not null);
             })
             .ToList();
     }
@@ -1104,7 +1129,7 @@ public sealed class ServicioVentas(
             OtrasCuentas: c.OtrasCuentas.Select(o => new OtraCuentaDto(o.Cuenta, o.Importe)).ToList(),
             CamposDinamicos: c.CamposDinamicos.Select(d => new CampoDinamicoDto(d.Nombre, d.Valor)).ToList(),
             FechaEntrega: c.FechaEntrega, Prioridad: c.Prioridad, Anulado: c.Anulado,
-            MotivoAnulacion: c.MotivoAnulacion, AnuladoPor: c.AnuladoPor, AnuladoEn: c.AnuladoEn);
+            MotivoAnulacion: c.MotivoAnulacion, AnuladoPor: c.AnuladoPor, AnuladoEn: c.AnuladoEn, DescuentoImporte: c.DescuentoImporte);
     }
 
     private static string? Limpio(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();

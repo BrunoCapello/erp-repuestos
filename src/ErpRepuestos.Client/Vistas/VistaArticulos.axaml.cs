@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using ErpRepuestos.Client.Comportamientos;
 using ErpRepuestos.Client.VistaModelos;
 
@@ -12,6 +13,7 @@ public partial class VistaArticulos : UserControl
     public VistaArticulos()
     {
         InitializeComponent();
+        ElegirFoto.Click += async (_, _) => await ElegirFotoAsync();
 
         // Doble clic o Enter en una fila abre la ficha para editar, como en el sistema anterior.
         Listado.AlAbrir(Grilla, () =>
@@ -23,6 +25,29 @@ public partial class VistaArticulos : UserControl
 
             return Task.CompletedTask;
         });
+    }
+
+    private async Task ElegirFotoAsync()
+    {
+        if (vm is null || TopLevel.GetTopLevel(this)?.StorageProvider is not { } almacenamiento)
+        {
+            return;
+        }
+
+        var elegidos = await almacenamiento.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Foto del artículo",
+            FileTypeFilter = [new FilePickerFileType("Imagen") { Patterns = ["*.png", "*.jpg", "*.jpeg"] }],
+        });
+        if (elegidos.Count == 0)
+        {
+            return;
+        }
+
+        await using var flujo = await elegidos[0].OpenReadAsync();
+        using var memoria = new MemoryStream();
+        await flujo.CopyToAsync(memoria);
+        vm.PonerFoto(memoria.ToArray());
     }
 
     protected override void OnDataContextChanged(EventArgs e)

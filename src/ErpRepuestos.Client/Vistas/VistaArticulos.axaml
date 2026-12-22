@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
              xmlns:a="using:ErpRepuestos.Contratos.Articulos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaArticulos"
              x:DataType="vm:ArticulosViewModel">
@@ -232,6 +233,19 @@
                   <TextBox Text="{Binding CodigosAlternativos}" IsReadOnly="{Binding SoloLectura}" />
                   <TextBlock Classes="etiqueta" Text="Observaciones" />
                   <TextBox Text="{Binding Observaciones}" IsReadOnly="{Binding SoloLectura}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" />
+                  <TextBlock Classes="etiqueta" Text="Foto (opcional)" />
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Border Width="150" Height="120" BorderBrush="#D5DAE1" BorderThickness="1" CornerRadius="4" ClipToBounds="True" Background="White">
+                      <Panel>
+                        <TextBlock Text="Sin foto" Foreground="#777" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !TieneFoto}" />
+                        <Image Source="{Binding Foto, Converter={x:Static v:ImagenDeBytes.Unica}}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                      </Panel>
+                    </Border>
+                    <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding Editando}">
+                      <Button x:Name="ElegirFoto" ToolTip.Tip="PNG o JPG de cualquier tamaño: se achica sola."><TextBlock Text="Elegir foto…" /></Button>
+                      <Button Command="{Binding QuitarFotoCommand}"><TextBlock Text="Quitar foto" /></Button>
+                    </StackPanel>
+                  </StackPanel>
                   <TextBlock Text="{Binding TextoAlta}" Foreground="#777" FontSize="12" Margin="0,8,0,0" />
                 </StackPanel>
               </ScrollViewer>

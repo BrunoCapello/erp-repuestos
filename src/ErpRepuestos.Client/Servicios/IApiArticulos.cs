@@ -23,6 +23,11 @@ public interface IApiArticulos
 
     Task<ResultadoApi<ArticuloDto>> EditarArticuloAsync(Guid id, GuardarArticuloDto datos);
 
+    Task<ResultadoApi<FotoArticuloDto>> FotoArticuloAsync(Guid id);
+
+    /// <param name="foto">Null: saca la que tenía.</param>
+    Task<ResultadoApi<ArticuloDto>> GuardarFotoArticuloAsync(Guid id, byte[]? foto);
+
     Task<ResultadoApi<ArticuloDto>> CambiarActivoArticuloAsync(Guid id, bool activo);
 
     /// <param name="tipo">"rubros", "familias" o "marcas".</param>

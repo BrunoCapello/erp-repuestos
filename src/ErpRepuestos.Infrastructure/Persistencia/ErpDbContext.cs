@@ -26,6 +26,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<Articulo> Articulos => Set<Articulo>();
 
+    public DbSet<FotoArticulo> FotosArticulo => Set<FotoArticulo>();
+
     public DbSet<ArticuloProveedor> ArticulosProveedor => Set<ArticuloProveedor>();
 
     public DbSet<Cliente> Clientes => Set<Cliente>();

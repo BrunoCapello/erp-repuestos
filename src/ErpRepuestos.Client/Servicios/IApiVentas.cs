@@ -1,3 +1,4 @@
+using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Clientes;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Ventas;
@@ -26,6 +27,9 @@ public interface IApiVentas
 
     /// <summary>Lo que debe el cliente en cuenta corriente.</summary>
     Task<ResultadoApi<SaldoClienteDto>> SaldoCuentaCorrienteAsync(Guid clienteId);
+
+    /// <summary>Para ver el artículo mientras se vende.</summary>
+    Task<ResultadoApi<FotoArticuloDto>> FotoArticuloAsync(Guid id);
 
     Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido);
 

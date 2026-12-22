@@ -101,6 +101,7 @@ public sealed partial class ComprobantesViewModel : PestanaViewModel, IExportabl
     {
         d.ClaseComprobante, d.CuentaContable is null ? null : $"Cuenta: {d.CuentaContable}", d.Transporte is null ? null : $"Transporte: {d.Transporte}",
         d.FechaVencimiento is null ? null : $"Vence: {d.FechaVencimiento:dd/MM/yyyy}", d.FechaEntrega is null ? null : $"Entrega: {d.FechaEntrega:dd/MM/yyyy}",
+        d.DescuentoImporte == 0 ? null : $"Descuento: {d.DescuentoImporte:C2}",
         d.Bultos is null ? null : $"Bultos: {d.Bultos}",
     }.Concat((d.OtrasCuentas ?? []).Select(o => $"{o.Cuenta}: {o.Importe:C2}"))
      .Concat((d.CamposDinamicos ?? []).Select(c => $"{c.Nombre}: {c.Valor}")).Where(t => t is not null));
