@@ -58,16 +58,15 @@
     <Border BorderBrush="#D5DAE1" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
       <DockPanel>
         <Border DockPanel.Dock="Top" Background="#EEF1F5" Padding="0,6">
-          <Grid Classes="linea titulos" ColumnDefinitions="90,*,110,95,110,110,80,75,105">
+          <Grid Classes="linea titulos" ColumnDefinitions="90,*,120,95,120,80,80,110">
             <TextBlock Text="Código" />
             <TextBlock Grid.Column="1" Text="Descripción" />
             <TextBlock Grid.Column="2" Text="Marca" />
-            <TextBlock Grid.Column="3" Classes="num" Text="Cant. disp." ToolTip.Tip="Lo preparado en la planilla que todavía no se facturó" />
+            <TextBlock Grid.Column="3" Classes="num" Text="Cantidad" ToolTip.Tip="Lo preparado en la nota de pedido que falta facturar. Se cambia desde la nota de pedido." />
             <TextBlock Grid.Column="4" Classes="num" Text="P. unitario" />
-            <TextBlock Grid.Column="5" Classes="num" Text="C. agregar" ToolTip.Tip="Lo que se lleva a la factura. Se puede escribir menos." />
-            <TextBlock Grid.Column="6" Classes="num" Text="N.º ítem" />
-            <TextBlock Grid.Column="7" Classes="num" Text="Stock" />
-            <TextBlock Grid.Column="8" Classes="num" Text="Remanente" />
+            <TextBlock Grid.Column="5" Classes="num" Text="N.º ítem" />
+            <TextBlock Grid.Column="6" Classes="num" Text="Stock" />
+            <TextBlock Grid.Column="7" Classes="num" Text="Remanente" />
           </Grid>
         </Border>
         <ListBox x:Name="Lista" Background="White" ItemsSource="{Binding Lineas}" SelectedItem="{Binding Actual}">
@@ -78,16 +77,15 @@
                   <TextBlock Text="{Binding Texto}" Foreground="White" FontWeight="SemiBold" Margin="90,0,0,0" TextTrimming="CharacterEllipsis" />
                 </Border>
                 <Grid Classes="linea" Classes.elegida="{Binding Elegida}" Classes.sinStock="{Binding SinStock}" MinHeight="30" IsVisible="{Binding EsItem}"
-                      ColumnDefinitions="90,*,110,95,110,110,80,75,105">
+                      ColumnDefinitions="90,*,120,95,120,80,80,110">
                   <TextBlock Text="{Binding Item.Articulo.Codigo}" />
                   <TextBlock Grid.Column="1" Text="{Binding Texto}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Text="{Binding Item.Articulo.Marca}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="3" Classes="num" Text="{Binding Item.Pendiente, StringFormat='{}{0:#,0.###}'}" />
                   <TextBlock Grid.Column="4" Classes="num" Classes.menor="{Binding PrecioMenor}" Classes.mayor="{Binding PrecioMayor}" Text="{Binding Item.PrecioUnitario, StringFormat='{}{0:N2}'}" />
-                  <NumericUpDown Grid.Column="5" Value="{Binding AAgregar}" FormatString="#,0.###" Minimum="0" PlaceholderText="0" Margin="6,1" />
-                  <TextBlock Grid.Column="6" Classes="num" Text="{Binding Item.Linea}" />
-                  <TextBlock Grid.Column="7" Classes="num" Text="{Binding Item.Articulo.Stock, StringFormat='{}{0:#,0.###}'}" />
-                  <TextBlock Grid.Column="8" Classes="num" Text="{Binding Item.Articulo.Remanente, StringFormat='{}{0:#,0.###}', Mode=OneWay}" />
+                  <TextBlock Grid.Column="5" Classes="num" Text="{Binding Item.Linea}" />
+                  <TextBlock Grid.Column="6" Classes="num" Text="{Binding Item.Articulo.Stock, StringFormat='{}{0:#,0.###}'}" />
+                  <TextBlock Grid.Column="7" Classes="num" Text="{Binding Item.Articulo.Remanente, StringFormat='{}{0:#,0.###}', Mode=OneWay}" />
                 </Grid>
               </Panel>
             </DataTemplate>

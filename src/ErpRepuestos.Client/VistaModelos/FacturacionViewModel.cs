@@ -822,7 +822,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     // ---------- Notas de pedido y remitos para facturar ----------
 
-    /// <summary>La ventana "Pedidos pendientes".</summary>
+    /// <summary>La ventana "Pedidos pendientes de facturar".</summary>
     public PedidosPendientesViewModel Pendientes { get; } = new();
 
     [ObservableProperty]
@@ -902,9 +902,9 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
         Pendientes.Cargar(tipo switch
         {
-            nameof(TipoComprobante.NotaPedido) => "Pedidos pendientes",
-            nameof(TipoComprobante.Remito) => "Remitos pendientes",
-            _ => "Pedidos y remitos pendientes",
+            nameof(TipoComprobante.NotaPedido) => "Pedidos pendientes de facturar",
+            nameof(TipoComprobante.Remito) => "Remitos pendientes de facturar",
+            _ => "Pedidos y remitos pendientes de facturar",
         }, Cliente.RazonSocial, pedidos, a => PreciosConIva ? a.PrecioConIva : a.PrecioNeto);
         MostrarPendientes = true;
         Pedir("Pendientes");
@@ -916,7 +916,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         Pedir("Codigo", Renglones.Last());
     }
 
-    /// <summary>Aceptar en "Pedidos pendientes": carga en la factura lo elegido.</summary>
+    /// <summary>Aceptar en "Pedidos pendientes de facturar": carga en la factura lo elegido.</summary>
     private void TraerElegidos()
     {
         var elegidas = Pendientes.Elegidas;
@@ -949,7 +949,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
                 Articulo = item.Articulo,
                 Codigo = item.Articulo.Codigo,
                 Descripcion = item.Articulo.Descripcion,
-                Cantidad = linea.AAgregar,
+                Cantidad = linea.Cantidad,
                 Bonificacion = item.Bonificacion == 0 ? null : item.Bonificacion,
                 PrecioUnitario = item.PrecioUnitario * factor,
                 ItemOrigenId = item.ItemId,

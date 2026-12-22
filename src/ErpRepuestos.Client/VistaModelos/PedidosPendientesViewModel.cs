@@ -6,7 +6,7 @@ using ErpRepuestos.Contratos.Ventas;
 
 namespace ErpRepuestos.Client.VistaModelos;
 
-/// <summary>Una línea de "Pedidos pendientes": el encabezado de un pedido o uno de sus artículos.</summary>
+/// <summary>Una línea de "Pedidos pendientes de facturar": el encabezado de un pedido o uno de sus artículos.</summary>
 public sealed partial class LineaPendiente(PendienteFacturarDto pedido, ItemPendienteDto? item, string cliente, decimal precioLista) : ObservableObject
 {
     public PendienteFacturarDto Pedido { get; } = pedido;
@@ -20,12 +20,11 @@ public sealed partial class LineaPendiente(PendienteFacturarDto pedido, ItemPend
 
     public string Texto => Item is { } i ? i.Articulo.Descripcion : $"{cliente} - {Pedido.Nombre} {Pedido.NumeroCompleto} - Fecha: {Pedido.Fecha:dd/MM/yyyy}";
 
-    /// <summary>Lo que se lleva a la factura. Vacío o 0: no se lleva.</summary>
+    /// <summary>Va a la factura, con todo lo pendiente. Las cantidades se definen en la nota de pedido, no acá.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Elegida))]
-    private decimal? aAgregar;
+    private bool elegida;
 
-    public bool Elegida => AAgregar is > 0;
+    public decimal Cantidad => Item?.Pendiente ?? 0;
 
     /// <summary>
     /// No alcanza el stock contando los otros pedidos. El remanente ya descuenta las notas de pedido, incluida esta; los
@@ -36,18 +35,10 @@ public sealed partial class LineaPendiente(PendienteFacturarDto pedido, ItemPend
     public bool PrecioMenor => Item is { } i && i.PrecioUnitario < precioLista - 0.01m;
 
     public bool PrecioMayor => Item is { } i && i.PrecioUnitario > precioLista + 0.01m;
-
-    partial void OnAAgregarChanged(decimal? value)
-    {
-        if (Item is { } i && value > i.Pendiente)
-        {
-            AAgregar = i.Pendiente;
-        }
-    }
 }
 
 /// <summary>
-/// "Pedidos pendientes" de la factura: cada pedido del cliente con sus artículos. Doble clic en la línea del pedido lleva
+/// "Pedidos pendientes de facturar": cada pedido del cliente con sus artículos. Doble clic en la línea del pedido lleva
 /// todo; en un artículo, solo ese. Con el teclado: Enter marca y otro Enter, ya marcado, acepta.
 /// </summary>
 public sealed partial class PedidosPendientesViewModel : ObservableObject
@@ -62,7 +53,7 @@ public sealed partial class PedidosPendientesViewModel : ObservableObject
     public ObservableCollection<LineaPendiente> Lineas { get; } = [];
 
     [ObservableProperty]
-    private string titulo = "Pedidos pendientes";
+    private string titulo = "Pedidos pendientes de facturar";
 
     [ObservableProperty]
     private LineaPendiente? actual;
@@ -90,11 +81,11 @@ public sealed partial class PedidosPendientesViewModel : ObservableObject
 
     public int TotalLineas => todas.Count(l => l.Elegida);
 
-    public decimal TotalArticulos => todas.Sum(l => l.AAgregar ?? 0);
+    public decimal TotalArticulos => todas.Where(l => l.Elegida).Sum(l => l.Cantidad);
 
     /// <summary>Con la bonificación de cada artículo, sin el descuento general ni los impuestos.</summary>
     public decimal TotalMonto => todas.Where(l => l.Elegida)
-        .Sum(l => Math.Round(l.AAgregar!.Value * l.Item!.PrecioUnitario * (1 - (l.Item.Bonificacion / 100m)), 2));
+        .Sum(l => Math.Round(l.Cantidad * l.Item!.PrecioUnitario * (1 - (l.Item.Bonificacion / 100m)), 2));
 
     /// <param name="precioLista">El precio de hoy en la lista del cliente, para marcar los que cambiaron.</param>
     public void Cargar(string queEs, string cliente, IEnumerable<PendienteFacturarDto> pedidos, Func<ArticuloVentaDto, decimal> precioLista)
@@ -137,10 +128,10 @@ public sealed partial class PedidosPendientesViewModel : ObservableObject
 
         Error = null;
         var lineas = DeLaLinea(linea);
-        var marcar = lineas.Any(l => l.AAgregar != l.Item!.Pendiente);
+        var marcar = lineas.Any(l => !l.Elegida);
         foreach (var l in lineas)
         {
-            l.AAgregar = marcar ? l.Item!.Pendiente : 0;
+            l.Elegida = marcar;
         }
     }
 
@@ -222,7 +213,7 @@ public sealed partial class PedidosPendientesViewModel : ObservableObject
         // Lo que se deja de ver no va a la factura sin que se note.
         foreach (var oculta in todas.Where(l => l.Elegida && !visibles.Contains(l)))
         {
-            oculta.AAgregar = 0;
+            oculta.Elegida = false;
         }
 
         var antes = Actual;

@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using ErpRepuestos.Client.Comportamientos;
 using ErpRepuestos.Client.VistaModelos;
 
@@ -15,8 +14,7 @@ public partial class VistaPedidosPendientes : UserControl
         InitializeComponent();
         Lista.DoubleTapped += (_, e) =>
         {
-            // En "C. agregar" el doble clic selecciona el número para escribir otro.
-            if (Vm is { } vm && LineaDe(e.Source) is { } linea && !EnCantidad(e.Source))
+            if (Vm is { } vm && LineaDe(e.Source) is { } linea)
             {
                 vm.Alternar(linea);
             }
@@ -29,14 +27,6 @@ public partial class VistaPedidosPendientes : UserControl
             }
 
             e.Handled = true;
-            if (EnCantidad(e.Source))
-            {
-                // Lo escrito ya quedó tomado: se vuelve a la lista, y el próximo Enter acepta.
-                vm.Actual = LineaDe(e.Source) ?? vm.Actual;
-                Enfocar();
-                return;
-            }
-
             vm.Confirmar(LineaDe(e.Source));
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(KeyDownEvent, (_, e) =>
@@ -54,6 +44,4 @@ public partial class VistaPedidosPendientes : UserControl
     public void Enfocar() => CeldasGrilla.EnfocarLista(Lista);
 
     private static LineaPendiente? LineaDe(object? origen) => (origen as Control)?.DataContext as LineaPendiente;
-
-    private static bool EnCantidad(object? origen) => (origen as Control)?.FindAncestorOfType<NumericUpDown>(includeSelf: true) is not null;
 }

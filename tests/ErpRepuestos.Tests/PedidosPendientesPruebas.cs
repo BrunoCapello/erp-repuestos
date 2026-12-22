@@ -11,7 +11,7 @@ using ErpRepuestos.Domain.Ventas;
 
 namespace ErpRepuestos.Tests;
 
-/// <summary>Facturar notas de pedido desde la ventana "Pedidos pendientes". Cada artículo sale $ 2.420.</summary>
+/// <summary>Facturar notas de pedido desde la ventana "Pedidos pendientes de facturar". Cada artículo sale $ 2.420.</summary>
 public sealed class PedidosPendientesPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
 {
     private static readonly Sesion Sesion = new("admin", "Administrador", false, [RolesPredefinidos.Administrador], Permisos.Todos);
@@ -66,16 +66,14 @@ public sealed class PedidosPendientesPruebas(BaseDeDatosDePrueba bd) : PruebasCo
         p.Alternar(p.Lineas[0]);
         Assert.Equal(0, p.TotalLineas);
 
-        // Uno solo, y otro con menos de lo disponible (más no deja).
+        // Artículos sueltos: van con toda su cantidad.
         p.Alternar(p.Lineas[1]);
         Assert.True(p.Lineas[1].Elegida);
-        p.Lineas[4].AAgregar = 9;
-        Assert.Equal(4m, p.Lineas[4].AAgregar);
-        p.Lineas[4].AAgregar = 1;
-        Assert.Equal((2, 4m, 9680m), (p.TotalLineas, p.TotalArticulos, p.TotalMonto));
+        p.Alternar(p.Lineas[4]);
+        Assert.Equal((2, 7m, 16_940m), (p.TotalLineas, p.TotalArticulos, p.TotalMonto));
         p.Confirmar(p.Lineas[1]); // Enter en una ya marcada acepta
         Assert.False(vm.MostrarPendientes);
-        Assert.Equal([(a.Codigo, 3m), (c.Codigo, 1m)], vm.Renglones.Where(r => r.Cargado).Select(r => (r.Codigo, r.Cantidad!.Value)));
+        Assert.Equal([(a.Codigo, 3m), (c.Codigo, 4m)], vm.Renglones.Where(r => r.Cargado).Select(r => (r.Codigo, r.Cantidad!.Value)));
         Assert.Equal("Expreso de prueba", vm.TransporteElegido);
 
         // Al volver a abrir no se ofrece lo ya cargado.
@@ -86,9 +84,9 @@ public sealed class PedidosPendientesPruebas(BaseDeDatosDePrueba bd) : PruebasCo
 
         await vm.ConfirmarAsync();
         Assert.Null(vm.Error);
-        Assert.Equal((9680m, "CuentaCorriente"), (vm.UltimoComprobante!.Total, vm.UltimoComprobante.CondicionVenta));
+        Assert.Equal((16_940m, "CuentaCorriente"), (vm.UltimoComprobante!.Total, vm.UltimoComprobante.CondicionVenta));
         var quedan = (await Cliente.PendientesAsync(cliente.Id)).Valor!;
-        Assert.Equal([2m, 3m], quedan.SelectMany(q => q.Items).Select(i => i.Pendiente));
+        Assert.Equal([2m], quedan.SelectMany(q => q.Items).Select(i => i.Pendiente));
     }
 
     [Fact]
