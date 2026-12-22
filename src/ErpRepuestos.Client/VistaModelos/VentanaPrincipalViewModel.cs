@@ -70,7 +70,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         this.apiRoles = apiRoles;
         Modulos = MenuModulos.Armar(sesion, titulo => Abrir(titulo));
         ModuloSeleccionado = Modulos.FirstOrDefault();
-        var inicio = new PestanaViewModel(Titulos.Inicio, "Tablero: cotización del dólar, alertas de stock y pedidos web.");
+        var inicio = apiEmpresa is null ? new PestanaViewModel(Titulos.Inicio, "") : new InicioViewModel(apiEmpresa, AbrirSiPuede);
         Pestanas.Add(inicio);
         PestanaSeleccionada = inicio;
     }
@@ -96,6 +96,24 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     [ObservableProperty]
     private PestanaViewModel? pestanaSeleccionada;
+
+    /// <summary>El menú ya está filtrado por permisos: si no está ahí, no se abre (ej. la cotización, que todos ven pero no todos cambian).</summary>
+    private void AbrirSiPuede(string titulo)
+    {
+        if (Modulos.Any(m => m.Grupos.Any(g => g.Opciones.Any(o => o.Titulo == titulo))))
+        {
+            Abrir(titulo);
+        }
+    }
+
+    /// <summary>Al volver a Inicio, los avisos pueden haber cambiado por lo que se hizo en las otras pestañas.</summary>
+    partial void OnPestanaSeleccionadaChanged(PestanaViewModel? value)
+    {
+        if (value is InicioViewModel inicio)
+        {
+            _ = inicio.ActualizarAsync();
+        }
+    }
 
     [RelayCommand]
     private void Abrir(string titulo)
@@ -475,6 +493,11 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         }
 
         PestanaSeleccionada ??= Pestanas.LastOrDefault();
+        if (PestanaSeleccionada is InicioViewModel inicio)
+        {
+            _ = inicio.ActualizarAsync(); // cada modo ve lo suyo
+        }
+
         AbrirPendiente();
     }
 

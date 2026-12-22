@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaInicio"
+             x:DataType="vm:InicioViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="20,14" Spacing="12">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="Para mirar hoy" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Button Classes="icono" Command="{Binding ActualizarCommand}" ToolTip.Tip="Actualizar"><PathIcon Data="{StaticResource Icono.Actualizar}" /></Button>
+      </StackPanel>
+      <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <ItemsControl ItemsSource="{Binding Avisos}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel ItemSpacing="12" LineSpacing="12" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TarjetaAviso">
+            <Button Command="{Binding Abrir}" Width="250" Height="104" Padding="14,10" Background="White" BorderBrush="#D5DAE1" BorderThickness="1" CornerRadius="6"
+                    HorizontalContentAlignment="Left" VerticalContentAlignment="Top">
+              <StackPanel Orientation="Vertical" Spacing="4">
+                <TextBlock Text="{Binding Titulo}" Foreground="#555" />
+                <Panel>
+                  <TextBlock Text="{Binding Valor}" FontSize="22" FontWeight="SemiBold" Foreground="#0F5FB8" IsVisible="{Binding !Urgente}" />
+                  <TextBlock Text="{Binding Valor}" FontSize="22" FontWeight="SemiBold" Foreground="#B4361F" IsVisible="{Binding Urgente}" />
+                </Panel>
+                <TextBlock Text="{Binding Detalle}" Foreground="#666" FontSize="12" />
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Text="No hay nada vencido ni pendiente." Foreground="#666" IsVisible="{Binding SinPendientes}" />
+      <TextBlock Text="F4 abre la factura · Ctrl+2 cambia de modo · Ctrl+F10 consulta las ventas" Foreground="#666" FontSize="12" Margin="0,8,0,0" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
