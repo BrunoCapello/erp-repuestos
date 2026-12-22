@@ -58,6 +58,7 @@ public sealed partial class InicioViewModel(IApiEmpresa api, Action<string> abri
             "PedidosPendientes" => Nueva("Notas de pedido", a.Cantidad.ToString(), "sin facturar", Titulos.PlanillaPedidos),
             "RemitosSinFacturar" => Nueva("Remitos", a.Cantidad.ToString(), "sin facturar", Titulos.RemitosSinFacturar),
             "DeudaVencida" => Nueva("Clientes con deuda vencida", importe, Cuantos("cliente", "clientes"), Titulos.DeudasClientes, true),
+            "DeudaPorVencer" => Nueva("Facturas por vencer", importe, $"{Cuantos("cliente", "clientes")} · vencen en 7 días o menos", Titulos.DeudasClientes),
             "PagosVencidos" => Nueva("Vencido con proveedores", importe, Cuantos("proveedor", "proveedores"), Titulos.DeudasProveedores, true),
             "OrdenesPendientes" => Nueva("Órdenes de compra", a.Cantidad.ToString(), "esperan mercadería", Titulos.OrdenesCompra),
             "Faltantes" => Nueva("Artículos para reponer", a.Cantidad.ToString(), "bajo el mínimo o pedidos sin stock", Titulos.OrdenCompra),

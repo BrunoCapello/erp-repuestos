@@ -28,6 +28,10 @@
             </StackPanel>
             <CheckBox Content="Muestra remitos" IsVisible="{Binding !Textos.DeProveedores}" IsChecked="{Binding MuestraRemitos}" />
             <CheckBox Content="También lo pagado" IsChecked="{Binding MuestraPagados}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <Border Width="14" Height="14" Background="#FBE3DF" BorderBrush="#B4361F" BorderThickness="1" /><TextBlock Text="Vencida" Foreground="#555" />
+              <Border Width="14" Height="14" Background="#FFF3CF" BorderBrush="#B98900" BorderThickness="1" Margin="8,0,0,0" /><TextBlock Text="Vence en 7 días o menos" Foreground="#555" />
+            </StackPanel>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Command="{Binding ActualizarCommand}" ToolTip.Tip="F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button>
@@ -48,7 +52,7 @@
 
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,16,*,16,330" Margin="0,8,0,0">
         <StackPanel Spacing="8">
-          <Button Classes="accent" Command="{Binding CobrarCommand}" ToolTip.Tip="F12. Abre los medios de pago con el total. Sin nada marcado, es un pago a cuenta."><StackPanel><PathIcon Data="{StaticResource Icono.Cobranzas}" /><TextBlock Text="{Binding Textos.Boton}" VerticalAlignment="Center" /></StackPanel></Button>
+          <Button Classes="accent" Command="{Binding CobrarCommand}" ToolTip.Tip="F12. Abre los medios de pago con el total. Sin facturas elegidas arranca en 0: escribí cuánto paga."><StackPanel><PathIcon Data="{StaticResource Icono.Cobranzas}" /><TextBlock Text="{Binding Textos.Boton}" VerticalAlignment="Center" /></StackPanel></Button>
           <Button Command="{Binding PagarTodoCommand}" ToolTip.Tip="Marca todo lo que debe y usa los créditos"><TextBlock Text="Pagar todo" /></Button>
         </StackPanel>
         <Grid Grid.Column="2" ColumnDefinitions="Auto,130,16,Auto,*" RowDefinitions="Auto,6,Auto" VerticalAlignment="Top">
@@ -94,8 +98,10 @@
                 <ItemsControl x:Name="Grilla" ItemsSource="{Binding Renglones}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RenglonDeuda">
-                      <Border Classes="fila">
+                      <Border Classes="fila" Classes.vencida="{Binding Vencido}" Classes.porvencer="{Binding PorVencer}">
                         <Border.Styles>
+                          <Style Selector="Border.vencida"><Setter Property="Background" Value="#FBE3DF" /></Style>
+                          <Style Selector="Border.porvencer"><Setter Property="Background" Value="#FFF3CF" /></Style>
                           <Style Selector="TextBlock.vencido"><Setter Property="Foreground" Value="#B4361F" /></Style>
                         </Border.Styles>
                         <Grid ColumnDefinitions="46,125,92,92,110,*,*,*,130,100" Margin="6,0">
@@ -147,6 +153,7 @@
         </DockPanel>
         <DockPanel Grid.Column="2">
           <StackPanel DockPanel.Dock="Bottom" Spacing="8">
+            <Button HorizontalAlignment="Stretch" Command="{Binding ActualizarPagosCommand}" ToolTip.Tip="Reparte lo cargado entre los comprobantes, primero lo que vence antes"><TextBlock Text="Actualizar pagos" HorizontalAlignment="Center" /></Button>
             <Button Classes="accent" HorizontalAlignment="Stretch" Command="{Binding ConfirmarCobroCommand}"><TextBlock Text="{Binding TextoConfirmar}" HorizontalAlignment="Center" /></Button>
             <Button HorizontalAlignment="Stretch" Command="{Binding CancelarCobroCommand}"><TextBlock Text="Volver" HorizontalAlignment="Center" /></Button>
           </StackPanel>
@@ -159,6 +166,16 @@
               <TextBlock Grid.Row="2" Classes="fuerte" Text="Diferencia" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n fuerte" Text="{Binding Medios.Diferencia, StringFormat='{}{0:C2}'}" />
             </Grid>
             <TextBlock Text="{Binding Textos.ACuenta}" TextWrapping="Wrap" Foreground="#555" FontSize="12" />
+            <TextBlock Text="Se paga" FontWeight="SemiBold" IsVisible="{Binding Aplicados.Count}" />
+            <ScrollViewer MaxHeight="150">
+              <ItemsControl ItemsSource="{Binding Aplicados}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RenglonDeuda">
+                    <DockPanel Margin="0,1"><TextBlock DockPanel.Dock="Right" Text="{Binding Pago, StringFormat='{}{0:N2}'}" Foreground="#0F5FB8" /><TextBlock><Run Text="{Binding Dato.Tipo}" /><Run Text=" " /><Run Text="{Binding Dato.Numero}" /></TextBlock></DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
           </StackPanel>
         </DockPanel>
       </Grid>

@@ -51,8 +51,9 @@ public sealed class ServicioInicio(
 
         if (puede(Permisos.ClientesVer))
         {
-            var vencidas = await cuentas.DeudasAsync(null, null, soloVencidas: true, ct);
-            Agregar("DeudaVencida", vencidas.Count, vencidas.Sum(Vencido));
+            var deudas = await cuentas.DeudasAsync(null, null, soloVencidas: false, ct);
+            Agregar("DeudaVencida", deudas.Count(d => Vencido(d) > 0), deudas.Sum(Vencido));
+            Agregar("DeudaPorVencer", deudas.Count(d => d.VenceEn7Dias > 0), deudas.Sum(d => d.VenceEn7Dias));
         }
 
         if (puede(Permisos.ComprasGestionar))

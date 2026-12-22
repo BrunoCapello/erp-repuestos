@@ -25,6 +25,12 @@ public sealed partial class RenglonDeuda(PartidaDto dato) : ObservableObject
 
     public bool Vencido => Dato is { DiasVencido: > 0, Deuda: > 0 };
 
+    /// <summary>Vence hoy o en los próximos días.</summary>
+    public bool PorVencer => Dato is { DiasVencido: <= 0 and >= -DiasAviso, Deuda: > 0 };
+
+    /// <summary>Con cuánta anticipación se marca que una factura está por vencer.</summary>
+    public const int DiasAviso = 7;
+
     public string TextoDias => Dato.DiasVencido is not { } d || Dato.Deuda <= 0 ? "" : d > 0 ? $"{d} vencido" : d == 0 ? "Vence hoy" : $"en {-d}";
 
     /// <summary>Todo lo que debe, menos el descuento.</summary>
@@ -177,7 +183,11 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
         OnPropertyChanged(nameof(TotalPago));
         OnPropertyChanged(nameof(TotalDescuento));
         OnPropertyChanged(nameof(TotalAplicado));
+        OnPropertyChanged(nameof(Aplicados));
     }
+
+    /// <summary>A qué comprobantes va el pago.</summary>
+    public IReadOnlyList<RenglonDeuda> Aplicados => Renglones.Where(r => r.Pago is not (null or 0)).ToList();
 
     /// <summary>Enter en Pago: vacío, carga todo lo que debe; con importe, pasa al comprobante que sigue.</summary>
     public void EnterEnPago(RenglonDeuda renglon)
@@ -215,7 +225,7 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
 
     private bool PuedeAbrirCobro() => PuedeCobrar && !Ocupado && Cuenta is not null;
 
-    /// <summary>Botón Cobro (o F12): abre los medios de pago con el total. Sin nada marcado, es un pago a cuenta.</summary>
+    /// <summary>Botón Cobro (o F12): abre los medios de pago con el total. Sin nada marcado arranca en 0: es un pago parcial y el importe se escribe.</summary>
     [RelayCommand(CanExecute = nameof(PuedeAbrirCobro))]
     public async Task CobrarAsync()
     {
@@ -254,6 +264,40 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
         }
     }
 
+    /// <summary>
+    /// Lleva lo cargado a los comprobantes: lo que falta asignar cancela primero lo que vence antes, y si se cargó menos de lo
+    /// marcado, se le saca a lo último. Lo que supera toda la deuda queda a cuenta.
+    /// </summary>
+    [RelayCommand]
+    public void ActualizarPagos()
+    {
+        var resto = Medios.Cargado - TotalPago;
+        var deudas = Renglones.Where(r => r.AdmiteDescuento).OrderBy(r => r.Dato.Vencimiento ?? r.Dato.Fecha).ThenBy(r => r.Dato.Fecha).ToList();
+        if (resto > 0)
+        {
+            foreach (var r in deudas)
+            {
+                var toma = Math.Min(resto, r.Dato.Deuda - (r.Descuento ?? 0) - (r.Pago ?? 0));
+                if (toma > 0)
+                {
+                    r.Pago = (r.Pago ?? 0) + toma;
+                    resto -= toma;
+                }
+            }
+        }
+        else
+        {
+            foreach (var r in deudas.Where(r => r.Pago > 0).Reverse())
+            {
+                var saca = Math.Min(-resto, r.Pago!.Value);
+                r.Pago = r.Pago == saca ? null : r.Pago - saca;
+                resto += saca;
+            }
+        }
+
+        Medios.Total = TotalPago;
+    }
+
     [RelayCommand]
     public void CancelarCobro()
     {
@@ -267,9 +311,14 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
     public async Task ConfirmarCobroAsync()
     {
         Error = null;
+        if (Medios.Cargado > 0 && Renglones.All(r => r.Pago is null or 0 && r.Descuento is null or 0))
+        {
+            ActualizarPagos(); // no se eligió ninguno: cancela lo más viejo
+        }
+
         if (Medios.Diferencia > 0.009m)
         {
-            Error = $"Falta asignar {Medios.Diferencia:C2}. Enter en un monto vacío carga lo que falta.";
+            Error = $"Falta asignar {Medios.Diferencia:C2}. Enter en un monto vacío carga lo que falta; si paga menos, tocá Actualizar pagos.";
             return;
         }
 
@@ -292,7 +341,8 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
             MostrarCobro = false;
             Observaciones = "";
             await ActualizarAsync();
-            Mensaje = $"{r.Valor!.NumeroCompleto} grabado por {r.Valor.Total:C2}." + (r.Valor.ACuenta > 0 ? $" Quedan {r.Valor.ACuenta:C2} a cuenta." : "");
+            Mensaje = $"{r.Valor!.NumeroCompleto} grabado por {r.Valor.Total:C2}." + (r.Valor.ACuenta > 0 ? $" Quedan {r.Valor.ACuenta:C2} a cuenta." : "")
+                + (Cuenta is { TotalComprobantes: > 0 } c ? $" Saldo pendiente: {c.TotalComprobantes:C2}." : "");
             PedirImpresion(Textos.DeProveedores ? ClaseImpreso.Pago : ClaseImpreso.Recibo, r.Valor.Id);
         }
         finally
