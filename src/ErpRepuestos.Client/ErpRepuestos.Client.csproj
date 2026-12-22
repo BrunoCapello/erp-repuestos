@@ -15,5 +15,9 @@
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- Dibuja los comprobantes (PDF y vista preliminar). Es la misma versión que ya trae Avalonia. -->
+    <PackageReference Include="SkiaSharp" />
+    <!-- Solo para mandar a la impresora en Windows. -->
+    <PackageReference Include="System.Drawing.Common" />
   </ItemGroup>
 </Project>

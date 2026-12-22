@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:vi="using:ErpRepuestos.Client.Vistas"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaEmpresa"
+             x:DataType="vm:EmpresaViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+  </UserControl.KeyBindings>
+  <ScrollViewer>
+    <Grid ColumnDefinitions="620,30,280" Margin="24,16" HorizontalAlignment="Left">
+      <StackPanel Spacing="9" c:Teclado.EnterAvanza="True">
+        <TextBlock Text="Datos de la empresa" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock Text="Salen en el encabezado y al pie de todo lo que se imprime." Foreground="#666" />
+        <Grid ColumnDefinitions="*,12,*"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="Nombre comercial" /><TextBox Text="{Binding Nombre}" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Razón social o titular" /><TextBox Text="{Binding RazonSocial}" /></StackPanel></Grid>
+        <Grid ColumnDefinitions="*,12,*,12,*"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="CUIT" /><TextBox Text="{Binding Cuit}" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Condición IVA" /><ComboBox ItemsSource="{x:Static vm:EmpresaViewModel.Condiciones}" SelectedItem="{Binding Condicion}" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Ingresos brutos" /><TextBox Text="{Binding IngresosBrutos}" /></StackPanel></Grid>
+        <Grid ColumnDefinitions="*,12,170"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="Dirección" /><TextBox Text="{Binding Direccion}" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Inicio de actividades" /><CalendarDatePicker SelectedDate="{Binding InicioActividades}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" /></StackPanel></Grid>
+        <Grid ColumnDefinitions="100,12,*,12,*"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="Código postal" /><TextBox Text="{Binding CodigoPostal}" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Localidad" /><TextBox Text="{Binding Localidad}" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Provincia" /><TextBox Text="{Binding Provincia}" /></StackPanel></Grid>
+        <Grid ColumnDefinitions="*,12,*"><StackPanel Grid.Column="0" Spacing="2"><TextBlock Classes="campo" Text="Teléfono" /><TextBox Text="{Binding Telefono}" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Email" /><TextBox Text="{Binding Email}" /></StackPanel></Grid>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="campo" Text="Prefijo del código de artículo" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBox Text="{Binding PrefijoCodigo}" Width="100" MaxLength="10" />
+            <TextBlock Text="Sale delante del código en facturas y remitos impresos (ej. ABC2832). En la nota de pedido no." Foreground="#666" VerticalAlignment="Center" FontSize="12" />
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Texto al pie (cambios, garantía, horarios)" /><TextBox Text="{Binding Pie}" MaxLength="500" /></StackPanel>
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding GuardarCommand}" ToolTip.Tip="Ctrl+S">
+          <StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel>
+        </Button>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Spacing="8" Margin="0,54,0,0">
+        <TextBlock Classes="campo" Text="Logo" />
+        <Border Classes="panel" Height="130" Padding="10">
+          <Panel>
+            <Image Source="{Binding Logo, Converter={x:Static vi:ImagenDeBytes.Unica}}" Stretch="Uniform" />
+            <TextBlock Text="Sin logo: sale el nombre comercial" Foreground="#666" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HayLogo}" />
+          </Panel>
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="ElegirLogo"><TextBlock Text="Elegir imagen…" /></Button>
+          <Button Command="{Binding QuitarLogoCommand}" IsVisible="{Binding HayLogo}"><TextBlock Text="Quitar" /></Button>
+        </StackPanel>
+        <TextBlock Text="PNG o JPG de hasta 512 KB. Se guarda con el botón Guardar." Foreground="#666" FontSize="12" TextWrapping="Wrap" />
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

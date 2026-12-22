@@ -1005,6 +1005,10 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         {
             PagoPedido?.Invoke(grabada);
         }
+        else if (EsOrden)
+        {
+            PedirImpresion(ClaseImpreso.Compra, grabada.Id); // es para dársela al proveedor
+        }
     }
 
     /// <summary>Empieza otra (borra lo cargado).</summary>

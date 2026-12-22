@@ -135,7 +135,7 @@ public static class MenuModulos
                 ]),
                 ("Empresa", "Icono.Deposito",
                 [
-                    ("Datos de la empresa", Permisos.ConfiguracionEmpresa),
+                    (Titulos.Empresa, Permisos.ConfiguracionEmpresa),
                     ("Depósitos", Permisos.ConfiguracionEmpresa),
                     ("Puntos de venta", Permisos.ConfiguracionEmpresa),
                     (Titulos.Cotizacion, Permisos.ConfiguracionEmpresa),

@@ -105,14 +105,17 @@ public sealed class AuditoriaInterceptor(IUsuarioActual usuarioActual, TimeProvi
 
             if (entrada.State == EntityState.Added)
             {
-                cambios[nombre] = new { despues = propiedad.CurrentValue };
+                cambios[nombre] = new { despues = Legible(propiedad.CurrentValue) };
             }
             else if (propiedad.IsModified && !Equals(propiedad.OriginalValue, propiedad.CurrentValue))
             {
-                cambios[nombre] = new { antes = propiedad.OriginalValue, despues = propiedad.CurrentValue };
+                cambios[nombre] = new { antes = Legible(propiedad.OriginalValue), despues = Legible(propiedad.CurrentValue) };
             }
         }
 
         return cambios.Count == 0 ? null : JsonSerializer.Serialize(cambios);
     }
+
+    /// <summary>De un archivo (el logo) se anota el tamaño, no el contenido.</summary>
+    private static object? Legible(object? valor) => valor is byte[] archivo ? $"(archivo de {archivo.Length / 1024m:0.#} KB)" : valor;
 }

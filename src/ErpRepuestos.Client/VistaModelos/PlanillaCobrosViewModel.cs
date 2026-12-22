@@ -93,6 +93,15 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
     }
 
     [RelayCommand]
+    public void Imprimir()
+    {
+        if (Detalle is { } d)
+        {
+            PedirImpresion(Textos.DeProveedores ? ClaseImpreso.Pago : ClaseImpreso.Recibo, d.Id);
+        }
+    }
+
+    [RelayCommand]
     public async Task VolverAsync()
     {
         Detalle = null;

@@ -197,6 +197,7 @@
               <TextBlock Text="Guardar" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <Button Command="{Binding ImprimirCommand}" ToolTip.Tip="Vista preliminar, impresora o PDF"><StackPanel><PathIcon Data="{StaticResource Icono.Imprimir}" /><TextBlock Text="Imprimir" VerticalAlignment="Center" /></StackPanel></Button>
           <Button Command="{Binding VolverCommand}" ToolTip.Tip="Esc. Vuelve a la lista (lo no guardado se pierde).">
             <TextBlock Text="Volver" />
           </Button>

@@ -82,6 +82,9 @@
     <DataTemplate DataType="vm:ConsultaVentasViewModel">
       <v:VistaConsultaVentas />
     </DataTemplate>
+    <DataTemplate DataType="vm:EmpresaViewModel">
+      <v:VistaEmpresa />
+    </DataTemplate>
     <DataTemplate DataType="vm:LibroIvaViewModel">
       <v:VistaLibroIva />
     </DataTemplate>
@@ -228,6 +231,11 @@
       </TabControl.ItemTemplate>
     </TabControl>
   </DockPanel>
+
+  <!-- Vista preliminar: al cerrar un comprobante o con el botón Imprimir -->
+  <Border Background="#66000000" IsVisible="{Binding Impresion, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <v:VistaImpresion x:Name="PanelImpresion" DataContext="{Binding Impresion}" />
+  </Border>
 
   <!-- Cambio de modo (Ctrl+2): cualquiera puede, con la clave fija del modo. -->
   <Border Background="#66000000" IsVisible="{Binding MostrarCambioModo}">

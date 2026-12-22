@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:vi="using:ErpRepuestos.Client.Vistas"
+             x:Class="ErpRepuestos.Client.Vistas.VistaImpresion"
+             x:DataType="vm:ImpresionViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CerrarCommand}" />
+  </UserControl.KeyBindings>
+  <Border Classes="modal" Margin="60,24" MaxWidth="1100" Padding="16">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Titulo}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10" />
+      <StackPanel DockPanel.Dock="Right" Width="270" Margin="16,0,0,0" Spacing="10">
+        <StackPanel Spacing="2" IsVisible="{Binding HayPlantillas}">
+          <TextBlock Classes="campo" Text="Plantilla" />
+          <ComboBox ItemsSource="{Binding Plantillas}" SelectedItem="{Binding Plantilla}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Spacing="10" IsVisible="{Binding HayImpresoras}">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="campo" Text="Impresora" />
+            <ComboBox ItemsSource="{Binding Impresoras}" SelectedItem="{Binding ImpresoraElegida}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="campo" Text="Copias" />
+            <NumericUpDown Value="{Binding Copias}" Minimum="1" Maximum="20" FormatString="0" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <Button x:Name="Imprimir" Classes="accent" Command="{Binding ImprimirCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Enter">
+            <StackPanel><PathIcon Data="{StaticResource Icono.Imprimir}" /><TextBlock Text="Imprimir" VerticalAlignment="Center" /></StackPanel>
+          </Button>
+        </StackPanel>
+        <TextBlock Text="No se encontró ninguna impresora: abrí el PDF e imprimilo desde ahí." TextWrapping="Wrap" Foreground="#6B4E00" IsVisible="{Binding !HayImpresoras}" />
+        <Button x:Name="VerPdf" Command="{Binding VerPdfCommand}" HorizontalAlignment="Stretch"><TextBlock Text="Abrir PDF" /></Button>
+        <Button x:Name="GuardarPdf" HorizontalAlignment="Stretch"><TextBlock Text="Guardar PDF…" /></Button>
+        <Button x:Name="Exportar" HorizontalAlignment="Stretch"><TextBlock Text="Guardar en Excel…" /></Button>
+        <Button Command="{Binding CerrarCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Esc"><TextBlock Text="Salir" /></Button>
+        <TextBlock Text="{Binding Aviso}" TextWrapping="Wrap" Foreground="#6B4E00" IsVisible="{Binding Aviso, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+      <Border Background="#8A93A0" CornerRadius="4">
+        <ScrollViewer x:Name="Hojas">
+          <ItemsControl ItemsSource="{Binding Hojas}" Margin="16">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Image Source="{Binding Converter={x:Static vi:ImagenDeBytes.Unica}}" MaxWidth="760" RenderOptions.BitmapInterpolationMode="HighQuality" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+    </DockPanel>
+  </Border>
+</UserControl>

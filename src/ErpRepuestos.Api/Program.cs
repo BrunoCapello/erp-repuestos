@@ -57,6 +57,7 @@ app.MapearVentas();
 app.MapearCuentaCorriente();
 app.MapearFondos();
 app.MapearTablas();
+app.MapearEmpresa();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 
 app.Run();

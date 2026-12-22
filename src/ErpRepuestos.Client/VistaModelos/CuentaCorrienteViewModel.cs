@@ -293,6 +293,7 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
             Observaciones = "";
             await ActualizarAsync();
             Mensaje = $"{r.Valor!.NumeroCompleto} grabado por {r.Valor.Total:C2}." + (r.Valor.ACuenta > 0 ? $" Quedan {r.Valor.ACuenta:C2} a cuenta." : "");
+            PedirImpresion(Textos.DeProveedores ? ClaseImpreso.Pago : ClaseImpreso.Recibo, r.Valor.Id);
         }
         finally
         {
