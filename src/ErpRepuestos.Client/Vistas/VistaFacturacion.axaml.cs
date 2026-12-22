@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ErpRepuestos.Client.Comportamientos;
 using ErpRepuestos.Client.VistaModelos;
@@ -8,8 +9,9 @@ using ErpRepuestos.Client.VistaModelos;
 namespace ErpRepuestos.Client.Vistas;
 
 /// <summary>
-/// El teclado de la facturación, como en el sistema anterior. Los manejadores van después de que cada campo procesó
-/// la tecla (así el número ya quedó tomado) y deciden a dónde sigue el foco.
+/// El teclado de la facturación, como en el sistema anterior. Se carga directo en la grilla: cada celda tiene su Tag
+/// (Codigo, Descripcion, Cantidad, Bonificacion, Precio) y los manejadores van después de que la celda procesó la
+/// tecla (así el número ya quedó tomado) y deciden a dónde sigue el foco.
 /// </summary>
 public partial class VistaFacturacion : UserControl
 {
@@ -22,30 +24,31 @@ public partial class VistaFacturacion : UserControl
         Enter(CodigoCliente, async () => await Vm.BuscarClientePorCodigoAsync());
         Enter(RazonSocial, async () => await Vm.BuscarClientePorRazonSocialAsync());
         Enter(Coincidencias, async () => await Vm.ElegirClienteAsync(null));
-        Enter(CodigoArticulo, async () => await Vm.BuscarArticuloPorCodigoAsync());
-        Enter(DescripcionArticulo, async () => await Vm.BuscarArticuloPorDescripcionAsync());
+        Enter(CodigoVendedor, () => { Vm.BuscarVendedor();
+            if (Vm.Cliente is not null && Vm.Error is null)
+            {
+                Enfocar("Codigo", Vm.Renglones.Last());
+            }
+
+            return Task.CompletedTask; });
         Enter(Seleccion, () => { Vm.ElegirArticulo(null); return Task.CompletedTask; });
-        // En los números, como en todas las pantallas: el primer Enter selecciona lo escrito y el segundo confirma.
-        Enter(Cantidad, () => { Teclado.Enfocar(Bonificacion); return Task.CompletedTask; }, dobleEnter: true);
-        Enter(Bonificacion, () => { Vm.AgregarRenglon(); return Task.CompletedTask; }, dobleEnter: true);
-        Enter(Precio, () => { Vm.AgregarRenglon(); return Task.CompletedTask; }, dobleEnter: true);
-        Enter(Renglones, () => { Vm.EditarRenglon(null); return Task.CompletedTask; });
-        Renglones.DoubleTapped += (_, _) => Vm.EditarRenglon(null);
         Seleccion.DoubleTapped += (_, _) => Vm.ElegirArticulo(null);
         Enter(ListaPendientes, () => { Vm.ElegirPendiente(null); return Task.CompletedTask; });
         ListaPendientes.DoubleTapped += (_, _) => Vm.ElegirPendiente(null);
         Coincidencias.DoubleTapped += async (_, _) => await Vm.ElegirClienteAsync(null);
-        Renglones.AddHandler(KeyDownEvent, (_, e) =>
+
+        // Grilla: Enter en cada celda. En los números, el primer Enter selecciona lo escrito y el segundo confirma.
+        Grilla.AddHandler(KeyDownEvent, AlPresionarEnGrilla, RoutingStrategies.Bubble, handledEventsToo: true);
+        Grilla.AddHandler(GotFocusEvent, (_, e) =>
         {
-            if (e.Key == Key.Delete)
+            if (vm is not null && FilaDe(e.Source) is { } fila)
             {
-                Vm.QuitarRenglon(null);
-                e.Handled = true;
+                vm.RenglonActual = fila;
             }
-        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        }, RoutingStrategies.Bubble);
 
         // Cobro: Enter en un monto vacío carga lo que falta; con todo asignado, Enter cierra el comprobante.
-        foreach (var monto in new[] { MontoEfectivo, MontoDolares, MontoTarjeta, MontoTransferencia, MontoCheque, MontoCuentaCorriente })
+        foreach (var monto in new[] { MontoEfectivo, MontoDolares, MontoTarjeta, MontoTransferencia, MontoCheque })
         {
             monto.AddHandler(KeyDownEvent, async (_, e) =>
             {
@@ -83,7 +86,7 @@ public partial class VistaFacturacion : UserControl
             else if (vm.MostrarPendientes)
             {
                 vm.MostrarPendientes = false;
-                Teclado.Enfocar(CodigoArticulo);
+                Enfocar("Codigo", vm.Renglones.LastOrDefault());
                 e.Handled = true;
             }
             else if (vm.MostrarSeleccion || vm.MostrarCoincidencias)
@@ -93,7 +96,17 @@ public partial class VistaFacturacion : UserControl
             }
         }, RoutingStrategies.Tunnel);
 
-        AttachedToVisualTree += (_, _) => Teclado.Enfocar(vm?.Cliente is null ? CodigoCliente : CodigoArticulo);
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (vm?.Cliente is null)
+            {
+                Teclado.Enfocar(CodigoCliente);
+            }
+            else
+            {
+                Enfocar("Codigo", vm.Renglones.LastOrDefault());
+            }
+        };
     }
 
     private FacturacionViewModel Vm => vm!;
@@ -113,11 +126,93 @@ public partial class VistaFacturacion : UserControl
         }
     }
 
-    /// <summary>
-    /// Enter en el control ejecuta la acción (después de que el control tomó lo escrito). Con <paramref name="dobleEnter"/>,
-    /// si lo escrito no está todo seleccionado, el primer Enter solo lo selecciona.
-    /// </summary>
-    private void Enter(Control control, Func<Task> accion, bool dobleEnter = false) =>
+    private async void AlPresionarEnGrilla(object? sender, KeyEventArgs e)
+    {
+        if (vm is null || e.Source is not Control origen || CeldaDe(origen) is not { } celda || FilaDe(celda) is not { } fila)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            vm.QuitarFila(fila);
+            return;
+        }
+
+        if (e.Key == Key.Up && e.KeyModifiers == KeyModifiers.None && celda is TextBox or NumericUpDown)
+        {
+            e.Handled = true;
+            Mover(fila, (string)celda.Tag!, -1);
+            return;
+        }
+
+        if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.None && celda is TextBox or NumericUpDown)
+        {
+            e.Handled = true;
+            Mover(fila, (string)celda.Tag!, +1);
+            return;
+        }
+
+        if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        switch (celda.Tag)
+        {
+            case "Codigo":
+                await vm.BuscarCodigoAsync(fila);
+                break;
+            case "Descripcion":
+                await vm.BuscarDescripcionAsync(fila);
+                break;
+            case "Cantidad" when SoloSelecciona(origen):
+                break;
+            case "Cantidad":
+                Enfocar("Bonificacion", fila);
+                break;
+            case "Bonificacion" or "Precio" when SoloSelecciona(origen):
+                break;
+            case "Bonificacion" or "Precio":
+                vm.ConfirmarFila(fila);
+                break;
+        }
+    }
+
+    /// <summary>Flechas arriba y abajo: la misma celda en el renglón de al lado.</summary>
+    private void Mover(RenglonVenta fila, string campo, int paso)
+    {
+        var indice = Vm.Renglones.IndexOf(fila) + paso;
+        if (indice >= 0 && indice < Vm.Renglones.Count)
+        {
+            var destino = Vm.Renglones[indice];
+            Enfocar(destino.Cargado || campo is "Codigo" or "Descripcion" ? campo : "Codigo", destino);
+        }
+    }
+
+    /// <summary>Doble Enter: si lo escrito no está todo seleccionado, el primer Enter solo lo selecciona.</summary>
+    private static bool SoloSelecciona(Control origen)
+    {
+        if (origen.FindAncestorOfType<TextBox>(includeSelf: true) is { } texto && !TodoSeleccionado(texto))
+        {
+            texto.SelectAll();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static Control? CeldaDe(object? origen) =>
+        (origen as Control)?.GetSelfAndVisualAncestors().OfType<Control>()
+            .FirstOrDefault(c => c is TextBox or NumericUpDown && c.Tag is string && c.DataContext is RenglonVenta
+                && c.FindAncestorOfType<NumericUpDown>() is null);
+
+    private static RenglonVenta? FilaDe(object? origen) => (origen as Control)?.DataContext as RenglonVenta;
+
+    /// <summary>Enter en el control ejecuta la acción (después de que el control tomó lo escrito).</summary>
+    private void Enter(Control control, Func<Task> accion) =>
         control.AddHandler(KeyDownEvent, async (_, e) =>
         {
             if (e.Key != Key.Enter || vm is null || e.KeyModifiers != KeyModifiers.None)
@@ -126,13 +221,6 @@ public partial class VistaFacturacion : UserControl
             }
 
             e.Handled = true;
-            if (dobleEnter && (e.Source as Control)?.FindAncestorOfType<TextBox>(includeSelf: true) is { } texto
-                && !TodoSeleccionado(texto))
-            {
-                texto.SelectAll();
-                return;
-            }
-
             await accion();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
 
@@ -143,16 +231,28 @@ public partial class VistaFacturacion : UserControl
             && Math.Max(texto.SelectionStart, texto.SelectionEnd) == largo);
     }
 
-    private void Enfocar(string campo)
+    private void Enfocar(string campo, RenglonVenta? fila)
     {
+        if (fila is not null)
+        {
+            // El renglón nuevo todavía no tiene su contenedor: se espera a que la grilla lo arme.
+            Dispatcher.UIThread.Post(() =>
+            {
+                var contenedor = Grilla.ContainerFromItem(fila);
+                contenedor?.BringIntoView();
+                var celda = contenedor?.GetVisualDescendants().OfType<Control>()
+                    .FirstOrDefault(c => c is TextBox or NumericUpDown && Equals(c.Tag, campo == "Precio" ? "Precio" : campo));
+                Teclado.Enfocar(celda);
+            }, DispatcherPriority.Background);
+            return;
+        }
+
         Control? destino = campo switch
         {
             "Cliente" => CodigoCliente,
             "RazonSocial" => RazonSocial,
             "Coincidencias" => Coincidencias,
-            "Codigo" => CodigoArticulo,
-            "Cantidad" => Cantidad,
-            "Bonificacion" => Bonificacion,
+            "Vendedor" => CodigoVendedor,
             "Seleccion" => Seleccion,
             "Pendientes" => ListaPendientes,
             "Cobro" => MontoEfectivo,
@@ -160,7 +260,7 @@ public partial class VistaFacturacion : UserControl
         };
         if (destino is ListBox lista)
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            Dispatcher.UIThread.Post(() =>
             {
                 lista.Focus();
                 (lista.ContainerFromIndex(Math.Max(0, lista.SelectedIndex)) as Control)?.Focus();

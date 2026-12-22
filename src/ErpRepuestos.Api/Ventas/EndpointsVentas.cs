@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using ErpRepuestos.Contratos.Ventas;
+using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Comun;
@@ -16,11 +17,15 @@ public static class EndpointsVentas
         var vender = app.MapGroup("/ventas").RequireAuthorization();
         var comprobantes = app.MapGroup("/comprobantes").RequireAuthorization();
 
-        vender.MapGet("/articulos", async (string? texto, Guid clienteId, Guid? depositoId, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
-            PuedeVender(usuario) ? Responder(await servicio.BuscarArticulosAsync(texto, clienteId, depositoId, ct)) : Results.Forbid());
+        vender.MapGet("/articulos", async (string? texto, Guid clienteId, Guid? depositoId, ListaPrecio? lista, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            PuedeVender(usuario) ? Responder(await servicio.BuscarArticulosAsync(texto, clienteId, depositoId, ct, lista)) : Results.Forbid());
 
-        vender.MapGet("/articulos/codigo/{codigo}", async (string codigo, Guid clienteId, Guid? depositoId, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
-            PuedeVender(usuario) ? Responder(await servicio.ArticuloPorCodigoAsync(codigo, clienteId, depositoId, ct)) : Results.Forbid());
+        vender.MapGet("/articulos/codigo/{codigo}", async (string codigo, Guid clienteId, Guid? depositoId, ListaPrecio? lista, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            PuedeVender(usuario) ? Responder(await servicio.ArticuloPorCodigoAsync(codigo, clienteId, depositoId, ct, lista)) : Results.Forbid());
+        vender.MapGet("/clientes/{id:guid}/saldo", async (Guid id, ClaimsPrincipal usuario, ServicioVentas servicio, CancellationToken ct) =>
+            PuedeVender(usuario) ? Results.Ok(await servicio.SaldoCuentaCorrienteAsync(id, ct)) : Results.Forbid());
+        vender.MapGet("/vendedores", async (ClaimsPrincipal usuario, ServicioUsuarios servicio, CancellationToken ct) =>
+            PuedeVender(usuario) ? Results.Ok(await servicio.VendedoresAsync(ct)) : Results.Forbid());
 
         comprobantes.MapPost("/", async (NuevoComprobanteDto pedido, ClaimsPrincipal usuario, IModoActual modo, ServicioVentas servicio, CancellationToken ct) =>
         {

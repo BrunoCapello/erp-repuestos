@@ -22,4 +22,10 @@ public class Usuario : IdentityUser<Guid>
     /// Se liquida cuando estén las ventas; mientras nadie la tenga cargada, el tema no aparece en ningún lado.
     /// </summary>
     public decimal? Comision { get; set; }
+
+    /// <summary>Aparece en la lista de vendedores de la factura.</summary>
+    public bool EsVendedor { get; set; }
+
+    /// <summary>Código corto del vendedor (00002, 00003...), como en el sistema anterior. Se asigna al marcarlo como vendedor.</summary>
+    public string? CodigoVendedor { get; set; }
 }

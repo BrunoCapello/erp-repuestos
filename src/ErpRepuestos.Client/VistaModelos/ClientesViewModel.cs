@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Contratos.Clientes;
+using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
 
@@ -14,7 +15,7 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// Pantalla de clientes: búsqueda y listado a la izquierda, ficha a la derecha (igual que Artículos).
 /// La ficha muestra qué coeficiente le queda al cliente con su descuento y su recargo.
 /// </summary>
-public partial class ClientesViewModel(IApiClientes api, bool puedeEditar)
+public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiVentas? apiVentas = null)
     : PestanaViewModel(Titulos.Clientes, "Clientes.")
 {
     public const int TamanoPagina = 50;
@@ -116,6 +117,11 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar)
     [ObservableProperty] private decimal? limiteCredito;
     [ObservableProperty] private string observaciones = "";
 
+    /// <summary>Vendedor del cliente: la factura lo propone al elegirlo.</summary>
+    [ObservableProperty] private VendedorDto? vendedor;
+
+    public ObservableCollection<VendedorDto> Vendedores { get; } = [];
+
     public bool SoloLectura => !Editando;
 
     public bool PuedeCambiarCodigo => Editando && EsNuevo;
@@ -160,6 +166,14 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar)
     public async Task IniciarAsync()
     {
         cargado = true;
+        if (apiVentas is not null && await apiVentas.VendedoresAsync() is { Correcto: true } vendedores)
+        {
+            foreach (var v in vendedores.Valor!)
+            {
+                Vendedores.Add(v);
+            }
+        }
+
         await CargarPaginaAsync(1);
     }
 
@@ -229,7 +243,8 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar)
             Recargo ?? 0,
             CuentaCorriente,
             LimiteCredito,
-            Observaciones);
+            Observaciones,
+            Vendedor?.Usuario);
 
         Ocupado = true;
         try
@@ -412,5 +427,6 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar)
         CuentaCorriente = c?.CuentaCorriente ?? false;
         LimiteCredito = c?.LimiteCredito;
         Observaciones = c?.Observaciones ?? "";
+        Vendedor = Vendedores.FirstOrDefault(v => v.Usuario.Equals(c?.Vendedor, StringComparison.OrdinalIgnoreCase));
     }
 }

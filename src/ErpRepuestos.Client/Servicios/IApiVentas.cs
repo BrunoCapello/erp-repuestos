@@ -15,10 +15,17 @@ public interface IApiVentas
 
     Task<ResultadoApi<ClienteDto>> ObtenerClienteVentaAsync(Guid id);
 
-    Task<ResultadoApi<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId);
+    /// <param name="lista">Otra lista para este comprobante; null: la del cliente.</param>
+    Task<ResultadoApi<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId, string? lista = null);
 
     /// <summary>null si no hay un artículo con ese código.</summary>
-    Task<ResultadoApi<ArticuloVentaDto?>> ArticuloVentaPorCodigoAsync(string codigo, Guid clienteId);
+    Task<ResultadoApi<ArticuloVentaDto?>> ArticuloVentaPorCodigoAsync(string codigo, Guid clienteId, string? lista = null);
+
+    /// <summary>Vendedores activos, por código.</summary>
+    Task<ResultadoApi<IReadOnlyList<VendedorDto>>> VendedoresAsync();
+
+    /// <summary>Lo que debe el cliente en cuenta corriente.</summary>
+    Task<ResultadoApi<decimal>> SaldoCuentaCorrienteAsync(Guid clienteId);
 
     Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido);
 

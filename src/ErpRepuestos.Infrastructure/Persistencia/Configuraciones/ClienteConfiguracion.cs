@@ -28,6 +28,7 @@ internal sealed class ClienteConfiguracion : IEntityTypeConfiguration<Cliente>
         builder.Property(c => c.Recargo).HasPrecision(9, 4);
         builder.Property(c => c.LimiteCredito).HasPrecision(18, 2);
         builder.Property(c => c.Observaciones).HasMaxLength(2000);
+        builder.Property(c => c.Vendedor).HasMaxLength(50);
         builder.Ignore(c => c.Coeficiente);
         builder.HasIndex(c => c.Cuit);
         builder.HasIndex(c => c.RazonSocial).HasMethod("gin").HasOperators("gin_trgm_ops");

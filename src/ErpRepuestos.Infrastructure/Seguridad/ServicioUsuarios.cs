@@ -59,8 +59,13 @@ public sealed class ServicioUsuarios(
             NombreCompleto = datos.NombreCompleto.Trim(),
             TopeDescuento = datos.TopeDescuento,
             Comision = datos.Comision,
+            EsVendedor = datos.EsVendedor,
             DebeCambiarClave = true,
         };
+        if (usuario.EsVendedor)
+        {
+            usuario.CodigoVendedor = await ProximoCodigoVendedorAsync();
+        }
 
         await using var transaccion = await contexto.Database.BeginTransactionAsync();
         var creado = await usuarios.CreateAsync(usuario, datos.ClaveInicial);
@@ -77,6 +82,7 @@ public sealed class ServicioUsuarios(
             Rol = new { despues = datos.Rol },
             TopeDescuento = new { despues = usuario.TopeDescuento },
             Comision = new { despues = usuario.Comision },
+            EsVendedor = new { despues = usuario.EsVendedor },
         });
         await transaccion.CommitAsync();
 
@@ -109,11 +115,18 @@ public sealed class ServicioUsuarios(
         Registrar(cambios, "Rol", rolAnterior, datos.Rol);
         Registrar(cambios, "TopeDescuento", usuario.TopeDescuento, datos.TopeDescuento);
         Registrar(cambios, "Comision", usuario.Comision, datos.Comision);
+        Registrar(cambios, "EsVendedor", usuario.EsVendedor, datos.EsVendedor);
 
         await using var transaccion = await contexto.Database.BeginTransactionAsync();
         usuario.NombreCompleto = datos.NombreCompleto.Trim();
         usuario.TopeDescuento = datos.TopeDescuento;
         usuario.Comision = datos.Comision;
+        usuario.EsVendedor = datos.EsVendedor;
+        if (usuario.EsVendedor && usuario.CodigoVendedor is null)
+        {
+            usuario.CodigoVendedor = await ProximoCodigoVendedorAsync();
+        }
+
         await usuarios.UpdateAsync(usuario);
         if (rolAnterior != datos.Rol)
         {
@@ -263,6 +276,22 @@ public sealed class ServicioUsuarios(
         return null;
     }
 
+    /// <summary>Vendedores activos, por código, para el combo de la factura.</summary>
+    public async Task<IReadOnlyList<VendedorDto>> VendedoresAsync(CancellationToken ct = default) =>
+        await contexto.Users.AsNoTracking()
+            .Where(u => u.EsVendedor && u.Activo && u.CodigoVendedor != null)
+            .OrderBy(u => u.CodigoVendedor)
+            .Select(u => new VendedorDto(u.UserName!, u.CodigoVendedor!, u.NombreCompleto))
+            .ToListAsync(ct);
+
+    /// <summary>El siguiente al mayor, con 5 dígitos (00002), como en el sistema anterior. Un código no se reutiliza.</summary>
+    private async Task<string> ProximoCodigoVendedorAsync()
+    {
+        var codigos = await contexto.Users.Where(u => u.CodigoVendedor != null).Select(u => u.CodigoVendedor!).ToListAsync();
+        var mayor = codigos.Select(c => int.TryParse(c, out var n) ? n : 0).DefaultIfEmpty(0).Max();
+        return (mayor + 1).ToString("00000");
+    }
+
     private async Task<string> RolDeAsync(Usuario usuario) =>
         (await usuarios.GetRolesAsync(usuario)).FirstOrDefault() ?? "";
 
@@ -302,5 +331,5 @@ public sealed class ServicioUsuarios(
     private static UsuarioDto ADto(Usuario u, string rol, DateTimeOffset ahora) => new(
         u.Id, u.UserName!, u.NombreCompleto, rol, u.Activo,
         Bloqueado: u.LockoutEnd is { } fin && fin > ahora,
-        u.DebeCambiarClave, u.TopeDescuento, u.Comision);
+        u.DebeCambiarClave, u.TopeDescuento, u.Comision, u.EsVendedor, u.CodigoVendedor);
 }

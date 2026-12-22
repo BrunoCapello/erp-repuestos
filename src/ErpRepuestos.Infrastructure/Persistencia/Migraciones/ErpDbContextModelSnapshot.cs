@@ -566,6 +566,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(100)")
                         .HasColumnName("telefono");
 
+                    b.Property<string>("Vendedor")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("vendedor");
+
                     b.HasKey("Id")
                         .HasName("pk_clientes");
 
@@ -778,6 +783,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("boolean")
                         .HasColumnName("anulado");
 
+                    b.Property<int?>("Bultos")
+                        .HasColumnType("integer")
+                        .HasColumnName("bultos");
+
                     b.Property<string>("Cae")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -813,6 +822,17 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(30)")
                         .HasColumnName("condicion_iva");
 
+                    b.Property<string>("CondicionVenta")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("condicion_venta");
+
+                    b.Property<decimal?>("Cotizacion")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("cotizacion");
+
                     b.Property<string>("Cuit")
                         .HasMaxLength(11)
                         .HasColumnType("character varying(11)")
@@ -841,6 +861,15 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("date")
                         .HasColumnName("fecha");
 
+                    b.Property<DateOnly?>("FechaVencimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_vencimiento");
+
+                    b.Property<decimal>("Flete")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("flete");
+
                     b.Property<decimal>("ImporteCuentaCorriente")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -867,6 +896,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("lista");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("moneda");
 
                     b.Property<decimal>("Neto")
                         .HasPrecision(18, 2)
@@ -1167,6 +1202,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("boolean")
                         .HasColumnName("activo");
 
+                    b.Property<string>("CodigoVendedor")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("codigo_vendedor");
+
                     b.Property<decimal?>("Comision")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
@@ -1189,6 +1229,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean")
                         .HasColumnName("email_confirmed");
+
+                    b.Property<bool>("EsVendedor")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_vendedor");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean")
@@ -1244,6 +1288,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_usuarios");
+
+                    b.HasIndex("CodigoVendedor")
+                        .IsUnique()
+                        .HasDatabaseName("ix_usuarios_codigo_vendedor");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");

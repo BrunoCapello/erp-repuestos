@@ -40,6 +40,13 @@ public enum TipoComprobante
     Remito = 5,
 }
 
+/// <summary>Contado: se cobra en el momento. Cuenta corriente: el total va a la cuenta del cliente.</summary>
+public enum CondicionVenta
+{
+    Contado = 1,
+    CuentaCorriente = 2,
+}
+
 public static class TipoComprobanteExtensiones
 {
     /// <summary>+1 si suma a lo que debe el cliente (factura, débito), -1 si resta (crédito).</summary>
@@ -147,6 +154,22 @@ public class Comprobante
 
     /// <summary>Código de autorización de ARCA (Fase 3). Vacío: todavía no se autorizó.</summary>
     public string? Cae { get; set; }
+
+    public CondicionVenta CondicionVenta { get; set; } = CondicionVenta.Contado;
+
+    /// <summary>Flete como se ve en pantalla; está sumado al neto gravado al 21 % y al total.</summary>
+    public decimal Flete { get; set; }
+
+    public DateOnly? FechaVencimiento { get; set; }
+
+    /// <summary>Cantidad de bultos (remito).</summary>
+    public int? Bultos { get; set; }
+
+    /// <summary>Moneda en la que se mostró el comprobante. Los importes se guardan siempre en pesos.</summary>
+    public Moneda Moneda { get; set; } = Moneda.Pesos;
+
+    /// <summary>Cotización del dólar usada cuando el comprobante va en dólares.</summary>
+    public decimal? Cotizacion { get; set; }
 
     /// <summary>Nota de pedido o remito anulado: lo que faltaba facturar ya no queda pendiente.</summary>
     public bool Anulado { get; set; }

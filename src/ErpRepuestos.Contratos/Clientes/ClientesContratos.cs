@@ -21,7 +21,8 @@ public sealed record ClienteDto(
     decimal? LimiteCredito,
     string? Observaciones,
     bool Activo,
-    DateTimeOffset CreadoEn);
+    DateTimeOffset CreadoEn,
+    string? Vendedor = null);
 
 public sealed record ClienteResumenDto(
     Guid Id,
@@ -54,7 +55,8 @@ public sealed record GuardarClienteDto(
     decimal Recargo,
     bool CuentaCorriente,
     decimal? LimiteCredito,
-    string? Observaciones);
+    string? Observaciones,
+    string? Vendedor = null);
 
 /// <summary>Filtros del listado. Texto busca por razón social, nombre de fantasía, CUIT o código.</summary>
 public sealed record FiltroClientesDto(

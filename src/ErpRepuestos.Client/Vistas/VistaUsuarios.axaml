@@ -109,6 +109,12 @@
           <TextBlock Classes="etiqueta" Text="Comisión sobre ventas (%) — vacío = no cobra" />
           <NumericUpDown Value="{Binding Comision}" Minimum="0" Maximum="100" Increment="0.5"
                          FormatString="0.##" IsReadOnly="{Binding SoloLectura}" />
+          <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">
+            <CheckBox IsChecked="{Binding EsVendedor}" IsEnabled="{Binding !SoloLectura}" Content="Es vendedor"
+                      ToolTip.Tip="Aparece en el combo Vendedor de la factura. El código se asigna solo al guardar." />
+            <TextBlock VerticalAlignment="Center" Foreground="#555" Text="{Binding CodigoVendedor, StringFormat='Código {0}'}"
+                       IsVisible="{Binding CodigoVendedor, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
           <StackPanel IsVisible="{Binding EsNuevo}">
             <TextBlock Classes="etiqueta" Text="Clave inicial (la cambia al entrar)" />
             <TextBox Text="{Binding ClaveInicial}" PasswordChar="•" />

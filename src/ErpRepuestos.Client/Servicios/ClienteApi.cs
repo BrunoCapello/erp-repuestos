@@ -23,11 +23,20 @@ public sealed class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IAp
     public Task<ResultadoApi<ClienteDto>> ObtenerClienteVentaAsync(Guid id) =>
         EnviarAsync<ClienteDto>(() => http.GetAsync($"/clientes/{id}"));
 
-    public Task<ResultadoApi<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId) =>
-        EnviarAsync<IReadOnlyList<ArticuloVentaDto>>(() => http.GetAsync($"/ventas/articulos?texto={Uri.EscapeDataString(texto)}&clienteId={clienteId}"));
+    public Task<ResultadoApi<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId, string? lista = null) =>
+        EnviarAsync<IReadOnlyList<ArticuloVentaDto>>(() => http.GetAsync(
+            $"/ventas/articulos?texto={Uri.EscapeDataString(texto)}&clienteId={clienteId}{ParametroLista(lista)}"));
 
-    public async Task<ResultadoApi<ArticuloVentaDto?>> ArticuloVentaPorCodigoAsync(string codigo, Guid clienteId) =>
-        await ObtenerOpcionalAsync<ArticuloVentaDto>($"/ventas/articulos/codigo/{Uri.EscapeDataString(codigo.Trim())}?clienteId={clienteId}");
+    public async Task<ResultadoApi<ArticuloVentaDto?>> ArticuloVentaPorCodigoAsync(string codigo, Guid clienteId, string? lista = null) =>
+        await ObtenerOpcionalAsync<ArticuloVentaDto>($"/ventas/articulos/codigo/{Uri.EscapeDataString(codigo.Trim())}?clienteId={clienteId}{ParametroLista(lista)}");
+
+    public Task<ResultadoApi<IReadOnlyList<VendedorDto>>> VendedoresAsync() =>
+        EnviarAsync<IReadOnlyList<VendedorDto>>(() => http.GetAsync("/ventas/vendedores"));
+
+    public Task<ResultadoApi<decimal>> SaldoCuentaCorrienteAsync(Guid clienteId) =>
+        EnviarAsync<decimal>(() => http.GetAsync($"/ventas/clientes/{clienteId}/saldo"));
+
+    private static string ParametroLista(string? lista) => lista is null ? "" : $"&lista={Uri.EscapeDataString(lista)}";
 
     public Task<ResultadoApi<ComprobanteDto>> ConfirmarComprobanteAsync(NuevoComprobanteDto pedido) =>
         EnviarAsync<ComprobanteDto>(() => http.PostAsJsonAsync("/comprobantes", pedido));
