@@ -36,6 +36,8 @@ public static class Titulos
     public const string ComprobantesEmitidos = "Comprobantes emitidos";
     public const string RemitosSinFacturar = "Remitos sin facturar";
     public const string ConsultaVentas = "Consulta de ventas";
+    public const string LibroIvaVentas = "Libro IVA ventas";
+    public const string LibroIvaCompras = "Libro IVA compras";
     public const string CuentaCorriente = "Cuentas corrientes";
     public const string MovimientosCuenta = "Movimientos de cuenta corriente";
     public const string DeudasClientes = "Deudas totales";

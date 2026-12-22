@@ -1,3 +1,4 @@
+using ErpRepuestos.Infrastructure.Ventas;
 using ErpRepuestos.Api.Tesoreria;
 using ErpRepuestos.Contratos.Compras;
 using ErpRepuestos.Contratos.Tesoreria;
@@ -18,6 +19,7 @@ public static class EndpointsCompras
         grupo.MapGet("/articulos/codigo/{codigo}", async (string codigo, Guid? proveedorId, ConsultasCompras s, CancellationToken ct) =>
             await s.ArticuloPorCodigoAsync(codigo, proveedorId, ct) is { } a ? Results.Ok(a) : Results.NotFound());
         grupo.MapGet("/faltantes", (Guid? proveedorId, bool? soloDelProveedor, ConsultasCompras s, CancellationToken ct) => s.FaltantesAsync(proveedorId, soloDelProveedor ?? false, ct));
+        grupo.MapGet("/libro-iva", ([AsParameters] FiltroLibroIvaDto filtro, ServicioLibroIva s, CancellationToken ct) => s.ComprasAsync(filtro, ct));
         grupo.MapGet("/proxima-orden", async (ConsultasCompras s, CancellationToken ct) => Results.Ok(await s.ProximaOrdenAsync(ct)));
         grupo.MapGet("/proveedores/{id:guid}/saldo", async (Guid id, ConsultasCompras s, CancellationToken ct) =>
             await s.SaldoAsync(id, ct) is { } saldo ? Results.Ok(saldo) : Results.NotFound());

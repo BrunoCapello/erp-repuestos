@@ -74,8 +74,8 @@ public abstract class PruebasConApi(BaseDeDatosDePrueba bd) : IClassFixture<Base
 
     /// <summary>Artículo con el costo y el % de la lista público (IVA 21 %). Ej. 1000 y 100: $ 2.000 + IVA = $ 2.420.</summary>
     protected Task<ArticuloDto> ArticuloAsync(string descripcion, decimal costo = 1000, decimal publico = 100, decimal impuestoInterno = 0,
-        int? garantia = null, string? codigoBarras = null) =>
-        EnviarAsync<ArticuloDto>("/articulos", new GuardarArticuloDto(null, descripcion, null, null, null, "Pesos", costo, publico, null, "General",
+        int? garantia = null, string? codigoBarras = null, string iva = "General") =>
+        EnviarAsync<ArticuloDto>("/articulos", new GuardarArticuloDto(null, descripcion, null, null, null, "Pesos", costo, publico, null, iva,
             codigoBarras, null, null, 0, null, ImpuestoInterno: impuestoInterno, GarantiaMeses: garantia));
 
     protected async Task StockAsync(Guid articulo, decimal cantidad)

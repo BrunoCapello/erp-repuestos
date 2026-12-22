@@ -54,7 +54,7 @@ public sealed class VentanaPrincipalPruebas
 
         Assert.Equal(["Ventas", "Stock"], vm.Modulos.Select(m => m.Titulo));
         var ventas = vm.Modulos[0].Grupos.Select(g => g.Titulo);
-        Assert.Equal(["Clientes", "Consulta de ventas"], ventas);
+        Assert.Equal(["Clientes", "Consulta de ventas", "Libro IVA ventas"], ventas);
         Assert.True(vm.AbrirConsultaVentasCommand.CanExecute(null));
     }
 

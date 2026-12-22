@@ -65,6 +65,7 @@ public static class MenuModulos
                     (Titulos.PlanillaCobros, Permisos.ClientesVer),
                 ]),
                 ("Consulta de ventas", "Icono.ConsultaVentas", [(Titulos.ConsultaVentas, Permisos.VentasConsultar)]),
+                (Titulos.LibroIvaVentas, "Icono.Listados", [(Titulos.LibroIvaVentas, Permisos.VentasConsultar)]),
             ]),
             ("Compras", "Icono.Compras",
             [
@@ -91,6 +92,7 @@ public static class MenuModulos
                     (Titulos.CuentaProveedores, Permisos.ComprasGestionar),
                     (Titulos.PlanillaPagos, Permisos.ComprasGestionar),
                 ]),
+                (Titulos.LibroIvaCompras, "Icono.Listados", [(Titulos.LibroIvaCompras, Permisos.ComprasGestionar)]),
             ]),
             ("Bancos y cheques", "Icono.Bancos",
             [

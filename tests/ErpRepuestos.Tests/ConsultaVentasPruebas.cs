@@ -78,8 +78,11 @@ public sealed class ConsultaVentasPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         var api = new ClienteApi(Admin);
         var vm = new VentanaPrincipalViewModel(Sesion, api, api, api, api, apiVentas: api);
         vm.Modulos[0].Grupos.Single(g => g.Titulo == "Facturas").Opciones.Single(o => o.Titulo == Titulos.ComprobantesEmitidos).Comando.Execute(null);
-        var emitidos = Assert.IsType<ComprobantesViewModel>(vm.PestanaSeleccionada);
-        emitidos.Texto = cliente.Codigo;
+        Assert.IsType<ComprobantesViewModel>(vm.PestanaSeleccionada);
+
+        // Otra aparte: la de la ventana ya está buscando sola, y acá no hay hilo de pantalla que ordene las dos búsquedas.
+        var emitidos = new ComprobantesViewModel(api, false) { Texto = cliente.Codigo };
+        emitidos.NotaCreditoPedida += _ => { };
         await emitidos.BuscarAsync();
         await emitidos.AbrirAsync();
         Assert.True(emitidos.PuedeNotaCredito);

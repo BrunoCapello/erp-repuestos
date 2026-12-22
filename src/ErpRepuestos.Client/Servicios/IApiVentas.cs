@@ -43,6 +43,8 @@ public interface IApiVentas
     /// <summary>Consulta de ventas (Ctrl+F10).</summary>
     Task<ResultadoApi<ConsultaVentasDto>> ConsultarVentasAsync(FiltroConsultaVentasDto filtro);
 
+    Task<ResultadoApi<LibroIvaDto>> LibroIvaVentasAsync(FiltroLibroIvaDto filtro);
+
     /// <summary>Confirma el pendiente y corrige los renglones de una nota de pedido.</summary>
     Task<ResultadoApi<ComprobanteDto>> EditarNotaPedidoAsync(Guid id, EditarNotaPedidoDto datos);
 

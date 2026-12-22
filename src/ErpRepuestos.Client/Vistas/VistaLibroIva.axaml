@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:ve="using:ErpRepuestos.Contratos.Ventas"
+             x:Class="ErpRepuestos.Client.Vistas.VistaLibroIva"
+             x:DataType="vm:LibroIvaViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel Margin="12">
+    <!-- Filtros: Enter o F5 actualiza -->
+    <WrapPanel DockPanel.Dock="Top" ItemSpacing="12" LineSpacing="6" Margin="0,0,0,8">
+      <WrapPanel.KeyBindings>
+        <KeyBinding Gesture="Enter" Command="{Binding BuscarCommand}" />
+      </WrapPanel.KeyBindings>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Desde" /><CalendarDatePicker x:Name="FechaDesde" SelectedDate="{Binding Desde}" Width="125" PlaceholderText="dd/mm/aaaa" /><TextBlock Classes="rotulo" Text="hasta" /><CalendarDatePicker SelectedDate="{Binding Hasta}" Width="125" PlaceholderText="dd/mm/aaaa" /><Button Command="{Binding PeriodoCommand}" CommandParameter="Mes"><TextBlock Text="Este mes" /></Button><Button Command="{Binding PeriodoCommand}" CommandParameter="MesPasado"><TextBlock Text="Mes pasado" /></Button></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Código" /><TextBox Text="{Binding Codigo}" Width="80" PlaceholderText="Todos" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="{Binding Cuenta}" /><TextBox Text="{Binding RazonSocial}" Width="190" PlaceholderText="Parte del nombre" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Comprobante" /><ComboBox ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" Width="165" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Letra" /><ComboBox ItemsSource="{Binding Letras}" SelectedItem="{Binding Letra}" Width="90" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Tipo" /><ComboBox ItemsSource="{Binding Condiciones}" SelectedItem="{Binding Condicion}" Width="155" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Provincia" /><AutoCompleteBox ItemsSource="{Binding Provincias}" Text="{Binding Provincia}" Width="130" FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Todas" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Localidad" /><AutoCompleteBox ItemsSource="{Binding Localidades}" Text="{Binding Localidad}" Width="130" FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Todas" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !DeCompras}"><TextBlock Classes="rotulo" Text="Zona" /><ComboBox ItemsSource="{Binding Zonas}" SelectedItem="{Binding Zona}" Width="110" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !DeCompras}"><TextBlock Classes="rotulo" Text="Vendedor" /><ComboBox ItemsSource="{Binding Vendedores}" SelectedItem="{Binding Vendedor}" Width="150" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Depósito" /><ComboBox ItemsSource="{Binding Depositos}" SelectedItem="{Binding Deposito}" Width="130" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button>
+          <Button Classes="icono" Command="{Binding LimpiarCommand}" ToolTip.Tip="Limpiar los filtros"><PathIcon Data="{StaticResource Icono.Cerrar}" /></Button>
+          <Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel la solapa que estás viendo"><PathIcon Data="{StaticResource Icono.Documento}" /></Button>
+        </StackPanel>
+    </WrapPanel>
+
+    <Border DockPanel.Dock="Bottom" Classes="panel" Padding="14,8" Margin="0,8,0,0">
+      <Grid ColumnDefinitions="*,*,*,*,*,Auto" RowDefinitions="Auto,6,Auto">
+        <Grid.Styles>
+          <Style Selector="StackPanel > TextBlock:nth-child(1)">
+            <Setter Property="Foreground" Value="#666" />
+            <Setter Property="FontSize" Value="12" />
+          </Style>
+          <Style Selector="StackPanel > TextBlock:nth-child(2)">
+            <Setter Property="FontWeight" Value="SemiBold" />
+          </Style>
+        </Grid.Styles>
+        <StackPanel Grid.Column="0" Grid.Row="0"><TextBlock Text="Neto" /><TextBlock Text="{Binding Resultado.Totales.Neto, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="1" Grid.Row="0"><TextBlock Text="Exentas" /><TextBlock Text="{Binding Resultado.Totales.Exento, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="2" Grid.Row="0"><TextBlock Text="Imp. internos" /><TextBlock Text="{Binding Resultado.Totales.ImpuestosInternos, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="3" Grid.Row="0"><TextBlock Text="IVA" /><TextBlock Text="{Binding Resultado.Totales.Iva, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="0" Grid.Row="2"><TextBlock Text="IVA 21 %" /><TextBlock Text="{Binding Resultado.Totales.Iva21, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="1" Grid.Row="2"><TextBlock Text="IVA 10,5 %" /><TextBlock Text="{Binding Resultado.Totales.Iva105, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="2" Grid.Row="2"><TextBlock Text="IVA 27 %" /><TextBlock Text="{Binding Resultado.Totales.Iva27, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="3" Grid.Row="2"><TextBlock Text="Perc. IVA" /><TextBlock Text="{Binding Resultado.Totales.PercepcionIva, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="4" Grid.Row="0"><TextBlock Text="Perc. IIBB" /><TextBlock Text="{Binding Resultado.Totales.PercepcionIibb, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="4" Grid.Row="2"><TextBlock Text="Otros" /><TextBlock Text="{Binding Resultado.Totales.Otros, StringFormat='{}{0:C2}'}" /></StackPanel>
+        <StackPanel Grid.Column="5" Grid.RowSpan="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+          <TextBlock Text="{Binding Renglones, StringFormat='TOTAL ({0} comprobantes)'}" HorizontalAlignment="Right" />
+          <TextBlock Text="{Binding Resultado.Totales.Total, StringFormat='{}{0:C2}'}" FontSize="22" Foreground="#0F5FB8" HorizontalAlignment="Right" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <TabControl SelectedIndex="{Binding Solapa}" Padding="0,6,0,0">
+      <TabItem Header="Libro IVA">
+        <Panel>
+          <DataGrid Classes="listado" ItemsSource="{Binding Filas}">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="108" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="T.C." Binding="{Binding Tipo}" Width="62" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Número" Binding="{Binding Numero}" Width="150" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="{Binding $parent[UserControl].((vm:LibroIvaViewModel)DataContext).Cuenta}" MinWidth="150" Binding="{Binding RazonSocial}" Width="*" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="CUIT" Binding="{Binding Cuit}" Width="125" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Provincia" Binding="{Binding Provincia}" Width="112" IsVisible="{Binding !$parent[UserControl].((vm:LibroIvaViewModel)DataContext).DeCompras}" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Neto" Binding="{Binding Importes.Neto, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Exentas" Binding="{Binding Importes.Exento, StringFormat='{}{0:N2}'}" Width="95" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="IVA" Binding="{Binding Importes.Iva, StringFormat='{}{0:N2}'}" Width="115" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Imp. int." Binding="{Binding Importes.ImpuestosInternos, StringFormat='{}{0:N2}'}" Width="98" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Percep." Binding="{Binding Importes.Percepciones, StringFormat='{}{0:N2}'}" Width="98" CellStyleClasses="num" IsVisible="{Binding $parent[UserControl].((vm:LibroIvaViewModel)DataContext).DeCompras}" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Otros" Binding="{Binding Importes.Otros, StringFormat='{}{0:N2}'}" Width="80" CellStyleClasses="num" IsVisible="{Binding $parent[UserControl].((vm:LibroIvaViewModel)DataContext).DeCompras}" />
+              <DataGridTextColumn x:DataType="ve:RenglonLibroIvaDto" Header="Total" Binding="{Binding Importes.Total, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num total" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock Text="Sin comprobantes en esas fechas." Foreground="#666" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding SinDatos}" />
+        </Panel>
+      </TabItem>
+      <TabItem Header="Resumen">
+        <Grid ColumnDefinitions="*,12,1.2*">
+          <DataGrid Classes="listado" ItemsSource="{Binding Resultado.PorAlicuota}" x:DataType="vm:LibroIvaViewModel">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="Concepto" Binding="{Binding Nombre}" Width="*" />
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="Neto" Binding="{Binding Neto, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="IVA" Binding="{Binding Iva, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num total" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <DataGrid Grid.Column="2" Classes="listado" ItemsSource="{Binding Resultado.PorComprobante}" x:DataType="vm:LibroIvaViewModel">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="Concepto" Binding="{Binding Nombre}" Width="*" />
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="Comprobantes" Binding="{Binding Cantidad}" Width="145" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="Neto" Binding="{Binding Neto, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="IVA" Binding="{Binding Iva, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:ResumenIvaDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num total" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

@@ -29,6 +29,8 @@ public static class EndpointsVentas
 
         vender.MapGet("/consulta", async ([AsParameters] FiltroConsultaVentasDto filtro, ClaimsPrincipal usuario, ConsultasVentas servicio, CancellationToken ct) =>
             PuedeConsultar(usuario) ? Results.Ok(await servicio.ConsultarAsync(filtro, ct)) : Results.Forbid());
+        vender.MapGet("/libro-iva", ([AsParameters] FiltroLibroIvaDto filtro, ServicioLibroIva servicio, CancellationToken ct) => servicio.VentasAsync(filtro, ct))
+            .RequireAuthorization(Permisos.VentasConsultar);
 
         comprobantes.MapPost("/", async (NuevoComprobanteDto pedido, ClaimsPrincipal usuario, IModoActual modo, ServicioVentas servicio, CancellationToken ct) =>
         {
