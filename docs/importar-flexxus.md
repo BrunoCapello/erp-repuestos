@@ -3,7 +3,7 @@
 El importador (`src/ErpRepuestos.Importador`) lee la base de Flexxus y carga en el ERP:
 rubros, marcas, artículos (código, descripción, costo en pesos o dólares, margen público y mayorista de cada artículo,
 activo, permite stock negativo y stock mínimo), el stock actual en el depósito central y la cotización del dólar.
-Clientes y proveedores vienen en un paso posterior.
+También los clientes y los proveedores (más abajo está el detalle).
 
 Solo **lee** Flexxus: no le cambia nada. Se puede correr las veces que haga falta: la segunda vez actualiza lo que haya
 cambiado en Flexxus y no duplica nada.
@@ -55,3 +55,8 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 - Lista 1 de Flexxus → pública, lista 2 → mecánicos, listas 3 y 4 → mayorista.
 - Condición de IVA: RI, MO, EX y CF. El CUIT se guarda sin guiones; si no es válido queda vacío y sale un aviso.
 - La bonificación de Flexxus pasa como descuento. Cuenta corriente y límite de crédito se copian (límite 0 = sin límite).
+
+## Proveedores
+
+- Se importan junto con los clientes y con las mismas reglas: código tal cual (`00121`), CUIT validado, límite 0 = sin límite.
+- Días de vencimiento 0 en Flexxus queda vacío: se usa el plazo general.

@@ -76,7 +76,7 @@ public static class MenuModulos
                 ]),
                 ("Proveedores", "Icono.Proveedores",
                 [
-                    ("Proveedores", Permisos.ComprasGestionar),
+                    (Titulos.Proveedores, Permisos.ComprasGestionar),
                     ("Cuentas corrientes de proveedores", Permisos.ComprasGestionar),
                 ]),
                 ("Pagos", "Icono.Pagos", [("Órdenes de pago", Permisos.ComprasGestionar)]),

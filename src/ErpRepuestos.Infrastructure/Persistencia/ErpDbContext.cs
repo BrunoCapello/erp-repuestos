@@ -1,6 +1,7 @@
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Auditoria;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Domain.Tesoreria;
@@ -26,6 +27,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
     public DbSet<Articulo> Articulos => Set<Articulo>();
 
     public DbSet<Cliente> Clientes => Set<Cliente>();
+
+    public DbSet<Proveedor> Proveedores => Set<Proveedor>();
 
     public DbSet<Rubro> Rubros => Set<Rubro>();
 

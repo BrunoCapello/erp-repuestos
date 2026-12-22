@@ -108,7 +108,41 @@ public sealed class LectorFlexxus(string cadenaConexion)
             }
         }
 
-        return new DatosOrigen(articulos, cotizacion, clientes);
+        const string sqlProveedores = """
+            SELECT p.CODIGOPARTICULAR, p.RAZONSOCIAL, p.NOMBREFANTASIA, p.CUIT, p.CONDICIONIVA, p.INGRESOSBRUTOS, p.DIRECCION, p.LOCALIDAD,
+                   v.NOMBRE, p.CP, p.TELEFONO, p.EMAIL, p.CUENTACORRIENTE, p.DIASVENCIMIENTO, p.LIMITECREDITO, p.BONIFICACION, p.COMENTARIOS, p.ACTIVO
+            FROM PROVEEDORES p
+            LEFT JOIN PROVINCIAS v ON v.CODIGOPROVINCIA = p.CODIGOPROVINCIA
+            """;
+        var proveedores = new List<ProveedorOrigen>();
+        await using (var comando = new FbCommand(sqlProveedores, conexion, transaccion))
+        await using (var lector = await comando.ExecuteReaderAsync(ct))
+        {
+            while (await lector.ReadAsync(ct))
+            {
+                proveedores.Add(new ProveedorOrigen(
+                    Texto(lector, 0) ?? "",
+                    Texto(lector, 1) ?? "",
+                    Texto(lector, 2),
+                    Texto(lector, 3),
+                    Condicion(Texto(lector, 4)),
+                    Texto(lector, 5),
+                    Texto(lector, 6),
+                    Texto(lector, 7),
+                    Texto(lector, 8),
+                    Texto(lector, 9),
+                    Texto(lector, 10),
+                    Texto(lector, 11),
+                    (Numero(lector, 12) ?? 0) != 0,
+                    (int?)Numero(lector, 13),
+                    Numero(lector, 14),
+                    Numero(lector, 15) ?? 0,
+                    Texto(lector, 16),
+                    (Numero(lector, 17) ?? 1) != 0));
+            }
+        }
+
+        return new DatosOrigen(articulos, cotizacion, clientes, proveedores);
     }
 
     private static CondicionIva Condicion(string? codigo) => codigo?.ToUpperInvariant() switch

@@ -76,20 +76,22 @@
     <Grid ColumnDefinitions="*,16,460">
       <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
         <DockPanel>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="70,*,125,130,90,80" Background="#F5F5F5">
-            <Grid.Styles>
-              <Style Selector="TextBlock">
-                <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Margin" Value="12,8,0,8" />
-              </Style>
-            </Grid.Styles>
-            <TextBlock Text="Código" />
-            <TextBlock Grid.Column="1" Text="Razón social" />
-            <TextBlock Grid.Column="2" Text="CUIT" />
-            <TextBlock Grid.Column="3" Text="Localidad" />
-            <TextBlock Grid.Column="4" Text="Lista" />
-            <TextBlock Grid.Column="5" Text="Ajuste" HorizontalAlignment="Right" Margin="0,8,12,8" />
-          </Grid>
+          <Border DockPanel.Dock="Top" Background="#F5F5F5" Padding="12,0">
+            <Grid ColumnDefinitions="70,*,125,130,90,80">
+              <Grid.Styles>
+                <Style Selector="TextBlock">
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                  <Setter Property="Margin" Value="0,8" />
+                </Style>
+              </Grid.Styles>
+              <TextBlock Text="Código" />
+              <TextBlock Grid.Column="1" Text="Razón social" />
+              <TextBlock Grid.Column="2" Text="CUIT" />
+              <TextBlock Grid.Column="3" Text="Localidad" />
+              <TextBlock Grid.Column="4" Text="Lista" />
+              <TextBlock Grid.Column="5" Text="Ajuste" HorizontalAlignment="Right" Margin="0,8" />
+            </Grid>
+          </Border>
           <ListBox x:Name="Listado" ItemsSource="{Binding Clientes}" SelectedItem="{Binding Seleccionado}"
                    IsEnabled="{Binding SoloLectura}" Background="Transparent" ToolTip.Tip="Doble clic para editar">
             <ListBox.ItemTemplate>
