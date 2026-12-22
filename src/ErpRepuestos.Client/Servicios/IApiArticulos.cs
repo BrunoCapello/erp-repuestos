@@ -16,6 +16,9 @@ public interface IApiArticulos
     /// <summary>Ubicaciones que ya usa algún artículo.</summary>
     Task<ResultadoApi<IReadOnlyList<string>>> ListarUbicacionesAsync();
 
+    /// <summary>Los proveedores activos, para la ficha y el filtro.</summary>
+    Task<ResultadoApi<IReadOnlyList<OpcionProveedorDto>>> ProveedoresDeArticulosAsync();
+
     Task<ResultadoApi<ArticuloDto>> CrearArticuloAsync(GuardarArticuloDto datos);
 
     Task<ResultadoApi<ArticuloDto>> EditarArticuloAsync(Guid id, GuardarArticuloDto datos);

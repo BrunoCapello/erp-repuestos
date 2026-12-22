@@ -33,6 +33,8 @@ public class Articulo : Entidad
 
     public const int LargoMaximoUbicacion = 20;
 
+    public const int LargoMaximoPosicionArancelaria = 20;
+
     public static bool CodigoValido(string? valor) => CodigoVisible.Valido(valor);
 
     /// <summary>El tope de descuento de la lista indicada; null = sin tope.</summary>
@@ -93,6 +95,12 @@ public class Articulo : Entidad
 
     /// <summary>Garantía que se da al venderlo, en meses. Vacío: sin garantía.</summary>
     public int? GarantiaMeses { get; set; }
+
+    /// <summary>Posición arancelaria (NCM), para importarlo. Ej. "8714.10.00".</summary>
+    public string? PosicionArancelaria { get; set; }
+
+    /// <summary>Quiénes lo traen y con qué código.</summary>
+    public List<ArticuloProveedor> Proveedores { get; set; } = [];
 
     public string? CodigoBarras { get; set; }
 

@@ -92,6 +92,16 @@
           <AutoCompleteBox ItemsSource="{Binding FiltroFamilia.Nombres}" Text="{Binding FiltroFamilia.Texto}" Width="135"
                            FilterMode="StartsWith" MinimumPrefixLength="1" />
           <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroFamilia.Todos}" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Classes="filtro" Text="Proveedor" Margin="0,0,6,0" />
+          <AutoCompleteBox ItemsSource="{Binding FiltroProveedor.Nombres}" Text="{Binding FiltroProveedor.Texto}" Width="230"
+                           FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Código o razón social" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroProveedor.Todos}" />
+          <TextBlock Classes="filtro" Text="Código de proveedor" Margin="0,0,6,0" />
+          <TextBox Text="{Binding FiltroCodigoProveedor.Texto}" Width="140" ToolTip.Tip="El código que el proveedor le da al artículo" />
+          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigoProveedor.Todos}" />
           <CheckBox Content="Activos" IsChecked="{Binding MostrarActivos}" MinWidth="0" />
           <CheckBox Content="Dados de baja" IsChecked="{Binding MostrarInactivos}" MinWidth="0" Margin="10,0,0,0" />
           <CheckBox Content="Solo web" IsChecked="{Binding SoloWeb}" Margin="12,0,0,0" ToolTip.Tip="Solo los publicados en la web" MinWidth="0" />
@@ -123,45 +133,37 @@
     <Grid ColumnDefinitions="*,16,440">
       <!-- Listado -->
       <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
-        <DockPanel>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="80,*,100,100,110,110,44" Background="#F5F5F5">
-            <Grid.Styles>
-              <Style Selector="TextBlock">
-                <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Margin" Value="12,8,0,8" />
-              </Style>
-            </Grid.Styles>
-            <TextBlock Text="Código" />
-            <TextBlock Grid.Column="1" Text="Descripción" />
-            <TextBlock Grid.Column="2" Text="Marca" />
-            <TextBlock Grid.Column="3" Text="Rubro" />
-            <TextBlock Grid.Column="4" Text="Sin IVA" HorizontalAlignment="Right" Margin="0,8,12,8" />
-            <TextBlock Grid.Column="5" Text="Con IVA" HorizontalAlignment="Right" Margin="0,8,12,8" />
-            <TextBlock Grid.Column="6" Text="Web" HorizontalAlignment="Center" Margin="0,8,0,8" />
-          </Grid>
-          <ListBox x:Name="Listado" ItemsSource="{Binding Articulos}" SelectedItem="{Binding Seleccionado}"
-                   IsEnabled="{Binding SoloLectura}" Background="Transparent"
-                   ToolTip.Tip="Doble clic para editar">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="a:ArticuloResumenDto">
-                <Grid ColumnDefinitions="80,*,100,100,110,110,44">
-                  <TextBlock Text="{Binding Codigo}" />
-                  <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="2" Text="{Binding Marca}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="3" Text="{Binding Rubro}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="4" Text="{Binding Precios.PublicoNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsPublico}" />
-                  <TextBlock Grid.Column="5" Text="{Binding Precios.PublicoFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsPublico}" />
-                  <TextBlock Grid.Column="4" Text="{Binding Precios.MayoristaNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMayorista}" />
-                  <TextBlock Grid.Column="5" Text="{Binding Precios.MayoristaFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMayorista}" />
-                  <TextBlock Grid.Column="4" Text="{Binding Precios.MecanicosNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMecanicos}" />
-                  <TextBlock Grid.Column="5" Text="{Binding Precios.MecanicosFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).EsMecanicos}" />
-                  <PathIcon Grid.Column="6" Data="{StaticResource Icono.Confirmar}" Width="14" Height="14" HorizontalAlignment="Center"
-                            Foreground="#2E7D32" IsVisible="{Binding PublicarWeb}" ToolTip.Tip="Publicado en la web" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </DockPanel>
+        <!-- Código y descripción quedan fijos; con la barra de abajo se llega a Marca, Rubro y Familia. -->
+        <DataGrid x:Name="Grilla" Classes="listado" ItemsSource="{Binding Articulos}" SelectedItem="{Binding Seleccionado}"
+                  IsEnabled="{Binding SoloLectura}" FrozenColumnCount="2" HorizontalScrollBarVisibility="Visible" ToolTip.Tip="Doble clic para editar">
+          <DataGrid.Styles>
+            <!-- La barra se ve siempre: avisa que hay más columnas. -->
+            <Style Selector="ScrollBar"><Setter Property="AllowAutoHide" Value="False" /></Style>
+          </DataGrid.Styles>
+          <DataGrid.Columns>
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Código" Binding="{Binding Codigo}" Width="88" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Descripción" Binding="{Binding Descripcion}" Width="250" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Proveedor" Binding="{Binding Proveedor}" Width="165" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Publico" Header="Sin IVA" Binding="{Binding Precios.PublicoNeto, StringFormat='{}{0:N2}'}" Width="100" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Publico" Header="Con IVA" Binding="{Binding Precios.PublicoFinal, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num total" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Mayorista" Header="Sin IVA" Binding="{Binding Precios.MayoristaNeto, StringFormat='{}{0:N2}'}" Width="100" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Mayorista" Header="Con IVA" Binding="{Binding Precios.MayoristaFinal, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num total" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Mecanicos" Header="Sin IVA" Binding="{Binding Precios.MecanicosNeto, StringFormat='{}{0:N2}'}" Width="100" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Mecanicos" Header="Con IVA" Binding="{Binding Precios.MecanicosFinal, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num total" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Cód. proveedor" Binding="{Binding CodigoProveedor}" Width="145" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Marca" Binding="{Binding Marca}" Width="120" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Rubro" Binding="{Binding Rubro}" Width="150" />
+              <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Familia" Binding="{Binding Familia}" Width="130" />
+              <DataGridTemplateColumn x:DataType="a:ArticuloResumenDto" Header="Web" Width="60">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="a:ArticuloResumenDto">
+                    <PathIcon Data="{StaticResource Icono.Confirmar}" Width="14" Height="14" HorizontalAlignment="Center"
+                              Foreground="#2E7D32" IsVisible="{Binding PublicarWeb}" ToolTip.Tip="Publicado en la web" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
       </Border>
 
       <!-- Ficha: Enter pasa de un campo al siguiente -->
@@ -366,6 +368,54 @@
                 <TextBlock Text="El stock por depósito y sus movimientos se ven en Stock → Movimientos." Foreground="#777"
                            FontSize="11" Margin="0,12,0,0" TextWrapping="Wrap" />
               </StackPanel>
+            </TabItem>
+
+            <TabItem Header="Proveedores">
+              <ScrollViewer>
+                <StackPanel Margin="8">
+                  <TextBlock Classes="etiqueta" Text="Posición arancelaria" />
+                  <TextBox Text="{Binding PosicionArancelaria}" IsReadOnly="{Binding SoloLectura}" MaxLength="20" Width="180"
+                           HorizontalAlignment="Left" PlaceholderText="Ej. 8714.10.00" />
+                  <ItemsControl ItemsSource="{Binding Proveedores}" Margin="0,10,0,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RenglonProveedor">
+                        <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="10,2,10,10" Margin="0,0,0,8">
+                          <StackPanel>
+                            <DockPanel>
+                              <Button DockPanel.Dock="Right" Content="✕" Padding="6,2" Background="Transparent" IsTabStop="False" VerticalAlignment="Bottom"
+                                      ToolTip.Tip="Quitar el proveedor"
+                                      IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).Editando}"
+                                      Command="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).QuitarProveedorCommand}" CommandParameter="{Binding}" />
+                              <TextBlock Classes="etiqueta" Text="Proveedor" />
+                            </DockPanel>
+                            <AutoCompleteBox ItemsSource="{Binding Proveedor.Nombres}" Text="{Binding Proveedor.Texto}" FilterMode="Contains" MinimumPrefixLength="1"
+                                             IsEnabled="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).Editando}" PlaceholderText="Código o razón social" />
+                            <Grid ColumnDefinitions="*,12,130">
+                              <StackPanel>
+                                <TextBlock Classes="etiqueta" Text="Código de proveedor" ToolTip.Tip="El código que el proveedor le da a este artículo" />
+                                <TextBox Text="{Binding CodigoArticulo}" MaxLength="50"
+                                         IsReadOnly="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).SoloLectura}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="2">
+                                <TextBlock Classes="etiqueta" Text="Último ingreso" />
+                                <TextBlock Text="{Binding TextoIngreso}" Margin="0,8,0,0" />
+                              </StackPanel>
+                            </Grid>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Command="{Binding AgregarProveedorCommand}" IsVisible="{Binding Editando}" HorizontalAlignment="Left">
+                    <StackPanel>
+                      <PathIcon Data="{StaticResource Icono.Nuevo}" />
+                      <TextBlock Text="Agregar proveedor" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <TextBlock Text="El último ingreso sale de las facturas de compra. Al cargar una compra, el proveedor se agrega solo." Foreground="#777"
+                             FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+              </ScrollViewer>
             </TabItem>
 
             <TabItem Header="Web">

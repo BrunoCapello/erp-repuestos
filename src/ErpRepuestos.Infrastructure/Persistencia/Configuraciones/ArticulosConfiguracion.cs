@@ -29,6 +29,7 @@ internal sealed class ArticuloConfiguracion : IEntityTypeConfiguration<Articulo>
         builder.Property(a => a.StockMinimo).HasPrecision(18, 3);
         builder.Property(a => a.StockOptimo).HasPrecision(18, 3);
         builder.Property(a => a.StockMaximo).HasPrecision(18, 3);
+        builder.Property(a => a.PosicionArancelaria).HasMaxLength(Articulo.LargoMaximoPosicionArancelaria);
         builder.Property(a => a.CodigoBarras).HasMaxLength(50);
         builder.Property(a => a.Aplicaciones).HasMaxLength(2000);
         builder.Property(a => a.Observaciones).HasMaxLength(2000);
@@ -43,6 +44,19 @@ internal sealed class ArticuloConfiguracion : IEntityTypeConfiguration<Articulo>
         builder.HasOne(a => a.Rubro).WithMany().HasForeignKey(a => a.RubroId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(a => a.Familia).WithMany().HasForeignKey(a => a.FamiliaId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(a => a.Marca).WithMany().HasForeignKey(a => a.MarcaId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ArticuloProveedorConfiguracion : IEntityTypeConfiguration<ArticuloProveedor>
+{
+    public void Configure(EntityTypeBuilder<ArticuloProveedor> builder)
+    {
+        builder.ToTable("articulos_proveedor");
+        builder.HasKey(v => new { v.ArticuloId, v.ProveedorId });
+        builder.Property(v => v.CodigoArticulo).HasMaxLength(ArticuloProveedor.LargoMaximoCodigo);
+        builder.HasIndex(v => v.CodigoArticulo).HasMethod("gin").HasOperators("gin_trgm_ops");
+        builder.HasOne(v => v.Articulo).WithMany(a => a.Proveedores).HasForeignKey(v => v.ArticuloId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(v => v.Proveedor).WithMany().HasForeignKey(v => v.ProveedorId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -87,8 +87,13 @@ public sealed record ProveedorOrigen(
     string? Observaciones,
     bool Activo);
 
+/// <summary>Qué proveedor trae cada artículo en el sistema anterior.</summary>
+/// <param name="CodigoArticulo">El código que le da el proveedor.</param>
+/// <param name="UltimoIngreso">La fecha de la última compra de ese artículo a ese proveedor.</param>
+public sealed record ArticuloProveedorOrigen(string Articulo, string Proveedor, string? CodigoArticulo, DateOnly? UltimoIngreso);
+
 public sealed record DatosOrigen(IReadOnlyList<ArticuloOrigen> Articulos, decimal? CotizacionDolar, IReadOnlyList<ClienteOrigen>? Clientes = null,
-    IReadOnlyList<ProveedorOrigen>? Proveedores = null);
+    IReadOnlyList<ProveedorOrigen>? Proveedores = null, IReadOnlyList<ArticuloProveedorOrigen>? ProveedoresDeArticulos = null);
 
 /// <param name="UsarMargenesDeOrigen">Si cada artículo conserva su % del sistema anterior como margen propio; si no, mandan los tramos.</param>
 /// <param name="Simular">Hace todo y al final lo deshace: sirve para ver el informe sin cambiar la base.</param>
@@ -109,7 +114,10 @@ public sealed record InformeMigracion(
     int ClientesSinCambios = 0,
     int ProveedoresNuevos = 0,
     int ProveedoresActualizados = 0,
-    int ProveedoresSinCambios = 0);
+    int ProveedoresSinCambios = 0,
+    int VinculosNuevos = 0,
+    int VinculosActualizados = 0,
+    int VinculosSinCambios = 0);
 
 /// <summary>
 /// Pasa los artículos, los clientes y los proveedores del sistema anterior a esta base. Se puede correr varias veces: los artículos se buscan por código
@@ -233,6 +241,8 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         var (clientesNuevos, clientesActualizados, clientesIguales) = await ClientesAsync(origen.Clientes ?? [], avisos, ct);
         var (proveedoresNuevos, proveedoresActualizados, proveedoresIguales) = await ProveedoresAsync(origen.Proveedores ?? [], avisos, ct);
         await contexto.SaveChangesAsync(ct);
+        var (vinculosNuevos, vinculosActualizados, vinculosIguales) = await VinculosAsync(origen.ProveedoresDeArticulos ?? [], ct);
+        await contexto.SaveChangesAsync(ct);
 
         if (opciones.Simular)
         {
@@ -245,7 +255,8 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
 
         contexto.ChangeTracker.Clear();
         return new InformeMigracion(nuevos, actualizados, iguales, rubrosNuevos, marcasNuevas, ajustes, cotizacionCargada, avisos, opciones.Simular,
-            clientesNuevos, clientesActualizados, clientesIguales, proveedoresNuevos, proveedoresActualizados, proveedoresIguales);
+            clientesNuevos, clientesActualizados, clientesIguales, proveedoresNuevos, proveedoresActualizados, proveedoresIguales,
+            vinculosNuevos, vinculosActualizados, vinculosIguales);
     }
 
     /// <summary>Deja el stock del depósito central igual al del origen, con un movimiento por cada diferencia.</summary>
@@ -447,6 +458,54 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             else
             {
                 iguales++;
+            }
+        }
+
+        return (nuevos, actualizados, iguales);
+    }
+
+    /// <summary>
+    /// Une cada artículo con sus proveedores. Los que se hayan agregado a mano en el ERP no se tocan, y un código vacío en el
+    /// origen no borra el que esté cargado.
+    /// </summary>
+    private async Task<(int Nuevos, int Actualizados, int Iguales)> VinculosAsync(IReadOnlyList<ArticuloProveedorOrigen> origen, CancellationToken ct)
+    {
+        if (origen.Count == 0)
+        {
+            return (0, 0, 0);
+        }
+
+        var articulos = await contexto.Articulos.Select(a => new { a.Codigo, a.Id }).ToDictionaryAsync(a => a.Codigo, a => a.Id, ct);
+        var proveedores = await contexto.Proveedores.Select(p => new { p.Codigo, p.Id }).ToDictionaryAsync(p => p.Codigo, p => p.Id, ct);
+        var existentes = await contexto.ArticulosProveedor.ToDictionaryAsync(v => (v.ArticuloId, v.ProveedorId), ct);
+        int nuevos = 0, actualizados = 0, iguales = 0;
+        foreach (var grupo in origen.GroupBy(o => (Articulo: o.Articulo.Trim(), Proveedor: o.Proveedor.Trim())))
+        {
+            // Los artículos y proveedores que se saltearon ya tienen su aviso.
+            if (!articulos.TryGetValue(grupo.Key.Articulo, out var articulo) || !proveedores.TryGetValue(grupo.Key.Proveedor, out var proveedor))
+            {
+                continue;
+            }
+
+            var codigo = grupo.Select(o => Cortar(o.CodigoArticulo, ArticuloProveedor.LargoMaximoCodigo)).FirstOrDefault(c => c is not null);
+            var ingreso = grupo.Max(o => o.UltimoIngreso);
+            if (!existentes.TryGetValue((articulo, proveedor), out var vinculo))
+            {
+                contexto.ArticulosProveedor.Add(new ArticuloProveedor { ArticuloId = articulo, ProveedorId = proveedor, CodigoArticulo = codigo, UltimoIngresoAnterior = ingreso });
+                nuevos++;
+                continue;
+            }
+
+            var antes = (vinculo.CodigoArticulo, vinculo.UltimoIngresoAnterior);
+            vinculo.CodigoArticulo = codigo ?? vinculo.CodigoArticulo;
+            vinculo.UltimoIngresoAnterior = ingreso ?? vinculo.UltimoIngresoAnterior;
+            if (antes == (vinculo.CodigoArticulo, vinculo.UltimoIngresoAnterior))
+            {
+                iguales++;
+            }
+            else
+            {
+                actualizados++;
             }
         }
 

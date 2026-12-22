@@ -1,32 +1,60 @@
+using System.ComponentModel;
 using Avalonia.Controls;
-using Avalonia.Input;
+using ErpRepuestos.Client.Comportamientos;
 using ErpRepuestos.Client.VistaModelos;
 
 namespace ErpRepuestos.Client.Vistas;
 
 public partial class VistaArticulos : UserControl
 {
+    private ArticulosViewModel? vm;
+
     public VistaArticulos()
     {
         InitializeComponent();
 
-        // Doble clic en una fila abre la ficha para editar, como en el sistema anterior.
-        Listado.DoubleTapped += (_, _) => Editar();
-        Listado.KeyDown += (_, e) =>
+        // Doble clic o Enter en una fila abre la ficha para editar, como en el sistema anterior.
+        Listado.AlAbrir(Grilla, () =>
         {
-            if (e.Key == Key.Enter)
+            if (vm?.EditarCommand.CanExecute(null) == true)
             {
-                Editar();
-                e.Handled = true;
+                vm.EditarCommand.Execute(null);
             }
-        };
+
+            return Task.CompletedTask;
+        });
     }
 
-    private void Editar()
+    protected override void OnDataContextChanged(EventArgs e)
     {
-        if (DataContext is ArticulosViewModel vm && vm.EditarCommand.CanExecute(null))
+        base.OnDataContextChanged(e);
+        if (vm is not null)
         {
-            vm.EditarCommand.Execute(null);
+            vm.PropertyChanged -= AlCambiar;
+        }
+
+        vm = DataContext as ArticulosViewModel;
+        if (vm is not null)
+        {
+            vm.PropertyChanged += AlCambiar;
+            MostrarPrecios();
+        }
+    }
+
+    private void AlCambiar(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ArticulosViewModel.Lista))
+        {
+            MostrarPrecios();
+        }
+    }
+
+    /// <summary>De las columnas de precios quedan a la vista las de la lista elegida.</summary>
+    private void MostrarPrecios()
+    {
+        foreach (var columna in Grilla.Columns.Where(c => c.Tag is string))
+        {
+            columna.IsVisible = Equals(columna.Tag, vm?.Lista.Valor);
         }
     }
 }

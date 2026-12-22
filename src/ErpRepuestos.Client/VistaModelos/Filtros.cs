@@ -43,7 +43,7 @@ public partial class FiltroLista(string nombre) : FiltroCampo
     public ObservableCollection<string> Nombres { get; } = [];
 
     /// <summary>La opción que coincide con lo escrito (sin importar mayúsculas), o null.</summary>
-    public Guid? Id => Valor is { } v
+    public virtual Guid? Id => Valor is { } v
         ? Opciones.FirstOrDefault(o => string.Equals(o.Nombre, v, StringComparison.CurrentCultureIgnoreCase))?.Id
         : null;
 
@@ -60,6 +60,25 @@ public partial class FiltroLista(string nombre) : FiltroCampo
             Nombres.Add(o.Nombre);
         }
     }
+}
+
+/// <summary>
+/// Filtro por proveedor. Las opciones son "0012 · RAZON SOCIAL": alcanza con escribir el código, o una parte del nombre si hay
+/// uno solo que la tenga.
+/// </summary>
+public sealed class FiltroProveedor() : FiltroLista("proveedor")
+{
+    public override Guid? Id => Valor is { } v ? base.Id ?? PorCodigo(v) ?? PorParte(v) : null;
+
+    /// <summary>Se eligió de la lista (no se está escribiendo todavía).</summary>
+    public bool Elegido => base.Id is not null;
+
+    public static string Rotulo(string codigo, string razonSocial) => $"{codigo} · {razonSocial}";
+
+    private Guid? PorCodigo(string codigo) => Opciones.FirstOrDefault(o => o.Nombre.StartsWith(codigo + " · ", StringComparison.CurrentCultureIgnoreCase))?.Id;
+
+    private Guid? PorParte(string parte) =>
+        Opciones.Where(o => o.Nombre.Contains(parte, StringComparison.CurrentCultureIgnoreCase)).Take(2).ToList() is [var unico] ? unico.Id : null;
 }
 
 /// <summary>Un rango (códigos o fechas) con un solo "Todos": tildarlo vacía los dos extremos.</summary>
