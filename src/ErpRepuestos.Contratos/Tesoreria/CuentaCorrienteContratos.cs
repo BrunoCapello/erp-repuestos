@@ -121,6 +121,7 @@ public sealed record FiltroRecibosDto(DateOnly? Desde = null, DateOnly? Hasta = 
 
 /// <summary>La deuda de un cliente por antigüedad del vencimiento.</summary>
 /// <param name="AFavor">Créditos sin aplicar (en negativo).</param>
+/// <param name="VenceEn7Dias">La parte de lo que está por vencer que vence hoy o en los próximos 7 días.</param>
 public sealed record DeudaDto(
     Guid TitularId,
     string Codigo,
@@ -134,4 +135,5 @@ public sealed record DeudaDto(
     decimal Mas90,
     decimal AFavor,
     decimal Saldo,
-    DateOnly? UltimoCobro);
+    DateOnly? UltimoCobro,
+    decimal VenceEn7Dias = 0);

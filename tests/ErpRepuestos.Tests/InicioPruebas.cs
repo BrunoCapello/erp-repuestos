@@ -34,6 +34,7 @@ public sealed class InicioPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Equal(1, avisos["Faltantes"].Cantidad); // piden 30 y quedan 9
         Assert.Equal((1, 700m), (avisos["ChequesParaDepositar"].Cantidad, avisos["ChequesParaDepositar"].Importe));
         Assert.False(avisos.ContainsKey("DeudaVencida")); // vence hoy: todavía no está vencida
+        Assert.Equal((1, 2420m), (avisos["DeudaPorVencer"].Cantidad, avisos["DeudaPorVencer"].Importe));
         Assert.False(avisos.ContainsKey("RemitosSinFacturar"));
 
         // En negro no se ve lo de las facturas.
@@ -65,6 +66,6 @@ public sealed class InicioPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Contains(await AvisosAsync(), a => a.Clave == "PedidosPendientes");
         var suyos = await AvisosAsync(consulta);
         Assert.Contains(suyos, a => a.Clave == "Cotizacion");
-        Assert.All(suyos, a => Assert.Contains(a.Clave, new[] { "Cotizacion", "DeudaVencida" }));
+        Assert.All(suyos, a => Assert.Contains(a.Clave, new[] { "Cotizacion", "DeudaVencida", "DeudaPorVencer" }));
     }
 }

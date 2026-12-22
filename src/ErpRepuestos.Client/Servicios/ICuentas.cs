@@ -20,10 +20,10 @@ public sealed record TextosCuentas(
     bool DeProveedores, string Cuenta, string Movimientos, string Deudas, string Planilla, string Titular, string Boton, string Persona, string Recibo, string ACuenta)
 {
     public static TextosCuentas Clientes { get; } = new(false, Titulos.CuentaCorriente, Titulos.MovimientosCuenta, Titulos.DeudasClientes, Titulos.PlanillaCobros,
-        "Cliente", "Cobro", "Cobrador", "Recibo", "Si se carga de más, la diferencia queda a cuenta y se usa en el próximo cobro.");
+        "Cliente", "Cobro", "Cobrador", "Recibo", "Actualizar pagos reparte lo cargado: primero lo que vence antes. Lo que supere la deuda queda a cuenta.");
 
     public static TextosCuentas Proveedores { get; } = new(true, Titulos.CuentaProveedores, Titulos.MovimientosProveedor, Titulos.DeudasProveedores, Titulos.PlanillaPagos,
-        "Proveedor", "Pago", "Responsable", "Pago", "Si se carga de más, la diferencia queda a favor nuestro y se usa en el próximo pago.");
+        "Proveedor", "Pago", "Responsable", "Pago", "Actualizar pagos reparte lo cargado: primero lo que vence antes. Lo que supere la deuda queda a favor nuestro.");
 }
 
 /// <summary>Cuentas corrientes con sus cobranzas. Las pantallas no saben si son de clientes o de proveedores.</summary>

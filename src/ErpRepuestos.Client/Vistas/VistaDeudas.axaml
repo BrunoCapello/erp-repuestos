@@ -32,6 +32,7 @@
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="*" />
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="Teléfono" Binding="{Binding Telefono}" Width="115" />
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="Por vencer" Binding="{Binding PorVencer, StringFormat='{}{0:N2}'}" Width="115" CellStyleClasses="num" />
+        <DataGridTextColumn x:DataType="te:DeudaDto" Header="En 7 días" Binding="{Binding VenceEn7Dias, StringFormat='{}{0:N2}'}" Width="110" CellStyleClasses="num" />
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="1 a 30" Binding="{Binding Hasta30, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num rojo" />
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="31 a 60" Binding="{Binding Hasta60, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num rojo" />
         <DataGridTextColumn x:DataType="te:DeudaDto" Header="61 a 90" Binding="{Binding Hasta90, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num rojo" />
