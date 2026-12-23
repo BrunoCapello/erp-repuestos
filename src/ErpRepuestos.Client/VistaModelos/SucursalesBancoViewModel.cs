@@ -48,12 +48,12 @@ public sealed partial class SucursalesBancoViewModel(IApiFondos api) : ListaAbmV
     {
         if (!cambiandoBancos)
         {
-            _ = CargarAsync(null);
+            _ = ActualizarAsync();
         }
     }
 
     /// <summary>Se agregó o se cambió uno en la solapa de bancos.</summary>
-    public async Task TraerBancosAsync()
+    public Task TraerBancosAsync() => OcuparAsync(async () =>
     {
         var nuevos = (await api.BancosAsync()).Valor ?? Bancos;
         var elegido = Banco?.Id;
@@ -65,7 +65,7 @@ public sealed partial class SucursalesBancoViewModel(IApiFondos api) : ListaAbmV
         {
             await CargarAsync(null);
         }
-    }
+    });
 
     protected override async Task<ResultadoApi<IReadOnlyList<SucursalBancoDto>>> PedirAsync()
     {

@@ -163,9 +163,13 @@ public sealed class SeguimientoChequesPruebas(BaseDeDatosDePrueba bd) : PruebasC
         (bancos.Codigo, bancos.Nombre) = ("920", "Banco de la solapa");
         await bancos.GuardarCommand.ExecuteAsync(null);
         Assert.Null(bancos.Error);
-        await EsperarAsync(() => sucursales.Bancos.Any(b => b.Codigo == "920"));
+        await EsperarAsync(() => !sucursales.Ocupado && sucursales.Bancos.Any(b => b.Codigo == "920"));
 
+        // Mientras trae las del banco no se puede tocar "Nueva": la respuesta borraría lo escrito.
+        var seOcupo = false;
+        sucursales.PropertyChanged += (_, e) => seOcupo |= e.PropertyName == nameof(sucursales.Ocupado);
         sucursales.Banco = sucursales.Bancos.Single(b => b.Codigo == "920");
+        Assert.True(seOcupo);
         await EsperarAsync(() => !sucursales.Ocupado); // "Nuevo" se habilita al terminar de traer las del banco
         Assert.Empty(sucursales.Items);
         sucursales.NuevoCommand.Execute(null);
