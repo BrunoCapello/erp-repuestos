@@ -22,7 +22,11 @@ public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         Assert.Null(cuentas.Error);
 
         var chequeras = vm.Chequeras;
-        await chequeras.ActualizarAsync();
+        while (chequeras.Ocupado) // guardar la cuenta actualiza sola la otra solapa; "Nuevo" se habilita al terminar
+        {
+            await Task.Delay(10, Ct);
+        }
+
         chequeras.NuevoCommand.Execute(null);
         chequeras.Cuenta = chequeras.Cuentas.Single(c => c.Nombre == nombre);
         (chequeras.Numero, chequeras.Desde, chequeras.Hasta) = ("1", 1, 10);
