@@ -9,8 +9,9 @@ namespace ErpRepuestos.Client.Comportamientos;
 
 /// <summary>
 /// Carga con Enter, como en el sistema anterior. Se activa en un contenedor con <c>c:Teclado.EnterAvanza="True"</c>.
-/// Al entrar a un campo se selecciona todo lo que tiene. En un campo de texto, el primer Enter selecciona todo
-/// (si no lo estaba) y el segundo confirma y pasa al campo siguiente. En listas y casillas, Enter pasa directo.
+/// Al entrar a un campo se selecciona todo lo que tiene. Si se escribió algo, un solo Enter confirma y pasa al campo
+/// siguiente. Si no se tocó y no está seleccionado (se llegó con un clic), Enter selecciona todo, para reemplazarlo.
+/// En listas y casillas, Enter pasa directo.
 /// Tab sigue funcionando igual. Un Enter que ya usó el campo (por ejemplo, buscar un código) no avanza.
 /// </summary>
 public static class Teclado
@@ -18,8 +19,46 @@ public static class Teclado
     public static readonly AttachedProperty<bool> EnterAvanzaProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("EnterAvanza", typeof(Teclado));
 
+    /// <summary>Se escribió o se borró algo desde que el campo tomó el foco.</summary>
+    private static readonly AttachedProperty<bool> EditadoProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, bool>("Editado", typeof(Teclado));
+
+    /// <summary>Clase de estilo del campo al que se llegó con las flechas: solo se ve pintada la fila.</summary>
+    private const string Quieto = "quieto";
+
+    /// <summary>Se llegó sin seleccionar: lo primero que se escriba reemplaza lo que hay.</summary>
+    private static readonly AttachedProperty<bool> ReemplazaProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, bool>("Reemplaza", typeof(Teclado));
+
     static Teclado()
     {
+        InputElement.LostFocusEvent.AddClassHandler<TextBox>((t, _) => Despertar(t), handledEventsToo: true);
+        InputElement.PointerPressedEvent.AddClassHandler<TextBox>((t, _) => Despertar(t), RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.TextInputEvent.AddClassHandler<TextBox>((t, _) =>
+        {
+            if (t.GetValue(ReemplazaProperty) && !t.IsReadOnly)
+            {
+                t.SelectAll();
+            }
+
+            Despertar(t);
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.GotFocusEvent.AddClassHandler<TextBox>((t, _) => t.SetValue(EditadoProperty, false), handledEventsToo: true);
+        InputElement.TextInputEvent.AddClassHandler<TextBox>((t, _) => t.SetValue(EditadoProperty, true), RoutingStrategies.Tunnel, handledEventsToo: true);
+        TextBox.PastingFromClipboardEvent.AddClassHandler<TextBox>((t, _) => t.SetValue(EditadoProperty, true), handledEventsToo: true);
+        InputElement.KeyDownEvent.AddClassHandler<TextBox>((t, e) =>
+        {
+            if (e.Key is Key.Back or Key.Delete)
+            {
+                t.SetValue(EditadoProperty, true);
+            }
+
+            if (e.Key is Key.Back or Key.Delete or Key.Left or Key.Right or Key.Home or Key.End)
+            {
+                Despertar(t);
+            }
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+
         EnterAvanzaProperty.Changed.AddClassHandler<Control>((control, e) =>
         {
             if (e.NewValue is true)
@@ -61,10 +100,53 @@ public static class Teclado
     }
 
     /// <summary>
-    /// El mismo doble Enter en un campo de fecha, que se queda con la tecla: el primero toma lo escrito (vale "15/12") y lo
-    /// selecciona, el segundo sigue.
+    /// Lleva el foco sin seleccionar nada. Lo que se escriba reemplaza lo que hay; Enter lo selecciona.
     /// </summary>
-    public static void AlEnterEnFecha(CalendarDatePicker campo, Action seguir) =>
+    /// <param name="resaltar">false al moverse con las flechas: el campo no se marca, solo la fila.</param>
+    public static void EnfocarSinSeleccionar(Control? control, bool resaltar)
+    {
+        if (control is null || TextoDe(control) is not { } texto)
+        {
+            return;
+        }
+
+        texto.Focus();
+        if (!resaltar)
+        {
+            control.Classes.Add(Quieto);
+            texto.Classes.Add(Quieto);
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (texto.IsFocused)
+            {
+                texto.SelectionStart = texto.SelectionEnd = texto.CaretIndex = texto.Text?.Length ?? 0;
+                texto.SetValue(ReemplazaProperty, true);
+            }
+        });
+    }
+
+    /// <summary>Se llegó con las flechas o con un clic y todavía no se tocó.</summary>
+    public static bool SinEditar(TextBox texto) => texto.Classes.Contains(Quieto);
+
+    private static void Despertar(TextBox texto)
+    {
+        texto.SetValue(ReemplazaProperty, false);
+        if (texto.Classes.Remove(Quieto))
+        {
+            texto.FindAncestorOfType<NumericUpDown>()?.Classes.Remove(Quieto);
+        }
+    }
+
+    /// <summary>
+    /// Lo mismo en un campo de fecha, que se queda con la tecla: Enter toma lo escrito (vale "15/12") y sigue; si no es una
+    /// fecha, se queda en el campo.
+    /// </summary>
+    public static void AlEnterEnFecha(CalendarDatePicker campo, Action seguir)
+    {
+        var invalida = false;
+        campo.DateValidationError += (_, _) => invalida = true;
         campo.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
             if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || campo.IsDropDownOpen)
@@ -72,19 +154,83 @@ public static class Teclado
                 return;
             }
 
-            if (TodoSeleccionado(campo))
+            if (Editado(campo))
             {
-                e.Handled = true;
-                seguir();
+                // Primero el control toma la fecha y reescribe el texto; después se decide.
+                invalida = false;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (invalida)
+                    {
+                        Enfocar(campo);
+                    }
+                    else
+                    {
+                        seguir();
+                    }
+                });
             }
             else
             {
-                Enfocar(campo); // el control toma la fecha y reescribe el texto
+                e.Handled = true;
+                if (Confirma(campo))
+                {
+                    seguir();
+                }
             }
         }, RoutingStrategies.Tunnel);
+    }
 
-    /// <summary>Si no lo estaba, lo selecciona todo y devuelve false: es el primer Enter.</summary>
-    public static bool TodoSeleccionado(Control campo)
+    /// <summary>
+    /// Izquierda o derecha en la punta del texto (o con todo seleccionado, como queda después de un Enter): -1 o 1, para pasar al
+    /// campo de al lado. Null: la flecha mueve el cursor adentro del texto.
+    /// </summary>
+    public static int? EnElBorde(Control campo, Key tecla)
+    {
+        if (tecla is not (Key.Left or Key.Right))
+        {
+            return null;
+        }
+
+        if (TextoDe(campo) is not { } texto || SinEditar(texto) || !texto.IsEffectivelyEnabled)
+        {
+            return tecla == Key.Left ? -1 : 1;
+        }
+
+        if (campo.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { IsDropDownOpen: true } && texto.Text is { Length: > 0 } && texto.SelectionStart == texto.SelectionEnd)
+        {
+            return null;
+        }
+
+        var (desde, hasta, largo) = (Math.Min(texto.SelectionStart, texto.SelectionEnd), Math.Max(texto.SelectionStart, texto.SelectionEnd), texto.Text?.Length ?? 0);
+        var todo = desde == 0 && hasta == largo;
+        return tecla == Key.Left && (todo || hasta == 0) ? -1 : tecla == Key.Right && (todo || desde == largo) ? 1 : null;
+    }
+
+    /// <summary>Se escribió o borró algo desde que se entró al campo.</summary>
+    public static bool Editado(Control campo) => TextoDe(campo)?.GetValue(EditadoProperty) == true;
+
+    /// <summary>
+    /// Qué hace Enter en un campo: true si confirma y sigue (se escribió algo, está vacío o ya estaba todo seleccionado);
+    /// si no, selecciona todo y devuelve false.
+    /// </summary>
+    public static bool Confirma(Control campo) => Editado(campo) || SeleccionarTodo(campo);
+
+    /// <summary>Si se acaba de escribir, lo da por tomado, lo selecciona y devuelve true.</summary>
+    public static bool Tomar(Control campo)
+    {
+        if (!Editado(campo) || TextoDe(campo) is not { } texto)
+        {
+            return false;
+        }
+
+        texto.SetValue(EditadoProperty, false);
+        texto.SelectAll();
+        return true;
+    }
+
+    /// <summary>Selecciona todo. Devuelve true si no había nada que seleccionar o ya estaba.</summary>
+    public static bool SeleccionarTodo(Control campo)
     {
         if (TextoDe(campo) is not { } texto)
         {
@@ -97,6 +243,7 @@ public static class Teclado
             return true;
         }
 
+        Despertar(texto);
         texto.SelectAll();
         return false;
     }
@@ -148,7 +295,7 @@ public static class Teclado
                 return;
             }
 
-            if (!TodoSeleccionado(texto))
+            if (!Confirma(texto))
             {
                 e.Handled = true;
                 return;

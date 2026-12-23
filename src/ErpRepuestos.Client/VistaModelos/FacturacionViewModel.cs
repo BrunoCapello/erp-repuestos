@@ -17,7 +17,7 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// Un renglón de la grilla, que se edita en el lugar: código (o descripción), cantidad, % de bonificación y precio.
 /// La grilla siempre termina en un renglón vacío, donde se carga el artículo siguiente.
 /// </summary>
-public sealed partial class RenglonVenta : ObservableObject
+public sealed partial class RenglonVenta : ObservableObject, IFilaCopiable
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total), nameof(AnchoBusqueda))]
@@ -65,6 +65,8 @@ public sealed partial class RenglonVenta : ObservableObject
     public int AnchoBusqueda => Cargado ? 1 : 2;
 
     public string Nombre => Articulo?.Codigo ?? Descripcion;
+
+    public DatosFila Datos => new(Articulo?.Codigo ?? Codigo, Descripcion, Articulo?.Proveedor ?? "", Cantidad, Bonificacion, PrecioUnitario, Total);
 
     public AlicuotaIva Alicuota => Articulo is null ? AlicuotaIva.General : Enum.Parse<AlicuotaIva>(Articulo.AlicuotaIva);
 
@@ -124,6 +126,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         Modo = modo;
         Tipo = tipo;
         Usuario = sesion.Usuario;
+        nombreUsuario = sesion.NombreCompleto;
         Buscador = new BuscadorCuentaViewModel(new BuscadorClientes(api));
         Buscador.Cambio += AlElegirClienteAsync;
         Renglones.CollectionChanged += (_, e) =>
@@ -168,6 +171,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     public string Usuario { get; }
 
+    private readonly string nombreUsuario;
+
     /// <summary>Presupuesto: fondo negro, como en el sistema anterior.</summary>
     public bool EsNegro => Modo == ModoTrabajo.Negro;
 
@@ -206,7 +211,13 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             Vendedores.Add(v);
         }
 
-        VendedorElegido ??= Vendedores.FirstOrDefault(v => v.Usuario.Equals(Usuario, StringComparison.OrdinalIgnoreCase));
+        // El que entró puede vender aunque no esté marcado como vendedor.
+        if (VendedorDe(Usuario) is null)
+        {
+            Vendedores.Add(new VendedorDto(Usuario, "", nombreUsuario));
+        }
+
+        VendedorElegido ??= VendedorPorDefecto();
         await Task.WhenAll(CargarCotizacionAsync(), CargarTablasAsync());
     }
 
@@ -695,8 +706,14 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         cargandoCliente = true;
         try
         {
+            var veniaFijo = !PuedeCambiarVendedor;
             Cliente = elegido;
             MostrarCliente();
+            if (veniaFijo || !PuedeCambiarVendedor)
+            {
+                VendedorElegido = VendedorPorDefecto();
+            }
+
             ListaElegida = Listas.FirstOrDefault(l => l.Valor == elegido.Lista) ?? Listas[0];
             // Arranca con la condición de su ficha: cuenta corriente, salvo que se le haya puesto contado.
             CondicionElegida = CondicionDe(PuedeCuentaCorriente && elegido.CondicionHabitual == nameof(CondicionVenta.CuentaCorriente)
@@ -704,11 +721,6 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             if (EsNotaPedido)
             {
                 Prioridad = elegido.PrioridadPedido;
-            }
-
-            if (elegido.Vendedor is { } v && Vendedores.FirstOrDefault(x => x.Usuario.Equals(v, StringComparison.OrdinalIgnoreCase)) is { } delCliente)
-            {
-                VendedorElegido = delCliente;
             }
 
             UsarTransporte(elegido.Transporte);
@@ -756,6 +768,11 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     }
 
     // ---------- Vendedor ----------
+
+    private VendedorDto? VendedorDe(string? usuario) => Vendedores.FirstOrDefault(v => v.Usuario.Equals(usuario, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>El que entró al sistema, salvo que el cliente tenga "Vendedor fijo" en su ficha.</summary>
+    private VendedorDto? VendedorPorDefecto() => (PuedeCambiarVendedor ? null : VendedorDe(Cliente!.Vendedor)) ?? VendedorDe(Usuario);
 
     /// <summary>Enter en el código de vendedor.</summary>
     [RelayCommand]
@@ -1561,7 +1578,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         GeneraRemito = false;
         Bultos = null;
         ValidaCuentaCorriente = true;
-        VendedorElegido = Vendedores.FirstOrDefault(v => v.Usuario.Equals(Usuario, StringComparison.OrdinalIgnoreCase));
+        VendedorElegido = VendedorPorDefecto();
         Medios.Reiniciar(0, null);
         cotizacionAplicada = null;
         MostrarCobro = false;

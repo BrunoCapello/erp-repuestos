@@ -1,3 +1,4 @@
+using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Infrastructure.Persistencia;
@@ -9,13 +10,17 @@ public sealed record BancoOrigen(string Codigo, string Nombre);
 
 public sealed record SucursalOrigen(string CodigoBanco, string Codigo, string Nombre, string? Direccion, string? Telefono);
 
-public sealed record BancosOrigen(IReadOnlyList<BancoOrigen> Bancos, IReadOnlyList<SucursalOrigen> Sucursales);
+/// <summary>Una cuenta propia, de las que se usan para transferencias y cheques.</summary>
+public sealed record CuentaOrigen(string CodigoBanco, string? CodigoSucursal, string Numero, string? Denominacion, string? Cbu, bool EnDolares, bool EmiteCheques);
 
-public sealed record InformeBancos(int BancosNuevos, int BancosYaCargados, int SucursalesNuevas, int SucursalesYaCargadas, IReadOnlyList<string> Avisos, bool Simulado);
+public sealed record BancosOrigen(IReadOnlyList<BancoOrigen> Bancos, IReadOnlyList<SucursalOrigen> Sucursales, IReadOnlyList<CuentaOrigen>? Cuentas = null);
+
+public sealed record InformeBancos(int BancosNuevos, int BancosYaCargados, int SucursalesNuevas, int SucursalesYaCargadas, IReadOnlyList<string> Avisos, bool Simulado,
+    int CuentasNuevas = 0, int CuentasYaCargadas = 0);
 
 /// <summary>
-/// Agrega los bancos y las sucursales del sistema anterior que falten. Lo que ya está cargado no se cambia: el banco se
-/// reconoce por el número (o por el nombre, si no lo tenía) y la sucursal por su número dentro del banco.
+/// Agrega los bancos, las sucursales y las cuentas propias del sistema anterior que falten. Lo que ya está cargado no se cambia: el banco se
+/// reconoce por el número (o por el nombre, si no lo tenía), la sucursal por su número dentro del banco y la cuenta por el suyo.
 /// </summary>
 public sealed class ServicioMigracionBancos(ErpDbContext contexto)
 {
@@ -94,14 +99,54 @@ public sealed class ServicioMigracionBancos(ErpDbContext contexto)
             avisos.Add($"Se saltearon {invalidas} sucursales sin número o sin nombre.");
         }
 
+        var (cuentasNuevas, cuentasIguales) = await CuentasAsync(origen, porCodigo, avisos, ct);
         if (!simular)
         {
             await contexto.SaveChangesAsync(ct);
         }
 
         contexto.ChangeTracker.Clear();
-        return new InformeBancos(bancosNuevos, bancosIguales, nuevas, iguales, avisos, simular);
+        return new InformeBancos(bancosNuevos, bancosIguales, nuevas, iguales, avisos, simular, cuentasNuevas, cuentasIguales);
     }
+
+    private async Task<(int Nuevas, int Iguales)> CuentasAsync(BancosOrigen origen, Dictionary<string, ItemTabla> bancos, List<string> avisos, CancellationToken ct)
+    {
+        var cargadas = await contexto.CuentasBancarias.AsNoTracking().Select(c => new { c.Numero, c.Nombre }).ToListAsync(ct);
+        var numeros = cargadas.Select(c => SoloCifras(c.Numero)).ToHashSet();
+        var nombres = cargadas.Select(c => c.Nombre).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int nuevas = 0, iguales = 0;
+        foreach (var o in origen.Cuentas ?? [])
+        {
+            if (Recortar(o.Numero, 50) is not { } numero || NumeroCheque.Codigo(o.CodigoBanco) is not { } codigo || !bancos.TryGetValue(codigo, out var banco))
+            {
+                avisos.Add("Se salteó una cuenta sin número o de un banco que no existe en el origen.");
+                continue;
+            }
+
+            if (!numeros.Add(SoloCifras(numero)))
+            {
+                iguales++;
+                continue;
+            }
+
+            // El nombre es lo que se escribe al cobrar: el del banco, y si ya hay otra del mismo banco, con el número.
+            var nombre = Recortar(o.Denominacion, 100) ?? banco.Nombre;
+            nombre = nombres.Add(nombre) ? nombre : $"{Recortar(nombre, 49)} {numero}";
+            nombres.Add(nombre);
+            var sucursal = NumeroCheque.Codigo(o.CodigoSucursal ?? "") is { } s
+                ? origen.Sucursales.FirstOrDefault(x => NumeroCheque.Codigo(x.CodigoBanco) == codigo && NumeroCheque.Codigo(x.Codigo) == s)?.Nombre : null;
+            contexto.CuentasBancarias.Add(new CuentaBancaria
+            {
+                Banco = banco.Nombre, Sucursal = Recortar(sucursal, 100), Numero = numero, Nombre = nombre, Cbu = Recortar(o.Cbu, 50),
+                Moneda = o.EnDolares ? Moneda.Dolares : Moneda.Pesos, EmiteCheques = o.EmiteCheques,
+            });
+            nuevas++;
+        }
+
+        return (nuevas, iguales);
+    }
+
+    private static string SoloCifras(string numero) => new(numero.Where(char.IsAsciiDigit).ToArray());
 
     private static string? Recortar(string? texto, int largo)
     {

@@ -27,11 +27,19 @@ public partial class VistaFacturacion : UserControl
             }
 
             return Task.CompletedTask; });
+        Vendedor.DropDownClosed += (_, _) =>
+        {
+            if (vm?.Cliente is not null)
+            {
+                Enfocar("Codigo", vm.Renglones.Last());
+            }
+        };
         Seleccion.Confirmado += () => Vm.ElegirArticulo(null);
         Enter(ListaFacturas, async () => await Vm.ElegirFacturaAsync());
         ListaFacturas.DoubleTapped += async (_, _) => await Vm.ElegirFacturaAsync();
 
-        // Grilla: Enter en cada celda. En los números, el primer Enter selecciona lo escrito y el segundo confirma.
+        // Grilla: Enter en cada celda. En los números, Enter confirma lo escrito; si no se tocó nada, primero lo selecciona.
+        _ = new SeleccionFilas(Grilla, fila => vm?.QuitarFila((RenglonVenta)fila));
         Grilla.AddHandler(KeyDownEvent, AlPresionarEnGrilla, RoutingStrategies.Bubble, handledEventsToo: true);
         Grilla.AddHandler(GotFocusEvent, (_, e) =>
         {
@@ -131,20 +139,6 @@ public partial class VistaFacturacion : UserControl
             return;
         }
 
-        if (e.Key == Key.Up && e.KeyModifiers == KeyModifiers.None)
-        {
-            e.Handled = true;
-            Mover(fila, (string)celda.Tag!, -1);
-            return;
-        }
-
-        if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.None)
-        {
-            e.Handled = true;
-            Mover(fila, (string)celda.Tag!, +1);
-            return;
-        }
-
         if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
         {
             return;
@@ -153,33 +147,24 @@ public partial class VistaFacturacion : UserControl
         e.Handled = true;
         switch (celda.Tag)
         {
+            case "Codigo" when fila.Cargado && !Teclado.Confirma(celda):
+                break;
             case "Codigo":
                 await vm.BuscarArticuloAsync(fila);
                 break;
             case "Descripcion":
                 vm.ConfirmarConcepto(fila);
                 break;
-            case "Cantidad" when !Teclado.TodoSeleccionado(celda):
+            case "Cantidad" when !Teclado.Confirma(celda):
                 break;
             case "Cantidad":
                 Enfocar("Bonificacion", fila);
                 break;
-            case "Bonificacion" or "Precio" when !Teclado.TodoSeleccionado(celda):
+            case "Bonificacion" or "Precio" when !Teclado.Confirma(celda):
                 break;
             case "Bonificacion" or "Precio":
                 vm.ConfirmarFila(fila);
                 break;
-        }
-    }
-
-    /// <summary>Flechas arriba y abajo: la misma celda en el renglón de al lado.</summary>
-    private void Mover(RenglonVenta fila, string campo, int paso)
-    {
-        var indice = Vm.Renglones.IndexOf(fila) + paso;
-        if (indice >= 0 && indice < Vm.Renglones.Count)
-        {
-            var destino = Vm.Renglones[indice];
-            Enfocar(destino.Cargado ? campo : "Codigo", destino);
         }
     }
 

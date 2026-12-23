@@ -72,6 +72,14 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
     /// <summary>Efectivo y dólares van una sola vez; de los demás puede haber varios.</summary>
     public bool SePuedeRepetir => Medio is not (MedioPago.Efectivo or MedioPago.Dolares or MedioPago.SaldoAFavor) && !(AProveedor && Medio == MedioPago.Cheque);
 
+    /// <summary>Hay más de un renglón de este medio: el que sobra se saca con ×. Los de la cartera tienen el suyo.</summary>
+    [ObservableProperty]
+    private bool sePuedeQuitar;
+
+    /// <summary>En una transferencia: lo que se escribió no es ninguna de las cuentas cargadas.</summary>
+    [ObservableProperty]
+    private string? aviso;
+
     /// <summary>Lo que se escribe: pesos, o dólares en el renglón de dólares.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Importe))]
@@ -205,15 +213,7 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     {
         fondos = api;
         this.compras = compras;
-        var propias = (await api.CuentasBancariasAsync()).Valor ?? [];
-        cuentasPropias = propias.Where(c => c.Moneda == "Pesos").ToList();
-        Cuentas = cuentasPropias.Select(c => c.Nombre).ToList();
-        foreach (var r in Renglones)
-        {
-            BuscarCuenta(r);
-        }
-
-        CuentasCheque = propias.Where(c => c.EmiteCheques).ToList();
+        await CargarCuentasAsync(api);
         if (!aProveedor)
         {
             await catalogo.CargarAsync(api);
@@ -223,6 +223,31 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         {
             chequeras = (await compras.ChequerasParaPagarAsync()).Valor ?? [];
             EnCartera = (await compras.CarteraParaPagarAsync()).Valor?.Select(c => new ChequeElegible(c)).ToList() ?? [];
+        }
+    }
+
+    private async Task CargarCuentasAsync(IApiFondos api)
+    {
+        if ((await api.CuentasBancariasAsync()).Valor is not { } propias)
+        {
+            return;
+        }
+
+        cuentasPropias = propias.Where(c => c.Moneda == "Pesos").ToList();
+        var nombres = cuentasPropias.Select(c => c.Nombre).ToList();
+        if (!nombres.SequenceEqual(Cuentas))
+        {
+            Cuentas = nombres;
+        }
+
+        foreach (var r in Renglones)
+        {
+            BuscarCuenta(r);
+        }
+
+        if (CuentasCheque.Count == 0)
+        {
+            CuentasCheque = propias.Where(c => c.EmiteCheques).ToList();
         }
     }
 
@@ -294,6 +319,7 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     {
         renglon.PropertyChanged -= AlCambiar;
         Renglones.Remove(renglon);
+        MarcarQuitables();
         Avisar();
     }
 
@@ -334,6 +360,9 @@ public sealed partial class MediosPagoViewModel : ObservableObject
 
     public decimal Diferencia => Total - Cargado;
 
+    /// <summary>Ya está todo asignado (los dólares pueden dejar menos de un centavo).</summary>
+    public bool Cubierto => Cargado != 0 && Math.Abs(Diferencia) <= 0.009m;
+
     /// <summary>Lo cargado, sumado por medio ("Total efectivo", "Total cheques"...).</summary>
     public IReadOnlyList<TotalMedio> TotalesPorMedio => Renglones.GroupBy(r => r.Nombre).Select(g => new TotalMedio(g.Key, g.Sum(r => r.Importe))).ToList();
 
@@ -352,13 +381,13 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         Renglones.Clear();
         MostrarCartera = false;
         MedioPago[] medios = aProveedor
-            ? [MedioPago.Efectivo, MedioPago.Dolares, MedioPago.Transferencia, MedioPago.Cheque, MedioPago.ChequePropio]
-            : [MedioPago.Efectivo, MedioPago.Dolares, MedioPago.Tarjeta, MedioPago.Transferencia, MedioPago.Cheque];
+            ? [MedioPago.Efectivo, MedioPago.Transferencia, MedioPago.Cheque, MedioPago.ChequePropio]
+            : [MedioPago.Efectivo, MedioPago.Tarjeta, MedioPago.Transferencia, MedioPago.Cheque];
         foreach (var medio in total < 0 ? medios : [.. medios, MedioPago.Retencion]) // en una devolución no hay retenciones
         {
             Insertar(Renglones.Count, new RenglonMedio(medio)
             {
-                AProveedor = aProveedor, Cotizacion = medio == MedioPago.Dolares ? cotizacion : null, Detalle = ImpuestoHabitual(medio), Banco = NuevoBanco(medio),
+                AProveedor = aProveedor, Detalle = ImpuestoHabitual(medio), Banco = NuevoBanco(medio),
             });
         }
 
@@ -366,6 +395,9 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         {
             Insertar(Renglones.Count, new RenglonMedio(MedioPago.SaldoAFavor) { AFavor = aFavor });
         }
+
+        // Los dólares no se usan: van al final y no se cargan desde acá.
+        Insertar(Renglones.Count, new RenglonMedio(MedioPago.Dolares) { AProveedor = aProveedor, Cotizacion = cotizacion });
 
         if (aProveedor && CuentasCheque.Count > 0)
         {
@@ -376,6 +408,10 @@ public sealed partial class MediosPagoViewModel : ObservableObject
 
         Total = total;
         Avisar();
+        if (total != 0 && fondos is not null && !aProveedor)
+        {
+            _ = CargarCuentasAsync(fondos); // por si se cargó una cuenta después de abrir la pantalla
+        }
     }
 
     /// <summary>Lo que retiene un cliente es casi siempre Ingresos Brutos.</summary>
@@ -421,19 +457,19 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         }
     }
 
-    /// <summary>El segundo Enter: con el monto vacío carga lo que falta; con todo asignado, cierra.</summary>
+    /// <summary>El segundo Enter: con todo asignado, cierra (desde cualquier monto, también uno vacío); si no, con el monto vacío carga lo que falta.</summary>
     /// <returns>false si no hizo nada (sigue al campo que viene).</returns>
     public bool Enter(RenglonMedio renglon)
     {
-        if (renglon.Monto is null or 0)
+        if (Cubierto)
         {
-            Completar(renglon);
+            Completo?.Invoke();
             return true;
         }
 
-        if (Diferencia == 0)
+        if (renglon.Monto is null or 0)
         {
-            Completo?.Invoke();
+            Completar(renglon);
             return true;
         }
 
@@ -467,7 +503,22 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     {
         renglon.PropertyChanged += AlCambiar;
         Renglones.Insert(indice, renglon);
+        MarcarQuitables();
     }
+
+    private void MarcarQuitables()
+    {
+        foreach (var r in Renglones)
+        {
+            r.SePuedeQuitar = r.SePuedeRepetir && Renglones.Count(x => x.Medio == r.Medio) > 1;
+        }
+    }
+
+    /// <summary>Al salir de la cuenta de una transferencia: si lo escrito no es ninguna, se avisa (igual se puede seguir).</summary>
+    public void ControlarCuenta(RenglonMedio renglon) =>
+        renglon.Aviso = !renglon.EsTransferencia || string.IsNullOrWhiteSpace(renglon.Detalle) || renglon.CuentaPropia is not null ? null
+            : Cuentas.Count == 0 ? "No hay cuentas cargadas: por eso no se completa. Se cargan en Bancos y cheques > Bancos > Cuentas bancarias."
+            : $"No hay ninguna cuenta que coincida con \"{renglon.Detalle.Trim()}\". Las que hay: {string.Join(", ", Cuentas)}.";
 
     private void AlCambiar(object? sender, PropertyChangedEventArgs e)
     {
@@ -477,6 +528,7 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         }
         else if (e.PropertyName == nameof(RenglonMedio.Detalle))
         {
+            ((RenglonMedio)sender!).Aviso = null;
             BuscarCuenta((RenglonMedio)sender!);
         }
         else if (e.PropertyName == nameof(RenglonMedio.CuentaCheque))

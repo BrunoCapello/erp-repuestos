@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 //   ErpRepuestos.Importador --fotos "<carpeta>" --erp "<conexión PostgreSQL>" [--flexxus "<conexión Firebird>"] [--por-nombre] [--aplicar]
 // Con --fotos carga solo las fotos: no toca artículos, clientes ni stock.
 //   ErpRepuestos.Importador --solo-bancos --flexxus "<conexión Firebird>" --erp "<conexión PostgreSQL>" [--aplicar]
-// Con --solo-bancos agrega los bancos y las sucursales que falten: no toca nada más. En la importación completa también van.
+// Con --solo-bancos agrega los bancos, las sucursales y las cuentas propias que falten: no toca nada más. En la importación completa también van.
 // Con --tramos no se copian los márgenes de cada artículo (los precios salen de la tabla por tramos).
 
 var opciones = Argumentos.Leer(args);
@@ -23,7 +23,7 @@ if (opciones is null)
           --erp      ej. "Host=localhost;Port=5433;Database=erp;Username=erp;Password=erp"
           --flexxus-compras  la segunda base (DB-MLT...), para que el último ingreso de cada artículo cuente también esas compras
           --tramos   no copia el margen de cada artículo: los precios salen de la tabla por tramos
-          --solo-bancos  agrega únicamente los bancos y las sucursales que falten: no toca artículos, clientes ni stock
+          --solo-bancos  agrega únicamente los bancos, las sucursales y las cuentas propias que falten: no toca artículos, clientes ni stock
           --aplicar  graba los cambios (sin esto, solo simula)
 
         Solo las fotos: ErpRepuestos.Importador --fotos "<carpeta>" --erp "<conexión PostgreSQL>" [--flexxus "<conexión Firebird>"] [--por-nombre] [--aplicar]
@@ -79,6 +79,7 @@ async Task ImportarBancosAsync()
     var bancos = await alcance.ServiceProvider.GetRequiredService<ServicioMigracionBancos>().ImportarAsync(await lector.LeerBancosAsync(), simular: !opciones.Aplicar);
     Console.WriteLine($"  Bancos nuevos: {bancos.BancosNuevos}, ya cargados: {bancos.BancosYaCargados}");
     Console.WriteLine($"  Sucursales nuevas: {bancos.SucursalesNuevas}, ya cargadas: {bancos.SucursalesYaCargadas}");
+    Console.WriteLine($"  Cuentas propias nuevas: {bancos.CuentasNuevas}, ya cargadas: {bancos.CuentasYaCargadas}");
     foreach (var aviso in bancos.Avisos)
     {
         Console.WriteLine($"  Aviso: {aviso}");

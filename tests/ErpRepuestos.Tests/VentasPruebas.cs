@@ -241,6 +241,20 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
             new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(1210)]), Ct);
         Assert.Contains("modo gris", await enGris.Content.ReadAsStringAsync(Ct));
 
+        // Las notas de pedido van solo en blanco.
+        var pedido = await negro.PostAsJsonAsync("/comprobantes", new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(articulo.Id, 1)], []), Ct);
+        Assert.Contains("se hacen en modo blanco", await pedido.Content.ReadAsStringAsync(Ct));
+
+        // Cambiar la contraseña no saca del modo.
+        foreach (var (actual, nueva) in new[] { (ApiDePrueba.ClaveAdmin, "Transitoria1"), ("Transitoria1", ApiDePrueba.ClaveAdmin) })
+        {
+            var cambio = await negro.PostAsJsonAsync("/auth/cambiar-clave", new { claveActual = actual, claveNueva = nueva }, Ct);
+            Assert.Equal(HttpStatusCode.OK, cambio.StatusCode);
+            var token = (await cambio.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct)).GetProperty("accessToken").GetString();
+            negro.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            Assert.Equal("Negro", (await negro.GetFromJsonAsync<SesionModo>("/auth/yo", Ct))!.Modo);
+        }
+
         // Volver a blanco no pide clave.
         Assert.Equal(HttpStatusCode.OK, (await negro.PostAsJsonAsync("/auth/modo", new CambioModoDto("Blanco", null), Ct)).StatusCode);
     }

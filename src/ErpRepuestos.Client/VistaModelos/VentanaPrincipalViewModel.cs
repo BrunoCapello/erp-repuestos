@@ -17,23 +17,26 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// </summary>
 public partial class VentanaPrincipalViewModel : ObservableObject
 {
-    private readonly IApiUsuarios apiUsuarios;
-    private readonly IApiRoles apiRoles;
-    private readonly IApiAuditoria apiAuditoria;
-    private readonly IApiArticulos apiArticulos;
-    private readonly IClienteApi? apiSesion;
-    private readonly IApiStock? apiStock;
-    private readonly IApiClientes? apiClientes;
-    private readonly IApiVentas? apiVentas;
-    private readonly ICuentas? cuentasClientes;
-    private readonly IApiFondos? apiFondos;
-    private readonly IApiCompras? apiCompras;
-    private readonly ICuentas? cuentasProveedores;
-    private readonly IApiEmpresa? apiEmpresa;
+    private IApiUsuarios apiUsuarios;
+    private IApiRoles apiRoles;
+    private IApiAuditoria apiAuditoria;
+    private IApiArticulos apiArticulos;
+    private IClienteApi? apiSesion;
+    private IApiStock? apiStock;
+    private IApiClientes? apiClientes;
+    private IApiVentas? apiVentas;
+    private ICuentas? cuentasClientes;
+    private IApiFondos? apiFondos;
+    private IApiCompras? apiCompras;
+    private ICuentas? cuentasProveedores;
+    private IApiEmpresa? apiEmpresa;
     private readonly IImpresora impresora;
 
-    /// <summary>Lo que se abre después de cambiar de modo (ej. elegir "Presupuesto" estando en blanco).</summary>
-    private TipoComprobante? abrirAlCambiarModo;
+    /// <summary>La conexión de cada modo en el que se entró: las pantallas de un modo siguen andando aunque se pase a otro.</summary>
+    private readonly Dictionary<ModoTrabajo, ClienteApi> conexiones = [];
+
+    /// <summary>Lo que se abre después de cambiar de modo (ej. elegir "Nota de pedido" estando en negro).</summary>
+    private string? abrirAlCambiarModo;
 
     /// <param name="apiSesion">Para cambiar la clave propia; sin ella el botón no se muestra.</param>
     /// <param name="apiStock">Para las pantallas de stock; sin ella quedan "en construcción".</param>
@@ -74,6 +77,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         var inicio = apiEmpresa is null ? new PestanaViewModel(Titulos.Inicio, "") : new InicioViewModel(apiEmpresa, AbrirSiPuede);
         Pestanas.Add(inicio);
         PestanaSeleccionada = inicio;
+        if (apiVentas is ClienteApi conexion)
+        {
+            conexiones[modo] = conexion;
+        }
     }
 
     /// <summary>Se dispara al elegir "Cerrar sesión".</summary>
@@ -109,19 +116,64 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         }
     }
 
-    /// <summary>Al volver a Inicio, los avisos pueden haber cambiado por lo que se hizo en las otras pestañas.</summary>
+    /// <summary>
+    /// El modo acompaña a la pestaña: una pantalla de presupuestos es de negro aunque se la haya dejado abierta desde blanco.
+    /// Al volver a Inicio o a la planilla de pedidos, los datos pueden haber cambiado por lo que se hizo en las otras pestañas.
+    /// </summary>
     partial void OnPestanaSeleccionadaChanged(PestanaViewModel? value)
     {
+        if (value?.ModoPropio is { } propio && propio != Modo)
+        {
+            Usar(propio);
+        }
+
         if (value is InicioViewModel inicio)
         {
             _ = inicio.ActualizarAsync();
         }
+        else if (value is PlanillaPedidosViewModel { Abierta: false } planilla)
+        {
+            _ = planilla.BuscarAsync();
+        }
+    }
+
+    /// <summary>Pasa a un modo en el que ya se entró: lo que se abra de acá en más es de ese modo.</summary>
+    private void Usar(ModoTrabajo nuevo)
+    {
+        Modo = nuevo;
+        if (!conexiones.TryGetValue(nuevo, out var api))
+        {
+            return;
+        }
+
+        (apiUsuarios, apiRoles, apiAuditoria, apiArticulos, apiVentas) = (api, api, api, api, api);
+        apiSesion = apiSesion is null ? null : api;
+        apiStock = apiStock is null ? null : api;
+        apiClientes = apiClientes is null ? null : api;
+        apiFondos = apiFondos is null ? null : api;
+        apiCompras = apiCompras is null ? null : api;
+        apiEmpresa = apiEmpresa is null ? null : api;
+        cuentasClientes = cuentasClientes is null ? null : api.CuentasClientes;
+        cuentasProveedores = cuentasProveedores is null ? null : api.CuentasProveedores;
+        foreach (var inicio in Pestanas.OfType<InicioViewModel>())
+        {
+            inicio.UsarApi(api);
+        }
+    }
+
+    /// <summary>Una pantalla que depende del modo se busca entre las de este modo: puede haber una igual del otro.</summary>
+    private PestanaViewModel? Buscar(string titulo) => Pestanas.FirstOrDefault(p => p.Titulo == titulo && (p.ModoPropio is null || p.ModoPropio == Modo));
+
+    private void Agregar(PestanaViewModel nueva)
+    {
+        nueva.ModoPropio = nueva is IDependeDelModo ? Modo : null;
+        Pestanas.Add(nueva);
     }
 
     [RelayCommand]
     private void Abrir(string titulo)
     {
-        if (apiVentas is not null && titulo is Titulos.Factura or Titulos.NotaCredito or Titulos.NotaDebito or Titulos.Presupuesto or Titulos.NotaPedido or Titulos.Remito)
+        if (apiVentas is not null && titulo is Titulos.Factura or Titulos.NotaCredito or Titulos.NotaDebito or Titulos.NotaPedido or Titulos.Remito)
         {
             var tipo = titulo switch
             {
@@ -131,15 +183,21 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 Titulos.Remito => TipoComprobante.Remito,
                 _ => TipoComprobante.Factura,
             };
-            AbrirComprobante(tipo, titulo == Titulos.Presupuesto);
+            AbrirComprobante(tipo);
             return;
         }
 
-        var existente = Pestanas.FirstOrDefault(p => p.Titulo == titulo);
+        if (titulo == Titulos.PlanillaPedidos && Modo == ModoTrabajo.Negro)
+        {
+            PedirModo(ModoTrabajo.Blanco, titulo, AvisoPedidos);
+            return;
+        }
+
+        var existente = Buscar(titulo);
         if (existente is null)
         {
             existente = Crear(titulo);
-            Pestanas.Add(existente);
+            Agregar(existente);
         }
 
         PestanaSeleccionada = existente;
@@ -320,7 +378,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var emitidos = new ComprobantesViewModel(apiVentas, titulo == Titulos.RemitosSinFacturar);
                 emitidos.NotaCreditoPedida += factura =>
                 {
-                    AbrirComprobante(TipoComprobante.NotaCredito, false);
+                    AbrirComprobante(TipoComprobante.NotaCredito);
                     if (PestanaSeleccionada is FacturacionViewModel nota)
                     {
                         _ = nota.TraerOriginalAsync(factura);
@@ -501,12 +559,21 @@ public partial class VentanaPrincipalViewModel : ObservableObject
     [ObservableProperty]
     private string? errorModo;
 
+    /// <summary>Por qué se pide cambiar de modo, si no lo pidió la persona.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoCambiarModo))]
+    private string? avisoModo;
+
+    public string TextoCambiarModo => AvisoModo is null ? "Cambiar" : "Cambiar a modo blanco";
+
+    private const string AvisoPedidos = "Las notas de pedido se hacen en modo blanco.";
+
     /// <summary>Se dispara al abrir el cambio de modo, para que la vista lleve el foco a la clave.</summary>
     public event Action? CambioModoAbierto;
 
     /// <summary>F4: factura en blanco, presupuesto en negro.</summary>
     [RelayCommand(CanExecute = nameof(PuedeCambiarModo))]
-    private void AbrirFacturacion() => AbrirComprobante(TipoComprobante.Factura, false);
+    private void AbrirFacturacion() => AbrirComprobante(TipoComprobante.Factura);
 
     /// <summary>Ctrl+2: elegir el modo y escribir su clave.</summary>
     [RelayCommand(CanExecute = nameof(PuedeCambiarModo))]
@@ -535,7 +602,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
             return;
         }
 
-        var r = await apiVentas.CambiarModoAsync(ModoElegido.Modo.ToString(), PideClave ? ClaveModo : null);
+        var r = await apiVentas.EntrarEnModoAsync(ModoElegido.Modo.ToString(), PideClave ? ClaveModo : null);
         if (!r.Correcto)
         {
             ErrorModo = r.Error;
@@ -543,18 +610,18 @@ public partial class VentanaPrincipalViewModel : ObservableObject
             return;
         }
 
-        Modo = Enum.Parse<ModoTrabajo>(r.Valor!.Modo);
+        var nuevo = ModoElegido.Modo;
+        conexiones[nuevo] = r.Valor!;
         ClaveModo = "";
         MostrarCambioModo = false;
+        Usar(nuevo);
 
-        // Lo que se estaba cargando o mirando era del modo anterior.
-        foreach (var abierta in Pestanas.Where(p => p is IDependeDelModo).ToList())
+        // Lo del modo anterior queda abierto, pero se pasa a algo del nuevo: lo último que se abrió, o Inicio.
+        if (PestanaSeleccionada?.ModoPropio is { } deOtro && deOtro != nuevo)
         {
-            Pestanas.Remove(abierta);
+            PestanaSeleccionada = Pestanas.LastOrDefault(p => p.ModoPropio == nuevo) ?? Pestanas[0];
         }
-
-        PestanaSeleccionada ??= Pestanas.LastOrDefault();
-        if (PestanaSeleccionada is InicioViewModel inicio)
+        else if (PestanaSeleccionada is InicioViewModel inicio)
         {
             _ = inicio.ActualizarAsync(); // cada modo ve lo suyo
         }
@@ -564,16 +631,17 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     private void AbrirPendiente()
     {
-        if (abrirAlCambiarModo is { } tipo)
+        if (abrirAlCambiarModo is { } titulo)
         {
             abrirAlCambiarModo = null;
-            AbrirComprobante(tipo, false);
+            Abrir(titulo);
         }
     }
 
-    private void PedirModo(ModoTrabajo sugerido, TipoComprobante? despues)
+    private void PedirModo(ModoTrabajo sugerido, string? despues, string? aviso = null)
     {
         abrirAlCambiarModo = despues;
+        AvisoModo = aviso;
         ModoElegido = Modos.First(m => m.Modo == sugerido);
         ClaveModo = "";
         ErrorModo = null;
@@ -581,22 +649,21 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         CambioModoAbierto?.Invoke();
     }
 
-    /// <param name="pidePresupuesto">"Presupuesto" del menú: si no se está en negro, primero pide el cambio de modo.</param>
-    private void AbrirComprobante(TipoComprobante tipo, bool pidePresupuesto)
+    private void AbrirComprobante(TipoComprobante tipo)
     {
         if (apiVentas is null)
         {
             return;
         }
 
-        if (pidePresupuesto && Modo != ModoTrabajo.Negro)
+        if (tipo == TipoComprobante.NotaPedido && Modo != ModoTrabajo.Blanco)
         {
-            PedirModo(ModoTrabajo.Negro, tipo);
+            PedirModo(ModoTrabajo.Blanco, Titulos.NotaPedido, AvisoPedidos);
             return;
         }
 
         var titulo = FacturacionViewModel.TituloPara(Modo, tipo);
-        var existente = Pestanas.FirstOrDefault(p => p.Titulo == titulo);
+        var existente = Buscar(titulo);
         if (existente is null)
         {
             var permiso = tipo switch
@@ -607,11 +674,11 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 _ => Permisos.FacturasCrear,
             };
             existente = Modo == ModoTrabajo.Gris
-                ? new PestanaViewModel(titulo, "En modo gris no se hacen comprobantes. Cambiá de modo con Ctrl+2.")
+                ? new AvisoModoViewModel(titulo, "En modo gris no se hacen comprobantes. Cambiá de modo con Ctrl+2.")
                 : !Sesion.TienePermiso(permiso)
-                    ? new PestanaViewModel(titulo, "Tu usuario no tiene permiso para hacer este comprobante.")
+                    ? new AvisoModoViewModel(titulo, "Tu usuario no tiene permiso para hacer este comprobante.")
                     : new FacturacionViewModel(apiVentas, Sesion, Modo, tipo, apiArticulos);
-            Pestanas.Add(existente);
+            Agregar(existente);
             if (existente is FacturacionViewModel comprobante)
             {
                 _ = comprobante.IniciarAsync(); // vendedores, cotización y opciones de los combos

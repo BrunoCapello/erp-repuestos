@@ -27,6 +27,10 @@ public partial class VentanaPrincipal : Window
                     {
                         ClaveModo.Focus();
                     }
+                    else if (vm.AvisoModo is not null)
+                    {
+                        BotonModo.Focus(NavigationMethod.Tab);
+                    }
                     else
                     {
                         ComboModo.Focus();

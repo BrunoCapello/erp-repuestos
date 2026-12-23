@@ -9,15 +9,12 @@ using ErpRepuestos.Client.VistaModelos;
 namespace ErpRepuestos.Client.Vistas;
 
 /// <summary>
-/// Teclado de la planilla de notas de pedido. En Preparado y Cantidad, el primer Enter selecciona lo escrito y el
-/// segundo confirma y pasa al campo siguiente; en el código, un Enter busca el artículo (código, código de origen o descripción).
+/// Teclado de la planilla de notas de pedido. Enter confirma lo escrito y pasa al campo siguiente; si no se
+/// tocó nada, en Preparado pone lo pendiente y en los demás selecciona el contenido. Las flechas cambian de renglón; en el código, un Enter busca el artículo (código, código de origen o descripción).
 /// </summary>
 public partial class VistaPlanillaPedidos : UserControl
 {
     private PlanillaPedidosViewModel? vm;
-
-    /// <summary>La celda donde ya se dio el primer Enter: lo que se escriba después se confirma con el segundo.</summary>
-    private TextBox? conPrimerEnter;
 
     public VistaPlanillaPedidos()
     {
@@ -46,7 +43,7 @@ public partial class VistaPlanillaPedidos : UserControl
                 await vm.AbrirCommand.ExecuteAsync(null);
             }
         };
-        Grilla.AddHandler(LostFocusEvent, (_, _) => conPrimerEnter = null, RoutingStrategies.Bubble, handledEventsToo: true);
+        _ = new SeleccionFilas(Grilla, fila => vm?.QuitarRenglon((RenglonPlanilla)fila));
         Grilla.AddHandler(KeyDownEvent, AlPresionarEnGrilla, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(KeyDownEvent, async (_, e) =>
         {
@@ -63,7 +60,17 @@ public partial class VistaPlanillaPedidos : UserControl
             }
         }, RoutingStrategies.Tunnel);
         Seleccion.Confirmado += () => vm?.ElegirArticulo();
-        AttachedToVisualTree += (_, _) => Enfocar("Lista", null);
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (vm is { Abierta: true })
+            {
+                Enfocar("Preparado", vm.Renglones.FirstOrDefault());
+            }
+            else
+            {
+                Enfocar("Lista", null);
+            }
+        };
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -102,34 +109,33 @@ public partial class VistaPlanillaPedidos : UserControl
             return;
         }
 
-        if (e.Key is Key.Up or Key.Down && e.KeyModifiers == KeyModifiers.None)
-        {
-            e.Handled = true;
-            var indice = vm.Renglones.IndexOf(fila) + (e.Key == Key.Up ? -1 : 1);
-            if (indice >= 0 && indice < vm.Renglones.Count)
-            {
-                var destino = vm.Renglones[indice];
-                Enfocar(destino.Cargado ? (string)celda.Tag! : "Codigo", destino);
-            }
-
-            return;
-        }
-
         if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
         {
             return;
         }
 
         e.Handled = true;
-        if ((string)celda.Tag! != "Codigo" && origen.FindAncestorOfType<TextBox>(includeSelf: true) is { } texto
-            && texto != conPrimerEnter && !TodoSeleccionado(texto))
+
+        // Sin escribir nada, el primer Enter pone todo lo pendiente y el segundo lo confirma y baja.
+        if (Equals(celda.Tag, "Preparado") && !Teclado.Editado(celda))
         {
-            conPrimerEnter = texto;
-            texto.SelectAll(); // primer Enter: selecciona
+            if (vm.PrepararPendiente(fila))
+            {
+                Dispatcher.UIThread.Post(() => Teclado.SeleccionarTodo(celda), DispatcherPriority.Background);
+            }
+            else
+            {
+                vm.ConfirmarPreparado(fila);
+            }
+
             return;
         }
 
-        conPrimerEnter = null;
+        if ((!Equals(celda.Tag, "Codigo") || fila.Cargado) && !Teclado.Confirma(celda))
+        {
+            return;
+        }
+
         switch (celda.Tag)
         {
             case "Codigo":
@@ -145,13 +151,6 @@ public partial class VistaPlanillaPedidos : UserControl
                 Enfocar("Preparado", fila);
                 break;
         }
-    }
-
-    private static bool TodoSeleccionado(TextBox texto)
-    {
-        var largo = texto.Text?.Length ?? 0;
-        return largo == 0 || (Math.Min(texto.SelectionStart, texto.SelectionEnd) == 0
-            && Math.Max(texto.SelectionStart, texto.SelectionEnd) == largo);
     }
 
     private void Enfocar(string campo, RenglonPlanilla? fila)
@@ -187,13 +186,8 @@ public partial class VistaPlanillaPedidos : UserControl
                 return;
             }
 
-            // Preparado, como en el sistema anterior: el foco llega sin seleccionar; el primer Enter selecciona,
-            // se escribe la cantidad y el segundo Enter confirma.
-            celda?.Focus(NavigationMethod.Tab);
-            if (celda?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } texto)
-            {
-                Dispatcher.UIThread.Post(() => texto.SelectionStart = texto.SelectionEnd = texto.Text?.Length ?? 0);
-            }
+            // El foco llega sin seleccionar: se escribe la cantidad, o Enter pone lo pendiente.
+            Teclado.EnfocarSinSeleccionar(celda, resaltar: true);
         }, DispatcherPriority.Background);
     }
 }

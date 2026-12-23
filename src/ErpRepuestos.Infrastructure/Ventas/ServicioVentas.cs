@@ -100,6 +100,11 @@ public sealed class ServicioVentas(
             return Invalido("tipo", "El tipo tiene que ser Factura, NotaCredito, NotaDebito, NotaPedido o Remito.");
         }
 
+        if (tipo == TipoComprobante.NotaPedido && circuito != Circuito.Blanco)
+        {
+            return Invalido("modo", "Las notas de pedido se hacen en modo blanco.");
+        }
+
         var cliente = await contexto.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == pedido.ClienteId, ct);
         if (cliente is null)
         {
@@ -844,10 +849,11 @@ public sealed class ServicioVentas(
             Comprobante = c,
             Estado = c.Anulado ? EstadoPedido.Anulado
                 : !c.Items.Any(i => i.CantidadFacturada < i.Cantidad) ? EstadoPedido.Finalizado
+                : !c.Items.Any(i => i.CantidadConfirmada < i.Cantidad) ? EstadoPedido.Preparado
                 : c.Items.Any(i => i.CantidadConfirmada > 0) ? EstadoPedido.EnProceso
                 : EstadoPedido.SinEmpezar,
         }).Where(x => (filtro.SinEmpezar && x.Estado == EstadoPedido.SinEmpezar)
-            || (filtro.EnProceso && x.Estado == EstadoPedido.EnProceso)
+            || (filtro.EnProceso && (x.Estado == EstadoPedido.EnProceso || x.Estado == EstadoPedido.Preparado))
             || (filtro.Finalizados && x.Estado == EstadoPedido.Finalizado)
             || (filtro.Anulados && x.Estado == EstadoPedido.Anulado));
 
@@ -870,6 +876,7 @@ public sealed class ServicioVentas(
     {
         SinEmpezar,
         EnProceso,
+        Preparado,
         Finalizado,
         Anulado,
     }

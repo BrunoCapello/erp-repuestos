@@ -249,7 +249,7 @@
       <TabControl.ItemTemplate>
         <DataTemplate x:DataType="vm:PestanaViewModel">
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBlock Text="{Binding Titulo}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding TextoPestana}" VerticalAlignment="Center" />
             <Button Classes="icono" Padding="3" ToolTip.Tip="Cerrar pestaña" IsVisible="{Binding SePuedeCerrar}"
                     Command="{Binding #Ventana.((vm:VentanaPrincipalViewModel)DataContext).CerrarCommand}"
                     CommandParameter="{Binding}">
@@ -271,7 +271,8 @@
     <Border Classes="modal" Width="360" HorizontalAlignment="Center" VerticalAlignment="Center">
       <StackPanel Spacing="10">
         <TextBlock Text="Cambiar de modo" FontSize="18" FontWeight="SemiBold" />
-        <ComboBox x:Name="ComboModo" ItemsSource="{Binding Modos}" SelectedItem="{Binding ModoElegido}" HorizontalAlignment="Stretch">
+        <TextBlock Text="{Binding AvisoModo}" TextWrapping="Wrap" IsVisible="{Binding AvisoModo, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ComboBox x:Name="ComboModo" ItemsSource="{Binding Modos}" SelectedItem="{Binding ModoElegido}" HorizontalAlignment="Stretch" IsVisible="{Binding AvisoModo, Converter={x:Static ObjectConverters.IsNull}}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="vm:OpcionModo">
               <TextBlock Text="{Binding Nombre}" />
@@ -289,7 +290,7 @@
                    IsVisible="{Binding ErrorModo, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button Content="Cancelar" Command="{Binding CancelarCambioModoCommand}" />
-          <Button Classes="accent" Content="Cambiar" Command="{Binding CambiarModoCommand}" />
+          <Button x:Name="BotonModo" Classes="accent" Content="{Binding TextoCambiarModo}" Command="{Binding CambiarModoCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>

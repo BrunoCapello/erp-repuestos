@@ -60,8 +60,8 @@ public interface IApiVentas
 
     Task<ResultadoApi<ItemTablaDto>> CambiarActivoItemTablaAsync(string tipo, Guid id, bool activo);
 
-    /// <summary>Cambia de modo (Ctrl+2). Si sale bien, la sesión queda con el modo nuevo.</summary>
-    Task<ResultadoApi<Sesion>> CambiarModoAsync(string modo, string? clave);
+    /// <summary>Entra en un modo (Ctrl+2). Devuelve una conexión con ese modo; esta sigue en el que estaba.</summary>
+    Task<ResultadoApi<ClienteApi>> EntrarEnModoAsync(string modo, string? clave);
 
     Task<ResultadoApi<EstadoClavesModoDto>> EstadoClavesModoAsync();
 

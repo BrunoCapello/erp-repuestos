@@ -23,24 +23,29 @@
   </UserControl.Styles>
   <Panel>
   <DockPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="150,*,140">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="162,*,140" Margin="0,0,14,0">
       <TextBlock Text="Medio" Foreground="#555" />
       <TextBlock Grid.Column="2" Text="Monto" Foreground="#555" HorizontalAlignment="Right" />
     </Grid>
-    <ScrollViewer>
+    <ScrollViewer x:Name="Desplazable" Padding="0,0,14,0">
       <ItemsControl x:Name="Lista" ItemsSource="{Binding Renglones}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:RenglonMedio">
-            <Grid ColumnDefinitions="118,32,*,8,140" RowDefinitions="Auto,Auto" Margin="0,3">
+            <Grid ColumnDefinitions="118,56,*,8,140" RowDefinitions="Auto,Auto" Margin="0,3">
               <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" Classes="pie" Classes.cheque="{Binding EsCheque}" Margin="0,6,0,7" />
-              <Button Grid.Column="1" Content="+" Padding="7,1" Background="Transparent" Classes="pie" Classes.cheque="{Binding EsCheque}" Margin="0,2,0,3" IsTabStop="False" IsVisible="{Binding SePuedeRepetir}"
-                      ToolTip.Tip="Agregar otro renglón de este medio"
-                      Command="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).AgregarCommand}" CommandParameter="{Binding}" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Classes="pie" Classes.cheque="{Binding EsCheque}" Margin="0,2,0,3">
+                <Button Content="×" Padding="7,1" Background="Transparent" IsTabStop="False" IsVisible="{Binding SePuedeQuitar}"
+                        ToolTip.Tip="Sacar este renglón"
+                        Command="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).QuitarCommand}" CommandParameter="{Binding}" />
+                <Button Content="+" Padding="7,1" Background="Transparent" IsTabStop="False" IsVisible="{Binding SePuedeRepetir}"
+                        ToolTip.Tip="Agregar otro renglón de este medio"
+                        Command="{Binding $parent[UserControl].((vm:MediosPagoViewModel)DataContext).AgregarCommand}" CommandParameter="{Binding}" />
+              </StackPanel>
 
               <Grid Grid.Column="2" ColumnDefinitions="*,8,*" IsVisible="{Binding EsDolares}">
                 <StackPanel Spacing="1">
                   <TextBlock Classes="campo" Text="Cotización" />
-                  <NumericUpDown Value="{Binding Cotizacion}" Minimum="0" FormatString="N2" />
+                  <NumericUpDown Value="{Binding Cotizacion}" Minimum="0" FormatString="N2" IsEnabled="False" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="1">
                   <TextBlock Classes="campo" Text="En pesos" />
@@ -88,7 +93,7 @@
                   <TextBlock Classes="campo" Text="Fecha del cheque" />
                   <CalendarDatePicker SelectedDate="{Binding Fecha}" PlaceholderText="dd/mm/aaaa" HorizontalAlignment="Stretch" />
                 </StackPanel>
-                <ToggleButton Grid.Column="3" Content="…" IsChecked="{Binding MasDatos}" IsTabStop="False" Padding="6,2" Margin="4,22,0,0" VerticalAlignment="Top" Background="Transparent" ToolTip.Tip="Más datos del cheque: clearing, firmante, electrónico" />
+                <ToggleButton Grid.Column="3" Content="…" Tag="MasDatos" IsChecked="{Binding MasDatos}" IsTabStop="False" Padding="6,2" Margin="4,22,0,0" VerticalAlignment="Top" Background="Transparent" ToolTip.Tip="Más datos del cheque: clearing, firmante, electrónico" />
               </Grid>
 
               <Button Grid.Column="2" Tag="Cartera" IsVisible="{Binding EsElegirCartera}" HorizontalAlignment="Left"
@@ -133,10 +138,12 @@
 
               <StackPanel Grid.Column="4" Classes="pie" Classes.cheque="{Binding EsCheque}" Spacing="1" IsVisible="{Binding !EsElegirCartera}">
                 <TextBlock Classes="campo" Text="US$" HorizontalAlignment="Right" IsVisible="{Binding EsDolares}" />
-                <NumericUpDown Tag="Monto" Value="{Binding Monto}" FormatString="N2" IsReadOnly="{Binding MontoFijo}" />
+                <NumericUpDown Tag="Monto" Value="{Binding Monto}" FormatString="N2" IsReadOnly="{Binding MontoFijo}" IsEnabled="{Binding !EsDolares}" />
               </StackPanel>
 
-              <Border Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Background="#F4F6F9" CornerRadius="4" Padding="8,6" Margin="0,4,0,2">
+              <TextBlock Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Aviso}" Foreground="#9A5B00" TextWrapping="Wrap" Margin="0,2,0,0"
+                         IsVisible="{Binding Aviso, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Border Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Tag="PanelDatos" Background="#F4F6F9" CornerRadius="4" Padding="8,6" Margin="0,4,0,2">
                 <Border.IsVisible>
                   <MultiBinding Converter="{x:Static BoolConverters.And}">
                     <Binding Path="EsCheque" />

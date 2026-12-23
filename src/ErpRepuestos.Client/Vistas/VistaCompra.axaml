@@ -175,7 +175,7 @@
                       <Panel Grid.Column="9" IsVisible="{Binding $parent[UserControl].((vm:CompraViewModel)DataContext).DiscriminaIva}">
                         <ComboBox ItemsSource="{x:Static vm:CompraViewModel.Alicuotas}" SelectedItem="{Binding PorcentajeIva}" IsVisible="{Binding Cargado}" IsTabStop="False" HorizontalAlignment="Stretch" MinHeight="26" Padding="8,0" BorderThickness="0" Background="Transparent" />
                       </Panel>
-                      <Button Grid.Column="10" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent" IsVisible="{Binding Cargado}" ToolTip.Tip="Quitar el renglón (Ctrl+Supr)"
+                      <Button Grid.Column="10" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent" IsVisible="{Binding Cargado}" ToolTip.Tip="Quitar el renglón (Supr con la línea elegida, o Ctrl+Supr)"
                               Command="{Binding $parent[UserControl].((vm:CompraViewModel)DataContext).QuitarFilaCommand}" CommandParameter="{Binding}" />
                     </Grid>
                   </Border>

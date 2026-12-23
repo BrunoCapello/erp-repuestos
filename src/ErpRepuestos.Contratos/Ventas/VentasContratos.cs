@@ -356,7 +356,7 @@ public sealed record NotaPedidoResumenDto(
     string? Telefono = null);
 
 /// <summary>Cuántas notas de pedido hay en un estado y cuánto suman (el sumario al pie de la planilla).</summary>
-/// <param name="Estado">"SinEmpezar", "EnProceso", "Finalizado" o "Anulado".</param>
+/// <param name="Estado">"SinEmpezar", "EnProceso", "Preparado", "Finalizado" o "Anulado".</param>
 public sealed record TotalEstadoDto(string Estado, int Cantidad, decimal Total);
 
 /// <summary>Una página de la planilla. El sumario es de todo lo filtrado, no solo de la página.</summary>

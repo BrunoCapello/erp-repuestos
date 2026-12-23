@@ -31,6 +31,7 @@ public partial class VistaCompra : UserControl
             vm.CerrarVentanita();
             return true;
         });
+        _ = new SeleccionFilas(Grilla, fila => vm?.QuitarFila((FilaCompra)fila));
         Grilla.AddHandler(KeyDownEvent, AlPresionarEnGrilla, RoutingStrategies.Bubble, handledEventsToo: true);
         Grilla.AddHandler(GotFocusEvent, (_, e) =>
         {
@@ -50,7 +51,7 @@ public partial class VistaCompra : UserControl
             if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None, Handled: false })
             {
                 e.Handled = true;
-                if (Teclado.TodoSeleccionado(NumeroPapel))
+                if (Teclado.Confirma(NumeroPapel))
                 {
                     Enfocar("Fecha", null);
                 }
@@ -161,16 +162,6 @@ public partial class VistaCompra : UserControl
                 e.Handled = true;
                 vm.QuitarFila(fila);
                 break;
-            case (Key.Up or Key.Down, KeyModifiers.None):
-                e.Handled = true;
-                var indice = vm.Filas.IndexOf(fila) + (e.Key == Key.Up ? -1 : 1);
-                if (indice >= 0 && indice < vm.Filas.Count)
-                {
-                    var destino = vm.Filas[indice];
-                    Enfocar(destino.Cargado ? campo : "Codigo", destino);
-                }
-
-                break;
             case (Key.Enter, KeyModifiers.Control) when campo == "Codigo":
                 e.Handled = true;
                 vm.UsarConcepto(fila, fila.Codigo);
@@ -182,11 +173,13 @@ public partial class VistaCompra : UserControl
         }
     }
 
-    /// <summary>Cantidad, precio y bonificación: el primer Enter selecciona lo escrito y el segundo sigue.</summary>
+    /// <summary>Cantidad, precio y bonificación: Enter confirma lo escrito y sigue; si no se tocó nada, primero lo selecciona.</summary>
     private async Task AvanzarAsync(CompraViewModel compra, FilaCompra fila, string campo, Control celda)
     {
         switch (campo)
         {
+            case "Codigo" when fila.Cargado && !Teclado.Confirma(celda):
+                break;
             case "Codigo":
                 await compra.BuscarArticuloAsync(fila);
                 break;
@@ -197,7 +190,7 @@ public partial class VistaCompra : UserControl
                 Enfocar("Cantidad", fila);
                 break;
             default:
-                if (!Teclado.TodoSeleccionado(celda))
+                if (!Teclado.Confirma(celda))
                 {
                     break;
                 }

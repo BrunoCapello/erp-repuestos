@@ -12,7 +12,7 @@ using ErpRepuestos.Domain.Ventas;
 namespace ErpRepuestos.Client.VistaModelos;
 
 /// <summary>Un renglón de la compra, que se edita en la grilla. Sin artículo es un gasto o servicio (flete, luz).</summary>
-public sealed partial class FilaCompra : ObservableObject
+public sealed partial class FilaCompra : ObservableObject, IFilaCopiable
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Cargado), nameof(EsArticulo), nameof(Total), nameof(AnchoBusqueda), nameof(TieneCodigoOrigen))]
@@ -96,6 +96,8 @@ public sealed partial class FilaCompra : ObservableObject
     public bool EsArticulo => Articulo is not null;
 
     public string Nombre => Articulo?.Codigo ?? Descripcion;
+
+    public DatosFila Datos => new(Articulo?.Codigo ?? Codigo, Descripcion, null, Cantidad, Bonificacion, Precio, Total);
 
     public decimal Total => !Cargado ? 0 : CalculadoraComprobante.Redondear((Cantidad ?? 0) * (Precio ?? 0) * (1 - (Bonificacion ?? 0) / 100m));
 }

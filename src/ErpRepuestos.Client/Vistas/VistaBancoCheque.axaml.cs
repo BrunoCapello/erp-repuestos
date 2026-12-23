@@ -22,8 +22,17 @@ public partial class VistaBancoCheque : UserControl
                 campo.IsDropDownOpen = false;
                 if (e.Handled)
                 {
-                    Teclado.TodoSeleccionado(campo);
+                    Teclado.SeleccionarTodo(campo);
                 }
+            }
+        }, RoutingStrategies.Tunnel);
+
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Tab && (e.Source as Control)?.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { } campo)
+            {
+                Completar(campo);
+                campo.IsDropDownOpen = false;
             }
         }, RoutingStrategies.Tunnel);
 

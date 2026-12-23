@@ -12,7 +12,8 @@ using ErpRepuestos.Contratos.Ventas;
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
-public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock, IApiClientes, IApiVentas
+/// <param name="otra">Cómo se arma otra conexión a la misma API, para trabajar en dos modos a la vez.</param>
+public sealed partial class ClienteApi(HttpClient http, Func<HttpClient>? otra = null) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock, IApiClientes, IApiVentas
 {
     public Task<ResultadoApi<PaginaDto<ClienteResumenDto>>> BuscarClientesVentaAsync(string texto) =>
         EnviarAsync<PaginaDto<ClienteResumenDto>>(() => http.GetAsync($"/clientes?texto={Uri.EscapeDataString(texto)}&tamano=50"));
@@ -102,8 +103,12 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
     public Task<ResultadoApi<ComprobanteDto>> EditarNotaPedidoAsync(Guid id, EditarNotaPedidoDto datos) =>
         EnviarAsync<ComprobanteDto>(() => http.PutAsJsonAsync($"/comprobantes/{id}/nota-pedido", datos));
 
-    public Task<ResultadoApi<Sesion>> CambiarModoAsync(string modo, string? clave) =>
-        ObtenerTokenYSesionAsync(() => http.PostAsJsonAsync("/auth/modo", new CambioModoDto(modo, clave)));
+    public async Task<ResultadoApi<ClienteApi>> EntrarEnModoAsync(string modo, string? clave)
+    {
+        var nueva = new ClienteApi(otra?.Invoke() ?? new HttpClient { BaseAddress = http.BaseAddress, Timeout = http.Timeout }, otra);
+        var r = await nueva.ObtenerTokenYSesionAsync(() => http.PostAsJsonAsync("/auth/modo", new CambioModoDto(modo, clave)));
+        return r.Correcto ? ResultadoApi<ClienteApi>.Ok(nueva) : ResultadoApi<ClienteApi>.Falla(r.Error!);
+    }
 
     public Task<ResultadoApi<IReadOnlyList<PendienteFacturarDto>>> PendientesAsync(Guid clienteId) =>
         EnviarAsync<IReadOnlyList<PendienteFacturarDto>>(() => http.GetAsync($"/comprobantes/pendientes?clienteId={clienteId}"));
