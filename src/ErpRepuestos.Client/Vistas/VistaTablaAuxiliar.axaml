@@ -34,7 +34,7 @@
             <StackPanel Margin="0,0,12,0">
               <TextBlock Text="{Binding Ayuda}" Foreground="#666" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
               <TextBlock Classes="etiqueta" Text="Código" />
-              <TextBox Text="{Binding Codigo}" IsReadOnly="{Binding Bloqueada}" MaxLength="20" PlaceholderText="Automático" Width="140" HorizontalAlignment="Left" />
+              <TextBox Text="{Binding Codigo}" IsReadOnly="{Binding Bloqueada}" MaxLength="20" PlaceholderText="{Binding AyudaCodigo}" Width="140" HorizontalAlignment="Left" />
               <TextBlock Classes="etiqueta" Text="Nombre" />
               <TextBox Text="{Binding Nombre}" IsReadOnly="{Binding Bloqueada}" MaxLength="100" />
               <CheckBox IsChecked="{Binding PorDefecto}" Content="Viene elegida en un comprobante nuevo" IsEnabled="{Binding Habilitada}" IsVisible="{Binding TienePorDefecto}" Margin="0,8,0,0" />

@@ -82,7 +82,9 @@ internal sealed class ChequeConfiguracion : IEntityTypeConfiguration<Cheque>
         builder.Property(c => c.Circuito).HasConversion<string>().HasMaxLength(10);
         builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(20);
         builder.Property(c => c.Banco).HasMaxLength(100);
+        builder.Property(c => c.CodigoBanco).HasMaxLength(NumeroCheque.LargoCodigo);
         builder.Property(c => c.Sucursal).HasMaxLength(100);
+        builder.Property(c => c.CodigoSucursal).HasMaxLength(NumeroCheque.LargoCodigo);
         builder.Property(c => c.Numero).HasMaxLength(50);
         builder.Property(c => c.Importe).HasPrecision(18, 2);
         builder.Property(c => c.CodigoElectronico).HasMaxLength(50);
@@ -97,6 +99,7 @@ internal sealed class ChequeConfiguracion : IEntityTypeConfiguration<Cheque>
         builder.Property(c => c.Destino).HasMaxLength(200);
         builder.HasOne<CuentaBancaria>().WithMany().HasForeignKey(c => c.CuentaBancariaId).OnDelete(DeleteBehavior.Restrict);
         builder.Ignore(c => c.Diferido);
+        builder.Ignore(c => c.NumeroCompleto);
         builder.HasOne<Cliente>().WithMany().HasForeignKey(c => c.ClienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Comprobante>().WithMany().HasForeignKey(c => c.ComprobanteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Recibo>().WithMany().HasForeignKey(c => c.ReciboId).OnDelete(DeleteBehavior.Restrict);
@@ -104,6 +107,20 @@ internal sealed class ChequeConfiguracion : IEntityTypeConfiguration<Cheque>
         builder.HasOne<PagoProveedor>().WithMany().HasForeignKey(c => c.PagoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(c => new { c.Estado, c.FechaCheque });
         builder.HasIndex(c => c.ClienteId);
+    }
+}
+
+internal sealed class SucursalBancoConfiguracion : IEntityTypeConfiguration<SucursalBanco>
+{
+    public void Configure(EntityTypeBuilder<SucursalBanco> builder)
+    {
+        builder.ToTable("sucursales_bancos");
+        builder.Property(s => s.Codigo).HasMaxLength(NumeroCheque.LargoCodigo);
+        builder.Property(s => s.Nombre).HasMaxLength(100);
+        builder.Property(s => s.Direccion).HasMaxLength(200);
+        builder.Property(s => s.Telefono).HasMaxLength(100);
+        builder.HasOne(s => s.Banco).WithMany().HasForeignKey(s => s.BancoId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(s => new { s.BancoId, s.Codigo }).IsUnique();
     }
 }
 

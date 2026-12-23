@@ -33,9 +33,16 @@ public class Cheque
 
     public required string Banco { get; set; }
 
+    /// <summary>El número del banco, 3 cifras. null: no se sabe.</summary>
+    public string? CodigoBanco { get; set; }
+
     public string? Sucursal { get; set; }
 
+    public string? CodigoSucursal { get; set; }
+
     public required string Numero { get; set; }
+
+    public string NumeroCompleto => NumeroCheque.Completo(CodigoBanco, CodigoSucursal, Numero);
 
     public decimal Importe { get; set; }
 

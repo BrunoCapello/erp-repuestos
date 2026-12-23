@@ -148,7 +148,7 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <TextBlock DockPanel.Dock="Right" Text="Enter en un monto vacío carga lo que falta" Foreground="#555" VerticalAlignment="Center" />
-            <TextBlock FontSize="17" FontWeight="SemiBold"><Run Text="Movimientos de caja" /><Run Text=" · " /><Run Text="{Binding Buscador.RazonSocial}" Foreground="#0F5FB8" /></TextBlock>
+            <TextBlock FontSize="17" FontWeight="SemiBold"><Run Text="Movimientos de caja" /><Run Text=" · " /><Run Text="{Binding Buscador.Elegida.RazonSocial}" Foreground="#0F5FB8" /></TextBlock>
           </DockPanel>
           <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <v:VistaMediosPago x:Name="Medios" DataContext="{Binding Medios}" />

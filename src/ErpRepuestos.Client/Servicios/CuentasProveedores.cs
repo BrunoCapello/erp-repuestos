@@ -18,9 +18,7 @@ public sealed partial class ClienteApi
 
         public TextosCuentas Textos => TextosCuentas.Proveedores;
 
-        public Task<ResultadoApi<CuentaElegida?>> PorCodigoAsync(string codigo) => buscador.PorCodigoAsync(codigo);
-
-        public Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> PorTextoAsync(string texto) => buscador.PorTextoAsync(texto);
+        public Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> BuscarAsync(string texto) => buscador.BuscarAsync(texto);
 
         /// <param name="remitos">No se usa: los proveedores no tienen remitos cargados.</param>
         public Task<ResultadoApi<CuentaCorrienteDto>> CuentaAsync(Guid id, bool remitos, bool todas) =>
@@ -35,8 +33,8 @@ public sealed partial class ClienteApi
         public Task<ResultadoApi<ReciboDto>> RegistrarAsync(NuevoReciboDto recibo) => api.MandarAsync<ReciboDto>("/compras/pagos", recibo);
 
         public Task<ResultadoApi<IReadOnlyList<ReciboResumenDto>>> RecibosAsync(FiltroRecibosDto f) =>
-            api.LeerAsync<IReadOnlyList<ReciboResumenDto>>("/compras/pagos" + Consulta(("desde", f.Desde), ("hasta", f.Hasta), ("codigo", f.Codigo), ("razonSocial", f.RazonSocial),
-                ("cuit", f.Cuit), ("numero", f.Numero), ("anulados", f.Anulados)));
+            api.LeerAsync<IReadOnlyList<ReciboResumenDto>>("/compras/pagos" + Consulta(("desde", f.Desde), ("hasta", f.Hasta), ("texto", f.Texto),
+                ("numero", f.Numero), ("anulados", f.Anulados)));
 
         public Task<ResultadoApi<ReciboDto>> ReciboAsync(Guid id) => api.LeerAsync<ReciboDto>($"/compras/pagos/{id}");
 

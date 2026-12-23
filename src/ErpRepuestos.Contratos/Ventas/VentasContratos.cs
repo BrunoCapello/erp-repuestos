@@ -58,10 +58,10 @@ public sealed record NuevoItemDto(
     long? ItemOrigenId = null);
 
 /// <summary>
-/// Medio: "Efectivo", "Dolares", "Tarjeta", "Transferencia", "Cheque" o "CuentaCorriente".
+/// Medio: "Efectivo", "Dolares", "Tarjeta", "Transferencia", "Cheque", "Retencion", "SaldoAFavor" o "CuentaCorriente".
 /// Importe en pesos (negativo en las notas de crédito). Dólares: MontoDolares y Cotizacion; el importe es su producto.
 /// Tarjeta: Detalle (tarjeta y plan), Cuotas y Numero (cupón). Transferencia: Detalle (cuenta).
-/// Cheque: Detalle (banco), Numero y Fecha.
+/// Cheque: Detalle (banco), Numero y Fecha. Retención: Detalle (impuesto) y Numero (certificado).
 /// En un pago a proveedor, "Cheque" es uno de la cartera (ChequeId; el importe es el suyo) y "ChequePropio" se emite:
 /// CuentaId, Numero, Fecha y si es electrónico.
 /// </summary>
@@ -81,6 +81,7 @@ public sealed record NuevoPagoDto(
 /// <summary>Los demás datos de un cheque recibido. Se pueden completar después, en la cartera.</summary>
 /// <param name="DelCliente">El cheque es del mismo cliente que lo entrega.</param>
 /// <param name="FechaClearing">Cuándo se acredita. Vacío: 2 días después de la fecha del cheque.</param>
+/// <param name="CodigoBanco">El número del banco (3 cifras). Vacío: se busca por el nombre.</param>
 public sealed record DatosChequeDto(
     string? Sucursal = null,
     DateOnly? FechaClearing = null,
@@ -91,13 +92,16 @@ public sealed record DatosChequeDto(
     bool Cruzado = false,
     string? Cuit = null,
     string? NumeroCuenta = null,
-    string? Titular = null);
+    string? Titular = null,
+    string? CodigoBanco = null,
+    string? CodigoSucursal = null);
 
 /// <summary>La cuenta corriente de un cliente en pocos números, para la factura.</summary>
 /// <param name="Saldo">Lo que debe.</param>
 /// <param name="Cheques">Cheques suyos que todavía no se cobraron: ocupan límite de crédito.</param>
 /// <param name="SinFacturar">Notas de pedido y remitos sin facturar: también ocupan límite.</param>
-public sealed record SaldoClienteDto(decimal Saldo, decimal Cheques, decimal SinFacturar = 0);
+/// <param name="AFavor">Notas de crédito y pagos a cuenta sin usar: sirven para pagar una factura de contado.</param>
+public sealed record SaldoClienteDto(decimal Saldo, decimal Cheques, decimal SinFacturar = 0, decimal AFavor = 0);
 
 /// <summary>Un importe que va a otra cuenta contable, como se ve en pantalla. Se suma al total, gravado al 21 %.</summary>
 public sealed record OtraCuentaDto(string Cuenta, decimal Importe);
@@ -259,13 +263,11 @@ public sealed record FiltroComprobantesDto(
     bool SinFacturar = false);
 
 /// <param name="Circuito">"Blanco" (facturas), "Negro" (presupuestos) o vacío (los dos). Solo cuenta en modo gris: en blanco y en negro se ve lo de cada uno.</param>
-/// <param name="CodigoCliente">Código exacto.</param>
-/// <param name="Texto">Parte de la razón social.</param>
+/// <param name="Texto">El cliente: código, CUIT completo o palabras del nombre.</param>
 public sealed record FiltroConsultaVentasDto(
     DateOnly? Desde = null,
     DateOnly? Hasta = null,
     string? Circuito = null,
-    string? CodigoCliente = null,
     string? Texto = null,
     string? Vendedor = null);
 

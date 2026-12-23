@@ -14,11 +14,8 @@ namespace ErpRepuestos.Client.Servicios;
 /// <summary>Habla con la API por HTTP y guarda el token de la sesión en memoria (nunca en disco).</summary>
 public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuarios, IApiRoles, IApiAuditoria, IApiArticulos, IApiStock, IApiClientes, IApiVentas
 {
-    public async Task<ResultadoApi<ClienteDto?>> ObtenerClientePorCodigoAsync(string codigo) =>
-        await ObtenerOpcionalAsync<ClienteDto>($"/clientes/codigo/{Uri.EscapeDataString(codigo.Trim())}");
-
     public Task<ResultadoApi<PaginaDto<ClienteResumenDto>>> BuscarClientesVentaAsync(string texto) =>
-        EnviarAsync<PaginaDto<ClienteResumenDto>>(() => http.GetAsync($"/clientes?texto={Uri.EscapeDataString(texto)}&tamano=30"));
+        EnviarAsync<PaginaDto<ClienteResumenDto>>(() => http.GetAsync($"/clientes?texto={Uri.EscapeDataString(texto)}&tamano=50"));
 
     public Task<ResultadoApi<ClienteDto>> ObtenerClienteVentaAsync(Guid id) =>
         EnviarAsync<ClienteDto>(() => http.GetAsync($"/clientes/{id}"));
@@ -57,7 +54,7 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
 
     public Task<ResultadoApi<ConsultaVentasDto>> ConsultarVentasAsync(FiltroConsultaVentasDto f) =>
         EnviarAsync<ConsultaVentasDto>(() => http.GetAsync("/ventas/consulta" + Consulta(
-            ("desde", f.Desde), ("hasta", f.Hasta), ("circuito", f.Circuito), ("codigoCliente", f.CodigoCliente), ("texto", f.Texto),
+            ("desde", f.Desde), ("hasta", f.Hasta), ("circuito", f.Circuito), ("texto", f.Texto),
             ("vendedor", f.Vendedor))));
 
     public Task<ResultadoApi<LibroIvaDto>> LibroIvaVentasAsync(FiltroLibroIvaDto filtro) => LibroIvaAsync("/ventas/libro-iva", filtro);
@@ -66,7 +63,7 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
 
     private Task<ResultadoApi<LibroIvaDto>> LibroIvaAsync(string ruta, FiltroLibroIvaDto f) =>
         EnviarAsync<LibroIvaDto>(() => http.GetAsync(ruta + Consulta(
-            ("desde", f.Desde), ("hasta", f.Hasta), ("codigo", f.Codigo), ("texto", f.Texto), ("tipo", f.Tipo), ("letra", f.Letra),
+            ("desde", f.Desde), ("hasta", f.Hasta), ("texto", f.Texto), ("tipo", f.Tipo), ("letra", f.Letra),
             ("condicion", f.Condicion), ("provincia", f.Provincia), ("localidad", f.Localidad), ("zona", f.Zona), ("vendedor", f.Vendedor),
             ("depositoId", f.DepositoId))));
 
@@ -338,17 +335,10 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
         }
 
         Agregar("texto", filtro.Texto);
-        Agregar("razonSocial", filtro.RazonSocial);
-        Agregar("nombreFantasia", filtro.NombreFantasia);
-        Agregar("cuit", filtro.Cuit);
-        Agregar("documento", filtro.Documento);
-        Agregar("email", filtro.Email);
         Agregar("localidad", filtro.Localidad);
         Agregar("provincia", filtro.Provincia);
         Agregar("zona", filtro.Zona);
         Agregar("vendedor", filtro.Vendedor);
-        Agregar("codigoDesde", filtro.CodigoDesde?.ToString(CultureInfo.InvariantCulture));
-        Agregar("codigoHasta", filtro.CodigoHasta?.ToString(CultureInfo.InvariantCulture));
         Agregar("condicionIva", filtro.CondicionIva);
         Agregar("lista", filtro.Lista);
         Agregar("inactivos", filtro.Inactivos == true ? "true" : null);

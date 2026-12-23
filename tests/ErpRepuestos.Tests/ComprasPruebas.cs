@@ -223,8 +223,8 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await orden.IniciarAsync();
         await orden.BuscarArticuloAsync(orden.Filas[0]);
         Assert.Contains("proveedor", orden.Error);
-        orden.Buscador.Codigo = p.Codigo;
-        await orden.Buscador.BuscarCodigoAsync();
+        orden.Buscador.Texto = p.Codigo;
+        await orden.Buscador.BuscarAsync();
         orden.Filas[0].Codigo = a.Codigo;
         await orden.BuscarArticuloAsync(orden.Filas[0]);
         Assert.Equal((100m, 100m, 10m), (orden.Filas[0].Precio, orden.Filas[0].PrecioAnterior, orden.Filas[0].Bonificacion));

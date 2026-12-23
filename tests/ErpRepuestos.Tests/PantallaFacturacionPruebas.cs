@@ -4,6 +4,7 @@ using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Client.VistaModelos;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Clientes;
+using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Domain.Ventas;
@@ -41,8 +42,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         var focos = new List<string>();
         vm.FocoPedido += (campo, _) => focos.Add(campo);
 
-        vm.CodigoCliente = consumidor.Codigo;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = consumidor.Codigo;
+        await vm.Buscador.BuscarAsync();
         Assert.Equal("B", vm.Letra);
         Assert.False(vm.PuedeCuentaCorriente); // consumidor final: el combo Comprobante queda bloqueado en contado
         Assert.Equal("Factura contado", vm.CondicionElegida!.Texto);
@@ -75,14 +76,40 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
     }
 
     [Fact]
+    public async Task En_el_cobro_se_ofrece_el_saldo_a_favor_y_nunca_usa_mas_de_lo_que_hay()
+    {
+        var taller = await ClienteAsync("Taller de pantalla con saldo", "Monotributo");
+        var articulo = await ArticuloAsync("CADENA PANTALLA SALDO", 1000, 100);
+        (await http.PostAsJsonAsync("/recibos", new NuevoReciboDto(taller.Id, [], [new("Efectivo", 420)]), Ct)).EnsureSuccessStatusCode();
+        var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
+        vm.Buscador.Texto = taller.Codigo;
+        await vm.Buscador.BuscarAsync();
+        Assert.Equal(("Saldo a favor", 420m.ToString("C2")), (vm.RotuloSaldo, vm.TextoSaldo));
+
+        vm.Renglones[0].Codigo = articulo.Codigo;
+        await vm.BuscarArticuloAsync(vm.Renglones[0]);
+        await vm.ConfirmarAsync();
+        var saldo = vm.Medios.Primero(MedioPago.SaldoAFavor);
+        vm.Medios.Completar(saldo);
+        Assert.Equal((420m, 2000m), (saldo.Monto, vm.Medios.Diferencia));
+        var retencion = vm.Medios.Primero(MedioPago.Retencion);
+        Assert.Equal("Ingresos Brutos", retencion.Detalle);
+        (retencion.Monto, retencion.Numero) = (50, "123");
+        vm.Medios.Completar(vm.Medios.Primero(MedioPago.Efectivo));
+        await vm.CerrarComprobanteAsync();
+        Assert.Null(vm.Error);
+        Assert.Equal(0m, (await cliente.SaldoCuentaCorrienteAsync(taller.Id)).Valor!.AFavor);
+    }
+
+    [Fact]
     public async Task Factura_cuenta_corriente_se_graba_sin_cobro()
     {
         var taller = await ClienteAsync("Taller de pantalla con cuenta", "Monotributo", cuentaCorriente: true);
         var articulo = await ArticuloAsync("CADENA PANTALLA PRUEBA", 1000, 100);
         var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
 
-        vm.CodigoCliente = taller.Codigo;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = taller.Codigo;
+        await vm.Buscador.BuscarAsync();
         Assert.True(vm.PuedeCuentaCorriente);
         vm.CondicionElegida = vm.Condiciones.Single(c => c.Valor == CondicionVenta.CuentaCorriente);
         Assert.Equal("Factura cuenta corriente", vm.CondicionElegida.Texto);
@@ -105,8 +132,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         var articulo = await ArticuloAsync("ESPEJO PANTALLA PRUEBA", 1000, 100); // $ 2.420 con IVA
         var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura) { Cotizacion = 1210 };
 
-        vm.CodigoCliente = consumidor.Codigo;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = consumidor.Codigo;
+        await vm.Buscador.BuscarAsync();
         Assert.False(vm.HayPedidos || vm.HayRemitos); // consumidor final: sin botones Pedidos ni Remitos
         var fila = vm.Renglones[0];
         fila.Codigo = articulo.Codigo;
@@ -131,8 +158,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         var articulo = await ArticuloAsync("FILTRO PANTALLA PRUEBA", 500, 100);
         var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
 
-        vm.CodigoCliente = consumidor.Codigo;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = consumidor.Codigo;
+        await vm.Buscador.BuscarAsync();
         vm.Renglones[0].Codigo = articulo.Codigo;
         await vm.BuscarArticuloAsync(vm.Renglones[0]);
         await vm.ConfirmarAsync();
@@ -201,8 +228,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         var articulo = await ArticuloAsync("MANUBRIO PANTALLA PRUEBA", 1000, 100); // $ 2.420 con IVA
 
         var np = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.NotaPedido);
-        np.CodigoCliente = consumidor.Codigo;
-        await np.BuscarClientePorCodigoAsync();
+        np.Buscador.Texto = consumidor.Codigo;
+        await np.Buscador.BuscarAsync();
         Assert.Equal("X", np.Letra);
         np.Renglones[0].Codigo = articulo.Codigo;
         await np.BuscarArticuloAsync(np.Renglones[0]);
@@ -213,8 +240,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
 
         // Sin confirmar, la factura no muestra el botón Pedidos.
         var antes = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
-        antes.CodigoCliente = consumidor.Codigo;
-        await antes.BuscarClientePorCodigoAsync();
+        antes.Buscador.Texto = consumidor.Codigo;
+        await antes.Buscador.BuscarAsync();
         Assert.False(antes.HayPedidos);
 
         // Planilla: pidió 3 y hay 3; se carga en Preparado.
@@ -235,8 +262,8 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.Equal("Preparado", Assert.Single(planilla.Notas).Estado);
 
         var fa = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
-        fa.CodigoCliente = consumidor.Codigo;
-        await fa.BuscarClientePorCodigoAsync();
+        fa.Buscador.Texto = consumidor.Codigo;
+        await fa.Buscador.BuscarAsync();
         Assert.True(fa.HayPedidos); // el botón Pedidos aparece solo porque hay una nota de pedido sin facturar
         Assert.False(fa.HayRemitos);
         await fa.TraerPendientesAsync("NotaPedido");

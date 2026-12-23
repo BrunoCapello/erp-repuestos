@@ -1,15 +1,13 @@
 namespace ErpRepuestos.Contratos.Ventas;
 
 /// <summary>Libro IVA de ventas o de compras. Vacío = todos.</summary>
-/// <param name="Codigo">Código exacto del cliente o proveedor.</param>
-/// <param name="Texto">Parte de la razón social.</param>
+/// <param name="Texto">El cliente o proveedor: código, CUIT completo o palabras del nombre.</param>
 /// <param name="Tipo">"Factura", "NotaCredito" o "NotaDebito".</param>
 /// <param name="Condicion">"Contado" o "CuentaCorriente".</param>
 /// <param name="Vendedor">Solo en ventas.</param>
 public sealed record FiltroLibroIvaDto(
     DateOnly? Desde = null,
     DateOnly? Hasta = null,
-    string? Codigo = null,
     string? Texto = null,
     string? Tipo = null,
     string? Letra = null,

@@ -8,10 +8,7 @@ namespace ErpRepuestos.Client.Servicios;
 /// <summary>Facturación, presupuestos y cambio de modo.</summary>
 public interface IApiVentas
 {
-    /// <summary>Cliente por su código exacto (con los ceros adelante); null si no existe.</summary>
-    Task<ResultadoApi<ClienteDto?>> ObtenerClientePorCodigoAsync(string codigo);
-
-    /// <summary>Clientes cuya razón social o nombre de fantasía contiene el texto.</summary>
+    /// <summary>Clientes activos por código, CUIT o palabras del nombre.</summary>
     Task<ResultadoApi<PaginaDto<ClienteResumenDto>>> BuscarClientesVentaAsync(string texto);
 
     Task<ResultadoApi<ClienteDto>> ObtenerClienteVentaAsync(Guid id);
@@ -69,4 +66,16 @@ public interface IApiVentas
     Task<ResultadoApi<EstadoClavesModoDto>> EstadoClavesModoAsync();
 
     Task<ResultadoApi<EstadoClavesModoDto>> GuardarClavesModoAsync(ClavesModoDto claves);
+}
+
+/// <summary>Los clientes activos, para la barra de búsqueda.</summary>
+public sealed class BuscadorClientes(IApiVentas api) : IBuscadorCuentas
+{
+    public async Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> BuscarAsync(string texto)
+    {
+        var r = await api.BuscarClientesVentaAsync(texto);
+        return !r.Correcto ? ResultadoApi<IReadOnlyList<CuentaElegida>>.Falla(r.Error!)
+            : ResultadoApi<IReadOnlyList<CuentaElegida>>.Ok(
+                r.Valor!.Items.Select(c => new CuentaElegida(c.Id, c.Codigo, c.RazonSocial, c.Cuit, c.NombreFantasia, c.Localidad)).ToList());
+    }
 }

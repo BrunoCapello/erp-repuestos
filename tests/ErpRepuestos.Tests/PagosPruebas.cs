@@ -96,7 +96,7 @@ public sealed class PagosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await RechazaAsync("/compras/pagos", Pago(p, [], new NuevoPagoDto("Cheque", 600, "Banco", "1", Fecha: Hoy)), "de la cartera");
         var pago = await PagarAsync(Pago(p, [De(f, 1000)], tercero, propio, transferencia));
         Assert.Equal(1000, pago.Total);
-        var fila = (await LeerAsync<List<ReciboResumenDto>>("/compras/pagos?razonSocial=Pagos%20Dos")).Single();
+        var fila = (await LeerAsync<List<ReciboResumenDto>>("/compras/pagos?texto=Pagos%20Dos")).Single();
         Assert.Equal((600m, 300m, 100m), (fila.Cheque, fila.ChequePropio, fila.Transferencia));
 
         var entregado = (await LeerAsync<List<ChequeDto>>("/cheques?estado=Entregado&numero=70001")).Single();
@@ -151,13 +151,12 @@ public sealed class PagosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Equal(0, justo.Ponderado);
 
         Task<List<ReciboResumenDto>> Buscar(string filtro) => LeerAsync<List<ReciboResumenDto>>("/compras/pagos?" + filtro);
-        var fila = (await Buscar($"codigo={p.Codigo}&numero={pago.NumeroCompleto.Split('-')[^1]}")).Single();
+        var fila = (await Buscar($"texto={p.Codigo}&numero={pago.NumeroCompleto.Split('-')[^1]}")).Single();
         Assert.Equal((23m, pago.Usuario), (fila.Ponderado, fila.Usuario));
-        Assert.Equal(3, (await Buscar("razonSocial=pagos%20consulta")).Count);
-        Assert.Empty(await Buscar($"codigo={p.Codigo}&razonSocial=Otro"));
-        Assert.Empty(await Buscar($"codigo={p.Codigo}&cuit=30-99"));
+        Assert.Equal(3, (await Buscar("texto=pagos%20consulta")).Count);
+        Assert.Empty(await Buscar("texto=nadie%20con%20este%20nombre"));
 
-        var vm = new PlanillaCobrosViewModel(new ClienteApi(Admin).CuentasProveedores, puedeAnular: false) { Codigo = p.Codigo, Numero = pago.NumeroCompleto.Split(' ')[^1] };
+        var vm = new PlanillaCobrosViewModel(new ClienteApi(Admin).CuentasProveedores, puedeAnular: false) { Titular = p.Codigo, Numero = pago.NumeroCompleto.Split(' ')[^1] };
         await vm.BuscarAsync();
         Assert.Null(vm.Error);
         await vm.AbrirAsync();
@@ -230,7 +229,7 @@ public sealed class PagosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Empty(vm.Renglones);
         Assert.Equal(3, vm.Cuenta!.Cheques.Count);
 
-        var planilla = new PlanillaCobrosViewModel(cliente.CuentasProveedores, puedeAnular: true) { RazonSocial = "Pagos Pantalla" };
+        var planilla = new PlanillaCobrosViewModel(cliente.CuentasProveedores, puedeAnular: true) { Titular = "Pagos Pantalla" };
         await planilla.BuscarAsync();
         Assert.Equal((250m, 750m), (planilla.Totales.Cheque, planilla.Totales.ChequePropio));
         await planilla.AbrirAsync();

@@ -60,7 +60,7 @@ public sealed partial class MovimientosCuentaViewModel : PestanaViewModel, IExpo
         Resultado = r.Valor;
     }
 
-    public TablaExportable? Exportar() => Resultado is null ? null : new TablaExportable($"Movimientos {Buscador.RazonSocial}",
+    public TablaExportable? Exportar() => Resultado is null ? null : new TablaExportable($"Movimientos {Buscador.Elegida?.RazonSocial}",
         ["Fecha", "Movimiento", "Comprobante", "Moneda", "Cotización", "Debe", "Haber", "Saldo"],
         Filas.Select(f => new object?[] { f.Fecha, f.Movimiento, f.Comprobante, f.Moneda, f.Cotizacion, f.Debe, f.Haber, f.Saldo }).ToList());
 }

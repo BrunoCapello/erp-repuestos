@@ -117,7 +117,7 @@ public partial class VistaCompra : UserControl
         switch (campo)
         {
             case "Proveedor":
-                Buscador.EnfocarCodigo();
+                Buscador.Enfocar();
                 break;
             case "Numero":
                 Teclado.Enfocar(PuntoVenta);

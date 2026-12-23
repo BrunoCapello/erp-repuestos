@@ -9,11 +9,14 @@ public enum MedioPago
     Cheque = 5,
     CuentaCorriente = 6,
 
-    /// <summary>Impuesto que retuvo el que paga (solo en cobranzas y pagos de cuenta corriente).</summary>
+    /// <summary>Impuesto que retuvo el que paga (en la venta, la cobranza y el pago a proveedores; no en una devolución).</summary>
     Retencion = 7,
 
     /// <summary>De una chequera de la empresa (solo en pagos a proveedores).</summary>
     ChequePropio = 8,
+
+    /// <summary>Lo que el cliente tenía a favor en su cuenta, usado para pagar una factura de contado.</summary>
+    SaldoAFavor = 9,
 }
 
 /// <summary>Un medio de pago con sus datos: lo comparten el cobro de una factura y los recibos.</summary>
@@ -53,6 +56,7 @@ public static class MedioPagoExtensiones
         MedioPago.CuentaCorriente => "Cuenta corriente",
         MedioPago.Retencion => "Retención",
         MedioPago.ChequePropio => "Cheque propio",
+        MedioPago.SaldoAFavor => "Saldo a favor",
         _ => medio.ToString(),
     };
 }

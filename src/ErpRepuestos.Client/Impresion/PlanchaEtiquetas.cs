@@ -23,6 +23,8 @@ public sealed class PlanchaEtiquetas(DatosEtiquetasDto datos, IReadOnlyList<Etiq
 
     private int Salteadas => Math.Clamp(primera, 1, PorHoja) - 1;
 
+    public IReadOnlyList<Etiqueta> Etiquetas => etiquetas;
+
     public int CantidadHojas => (Salteadas + etiquetas.Count + PorHoja - 1) / PorHoja;
 
     public string Nombre => $"Etiquetas ({etiquetas.Count})";

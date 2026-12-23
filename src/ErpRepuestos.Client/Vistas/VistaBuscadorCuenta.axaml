@@ -1,31 +1,50 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
-             xmlns:v="using:ErpRepuestos.Client.Vistas"
              xmlns:sv="using:ErpRepuestos.Client.Servicios"
              x:Class="ErpRepuestos.Client.Vistas.VistaBuscadorCuenta"
              x:DataType="vm:BuscadorCuentaViewModel">
   <StackPanel Spacing="2">
     <Panel>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBox x:Name="Codigo" Text="{Binding Codigo}" Width="90" PlaceholderText="Código" ToolTip.Tip="Código y Enter. Tab: buscar por razón social." />
-        <TextBox x:Name="RazonSocial" Text="{Binding RazonSocial}" Width="300" PlaceholderText="Razón social y Enter (ej. Cons)" />
-      </StackPanel>
-      <Popup IsOpen="{Binding MostrarCoincidencias, Mode=TwoWay}" PlacementTarget="{Binding #RazonSocial}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
-        <Border Classes="modal" Padding="6" Width="420" MaxHeight="300">
-          <ListBox x:Name="Coincidencias" ItemsSource="{Binding Coincidencias}" SelectedItem="{Binding Coincidencia}">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="sv:CuentaElegida">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <TextBlock Text="{Binding Codigo}" Width="70" Foreground="#555" />
-                  <TextBlock Text="{Binding RazonSocial}" />
-                </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
+      <TextBox x:Name="Texto" Text="{Binding Texto}" MinWidth="400" PlaceholderText="{x:Static vm:BuscadorCuentaViewModel.AyudaConEnter}" HorizontalAlignment="Stretch">
+        <TextBox.InnerLeftContent>
+          <PathIcon Data="{StaticResource Icono.Buscar}" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <Popup IsOpen="{Binding MostrarCoincidencias, Mode=TwoWay}" PlacementTarget="{Binding #Texto}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+        <Border Classes="modal" Padding="6" Width="820" MaxHeight="340">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Elegí con las flechas y Enter. Esc vuelve." Foreground="#666" Margin="12,2,0,6" />
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="70,1.4*,*,120,140" Margin="12,0,12,4">
+              <Grid.Styles>
+                <Style Selector="TextBlock">
+                  <Setter Property="Foreground" Value="#555" />
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                </Style>
+              </Grid.Styles>
+              <TextBlock Text="Código" />
+              <TextBlock Grid.Column="1" Text="Razón social" />
+              <TextBlock Grid.Column="2" Text="Nombre de fantasía" />
+              <TextBlock Grid.Column="3" Text="CUIT" />
+              <TextBlock Grid.Column="4" Text="Localidad" />
+            </Grid>
+            <ListBox x:Name="Coincidencias" ItemsSource="{Binding Coincidencias}" SelectedItem="{Binding Coincidencia}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="sv:CuentaElegida">
+                  <Grid ColumnDefinitions="70,1.4*,*,120,140">
+                    <TextBlock Text="{Binding Codigo}" />
+                    <TextBlock Grid.Column="1" Text="{Binding RazonSocial}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding NombreFantasia}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding Cuit, Converter={x:Static vm:ClientesViewModel.TextoCuit}}" />
+                    <TextBlock Grid.Column="4" Text="{Binding Localidad}" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
         </Border>
       </Popup>
     </Panel>
-    <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
   </StackPanel>
 </UserControl>

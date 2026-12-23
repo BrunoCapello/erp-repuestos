@@ -79,7 +79,7 @@ public partial class ProveedoresViewModel(IApiCompras api, bool puedeEditar) : A
 
     public override string TextoNuevo => "Nuevo proveedor";
 
-    public override string AyudaBusqueda => "Razón social, CUIT o código (Enter)";
+    public override string AyudaBusqueda => BuscadorCuentaViewModel.AyudaConEnter;
 
     public string TextoAlta => Ficha is { } f && !EsNuevo ? $"Alta: {f.CreadoEn.ToLocalTime():dd/MM/yyyy}" : "";
 
@@ -204,7 +204,7 @@ public partial class ProveedoresViewModel(IApiCompras api, bool puedeEditar) : A
     {
         Mostrar(p);
         var d = p.Datos;
-        var resumen = new ProveedorResumenDto(p.Id, p.Codigo, d.RazonSocial, d.Cuit, d.CondicionIva, d.Localidad, d.Telefono, d.Bonificacion, p.Activo);
+        var resumen = new ProveedorResumenDto(p.Id, p.Codigo, d.RazonSocial, d.Cuit, d.CondicionIva, d.Localidad, d.Telefono, d.Bonificacion, p.Activo, d.NombreFantasia);
         sinCargarFicha = true;
         if (Proveedores.FirstOrDefault(x => x.Id == p.Id) is { } fila)
         {

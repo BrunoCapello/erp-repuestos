@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:b="using:ErpRepuestos.Client.Comportamientos"
+             xmlns:co="using:ErpRepuestos.Contratos.Configuracion"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             x:Class="ErpRepuestos.Client.Vistas.VistaSucursalesBanco"
+             x:DataType="vm:SucursalesBancoViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NuevoCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel Margin="12">
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+      <v:BarraAbm />
+    </Border>
+    <Grid ColumnDefinitions="*,16,360">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsEnabled="{Binding SinCambios}">
+          <TextBlock Classes="rotulo" Text="Banco" />
+          <ComboBox ItemsSource="{Binding Bancos}" SelectedItem="{Binding Banco}" Width="340">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="co:ItemTablaDto">
+                <TextBlock><Run Text="{Binding Codigo, Mode=OneWay}" Foreground="#666" /><Run Text="  " /><Run Text="{Binding Nombre, Mode=OneWay}" /></TextBlock>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <DataGrid Classes="listado" ItemsSource="{Binding Items}" SelectedItem="{Binding Seleccionado}" IsEnabled="{Binding SinCambios}">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:DataType="te:SucursalBancoDto" Header="N.º" Binding="{Binding Codigo}" Width="80" />
+            <DataGridTextColumn x:DataType="te:SucursalBancoDto" Header="Sucursal" Binding="{Binding Nombre}" Width="*" />
+            <DataGridTextColumn x:DataType="te:SucursalBancoDto" Header="Dirección" Binding="{Binding Direccion}" Width="*" />
+            <DataGridTextColumn x:DataType="te:SucursalBancoDto" Header="Teléfono" Binding="{Binding Telefono}" Width="140" />
+            <DataGridCheckBoxColumn x:DataType="te:SucursalBancoDto" Header="Activa" Binding="{Binding Activa}" Width="85" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+      <Border Grid.Column="2" Classes="ficha" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="16" b:Teclado.EnterAvanza="True">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding TituloFicha}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <v:PieAbm DockPanel.Dock="Bottom" />
+          <ScrollViewer Margin="0,0,-12,0">
+            <StackPanel Margin="0,0,12,0">
+              <TextBlock Classes="etiqueta" Text="Número" />
+              <TextBox Text="{Binding Codigo}" IsReadOnly="{Binding Bloqueada}" MaxLength="3" PlaceholderText="3 cifras" Width="140" HorizontalAlignment="Left" />
+              <TextBlock Classes="etiqueta" Text="Nombre" />
+              <TextBox Text="{Binding Nombre}" IsReadOnly="{Binding Bloqueada}" MaxLength="100" />
+              <TextBlock Classes="etiqueta" Text="Dirección" />
+              <TextBox Text="{Binding Direccion}" IsReadOnly="{Binding Bloqueada}" MaxLength="200" />
+              <TextBlock Classes="etiqueta" Text="Teléfono" />
+              <TextBox Text="{Binding Telefono}" IsReadOnly="{Binding Bloqueada}" MaxLength="100" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

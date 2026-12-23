@@ -22,7 +22,7 @@
           <TextBlock Classes="campo" Text="Prefijo del código de artículo" />
           <StackPanel Orientation="Horizontal" Spacing="10">
             <TextBox Text="{Binding PrefijoCodigo}" Width="100" MaxLength="10" />
-            <TextBlock Text="Sale delante del código en facturas y remitos impresos (ej. ABC2832). En la nota de pedido no." Foreground="#666" VerticalAlignment="Center" FontSize="12" />
+            <TextBlock Text="Sale delante del código en facturas, remitos y etiquetas (ej. ABC2832). En la nota de pedido no." Foreground="#666" VerticalAlignment="Center" FontSize="12" />
           </StackPanel>
         </StackPanel>
         <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Texto al pie (cambios, garantía, horarios)" /><TextBox Text="{Binding Pie}" MaxLength="500" /></StackPanel>

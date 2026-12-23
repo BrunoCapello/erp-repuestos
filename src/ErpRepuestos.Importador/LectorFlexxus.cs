@@ -279,6 +279,49 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
         _ => CondicionIva.ConsumidorFinal,
     };
 
+    /// <summary>Los bancos y sus sucursales, con el número que llevan en el cheque.</summary>
+    public async Task<BancosOrigen> LeerBancosAsync(CancellationToken ct = default)
+    {
+        await using var conexion = new FbConnection(cadenaConexion);
+        await conexion.OpenAsync(ct);
+        var bancos = await FilasAsync("SELECT CODIGOBANCO, NOMBREBANCO FROM BANCOS ORDER BY CODIGOBANCO", l => new BancoOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? ""));
+        var sucursales = await FilasAsync("SELECT CODIGOBANCO, CODIGOSUCURSALBANCO, NOMBRESUCURSAL, DIRECCION, TELEFONO FROM SUCURSALESBANCOS ORDER BY CODIGOBANCO, CODIGOSUCURSALBANCO",
+            l => new SucursalOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? "", Texto(l, 2) ?? "", Texto(l, 3), Texto(l, 4)));
+        return new BancosOrigen(bancos, sucursales);
+
+        async Task<List<T>> FilasAsync<T>(string sql, Func<FbDataReader, T> leer)
+        {
+            await using var comando = new FbCommand(sql, conexion);
+            await using var lector = await comando.ExecuteReaderAsync(ct);
+            var filas = new List<T>();
+            while (await lector.ReadAsync(ct))
+            {
+                filas.Add(leer(lector));
+            }
+
+            return filas;
+        }
+    }
+
+    /// <summary>Qué archivo de foto tiene enlazado cada artículo.</summary>
+    public async Task<IReadOnlyList<FotoOrigen>> LeerFotosAsync(CancellationToken ct = default)
+    {
+        await using var conexion = new FbConnection(cadenaConexion);
+        await conexion.OpenAsync(ct);
+        await using var comando = new FbCommand("SELECT CODIGOPARTICULAR, FOTO FROM ARTICULOS WHERE FOTO IS NOT NULL AND FOTO <> ''", conexion);
+        await using var lector = await comando.ExecuteReaderAsync(ct);
+        var fotos = new List<FotoOrigen>();
+        while (await lector.ReadAsync(ct))
+        {
+            if (Texto(lector, 0) is { Length: > 0 } codigo && Texto(lector, 1) is { Length: > 0 } ruta)
+            {
+                fotos.Add(new FotoOrigen(codigo, ruta));
+            }
+        }
+
+        return fotos;
+    }
+
     private static string? Texto(FbDataReader lector, int i) => lector.IsDBNull(i) ? null : Convert.ToString(lector.GetValue(i), CultureInfo.InvariantCulture)?.Trim();
 
     private static decimal? Numero(FbDataReader lector, int i) =>

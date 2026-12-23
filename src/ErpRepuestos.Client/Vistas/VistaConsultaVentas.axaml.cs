@@ -10,6 +10,6 @@ public partial class VistaConsultaVentas : UserControl
     {
         InitializeComponent();
         Exportar.Click += async (_, _) => await Exportador.GuardarAsync(this);
-        AttachedToVisualTree += (_, _) => Teclado.Enfocar(Codigo);
+        AttachedToVisualTree += (_, _) => Teclado.Enfocar(Cliente);
     }
 }

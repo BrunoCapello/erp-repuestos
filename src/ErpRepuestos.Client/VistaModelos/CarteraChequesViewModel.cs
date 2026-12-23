@@ -30,12 +30,14 @@ public sealed partial class FilaCheque(ChequeDto dato, decimal acumulado) : Obse
 public sealed partial class CarteraChequesViewModel : PestanaViewModel, IExportable, IDependeDelModo
 {
     private readonly IApiFondos api;
+    private readonly CatalogoBancos catalogo = new();
 
     public CarteraChequesViewModel(IApiFondos api, ICuentas clientes, bool rechazados = false)
         : base(rechazados ? Titulos.ChequesRechazados : Titulos.CarteraCheques, "")
     {
         this.api = api;
         Buscador = new BuscadorCuentaViewModel(clientes);
+        datos = new DatosChequeViewModel(catalogo);
         estado = Estados[rechazados ? 3 : 0];
         if (rechazados)
         {
@@ -169,8 +171,8 @@ public sealed partial class CarteraChequesViewModel : PestanaViewModel, IExporta
     public async Task IniciarAsync()
     {
         await BuscarAsync();
-        var bancos = await api.BancosAsync();
-        Bancos = bancos.Valor?.Select(b => b.Nombre).ToList() ?? [];
+        await catalogo.CargarAsync(api);
+        Bancos = catalogo.Bancos.Select(b => b.Nombre).ToList();
         Cuentas = (await api.CuentasBancariasAsync()).Valor?.Where(c => c.Moneda == "Pesos").ToList() ?? [];
         CuentaDeposito = Cuentas.Count > 0 ? Cuentas[0] : null;
     }
@@ -290,14 +292,14 @@ public sealed partial class CarteraChequesViewModel : PestanaViewModel, IExporta
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TituloDatos))]
-    private DatosChequeViewModel datos = new();
+    private DatosChequeViewModel datos;
 
     public string TituloDatos => Datos.EsNuevo ? "Ingreso de cheque" : $"Modificación de cheque · {Seleccionada?.Dato.RazonSocial}";
 
     [RelayCommand]
     public void Nuevo()
     {
-        Datos = new DatosChequeViewModel();
+        Datos = new DatosChequeViewModel(catalogo);
         Buscador.Limpiar();
         AbrirFormulario("Datos");
     }
@@ -307,7 +309,7 @@ public sealed partial class CarteraChequesViewModel : PestanaViewModel, IExporta
     {
         if (PuedeModificar)
         {
-            Datos = new DatosChequeViewModel(Seleccionada!.Dato);
+            Datos = new DatosChequeViewModel(catalogo, Seleccionada!.Dato);
             AbrirFormulario("Datos");
         }
     }
@@ -321,7 +323,7 @@ public sealed partial class CarteraChequesViewModel : PestanaViewModel, IExporta
         }
         else if (Datos.Id is { } id)
         {
-            await TerminarAsync(await api.ModificarChequeAsync(id, Datos.ADto()), () => $"Cheque {Datos.Numero} modificado.");
+            await TerminarAsync(await api.ModificarChequeAsync(id, Datos.ADto()), () => $"Cheque {Datos.Banco.Numero} modificado.");
         }
         else if (Buscador.Elegida is null)
         {
@@ -330,7 +332,19 @@ public sealed partial class CarteraChequesViewModel : PestanaViewModel, IExporta
         else
         {
             await TerminarAsync(await api.IngresarChequeAsync(new NuevoChequeDto(Buscador.Elegida.Id, Datos.Importe ?? 0, Datos.FechaIngreso.ADia(), Datos.ADto())),
-                () => $"Cheque {Datos.Numero} ingresado. No cambió la deuda del cliente.");
+                () => $"Cheque {Datos.Banco.Numero} ingresado. No cambió la deuda del cliente.");
+        }
+    }
+
+    /// <summary>Ver la historia completa del elegido.</summary>
+    public event Action<ChequeDto>? SeguimientoPedido;
+
+    [RelayCommand]
+    public void VerSeguimiento()
+    {
+        if (Seleccionada is { } f)
+        {
+            SeguimientoPedido?.Invoke(f.Dato);
         }
     }
 
@@ -399,6 +413,6 @@ public sealed partial class CarteraChequesViewModel : PestanaViewModel, IExporta
 
     TablaExportable? IExportable.Exportar() => new(Titulo,
         ["Ingreso", "Fecha cheque", "Clearing", "Número", "Banco", "Código", "Cliente", "Tipo", "Importe", "Estado", "Egreso", "Destino", "Rechazo", "Motivo"],
-        Filas.Select(f => new object?[] { f.Dato.FechaIngreso, f.Dato.FechaCheque, f.Dato.Datos.FechaClearing, f.Dato.Numero, f.BancoCompleto, f.Dato.ClienteCodigo,
+        Filas.Select(f => new object?[] { f.Dato.FechaIngreso, f.Dato.FechaCheque, f.Dato.Datos.FechaClearing, f.Dato.NumeroCompleto, f.BancoCompleto, f.Dato.ClienteCodigo,
             f.Dato.RazonSocial, f.Tipo, f.Dato.Importe, f.Dato.Estado, f.Dato.FechaEgreso, f.Dato.Destino, f.Dato.FechaRechazo, f.Dato.MotivoRechazo }).ToList());
 }

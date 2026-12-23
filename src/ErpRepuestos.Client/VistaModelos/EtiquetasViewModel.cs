@@ -321,7 +321,7 @@ public sealed partial class EtiquetasViewModel : PestanaViewModel
         }
 
         var etiquetas = Filas
-            .SelectMany(x => Enumerable.Repeat(new Etiqueta(x.Codigo, x.Descripcion, CodigoBarras.SePuede(x.Articulo.CodigoBarras) ? x.Articulo.CodigoBarras! : x.Codigo,
+            .SelectMany(x => Enumerable.Repeat(new Etiqueta(datos.Prefijo + x.Codigo, x.Descripcion, CodigoBarras.SePuede(x.Articulo.CodigoBarras) ? x.Articulo.CodigoBarras! : x.Codigo,
                 ConPrecio ? $"$ {x.Articulo.Precios.PublicoFinal:N2}" : null), Math.Clamp(x.Cantidad, 0, Maximo)))
             .Take(Maximo)
             .ToList();

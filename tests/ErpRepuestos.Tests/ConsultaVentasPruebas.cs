@@ -20,7 +20,7 @@ public sealed class ConsultaVentasPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 3)], [Efectivo(7260)]));
         await ConfirmarAsync(new NuevoComprobanteDto("NotaCredito", cliente.Id, [new(articulo.Id, -1)], [Efectivo(-2420)]));
 
-        var r = await LeerAsync<ConsultaVentasDto>($"/ventas/consulta?codigoCliente={cliente.Codigo}");
+        var r = await LeerAsync<ConsultaVentasDto>($"/ventas/consulta?texto={cliente.Codigo}");
         Assert.Equal((2, 4000m, 840m, 4840m), (r.Cantidad, r.Neto, r.Iva21, r.Total));
         var fila = Assert.Single(r.PorArticulo);
         Assert.Equal((articulo.Codigo, 2m, 4000m, 4840m), (fila.Codigo, fila.Cantidad, fila.Neto, fila.Total));
@@ -29,7 +29,7 @@ public sealed class ConsultaVentasPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
 
         // Con otra fecha no aparece.
         var ayer = DateOnly.FromDateTime(DateTime.Now).AddDays(-2);
-        Assert.Equal(0, (await LeerAsync<ConsultaVentasDto>($"/ventas/consulta?codigoCliente={cliente.Codigo}&hasta={ayer:yyyy-MM-dd}")).Cantidad);
+        Assert.Equal(0, (await LeerAsync<ConsultaVentasDto>($"/ventas/consulta?texto={cliente.Codigo}&hasta={ayer:yyyy-MM-dd}")).Cantidad);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class ConsultaVentasPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(2420)]));
         await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 2)], [Efectivo(4840)]), negro);
 
-        var ruta = $"/ventas/consulta?codigoCliente={cliente.Codigo}";
+        var ruta = $"/ventas/consulta?texto={cliente.Codigo}";
         Assert.Equal(2420m, (await LeerAsync<ConsultaVentasDto>(ruta)).Total);
         Assert.Equal(4840m, (await LeerAsync<ConsultaVentasDto>(ruta, negro)).Total);
         Assert.Equal(7260m, (await LeerAsync<ConsultaVentasDto>(ruta, gris)).Total);
@@ -99,9 +99,9 @@ public sealed class ConsultaVentasPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
     public async Task La_nota_de_debito_cobra_un_concepto_sin_articulo()
     {
         var cliente = await ClienteAsync("Cliente moroso", "Monotributo", cuentaCorriente: true);
-        var nota = new FacturacionViewModel(new ClienteApi(Admin), Sesion, ModoTrabajo.Blanco, TipoComprobante.NotaDebito) { CodigoCliente = cliente.Codigo };
+        var nota = new FacturacionViewModel(new ClienteApi(Admin), Sesion, ModoTrabajo.Blanco, TipoComprobante.NotaDebito) { Buscador = { Texto = cliente.Codigo } };
         await nota.IniciarAsync();
-        await nota.BuscarClientePorCodigoAsync();
+        await nota.Buscador.BuscarAsync();
         var fila = nota.Renglones[0];
         fila.Codigo = "Intereses por mora";
         await nota.BuscarArticuloAsync(fila);

@@ -5,6 +5,7 @@ using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Inventario;
+using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Articulos;
 using ErpRepuestos.Infrastructure.Auditoria;
@@ -378,7 +379,7 @@ public sealed class ServicioVentas(
         var pagos = new List<PagoComprobante>();
         for (var n = 0; n < (pedido.Pagos?.Count ?? 0); n++)
         {
-            var (pago, error) = LectorPagos.Leer<PagoComprobante>(pedido.Pagos![n], signo);
+            var (pago, error) = LectorPagos.Leer<PagoComprobante>(pedido.Pagos![n], signo, retenciones: signo > 0, saldoAFavor: tipo == TipoComprobante.Factura);
             if (error is not null)
             {
                 return Invalido($"pagos[{n}]", error);
@@ -409,6 +410,7 @@ public sealed class ServicioVentas(
         }
 
         var cuentaCorriente = pagos.Where(p => p.Medio == MedioPago.CuentaCorriente).Sum(p => p.Importe);
+        var aFavor = pagos.Where(p => p.Medio == MedioPago.SaldoAFavor).Sum(p => p.Importe);
         if (cuentaCorriente > 0)
         {
             if (!cliente.CuentaCorriente)
@@ -474,7 +476,7 @@ public sealed class ServicioVentas(
             Iva105 = totales.Iva105,
             Exento = totales.Exento,
             Total = totales.Total,
-            ImporteCuentaCorriente = cuentaCorriente,
+            ImporteCuentaCorriente = cuentaCorriente + aFavor, // lo pagado con saldo a favor entra a la cuenta y sale con su recibo
             ComprobanteAsociadoId = asociado?.Id,
             Observaciones = string.IsNullOrWhiteSpace(pedido.Observaciones) ? null : pedido.Observaciones.Trim(),
             ClaseComprobante = Limpio(pedido.ClaseComprobante),
@@ -541,6 +543,10 @@ public sealed class ServicioVentas(
         }
 
         contexto.Comprobantes.Add(comprobante);
+        if (aFavor > 0 && await UsarSaldoAFavorAsync(comprobante, aFavor, ct) is { } sinSaldo)
+        {
+            return Invalido("pagos", sinSaldo);
+        }
 
         // "Genera remito": el remito que acompaña la mercadería, ya facturado (no queda pendiente ni mueve stock).
         Comprobante? remito = null;
@@ -580,6 +586,7 @@ public sealed class ServicioVentas(
             {
                 var cheque = LectorPagos.Cheque(pago, dato.Cheque, cliente, circuito.Value, fecha);
                 cheque.ComprobanteId = comprobante.Id;
+                await contexto.NumerarAsync(cheque, ct);
                 contexto.Cheques.Add(cheque);
             }
         }
@@ -632,9 +639,9 @@ public sealed class ServicioVentas(
         if (!string.IsNullOrWhiteSpace(filtro.Texto))
         {
             var texto = filtro.Texto.Trim();
-            var patron = Busqueda.Contiene(texto);
+            var clientes = await contexto.Clientes.IdsPorTextoAsync(texto, ct);
             var numero = long.TryParse(texto, out var n) ? n : -1;
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\") || c.ClienteCodigo == texto || c.Numero == numero);
+            consulta = consulta.Where(c => clientes.Contains(c.ClienteId) || c.Numero == numero);
         }
 
         if (filtro.SinFacturar)
@@ -714,7 +721,56 @@ public sealed class ServicioVentas(
     public async Task<SaldoClienteDto> SaldoCuentaCorrienteAsync(Guid clienteId, CancellationToken ct = default)
     {
         var (saldo, cheques) = await contexto.SaldoClienteAsync(clienteId, modoActual.Modo, Hoy, ct);
-        return new SaldoClienteDto(saldo, cheques, await contexto.SinFacturarAsync(clienteId, modoActual.Modo, ct));
+        var aFavor = (await contexto.PartidasClientesAsync([clienteId], modoActual.Modo, ct)).Where(p => p.Deuda < 0).Sum(p => -p.Deuda);
+        return new SaldoClienteDto(saldo, cheques, await contexto.SinFacturarAsync(clienteId, modoActual.Modo, ct), aFavor);
+    }
+
+    /// <summary>
+    /// Paga parte de la factura con los créditos del cliente, del más viejo al más nuevo. Deja un recibo sin plata que une los
+    /// créditos con la factura: así la cuenta cierra y se ve de dónde salió.
+    /// </summary>
+    /// <returns>El error, o null si alcanzó.</returns>
+    private async Task<string?> UsarSaldoAFavorAsync(Comprobante factura, decimal importe, CancellationToken ct)
+    {
+        // El cliente queda bloqueado hasta el final: el mismo crédito no se usa dos veces.
+        await contexto.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM clientes WHERE id = {factura.ClienteId} FOR UPDATE", ct);
+        var creditos = (await contexto.PartidasClientesAsync([factura.ClienteId], modoActual.Modo, ct)).Where(p => p.Deuda < 0).OrderBy(p => p.Fecha).ToList();
+        var disponible = -creditos.Sum(p => p.Deuda);
+        if (importe > disponible)
+        {
+            return $"El cliente tiene {Pesos(disponible)} a favor y se quieren usar {Pesos(importe)}.";
+        }
+
+        var recibo = new Recibo
+        {
+            Circuito = factura.Circuito,
+            PuntoVenta = factura.PuntoVenta,
+            Fecha = factura.Fecha,
+            RegistradoEn = factura.RegistradoEn,
+            Usuario = factura.Usuario,
+            ClienteId = factura.ClienteId,
+            ClienteCodigo = factura.ClienteCodigo,
+            RazonSocial = factura.RazonSocial,
+            Cuit = factura.Cuit,
+            Observaciones = $"Saldo a favor usado en {factura.NumeroCompleto}",
+            Aplicaciones = [new AplicacionRecibo { ComprobanteId = factura.Id, Importe = importe }],
+        };
+        var falta = importe;
+        foreach (var credito in creditos.TakeWhile(_ => falta > 0))
+        {
+            var usa = Math.Min(falta, -credito.Deuda);
+            falta -= usa;
+            recibo.Aplicaciones.Add(new AplicacionRecibo
+            {
+                ComprobanteId = credito.Origen == Partida.DeComprobante ? credito.Id : null,
+                ReciboOrigenId = credito.Origen == Partida.DeRecibo ? credito.Id : null,
+                Importe = -usa,
+            });
+        }
+
+        recibo.Numero = await contexto.TomarNumeroAsync(recibo.Circuito, Numeracion.Recibo, "X", recibo.PuntoVenta, ct);
+        contexto.Recibos.Add(recibo);
+        return null;
     }
 
     private DateOnly Hoy => DateOnly.FromDateTime(reloj.GetLocalNow().DateTime);
@@ -778,9 +834,9 @@ public sealed class ServicioVentas(
         if (!string.IsNullOrWhiteSpace(filtro.Texto))
         {
             var texto = filtro.Texto.Trim();
-            var patron = $"%{Escapar(texto)}%";
+            var clientes = await contexto.Clientes.IdsPorTextoAsync(texto, ct);
             var numero = long.TryParse(texto, out var n) ? n : -1;
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\") || c.ClienteCodigo == texto || c.Numero == numero);
+            consulta = consulta.Where(c => clientes.Contains(c.ClienteId) || c.Numero == numero);
         }
 
         var conEstado = consulta.Select(c => new

@@ -33,8 +33,8 @@ public sealed class PantallaCuentasPruebas(BaseDeDatosDePrueba bd) : PruebasConA
         vm.FocoPedido += (campo, r) => focos.Add($"{campo} {(r is null ? "" : vm.Renglones.IndexOf(r))}".Trim());
         Assert.False(vm.CobrarCommand.CanExecute(null));
 
-        vm.Buscador.Codigo = cliente.Codigo;
-        await vm.Buscador.BuscarCodigoAsync();
+        vm.Buscador.Texto = cliente.Codigo;
+        await vm.Buscador.BuscarAsync();
         Assert.Equal([true, false], vm.Renglones.Select(r => r.Vencido));
 
         vm.EnterEnPago(vm.Renglones[0]); // vacío: carga todo
@@ -56,7 +56,7 @@ public sealed class PantallaCuentasPruebas(BaseDeDatosDePrueba bd) : PruebasConA
         await vm.ConfirmarCobroAsync();
         Assert.Contains("Falta asignar", vm.Error);
         var cheque = vm.Medios.Primero(MedioPago.Cheque);
-        (cheque.Detalle, cheque.Numero, cheque.Fecha) = ("Banco de prueba", "00000001", DateTime.Today.AddDays(30));
+        (cheque.Banco!.Banco, cheque.Banco.Numero, cheque.Fecha) = ("Banco de prueba", "00000001", DateTime.Today.AddDays(30));
         vm.Medios.Completar(cheque);
         await vm.ConfirmarCobroAsync();
         Assert.Null(vm.Error);
@@ -120,7 +120,7 @@ public sealed class PantallaCuentasPruebas(BaseDeDatosDePrueba bd) : PruebasConA
         Assert.Equal(1920m, vm.Cuenta!.TotalComprobantes);
         Assert.Equal((500m, 1920m), (Assert.Single(vm.Renglones).Dato.Pagado, vm.Renglones[0].Dato.Deuda)); // bajó la factura, no quedó un crédito suelto
 
-        var planilla = new PlanillaCobrosViewModel(Cuentas, puedeAnular: true) { RazonSocial = "Mecanica a cuenta" };
+        var planilla = new PlanillaCobrosViewModel(Cuentas, puedeAnular: true) { Titular = "Mecanica a cuenta" };
         await planilla.BuscarAsync();
         Assert.Equal(500m, planilla.Totales.Efectivo);
         await planilla.AbrirAsync();
@@ -153,8 +153,8 @@ public sealed class PantallaCuentasPruebas(BaseDeDatosDePrueba bd) : PruebasConA
         Assert.Equal(uno.Id, pedida!.Id);
 
         var movimientos = new MovimientosCuentaViewModel(Cuentas);
-        movimientos.Buscador.RazonSocial = "zeta motos";
-        await movimientos.Buscador.BuscarTextoAsync();
+        movimientos.Buscador.Texto = "zeta motos";
+        await movimientos.Buscador.BuscarAsync();
         Assert.True(movimientos.Buscador.MostrarCoincidencias);
         Assert.Equal(2, movimientos.Buscador.Coincidencias.Count);
         await movimientos.Buscador.ElegirAsync(pedida);

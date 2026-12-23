@@ -306,46 +306,47 @@ public abstract partial class AbmViewModel(string titulo, string descripcion, bo
     private bool PuedeReactivar() => VeReactivar && !Editando && !Ocupado;
 
     [RelayCommand(CanExecute = nameof(PuedeActualizar))]
-    public async Task ActualizarAsync()
+    public Task ActualizarAsync()
     {
         Limpiar();
+        return OcuparAsync(RecargarAsync);
+    }
+
+    private int pendientes;
+
+    /// <summary>Con dos pedidos a la vez, la pantalla se libera recién cuando terminan los dos.</summary>
+    protected async Task OcuparAsync(Func<Task> tarea)
+    {
+        Interlocked.Increment(ref pendientes);
         Ocupado = true;
         try
         {
-            await RecargarAsync();
+            await tarea();
         }
         finally
         {
-            Ocupado = false;
+            Ocupado = Interlocked.Decrement(ref pendientes) > 0;
         }
     }
 
     private bool PuedeActualizar() => !Ocupado && !Editando;
 
-    protected async Task MandarAsync(Func<Task<Enviado>> pedido, bool alGuardar)
+    protected Task MandarAsync(Func<Task<Enviado>> pedido, bool alGuardar) => OcuparAsync(async () =>
     {
-        Ocupado = true;
-        try
+        var r = await pedido();
+        if (r.Error is not null)
         {
-            var r = await pedido();
-            if (r.Error is not null)
-            {
-                Error = r.Error;
-                return;
-            }
-
-            if (alGuardar)
-            {
-                EsNuevo = false;
-                Editando = false;
-            }
-
-            await r.Aplicar!();
-            Mensaje = r.Mensaje;
+            Error = r.Error;
+            return;
         }
-        finally
+
+        if (alGuardar)
         {
-            Ocupado = false;
+            EsNuevo = false;
+            Editando = false;
         }
-    }
+
+        await r.Aplicar!();
+        Mensaje = r.Mensaje;
+    });
 }

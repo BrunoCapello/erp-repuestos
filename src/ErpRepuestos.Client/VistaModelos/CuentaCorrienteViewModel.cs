@@ -53,7 +53,7 @@ public sealed partial class CuentaCorrienteViewModel : PestanaViewModel, IExport
         this.cuentas = cuentas;
         this.cotizacion = cotizacion;
         PuedeCobrar = puedeCobrar;
-        Medios = new MediosPagoViewModel(retenciones: true, aProveedor: Textos.DeProveedores);
+        Medios = new MediosPagoViewModel(aProveedor: Textos.DeProveedores);
         Buscador = new BuscadorCuentaViewModel(cuentas);
         Buscador.Cambio += async _ =>
         {

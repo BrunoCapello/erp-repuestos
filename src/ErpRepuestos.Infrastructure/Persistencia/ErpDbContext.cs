@@ -78,6 +78,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<ItemTabla> TablasAuxiliares => Set<ItemTabla>();
 
+    public DbSet<SucursalBanco> SucursalesBancos => Set<SucursalBanco>();
+
     public DbSet<Empresa> Empresas => Set<Empresa>();
 
     public DbSet<ClaveModo> ClavesModo => Set<ClaveModo>();

@@ -224,9 +224,9 @@ public sealed class BusquedaArticulosPruebas(BaseDeDatosDePrueba bd) : PruebasCo
     private async Task<FacturacionViewModel> FacturaAsync(TipoComprobante tipo = TipoComprobante.Factura)
     {
         var cliente = await ClienteAsync($"Cliente barra {Guid.NewGuid():N}", "Monotributo", cuentaCorriente: true);
-        var vm = new FacturacionViewModel(new ClienteApi(Admin), Sesion, ModoTrabajo.Blanco, tipo) { CodigoCliente = cliente.Codigo };
+        var vm = new FacturacionViewModel(new ClienteApi(Admin), Sesion, ModoTrabajo.Blanco, tipo) { Buscador = { Texto = cliente.Codigo } };
         await vm.IniciarAsync();
-        await vm.BuscarClientePorCodigoAsync();
+        await vm.Buscador.BuscarAsync();
         return vm;
     }
 

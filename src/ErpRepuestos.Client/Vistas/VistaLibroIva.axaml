@@ -14,8 +14,7 @@
         <KeyBinding Gesture="Enter" Command="{Binding BuscarCommand}" />
       </WrapPanel.KeyBindings>
         <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Desde" /><CalendarDatePicker x:Name="FechaDesde" SelectedDate="{Binding Desde}" Width="125" PlaceholderText="dd/mm/aaaa" /><TextBlock Classes="rotulo" Text="hasta" /><CalendarDatePicker SelectedDate="{Binding Hasta}" Width="125" PlaceholderText="dd/mm/aaaa" /><Button Command="{Binding PeriodoCommand}" CommandParameter="Mes"><TextBlock Text="Este mes" /></Button><Button Command="{Binding PeriodoCommand}" CommandParameter="MesPasado"><TextBlock Text="Mes pasado" /></Button></StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Código" /><TextBox Text="{Binding Codigo}" Width="80" PlaceholderText="Todos" /></StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="{Binding Cuenta}" /><TextBox Text="{Binding RazonSocial}" Width="190" PlaceholderText="Parte del nombre" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="{Binding Cuenta}" /><TextBox Text="{Binding Titular}" Width="260" PlaceholderText="{x:Static vm:BuscadorCuentaViewModel.Ayuda}" /></StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Comprobante" /><ComboBox ItemsSource="{Binding Tipos}" SelectedItem="{Binding Tipo}" Width="165" /></StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Letra" /><ComboBox ItemsSource="{Binding Letras}" SelectedItem="{Binding Letra}" Width="90" /></StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="rotulo" Text="Tipo" /><ComboBox ItemsSource="{Binding Condiciones}" SelectedItem="{Binding Condicion}" Width="155" /></StackPanel>

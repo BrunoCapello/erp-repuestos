@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             x:Class="ErpRepuestos.Client.Vistas.VistaSeguimientoCheques"
+             x:DataType="vm:SeguimientoChequesViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
+  </UserControl.KeyBindings>
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Classes="rotulo" Text="Número de cheque" />
+        <TextBox x:Name="Numero" Text="{Binding Numero}" Width="190" PlaceholderText="Banco, sucursal y número" ToolTip.Tip="Completo (14 cifras, con o sin guiones) o solo el número del cheque" />
+        <ComboBox ItemsSource="{Binding Encontrados}" SelectedItem="{Binding Elegido}" IsEnabled="{Binding VariosEncontrados}" Width="360" ToolTip.Tip="Si hay varios con ese número, elegí cuál">
+          <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:HistoriaCheque"><TextBlock Text="{Binding Resumen}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Actualizar}" /><TextBlock Text="Actualizar" VerticalAlignment="Center" /></StackPanel></Button>
+        <Button Command="{Binding ImprimirCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource Icono.Imprimir}" Width="16" Height="16" /><TextBlock Text="Imprimir" VerticalAlignment="Center" /></StackPanel></Button>
+      </StackPanel>
+      <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+    <ScrollViewer IsVisible="{Binding HayCheque}">
+      <StackPanel Spacing="10" MaxWidth="1100" HorizontalAlignment="Left" DataContext="{Binding Elegido}">
+        <Border Classes="panel" Padding="14,10">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Datos del cheque" FontWeight="SemiBold" FontSize="15" Foreground="#0F5FB8" />
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Número de cheque" /><TextBox Grid.Column="1" Text="{Binding Cheque.NumeroCompleto, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Importe" /><TextBox Grid.Column="1" Text="{Binding Cheque.Importe, StringFormat='{}{0:C2}', Mode=OneWay}" IsReadOnly="True" FontWeight="SemiBold" /></Grid>
+              </Panel>
+            </Grid>
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Banco" /><TextBox Grid.Column="1" Text="{Binding Banco, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Sucursal" /><TextBox Grid.Column="1" Text="{Binding Sucursal, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Fecha cheque" /><TextBox Grid.Column="1" Text="{Binding Cheque.FechaCheque, StringFormat='{}{0:dd/MM/yyyy}', Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Fecha clearing" /><TextBox Grid.Column="1" Text="{Binding Cheque.Datos.FechaClearing, StringFormat='{}{0:dd/MM/yyyy}', Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Titular" /><TextBox Grid.Column="1" Text="{Binding Cheque.Datos.Titular, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="CUIT" /><TextBox Grid.Column="1" Text="{Binding Cheque.Datos.Cuit, Converter={x:Static vm:ClientesViewModel.TextoCuit}, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="N.º de cuenta" /><TextBox Grid.Column="1" Text="{Binding Cheque.Datos.NumeroCuenta, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Tipo" /><TextBox Grid.Column="1" Text="{Binding Tipo, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Observaciones" /><TextBox Grid.Column="1" Text="{Binding Cheque.Observaciones, Mode=OneWay}" IsReadOnly="True" /></Grid>
+          </StackPanel>
+        </Border>
+        <Border Classes="panel" Padding="14,10">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Ingreso a cartera" FontWeight="SemiBold" FontSize="15" Foreground="#0F5FB8" />
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Tipo de ingreso" /><TextBox Grid.Column="1" Text="{Binding TipoIngreso, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Comprobante" /><TextBox Grid.Column="1" Text="{Binding Cheque.Origen, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Fecha de ingreso" /><TextBox Grid.Column="1" Text="{Binding Cheque.FechaIngreso, StringFormat='{}{0:dd/MM/yyyy}', Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Cliente" /><TextBox Grid.Column="1" Text="{Binding Cliente, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+          </StackPanel>
+        </Border>
+        <Border Classes="panel" Padding="14,10">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Comprobantes imputados" FontWeight="SemiBold" FontSize="15" Foreground="#0F5FB8" />
+            <DataGrid Classes="listado" ItemsSource="{Binding Dato.Imputados}" MinHeight="90" MaxHeight="230">
+              <DataGrid.Columns>
+                <DataGridTextColumn x:DataType="te:ImputadoChequeDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="110" />
+                <DataGridTextColumn x:DataType="te:ImputadoChequeDto" Header="Tipo" Binding="{Binding Tipo}" Width="*" />
+                <DataGridTextColumn x:DataType="te:ImputadoChequeDto" Header="Número" Binding="{Binding Numero}" Width="*" />
+                <DataGridTextColumn x:DataType="te:ImputadoChequeDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="140" CellStyleClasses="num" />
+                <DataGridTextColumn x:DataType="te:ImputadoChequeDto" Header="Pagado" Binding="{Binding Pagado, StringFormat='{}{0:N2}'}" Width="140" CellStyleClasses="num total" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+        <Border Classes="panel" Padding="14,10">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Aplicación" FontWeight="SemiBold" FontSize="15" Foreground="#0F5FB8" />
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Tipo de aplicación" /><TextBox Grid.Column="1" Text="{Binding Aplicacion, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*" IsVisible="{Binding ConPago}"><TextBlock Classes="rotulo" Text="Comprobante" /><TextBox Grid.Column="1" Text="{Binding Dato.ComprobanteSalida, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*" IsVisible="{Binding Salio}"><TextBlock Classes="rotulo" Text="Fecha" /><TextBox Grid.Column="1" Text="{Binding Dato.FechaSalida, StringFormat='{}{0:dd/MM/yyyy}', Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*" IsVisible="{Binding Salio}"><TextBlock Classes="rotulo" Text="{Binding RotuloDestinatario}" /><TextBox Grid.Column="1" Text="{Binding Dato.Destinatario, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+            <Grid ColumnDefinitions="*,24,*">
+              <Panel>
+            <Grid ColumnDefinitions="160,*"><TextBlock Classes="rotulo" Text="Rechazado" /><TextBox Grid.Column="1" Text="{Binding TextoRechazado, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+              <Panel Grid.Column="2">
+            <Grid ColumnDefinitions="160,*" IsVisible="{Binding Rechazado}"><TextBlock Classes="rotulo" Text="Detalle del rechazo" /><TextBox Grid.Column="1" Text="{Binding DetalleRechazo, Mode=OneWay}" IsReadOnly="True" /></Grid>
+              </Panel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

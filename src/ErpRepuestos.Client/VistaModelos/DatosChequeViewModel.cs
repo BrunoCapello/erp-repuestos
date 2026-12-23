@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 
@@ -7,20 +8,21 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// <summary>El formulario de un cheque de terceros: para corregirlo o para ingresar uno anterior al sistema.</summary>
 public sealed partial class DatosChequeViewModel : ObservableObject
 {
-    public DatosChequeViewModel(ChequeDto? cheque = null)
+    public DatosChequeViewModel(CatalogoBancos catalogo, ChequeDto? cheque = null)
     {
         Id = cheque?.Id;
+        Banco = new BancoChequeViewModel(catalogo, cheque);
         if (cheque is null)
         {
             return;
         }
 
         var d = cheque.Datos;
-        (banco, numero, importe) = (cheque.Banco, cheque.Numero, cheque.Importe);
+        importe = cheque.Importe;
         fechaIngreso = cheque.FechaIngreso.ToDateTime(TimeOnly.MinValue);
         fechaCheque = cheque.FechaCheque.ToDateTime(TimeOnly.MinValue);
         fechaClearing = d.FechaClearing.AFecha();
-        (sucursal, delCliente, electronico, codigoElectronico) = (d.Sucursal ?? "", d.DelCliente, d.Electronico, d.CodigoElectronico ?? "");
+        (delCliente, electronico, codigoElectronico) = (d.DelCliente, d.Electronico, d.CodigoElectronico ?? "");
         (noALaOrden, cruzado, cuit, numeroCuenta, titular) = (d.NoALaOrden, d.Cruzado, d.Cuit ?? "", d.NumeroCuenta ?? "", d.Titular ?? "");
         observaciones = cheque.Observaciones ?? "";
     }
@@ -30,14 +32,8 @@ public sealed partial class DatosChequeViewModel : ObservableObject
 
     public bool EsNuevo => Id is null;
 
-    [ObservableProperty]
-    private string banco = "";
-
-    [ObservableProperty]
-    private string sucursal = "";
-
-    [ObservableProperty]
-    private string numero = "";
+    /// <summary>Banco, sucursal y número.</summary>
+    public BancoChequeViewModel Banco { get; }
 
     /// <summary>Solo se carga al ingresarlo: después es parte del cobro.</summary>
     [ObservableProperty]
@@ -79,6 +75,7 @@ public sealed partial class DatosChequeViewModel : ObservableObject
     [ObservableProperty]
     private string observaciones = "";
 
-    public GuardarChequeDto ADto() => new(Banco, Numero, FechaCheque.ADia()!.Value,
-        new DatosChequeDto(Sucursal, FechaClearing.ADia(), DelCliente, Electronico, CodigoElectronico, NoALaOrden, Cruzado, Cuit, NumeroCuenta, Titular), Observaciones);
+    public GuardarChequeDto ADto() => new(Banco.NombreBanco, Banco.Numero, FechaCheque.ADia()!.Value,
+        new DatosChequeDto(Banco.NombreSucursal, FechaClearing.ADia(), DelCliente, Electronico, CodigoElectronico, NoALaOrden, Cruzado, Cuit, NumeroCuenta, Titular,
+            Banco.CodigoBanco, Banco.CodigoSucursal), Observaciones);
 }

@@ -61,6 +61,22 @@ public sealed class EtiquetasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
     }
 
     [Fact]
+    public async Task El_codigo_sale_con_el_prefijo_pegado_y_las_barras_sin_el()
+    {
+        var articulo = await ArticuloAsync("Bujia con prefijo");
+        await EnviarAsync<EmpresaDto>("/configuracion/empresa", (await LeerAsync<EmpresaDto>("/configuracion/empresa")) with { Nombre = "Repuestos Demo", PrefijoCodigo = "DEMO" }, put: true);
+        var vm = new EtiquetasViewModel(new ClienteApi(Admin), new ClienteApi(Admin));
+        await vm.IniciarAsync();
+        vm.Buscador.Texto = articulo.Codigo;
+        await vm.Buscador.BuscarAsync();
+        IDocumentoImprimible? pedido = null;
+        vm.DocumentoPedido += d => pedido = d;
+        vm.Imprimir();
+        var etiqueta = Assert.Single(Assert.IsType<PlanchaEtiquetas>(pedido).Etiquetas);
+        Assert.Equal(("DEMO" + articulo.Codigo, articulo.Codigo), (etiqueta.Codigo, etiqueta.Barras));
+    }
+
+    [Fact]
     public async Task Se_arma_la_lista_por_codigo_por_descripcion_y_desde_una_compra()
     {
         var bujia = await ArticuloAsync("Bujia etiquetada corta");

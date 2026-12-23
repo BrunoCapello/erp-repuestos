@@ -6,7 +6,7 @@ namespace ErpRepuestos.Contratos.Configuracion;
 
 /// <summary>Datos propios que salen impresos.</summary>
 /// <param name="CondicionIva">"ResponsableInscripto", "Monotributo" o "Exento".</param>
-/// <param name="PrefijoCodigo">Se antepone al código del artículo en facturas y remitos impresos.</param>
+/// <param name="PrefijoCodigo">Se antepone al código del artículo en facturas, remitos y etiquetas.</param>
 /// <param name="Logo">PNG o JPG de hasta 512 KB. null: sin logo.</param>
 public sealed record EmpresaDto(
     string Nombre,

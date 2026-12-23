@@ -27,12 +27,25 @@ public static class EndpointsFondos
 
         var cheques = app.MapGroup("/cheques").RequireAuthorization(Permisos.ChequesTerceros);
         cheques.MapGet("/", ([AsParameters] FiltroChequesDto f, ServicioCheques s, CancellationToken ct) => s.ListarAsync(f, ct));
+        cheques.MapGet("/seguimiento", (string? numero, ServicioCheques s, CancellationToken ct) => s.SeguirAsync(numero, ct));
+        cheques.MapGet("/{id:guid}/seguimiento", async (Guid id, ServicioCheques s, CancellationToken ct) =>
+            await s.SeguirAsync(id, ct) is { } c ? Results.Ok(c) : Results.NotFound());
         cheques.MapPost("/", async (NuevoChequeDto d, ServicioCheques s, CancellationToken ct) => Respuestas.De(await s.IngresarAsync(d, ct)));
         cheques.MapPut("/{id:guid}", async (Guid id, GuardarChequeDto d, ServicioCheques s, CancellationToken ct) => Respuestas.De(await s.ModificarAsync(id, d, ct)));
         cheques.MapPost("/depositar", async (DepositarChequesDto d, ServicioCheques s, CancellationToken ct) => Respuestas.De(await s.DepositarAsync(d, ct)));
         cheques.MapPost("/{id:guid}/cartera", async (Guid id, ServicioCheques s, CancellationToken ct) => Respuestas.De(await s.VolverACarteraAsync(id, ct)));
         cheques.MapPost("/{id:guid}/rechazar", async (Guid id, RechazarChequeDto d, ServicioCheques s, CancellationToken ct) => Respuestas.De(await s.RechazarAsync(id, d, ct)));
         cheques.MapPost("/{id:guid}/deshacer-rechazo", async (Guid id, ServicioCheques s, CancellationToken ct) => Respuestas.De(await s.DeshacerRechazoAsync(id, ct)));
+
+        // Las sucursales se eligen al cargar un cheque. El alta rápida la hace cualquiera que pueda recibir uno; el resto, quien configura.
+        var bancos = app.MapGroup("/bancos").RequireAuthorization();
+        bancos.MapGet("/{id:guid}/sucursales", (Guid id, bool? inactivas, ServicioSucursales s, CancellationToken ct) => s.ListarAsync(id, inactivas ?? false, ct));
+        bancos.MapPost("/agregar", async (AgregarBancoDto d, ServicioSucursales s, CancellationToken ct) => Respuestas.De(await s.AgregarAsync(d, ct)))
+            .RequiereAlguno(Permisos.ClientesVer, Permisos.FacturasCrear, Permisos.ChequesTerceros, Permisos.ConfiguracionEmpresa);
+        bancos.MapPost("/{id:guid}/sucursales", async (Guid id, GuardarSucursalBancoDto d, ServicioSucursales s, CancellationToken ct) =>
+            Respuestas.De(await s.GuardarAsync(id, null, d, ct))).RequireAuthorization(Permisos.ConfiguracionEmpresa);
+        bancos.MapPut("/{id:guid}/sucursales/{sucursal:guid}", async (Guid id, Guid sucursal, GuardarSucursalBancoDto d, ServicioSucursales s, CancellationToken ct) =>
+            Respuestas.De(await s.GuardarAsync(id, sucursal, d, ct))).RequireAuthorization(Permisos.ConfiguracionEmpresa);
 
         var propios = app.MapGroup("/cheques-propios").RequireAuthorization(Permisos.ChequesPropios);
         propios.MapGet("/", ([AsParameters] FiltroChequesPropiosDto f, ServicioBancos s, CancellationToken ct) => s.PropiosAsync(f, ct));

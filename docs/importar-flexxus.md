@@ -63,3 +63,35 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 
 - Se importan junto con los clientes y con las mismas reglas: código tal cual (`00121`), CUIT validado, límite 0 = sin límite.
 - Días de vencimiento 0 en Flexxus queda vacío: se usa el plazo general.
+
+## Bancos y sucursales
+
+- Van con la importación completa. Para agregar solo eso, sin tocar artículos, clientes ni stock, poné `--solo-bancos`
+  (primero sin `--aplicar`, para ver cuántos son).
+- El banco se reconoce por su número (las 3 primeras cifras del cheque) y la sucursal por el suyo dentro del banco. Lo que ya
+  está cargado en el ERP no se cambia.
+- Los cheques de Flexxus no se importan: los que sigan en cartera se cargan con "Ingresar cheque" en la cartera.
+
+## Fotos de los artículos
+
+Se cargan aparte, desde una carpeta de la PC. No hace falta subir las fotos a ningún lado: el importador lee la carpeta,
+usa solo las que son de algún artículo, las achica (quedan en unos 200 KB) y las guarda en la base. A la carpeta no le cambia nada.
+
+1. Descomprimí el `.rar` en una carpeta, por ejemplo `C:\Fotos` (clic derecho, "Extraer todo", o con WinRAR o 7-Zip). Las subcarpetas también se leen.
+   Si la PC está en la red del negocio, en lugar de descomprimir se puede usar la carpeta compartida (ej. `\\SERVIDOR\Sistema\Fotos`).
+2. Simulá, desde la carpeta del repo:
+
+```powershell
+dotnet run --project src/ErpRepuestos.Importador -- `
+  --fotos "C:\Fotos" --por-nombre `
+  --flexxus "DataSource=localhost;Port=3051;Database=/firebird/data/DB-GBCMOTOS.gdb;User=SYSDBA;Password=masterkey;Charset=WIN1252" `
+  --erp "Host=localhost;Port=5433;Database=erp;Username=erp;Password=erp"
+```
+
+3. Abrí `fotos-importadas.csv` (queda en la carpeta del repo) y mirá que cada foto vaya con su artículo.
+4. Repetí el comando con `--aplicar` al final.
+
+- `--flexxus` usa las fotos que cada artículo ya tiene enlazadas. Son pocas: la mayoría de los artículos no tiene ninguna.
+- `--por-nombre` suma los archivos cuyo nombre empieza con el código, ej. `2832 Bujia.jpg`. Si hay varios del mismo código, va el primero
+  por orden alfabético. Se puede usar sin `--flexxus`.
+- Un artículo que ya tiene foto en el ERP no se toca, así que se puede cortar y volver a correr.

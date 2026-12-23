@@ -3,6 +3,7 @@ using ErpRepuestos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
 
@@ -12,18 +13,24 @@ namespace ErpRepuestos.Infrastructure.Tesoreria;
 internal static class LectorPagos
 {
     /// <param name="signo">+1 si entra o sale plata; -1 en una devolución.</param>
-    /// <param name="retenciones">Solo las cobranzas y los pagos de cuenta corriente las admiten.</param>
-    public static (T? Pago, string? Error) Leer<T>(NuevoPagoDto p, int signo, bool retenciones = false)
+    /// <param name="retenciones">En una devolución no se admiten.</param>
+    /// <param name="saldoAFavor">Solo la factura: en una cobranza el crédito se marca en la cuenta.</param>
+    public static (T? Pago, string? Error) Leer<T>(NuevoPagoDto p, int signo, bool retenciones = false, bool saldoAFavor = false)
         where T : LineaPago, new()
     {
         if (!Enum.TryParse<MedioPago>(p.Medio, ignoreCase: false, out var medio) || !Enum.IsDefined(medio))
         {
-            return (null, "El medio tiene que ser Efectivo, Dolares, Tarjeta, Transferencia, Cheque o CuentaCorriente.");
+            return (null, "El medio tiene que ser Efectivo, Dolares, Tarjeta, Transferencia, Cheque, Retencion, SaldoAFavor o CuentaCorriente.");
         }
 
         if (medio == MedioPago.Retencion && !retenciones)
         {
-            return (null, "Las retenciones se cargan en la cobranza de la cuenta corriente.");
+            return (null, "En una devolución no se cargan retenciones.");
+        }
+
+        if (medio == MedioPago.SaldoAFavor && !saldoAFavor)
+        {
+            return (null, "El saldo a favor se usa al cobrar una factura. En la cobranza, marcá el crédito en la cuenta.");
         }
 
         if (medio == MedioPago.ChequePropio)
@@ -106,6 +113,8 @@ internal static class LectorPagos
     {
         cheque.FechaClearing = datos.FechaClearing ?? cheque.FechaCheque;
         cheque.Sucursal = Texto(datos.Sucursal, 100);
+        cheque.CodigoBanco = NumeroCheque.Codigo(datos.CodigoBanco);
+        cheque.CodigoSucursal = NumeroCheque.Codigo(datos.CodigoSucursal);
         cheque.DelCliente = datos.DelCliente;
         cheque.Electronico = datos.Electronico;
         cheque.CodigoElectronico = datos.Electronico ? Texto(datos.CodigoElectronico, 50) : null;
@@ -114,6 +123,39 @@ internal static class LectorPagos
         cheque.Cuit = Texto(datos.Cuit, 13)?.Replace("-", "");
         cheque.NumeroCuenta = Texto(datos.NumeroCuenta, 50);
         cheque.Titular = Texto(datos.Titular, 200);
+    }
+
+    /// <summary>
+    /// Completa los números de banco y sucursal que no vinieron, buscando por el nombre, y separa el número si se escribió
+    /// completo (banco, sucursal y cheque seguidos).
+    /// </summary>
+    public static async Task NumerarAsync(this ErpDbContext contexto, Cheque cheque, CancellationToken ct)
+    {
+        if (NumeroCheque.Leer(cheque.Numero) is { Banco: not null } n)
+        {
+            (cheque.CodigoBanco, cheque.CodigoSucursal, cheque.Numero) = (n.Banco, n.Sucursal, n.Numero);
+        }
+
+        var nombre = cheque.Banco.ToLower();
+        var bancos = contexto.TablasAuxiliares.AsNoTracking().Where(b => b.Tipo == TipoTabla.Banco);
+        var banco = cheque.CodigoBanco is { } codigo
+            ? await bancos.FirstOrDefaultAsync(b => b.Codigo == codigo, ct)
+            : await bancos.FirstOrDefaultAsync(b => b.Nombre.ToLower() == nombre, ct);
+        if (banco is null)
+        {
+            return;
+        }
+
+        cheque.CodigoBanco = NumeroCheque.Codigo(banco.Codigo);
+        var sucursales = contexto.SucursalesBancos.AsNoTracking().Where(s => s.BancoId == banco.Id);
+        if (cheque.CodigoSucursal is { } sucursal)
+        {
+            cheque.Sucursal ??= (await sucursales.FirstOrDefaultAsync(s => s.Codigo == sucursal, ct))?.Nombre;
+        }
+        else if (cheque.Sucursal?.ToLower() is { } texto && await sucursales.Where(s => s.Nombre.ToLower() == texto).Take(2).ToListAsync(ct) is [var unica])
+        {
+            cheque.CodigoSucursal = unica.Codigo;
+        }
     }
 
     /// <summary>Anota a qué cuenta propia (en pesos) fue cada transferencia: así aparece en sus movimientos.</summary>

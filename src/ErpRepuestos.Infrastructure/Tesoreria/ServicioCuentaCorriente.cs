@@ -75,16 +75,10 @@ public sealed class ServicioCuentaCorriente(
     }
 
     /// <summary>Todos los clientes con saldo, por antigüedad.</summary>
-    /// <param name="texto">Razón social (parte) o código exacto.</param>
+    /// <param name="texto">Código, CUIT o palabras del nombre.</param>
     public async Task<IReadOnlyList<DeudaDto>> DeudasAsync(string? texto, string? vendedor, bool soloVencidas, CancellationToken ct = default)
     {
-        var clientes = contexto.Clientes.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(texto))
-        {
-            var limpio = texto.Trim();
-            var patron = Busqueda.Contiene(limpio);
-            clientes = clientes.Where(c => c.Codigo == limpio || EF.Functions.ILike(c.RazonSocial, patron, "\\"));
-        }
+        var clientes = await contexto.Clientes.AsNoTracking().FiltrarPorTextoAsync(texto, ct);
 
         if (!string.IsNullOrWhiteSpace(vendedor))
         {
@@ -198,6 +192,7 @@ public sealed class ServicioCuentaCorriente(
             {
                 var cheque = LectorPagos.Cheque(pago, dato.Cheque, cliente, circuito, fecha);
                 cheque.ReciboId = recibo.Id;
+                await contexto.NumerarAsync(cheque, ct);
                 contexto.Cheques.Add(cheque);
             }
         }
@@ -313,21 +308,10 @@ public sealed class ServicioCuentaCorriente(
             consulta = consulta.Where(r => !r.Anulado);
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.Codigo))
+        if (!string.IsNullOrWhiteSpace(filtro.Texto))
         {
-            var codigo = filtro.Codigo.Trim();
-            consulta = consulta.Where(r => r.ClienteCodigo == codigo);
-        }
-
-        if (!string.IsNullOrWhiteSpace(filtro.RazonSocial))
-        {
-            var patron = Busqueda.Contiene(filtro.RazonSocial.Trim());
-            consulta = consulta.Where(r => EF.Functions.ILike(r.RazonSocial, patron, "\\"));
-        }
-
-        if (new string((filtro.Cuit ?? "").Where(char.IsDigit).ToArray()) is { Length: > 0 } cuit)
-        {
-            consulta = consulta.Where(r => r.Cuit != null && r.Cuit.Contains(cuit));
+            var clientes = await contexto.Clientes.IdsPorTextoAsync(filtro.Texto, ct);
+            consulta = consulta.Where(r => clientes.Contains(r.ClienteId));
         }
 
         if (filtro.Numero is { } numero)

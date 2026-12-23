@@ -125,12 +125,10 @@ public sealed record ReciboResumenDto(
     decimal? Ponderado = null);
 
 /// <summary>Filtros de las planillas de cobros y de pagos.</summary>
-/// <param name="Codigo">Código exacto del cliente o del proveedor.</param>
-/// <param name="RazonSocial">Una parte.</param>
-/// <param name="Cuit">Una parte, con o sin guiones.</param>
+/// <param name="Texto">El cliente o el proveedor: código, CUIT completo o palabras del nombre.</param>
 /// <param name="Numero">Número del recibo o del pago, sin el punto de venta.</param>
-public sealed record FiltroRecibosDto(DateOnly? Desde = null, DateOnly? Hasta = null, string? Codigo = null, bool Anulados = false,
-    string? RazonSocial = null, string? Cuit = null, long? Numero = null);
+public sealed record FiltroRecibosDto(DateOnly? Desde = null, DateOnly? Hasta = null, string? Texto = null, bool Anulados = false,
+    long? Numero = null);
 
 /// <summary>La deuda de un cliente por antigüedad del vencimiento.</summary>
 /// <param name="AFavor">Créditos sin aplicar (en negativo).</param>

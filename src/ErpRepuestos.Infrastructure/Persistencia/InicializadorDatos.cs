@@ -94,9 +94,14 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
             return;
         }
 
-        string[] bancos = ["Nación", "Provincia de Buenos Aires", "Ciudad", "Galicia", "Santander", "BBVA", "Macro", "Credicoop", "ICBC", "Patagonia",
-            "Supervielle", "Comafi", "Hipotecario", "Bancor (Córdoba)", "Mercado Pago"];
-        contexto.TablasAuxiliares.AddRange(bancos.Zip(ItemTabla.CodigosLibres([]), (b, codigo) => new ItemTabla { Tipo = TipoTabla.Banco, Codigo = codigo, Nombre = b }));
+        // Con el número que les da el Banco Central, el mismo que va impreso en el cheque. Mercado Pago no es un banco.
+        (string? Codigo, string Nombre)[] bancos =
+        [
+            ("011", "Nación"), ("014", "Provincia de Buenos Aires"), ("029", "Ciudad"), ("007", "Galicia"), ("072", "Santander"), ("017", "BBVA"), ("285", "Macro"),
+            ("191", "Credicoop"), ("015", "ICBC"), ("034", "Patagonia"), ("027", "Supervielle"), ("299", "Comafi"), ("044", "Hipotecario"), ("020", "Bancor (Córdoba)"),
+            (null, "Mercado Pago"),
+        ];
+        contexto.TablasAuxiliares.AddRange(bancos.Select(b => new ItemTabla { Tipo = TipoTabla.Banco, Codigo = b.Codigo, Nombre = b.Nombre }));
         await contexto.SaveChangesAsync(ct);
     }
 

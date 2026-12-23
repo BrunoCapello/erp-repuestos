@@ -14,7 +14,7 @@
           <KeyBinding Gesture="Enter" Command="{Binding BuscarCommand}" />
         </StackPanel.KeyBindings>
         <WrapPanel ItemSpacing="10" LineSpacing="6">
-          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Razón social" /><TextBox x:Name="Proveedor" Text="{Binding Texto}" Width="220" PlaceholderText="Todas" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Proveedor" /><TextBox x:Name="Proveedor" Text="{Binding Texto}" Width="230" PlaceholderText="{x:Static vm:BuscadorCuentaViewModel.Ayuda}" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Artículo" /><TextBox Text="{Binding Articulo}" Width="335" PlaceholderText="Código, código de origen o descripción" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Marca" /><AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}" Width="140" MinimumPrefixLength="0" PlaceholderText="Todas" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Rubro" /><AutoCompleteBox ItemsSource="{Binding FiltroRubro.Nombres}" Text="{Binding FiltroRubro.Texto}" Width="160" MinimumPrefixLength="0" PlaceholderText="Todos" /></StackPanel>
@@ -31,7 +31,7 @@
         </WrapPanel>
       </StackPanel>
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding !EsOrdenes}">
-        <TextBox x:Name="Texto" Text="{Binding Texto}" Width="290" PlaceholderText="Proveedor (nombre o código) o número" />
+        <TextBox x:Name="Texto" Text="{Binding Texto}" Width="330" PlaceholderText="Proveedor (código, nombre o CUIT) o número" />
         <ComboBox ItemsSource="{x:Static vm:ComprasRecibidasViewModel.Tipos}" SelectedItem="{Binding Tipo}" Width="180" />
         <TextBlock Classes="rotulo" Text="Desde" />
         <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />

@@ -7,7 +7,7 @@ namespace ErpRepuestos.Domain.Compras;
 /// Un proveedor. El <see cref="Codigo"/> es texto para respetar los ceros adelante, igual que en clientes.
 /// Lo de compras (plazo, bonificación, transporte) son valores que las pantallas proponen y se pueden cambiar en cada comprobante.
 /// </summary>
-public class Proveedor : Entidad
+public class Proveedor : Entidad, ITitular
 {
     private string codigo = "";
 

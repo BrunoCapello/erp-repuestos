@@ -2067,10 +2067,20 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("cliente_id");
 
+                    b.Property<string>("CodigoBanco")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("codigo_banco");
+
                     b.Property<string>("CodigoElectronico")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("codigo_electronico");
+
+                    b.Property<string>("CodigoSucursal")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("codigo_sucursal");
 
                     b.Property<Guid?>("ComprobanteId")
                         .HasColumnType("uuid")
@@ -2687,6 +2697,61 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_recibos_circuito_punto_venta_numero");
 
                     b.ToTable("recibos", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Tesoreria.SucursalBanco", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<Guid>("BancoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("banco_id");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("direccion");
+
+                    b.Property<DateTimeOffset?>("ModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificado_en");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("telefono");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sucursales_bancos");
+
+                    b.HasIndex("BancoId", "Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sucursales_bancos_banco_id_codigo");
+
+                    b.ToTable("sucursales_bancos", (string)null);
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Ventas.ClaveModo", b =>
@@ -3818,6 +3883,18 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_recibos_clientes_cliente_id");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Tesoreria.SucursalBanco", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Configuracion.ItemTabla", "Banco")
+                        .WithMany()
+                        .HasForeignKey("BancoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_sucursales_bancos_tablas_auxiliares_banco_id");
+
+                    b.Navigation("Banco");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Ventas.Comprobante", b =>

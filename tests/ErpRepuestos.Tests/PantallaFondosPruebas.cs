@@ -22,7 +22,11 @@ public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         Assert.Null(cuentas.Error);
 
         var chequeras = vm.Chequeras;
-        await chequeras.ActualizarAsync();
+        while (chequeras.Ocupado) // guardar la cuenta actualiza sola la otra solapa; "Nuevo" se habilita al terminar
+        {
+            await Task.Delay(10, Ct);
+        }
+
         chequeras.NuevoCommand.Execute(null);
         chequeras.Cuenta = chequeras.Cuentas.Single(c => c.Nombre == nombre);
         (chequeras.Numero, chequeras.Desde, chequeras.Hasta) = ("1", 1, 10);
@@ -44,9 +48,9 @@ public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         foreach (var (numero, importe) in new[] { ("501", 100m), ("502", 250m) })
         {
             vm.Nuevo();
-            vm.Buscador.Codigo = cliente.Codigo;
-            await vm.Buscador.BuscarCodigoAsync();
-            (vm.Datos.Banco, vm.Datos.Numero, vm.Datos.Importe, vm.Datos.FechaCheque) = ("Macro", numero, importe, DateTime.Today);
+            vm.Buscador.Texto = cliente.Codigo;
+            await vm.Buscador.BuscarAsync();
+            (vm.Datos.Banco.Banco, vm.Datos.Banco.Numero, vm.Datos.Importe, vm.Datos.FechaCheque) = ("Macro", numero, importe, DateTime.Today);
             await vm.GuardarDatosAsync();
             Assert.Null(vm.ErrorFormulario);
             Assert.False(vm.EnDatos);

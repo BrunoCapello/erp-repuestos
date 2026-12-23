@@ -11,9 +11,8 @@
   <Panel Margin="12">
     <DockPanel IsVisible="{Binding !Abierto}">
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-        <TextBox x:Name="Codigo" Text="{Binding Codigo}" Width="80" PlaceholderText="Código" />
-        <TextBox x:Name="RazonSocial" Text="{Binding RazonSocial}" Width="215" PlaceholderText="Razón social" />
-        <TextBox x:Name="Cuit" Text="{Binding Cuit}" Width="125" PlaceholderText="CUIT" />
+        <TextBlock Classes="rotulo" Text="{Binding Textos.Titular}" />
+        <TextBox x:Name="Titular" Text="{Binding Titular}" Width="300" PlaceholderText="{x:Static vm:BuscadorCuentaViewModel.Ayuda}" />
         <TextBox x:Name="Numero" Text="{Binding Numero}" Width="100" PlaceholderText="Número" />
         <TextBlock Classes="rotulo" Text="Desde" />
         <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />

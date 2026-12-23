@@ -50,6 +50,47 @@ public static class ArmadorImpresos
         ],
         [], []);
 
+    /// <summary>La historia de un cheque de terceros, con los mismos bloques que la pantalla.</summary>
+    public static Impreso SeguimientoCheque(EmpresaDto empresa, VistaModelos.HistoriaCheque h)
+    {
+        var c = h.Cheque;
+        var datos = new List<DatoImpreso> { new("Fecha", Dia(c.FechaCheque)) };
+        Agregar(datos, "Clearing", c.Datos.FechaClearing);
+        var titular = new List<DatoImpreso>();
+        Agregar(titular, "Titular", c.Datos.Titular);
+        Agregar(titular, "CUIT", VistaModelos.ClientesViewModel.FormatoCuit(c.Datos.Cuit));
+        Agregar(titular, "Cuenta", c.Datos.NumeroCuenta);
+
+        var ingreso = new List<string[]> { new[] { "Fecha", Dia(c.FechaIngreso) }, new[] { "Cliente", h.Cliente } };
+        if (c.Origen is not null)
+        {
+            ingreso.Add(["Comprobante", c.Origen]);
+        }
+
+        var aplicacion = new List<string[]>();
+        if (h.Salio)
+        {
+            aplicacion.Add(["Fecha", h.Dato.FechaSalida is { } f ? Dia(f) : ""]);
+            aplicacion.Add([h.RotuloDestinatario, h.Dato.Destinatario!]);
+        }
+
+        if (h.ConPago)
+        {
+            aplicacion.Add(["Comprobante", h.Dato.ComprobanteSalida!]);
+        }
+
+        aplicacion.Add(["Rechazado", h.Rechazado ? $"SI · {h.DetalleRechazo}" : "NO"]);
+        return new Impreso(empresa, "SEGUIMIENTO DE CHEQUE", c.NumeroCompleto, null, null, datos, "CHEQUE",
+        [new("Banco", h.Banco), new("Sucursal", h.Sucursal), new("Tipo", h.Tipo)], titular,
+        [
+            new("INGRESO A CARTERA", [new("Tipo de ingreso", 25), new(h.TipoIngreso, 75)], ingreso),
+            new("COMPROBANTES IMPUTADOS", [new("Fecha", 12), new("Tipo", 26), new("Número", 24), new("Total", 18, true), new("Pagado", 18, true)],
+                h.Dato.Imputados.Select(i => new[] { Dia(i.Fecha), i.Tipo, i.Numero, Pesos(i.Total), Pesos(i.Pagado) }).ToList()),
+            new("APLICACIÓN", [new("Tipo de aplicación", 25), new(h.Aplicacion, 75)], aplicacion),
+        ],
+        [new("IMPORTE", Pesos(c.Importe), true)], string.IsNullOrWhiteSpace(c.Observaciones) ? [] : [c.Observaciones]);
+    }
+
     private static Impreso DeVenta(ParaImprimirDto d, ComprobanteDto c, int plantilla)
     {
         var pedido = c.Tipo == nameof(TipoComprobante.NotaPedido);

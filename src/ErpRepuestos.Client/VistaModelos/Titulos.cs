@@ -48,6 +48,7 @@ public static class Titulos
     public const string DeudasClientes = "Deudas totales";
     public const string PlanillaCobros = "Planilla de cobros";
     public const string CarteraCheques = "Cartera de cheques";
+    public const string SeguimientoCheques = "Seguimiento de cheques";
     public const string ChequesRechazados = "Cheques rechazados";
     public const string ChequesPropios = "Cheques propios";
     public const string CuentasBancarias = "Cuentas bancarias y chequeras";

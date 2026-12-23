@@ -1,5 +1,6 @@
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Domain.Configuracion;
+using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Infrastructure.Comun;
 using ErpRepuestos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -82,6 +83,12 @@ public sealed class ServicioTablas(ErpDbContext contexto)
             return Resultado<ItemTablaDto>.Invalido("codigo", "El código admite hasta 20 caracteres.");
         }
 
+        // El de un banco es el que va impreso en el cheque: no se inventa.
+        if (item.Tipo == TipoTabla.Banco && codigo is not null && (codigo = NumeroCheque.Codigo(codigo)) is null)
+        {
+            return Resultado<ItemTablaDto>.Invalido("codigo", "El número de un banco tiene hasta 3 cifras. Si no lo sabés, dejalo vacío.");
+        }
+
         var minusculas = nombre.ToLower();
         if (await contexto.TablasAuxiliares.AnyAsync(t => t.Tipo == item.Tipo && t.Id != item.Id && t.Nombre.ToLower() == minusculas, ct))
         {
@@ -108,7 +115,7 @@ public sealed class ServicioTablas(ErpDbContext contexto)
         }
 
         item.Nombre = nombre;
-        item.Codigo = codigo ?? item.Codigo ?? ItemTabla.CodigosLibres(usados.Select(u => u.Codigo)).First();
+        item.Codigo = item.Tipo == TipoTabla.Banco ? codigo : codigo ?? item.Codigo ?? ItemTabla.CodigosLibres(usados.Select(u => u.Codigo)).First();
         item.PorDefecto = datos.PorDefecto;
         return null;
     }

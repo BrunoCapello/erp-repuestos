@@ -28,25 +28,13 @@ public sealed class ServicioProveedores(ErpDbContext contexto)
             consulta = consulta.Where(p => p.Activo);
         }
 
-        var limpio = filtro.Texto?.Trim() ?? "";
-        foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var patron = Busqueda.Contiene(palabra);
-            var numeros = new string(palabra.Where(char.IsDigit).ToArray());
-            long? comoNumero = CodigoVisible.Valido(palabra) ? CodigoVisible.Numero(palabra) : null;
-            consulta = consulta.Where(p =>
-                p.CodigoNumero == comoNumero
-                || EF.Functions.ILike(p.RazonSocial, patron, "\\")
-                || (p.NombreFantasia != null && EF.Functions.ILike(p.NombreFantasia, patron, "\\"))
-                || (numeros.Length >= 4 && p.Cuit != null && p.Cuit.Contains(numeros)));
-        }
-
+        consulta = await consulta.FiltrarPorTextoAsync(filtro.Texto, ct);
         var total = await consulta.CountAsync(ct);
         var items = await consulta
-            .OrderBy(p => p.Codigo == limpio ? 0 : 1).ThenBy(p => p.RazonSocial).ThenBy(p => p.Codigo)
+            .OrderBy(p => p.RazonSocial).ThenBy(p => p.Codigo)
             .Skip((pagina - 1) * tamano)
             .Take(tamano)
-            .Select(p => new ProveedorResumenDto(p.Id, p.Codigo, p.RazonSocial, p.Cuit, p.CondicionIva.ToString(), p.Localidad, p.Telefono, p.Bonificacion, p.Activo))
+            .Select(p => new ProveedorResumenDto(p.Id, p.Codigo, p.RazonSocial, p.Cuit, p.CondicionIva.ToString(), p.Localidad, p.Telefono, p.Bonificacion, p.Activo, p.NombreFantasia))
             .ToListAsync(ct);
         return new PaginaDto<ProveedorResumenDto>(items, total, pagina, tamano);
     }

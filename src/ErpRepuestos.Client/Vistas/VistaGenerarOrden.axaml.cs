@@ -62,7 +62,7 @@ public partial class VistaGenerarOrden : UserControl
         {
             if (vm is { Filas.Count: 0 })
             {
-                Buscador.EnfocarCodigo();
+                Buscador.Enfocar();
             }
         };
     }
@@ -87,7 +87,7 @@ public partial class VistaGenerarOrden : UserControl
         switch (campo)
         {
             case "Proveedor":
-                Buscador.EnfocarCodigo();
+                Buscador.Enfocar();
                 break;
             case "Cantidad":
                 Teclado.Enfocar(Cantidad);

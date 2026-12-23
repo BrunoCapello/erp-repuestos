@@ -27,8 +27,10 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
 
         if (!string.IsNullOrWhiteSpace(f.Numero))
         {
-            var patron = Busqueda.Contiene(f.Numero);
-            consulta = consulta.Where(c => EF.Functions.ILike(c.Numero, patron, "\\"));
+            var n = NumeroCheque.Leer(f.Numero);
+            var patron = Busqueda.Contiene(n.Numero);
+            consulta = consulta.Where(c => EF.Functions.ILike(c.Numero, patron, "\\")
+                && (n.Banco == null || ((c.CodigoBanco == null || c.CodigoBanco == n.Banco) && (c.CodigoSucursal == null || c.CodigoSucursal == n.Sucursal))));
         }
 
         if (!string.IsNullOrWhiteSpace(f.Cuenta))
@@ -45,9 +47,8 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
 
         if (!string.IsNullOrWhiteSpace(f.Cliente))
         {
-            var texto = f.Cliente.Trim();
-            var patron = Busqueda.Contiene(texto);
-            consulta = consulta.Where(c => c.ClienteCodigo == texto || EF.Functions.ILike(c.RazonSocial, patron, "\\"));
+            var clientes = await contexto.Clientes.IdsPorTextoAsync(f.Cliente, ct);
+            consulta = consulta.Where(c => clientes.Contains(c.ClienteId));
         }
 
         if (!string.IsNullOrWhiteSpace(f.Destino))
@@ -83,6 +84,72 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
         return await ADtosAsync(consulta.OrderBy(c => c.FechaCheque).ThenBy(c => c.Numero).Take(2000), ct);
     }
 
+    /// <summary>
+    /// Los cheques con ese número, el último que entró primero. Se puede escribir completo (banco, sucursal y número) o
+    /// solo el número del cheque, con o sin los ceros de adelante.
+    /// </summary>
+    public async Task<IReadOnlyList<SeguimientoChequeDto>> SeguirAsync(string? numero, CancellationToken ct = default)
+    {
+        var n = NumeroCheque.Leer(numero);
+        var buscado = n.Numero.TrimStart('0').ToUpper();
+        if (buscado.Length == 0)
+        {
+            return [];
+        }
+
+        var ids = await contexto.Cheques.AsNoTracking().Visibles(Modo)
+            .Where(c => c.Numero.Replace("-", "").Replace(" ", "").ToUpper().TrimStart('0') == buscado
+                && (n.Banco == null || ((c.CodigoBanco == null || c.CodigoBanco == n.Banco) && (c.CodigoSucursal == null || c.CodigoSucursal == n.Sucursal))))
+            .OrderByDescending(c => c.FechaIngreso).ThenByDescending(c => c.Id).Take(50).Select(c => c.Id).ToListAsync(ct);
+        return await SeguirAsync(ids, ct);
+    }
+
+    public async Task<SeguimientoChequeDto?> SeguirAsync(Guid id, CancellationToken ct = default) => (await SeguirAsync([id], ct)).FirstOrDefault();
+
+    private async Task<IReadOnlyList<SeguimientoChequeDto>> SeguirAsync(List<Guid> ids, CancellationToken ct)
+    {
+        var cheques = await contexto.Cheques.AsNoTracking().Visibles(Modo).Where(c => ids.Contains(c.Id)).ToListAsync(ct);
+        var dtos = (await ADtosAsync(contexto.Cheques.AsNoTracking().Where(c => ids.Contains(c.Id)), ct)).ToDictionary(c => c.Id);
+        var seguimientos = new List<SeguimientoChequeDto>();
+        foreach (var c in cheques.OrderBy(c => ids.IndexOf(c.Id)))
+        {
+            var (fecha, imputados) = c.ReciboId is { } recibo ? await ImputadosAsync(recibo, ct)
+                : c.ComprobanteId is { } factura ? await FacturaAsync(factura, ct) : (null, []);
+            var pago = await contexto.PagosProveedor.AsNoTracking().FirstOrDefaultAsync(p => p.Id == c.PagoId, ct);
+            seguimientos.Add(new SeguimientoChequeDto(dtos[c.Id], fecha, imputados, pago is null ? c.Destino : $"{pago.ProveedorCodigo} - {pago.RazonSocial}",
+                pago?.NumeroCompleto, pago?.Fecha ?? c.FechaEgreso));
+        }
+
+        return seguimientos;
+    }
+
+    /// <summary>Lo que se pagó con el recibo.</summary>
+    private async Task<(DateOnly?, IReadOnlyList<ImputadoChequeDto>)> ImputadosAsync(Guid reciboId, CancellationToken ct)
+    {
+        var recibo = await contexto.Recibos.AsNoTracking().Include(r => r.Aplicaciones).FirstAsync(r => r.Id == reciboId, ct);
+        var comprobantes = await contexto.Comprobantes.AsNoTracking().Where(c => recibo.Aplicaciones.Select(a => a.ComprobanteId).Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        var recibos = await contexto.Recibos.AsNoTracking().Where(r => recibo.Aplicaciones.Select(a => a.ReciboOrigenId).Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
+        var rechazados = await contexto.Cheques.AsNoTracking().Where(c => recibo.Aplicaciones.Select(a => a.ChequeId).Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        var imputados = recibo.Aplicaciones.OrderBy(a => a.Id).Select(a =>
+            a.ComprobanteId is { } c ? new ImputadoChequeDto(comprobantes[c].Fecha, comprobantes[c].Tipo.Nombre(comprobantes[c].Circuito), comprobantes[c].NumeroCompleto, comprobantes[c].Total, a.Importe)
+            : a.ReciboOrigenId is { } r ? new ImputadoChequeDto(recibos[r].Fecha, "Pago a cuenta", recibos[r].NumeroCompleto, -recibos[r].ACuenta, a.Importe)
+            : new ImputadoChequeDto(rechazados[a.ChequeId!.Value].FechaRechazo ?? recibo.Fecha, "Cheque rechazado", rechazados[a.ChequeId.Value].NumeroCompleto,
+                rechazados[a.ChequeId.Value].Importe, a.Importe)).ToList();
+        if (recibo.ACuenta != 0)
+        {
+            imputados.Add(new ImputadoChequeDto(recibo.Fecha, "A cuenta", recibo.NumeroCompleto, recibo.ACuenta, recibo.ACuenta));
+        }
+
+        return (recibo.Fecha, imputados);
+    }
+
+    /// <summary>Entró al cobrar una factura en el momento: es lo único que pagó.</summary>
+    private async Task<(DateOnly?, IReadOnlyList<ImputadoChequeDto>)> FacturaAsync(Guid id, CancellationToken ct)
+    {
+        var c = await contexto.Comprobantes.AsNoTracking().FirstAsync(c => c.Id == id, ct);
+        return (c.Fecha, [new ImputadoChequeDto(c.Fecha, c.Tipo.Nombre(c.Circuito), c.NumeroCompleto, c.Total, c.Total - c.ImporteCuentaCorriente)]);
+    }
+
     /// <summary>Carga inicial de la cartera: no baja la deuda del cliente.</summary>
     public async Task<Resultado<ChequeDto>> IngresarAsync(NuevoChequeDto datos, CancellationToken ct = default)
     {
@@ -113,7 +180,7 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
             ClienteCodigo = cliente.Codigo,
             RazonSocial = cliente.RazonSocial,
         };
-        if (Aplicar(cheque, datos.Cheque) is { } error)
+        if (await AplicarAsync(cheque, datos.Cheque, ct) is { } error)
         {
             return error;
         }
@@ -125,7 +192,7 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
     public Task<Resultado<ChequeDto>> ModificarAsync(Guid id, GuardarChequeDto datos, CancellationToken ct = default) => CambiarAsync(id, cheque =>
         cheque.Estado != EstadoCheque.EnCartera
             ? Task.FromResult<Resultado<ChequeDto>?>(Invalido("id", "Solo se modifican los cheques en cartera."))
-            : Task.FromResult(Aplicar(cheque, datos)), ct);
+            : AplicarAsync(cheque, datos, ct), ct);
 
     /// <summary>Todos o ninguno.</summary>
     public async Task<Resultado<IReadOnlyList<ChequeDto>>> DepositarAsync(DepositarChequesDto datos, CancellationToken ct = default)
@@ -285,7 +352,7 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
         return Resultado<ChequeDto>.Ok((await ADtosAsync(contexto.Cheques.AsNoTracking().Where(c => c.Id == id), ct))[0]);
     }
 
-    private static Resultado<ChequeDto>? Aplicar(Cheque cheque, GuardarChequeDto d)
+    private async Task<Resultado<ChequeDto>?> AplicarAsync(Cheque cheque, GuardarChequeDto d, CancellationToken ct)
     {
         if (LectorPagos.Texto(d.Banco, 100) is not { } banco || LectorPagos.Texto(d.Numero, 50) is not { } numero)
         {
@@ -302,6 +369,7 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
         cheque.FechaCheque = d.FechaCheque;
         cheque.Observaciones = LectorPagos.Texto(d.Observaciones, 1000);
         LectorPagos.Completar(cheque, d.Datos);
+        await contexto.NumerarAsync(cheque, ct);
         return null;
     }
 
@@ -320,7 +388,8 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
                 : f.Recibo is { } r ? Recibo.FormatoNumero(r.PuntoVenta, r.Numero) : null;
             return new ChequeDto(c.Id, c.Estado.ToString(), c.Banco, c.Numero, c.Importe, c.FechaIngreso, c.FechaCheque, c.Diferido, c.ClienteId, c.ClienteCodigo,
                 c.RazonSocial, new DatosChequeDto(c.Sucursal, c.FechaClearing, c.DelCliente, c.Electronico, c.CodigoElectronico, c.NoALaOrden, c.Cruzado, c.Cuit,
-                    c.NumeroCuenta, c.Titular), origen, c.FechaEgreso, c.Destino, c.FechaRechazo, c.MotivoRechazo, c.EntidadRechazo, c.Observaciones);
+                    c.NumeroCuenta, c.Titular, c.CodigoBanco, c.CodigoSucursal), origen, c.FechaEgreso, c.Destino, c.FechaRechazo, c.MotivoRechazo, c.EntidadRechazo, c.Observaciones,
+                c.NumeroCompleto);
         }).ToList();
     }
 

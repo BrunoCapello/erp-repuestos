@@ -20,8 +20,8 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
     {
         var vm = new FacturacionViewModel(Cliente, Sesion, ModoTrabajo.Blanco, tipo);
         await vm.IniciarAsync();
-        vm.CodigoCliente = cliente;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = cliente;
+        await vm.Buscador.BuscarAsync();
         if (articulo is not null)
         {
             vm.Renglones[0].Codigo = articulo;

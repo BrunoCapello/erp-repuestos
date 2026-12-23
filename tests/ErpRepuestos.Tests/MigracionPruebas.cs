@@ -46,14 +46,16 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     [Fact]
     public async Task Importa_articulos_clasificaciones_stock_y_cotizacion_y_se_puede_repetir()
     {
+        // Rubro y marca propios: las pruebas comparten la base y corren en cualquier orden.
+        static ArticuloOrigen Propio(ArticuloOrigen a) => a with { Rubro = "CUBIERTAS", Marca = "MARCA NUEVA" };
         var datos = new DatosOrigen(
         [
-            A("7001", "Cubierta  delantera   2.75-18", stock: 12) with
+            Propio(A("7001", "Cubierta  delantera   2.75-18", stock: 12)) with
             {
                 DescuentoMaximoPublico = 17, DescuentoMaximoMayorista = 3, DescuentoMaximoMecanicos = 0,
             },
-            A("7002", "Cámara 300-17", stock: 4.5m, moneda: Moneda.Dolares, costo: 1.234567m, margen: 140),
-            A("7003", "Artículo viejo", activo: false),
+            Propio(A("7002", "Cámara 300-17", stock: 4.5m, moneda: Moneda.Dolares, costo: 1.234567m, margen: 140)),
+            Propio(A("7003", "Artículo viejo", activo: false)),
         ], 1500);
 
         var simulado = await Importar(datos, new OpcionesMigracion(Simular: true));
@@ -71,7 +73,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
             var contexto = Contexto(alcance);
             var cubierta = await contexto.Articulos.Include(a => a.Rubro).Include(a => a.Marca).SingleAsync(a => a.Codigo == "7001", Ct);
             Assert.Equal("Cubierta delantera 2.75-18", cubierta.Descripcion);
-            Assert.Equal(("FRENOS", "MARCA UNO", 50m, 25m, 40m), (cubierta.Rubro!.Nombre, cubierta.Marca!.Nombre, cubierta.MargenPublico!.Value, cubierta.MargenMayorista!.Value, cubierta.MargenMecanicos!.Value));
+            Assert.Equal(("CUBIERTAS", "MARCA NUEVA", 50m, 25m, 40m), (cubierta.Rubro!.Nombre, cubierta.Marca!.Nombre, cubierta.MargenPublico!.Value, cubierta.MargenMayorista!.Value, cubierta.MargenMecanicos!.Value));
             var camara = await contexto.Articulos.SingleAsync(a => a.Codigo == "7002", Ct);
             Assert.Equal((Moneda.Dolares, 1.2346m), (camara.MonedaCosto, camara.Costo));
             Assert.False((await contexto.Articulos.SingleAsync(a => a.Codigo == "7003", Ct)).Activo);
@@ -88,7 +90,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         // Volver a correrlo no cambia nada; si cambió el stock en el origen, se ajusta solo la diferencia.
         var repetido = await Importar(datos, new OpcionesMigracion());
         Assert.Equal((0, 0, 3, 0, false), (repetido.ArticulosNuevos, repetido.ArticulosActualizados, repetido.ArticulosSinCambios, repetido.AjustesDeStock, repetido.CotizacionCargada));
-        var conCambios = await Importar(datos with { Articulos = [A("7001", "Cubierta delantera 2.75-18", stock: 10), datos.Articulos[1], datos.Articulos[2]] }, new OpcionesMigracion());
+        var conCambios = await Importar(datos with { Articulos = [Propio(A("7001", "Cubierta delantera 2.75-18", stock: 10)), datos.Articulos[1], datos.Articulos[2]] }, new OpcionesMigracion());
         Assert.Equal(1, conCambios.AjustesDeStock);
     }
 
@@ -237,4 +239,77 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     }
 
     private static ErpDbContext Contexto(AsyncServiceScope alcance) => alcance.ServiceProvider.GetRequiredService<ErpDbContext>();
+
+    [Fact]
+    public async Task Los_bancos_y_las_sucursales_se_agregan_sin_pisar_lo_cargado()
+    {
+        await using var alcance = servicios.CreateAsyncScope();
+        var servicio = alcance.ServiceProvider.GetRequiredService<ServicioMigracionBancos>();
+        var contexto = Contexto(alcance);
+        contexto.TablasAuxiliares.Add(new ItemTabla { Tipo = TipoTabla.Banco, Codigo = "801", Nombre = "Con nombre propio" });
+        contexto.TablasAuxiliares.Add(new ItemTabla { Tipo = TipoTabla.Banco, Nombre = "Sin numero" });
+        await contexto.SaveChangesAsync(Ct);
+        var origen = new BancosOrigen(
+            [new("801", "NOMBRE VIEJO"), new("802", "SIN NUMERO"), new("803", "FUSIONADO"), new("804", "FUSIONADO"), new("", "SIN CODIGO")],
+            [new("801", "  7", "PUERTO", "CALLE 1", ""), new("801", "007", "REPETIDA", null, null), new("803", "1", "", null, null), new("899", "001", "HUERFANA", null, null)]);
+
+        Assert.Equal((2, 1), (await servicio.ImportarAsync(origen, simular: true, Ct)) is var s ? (s.BancosNuevos, s.SucursalesNuevas) : default);
+        Assert.False(await contexto.TablasAuxiliares.AnyAsync(t => t.Codigo == "803", Ct));
+
+        var informe = await servicio.ImportarAsync(origen, simular: false, Ct);
+        Assert.Equal((2, 2, 1, 1, 3), (informe.BancosNuevos, informe.BancosYaCargados, informe.SucursalesNuevas, informe.SucursalesYaCargadas, informe.Avisos.Count));
+        Assert.Equal(["801 Con nombre propio", "802 Sin numero", "803 FUSIONADO", "804 FUSIONADO (804)"],
+            await contexto.TablasAuxiliares.Where(t => t.Codigo!.StartsWith("80") && t.Tipo == TipoTabla.Banco).OrderBy(t => t.Codigo).Select(t => t.Codigo + " " + t.Nombre).ToListAsync(Ct));
+        Assert.Equal("007 PUERTO", await contexto.SucursalesBancos.Select(x => x.Codigo + " " + x.Nombre).SingleAsync(Ct));
+        Assert.Equal((0, 0), (await servicio.ImportarAsync(origen, simular: false, Ct)) is var otra ? (otra.BancosNuevos, otra.SucursalesNuevas) : default);
+    }
+
+    [Fact]
+    public async Task Las_fotos_se_toman_de_una_carpeta_y_solo_las_de_algun_articulo()
+    {
+        var origen = new DatosOrigen([A("6100", "Filtro con foto enlazada"), A("6095", "Filtro sin foto"), A("6200", "Lampara por nombre"), A("6300", "Foto rota")], null);
+        await using var alcance = servicios.CreateAsyncScope();
+        await alcance.ServiceProvider.GetRequiredService<ServicioMigracion>().ImportarAsync(origen, new OpcionesMigracion(true, Simular: false), Ct);
+        var servicio = alcance.ServiceProvider.GetRequiredService<ServicioMigracionFotos>();
+
+        var carpeta = Directory.CreateTempSubdirectory("fotos-prueba").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(carpeta, "sub"));
+            using var imagen = new SkiaSharp.SKBitmap(2000, 1000);
+            var jpg = imagen.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 80).ToArray();
+            foreach (var nombre in new[] { "6095 Filtro.JPG", "sub/6200 - Lampara.jpg", "6999 No existe.jpg", "Local del negocio.jpg" })
+            {
+                await File.WriteAllBytesAsync(Path.Combine(carpeta, nombre), jpg, Ct);
+            }
+
+            await File.WriteAllTextAsync(Path.Combine(carpeta, "6300.jpg"), "no es una imagen", Ct);
+            // La foto que se llama 6095 está enlazada a 6100: no se le da a 6095.
+            FotoOrigen[] enlazadas = [new("6100", @"\\SERVIDOR\Fotos\6095 filtro.jpg"), new("6200", @"\\SERVIDOR\Fotos\perdida.jpg")];
+            Task<InformeFotos> Importar(bool simular, bool porNombre = true) =>
+                servicio.ImportarAsync(carpeta, enlazadas, new OpcionesFotos(porNombre, simular), Client.Servicios.Fotos.Preparar, ct: Ct);
+
+            Assert.Equal("6100", Assert.Single((await Importar(simular: true, porNombre: false)).Elegidas).Codigo);
+            var simulacion = await Importar(simular: true);
+            Assert.Equal((5, 3), (simulacion.Archivos, simulacion.Elegidas.Count));
+
+            var informe = await Importar(simular: false);
+            Assert.Equal([("6100", true), ("6200", false)], informe.Elegidas.Select(e => (e.Codigo, e.Enlazada)));
+            Assert.Equal("6300", Assert.Single(informe.Fallidas).Codigo);
+            Assert.Equal("6200", Assert.Single(informe.NoEncontradas).Codigo);
+
+            var contexto = alcance.ServiceProvider.GetRequiredService<ErpDbContext>();
+            var foto = await contexto.FotosArticulo.AsNoTracking().SingleAsync(f => contexto.Articulos.Any(a => a.Id == f.ArticuloId && a.Codigo == "6100"), Ct);
+            using var guardada = SkiaSharp.SKBitmap.Decode(foto.Datos);
+            Assert.Equal((1200, 600), (guardada.Width, guardada.Height));
+
+            // De nuevo: las que ya están no se tocan.
+            var segunda = await Importar(simular: false);
+            Assert.Equal((0, 2), (segunda.Elegidas.Count, segunda.YaTenian));
+        }
+        finally
+        {
+            Directory.Delete(carpeta, recursive: true);
+        }
+    }
 }
