@@ -164,5 +164,21 @@ public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         Assert.Null(transferencia.CuentaPropia);
         var tarjeta = medios.Primero(MedioPago.Tarjeta);
         Assert.Equal(["Débito", "Crédito", null], new[] { "deb", "CREDITO", "merc" }.Select(t => medios.Sugerir(tarjeta, t)));
+
+        // Si no hay ninguna cuenta que coincida, avisa en vez de quedarse callado.
+        transferencia.Detalle = "no existe";
+        medios.ControlarCuenta(transferencia);
+        Assert.NotNull(transferencia.Aviso);
+        transferencia.Detalle = "Cuenta para la caja";
+        medios.ControlarCuenta(transferencia);
+        Assert.Null(transferencia.Aviso);
+
+        // Los dólares van al final. Un renglón agregado se puede sacar; el único de un medio, no.
+        Assert.Equal(MedioPago.Dolares, medios.Renglones[^1].Medio);
+        Assert.False(tarjeta.SePuedeQuitar);
+        medios.Agregar(tarjeta);
+        Assert.Equal([true, true], medios.Renglones.Where(r => r.EsTarjeta).Select(r => r.SePuedeQuitar));
+        medios.Quitar(medios.Renglones.Last(r => r.EsTarjeta));
+        Assert.False(Assert.Single(medios.Renglones, r => r.EsTarjeta).SePuedeQuitar);
     }
 }

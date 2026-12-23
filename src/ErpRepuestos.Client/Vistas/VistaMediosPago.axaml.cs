@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -39,6 +40,7 @@ public partial class VistaMediosPago : UserControl
             if ((e.Source as Control)?.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { IsDropDownOpen: false, DataContext: RenglonMedio { EsTransferencia: true } or RenglonMedio { EsTarjeta: true } } campo)
             {
                 Completar(campo);
+                (DataContext as MediosPagoViewModel)?.ControlarCuenta((RenglonMedio)campo.DataContext!);
             }
         });
 
@@ -52,6 +54,22 @@ public partial class VistaMediosPago : UserControl
                 e.Handled = (vm.Cubierto && Teclado.Tomar(monto)) || vm.Enter(renglon) || PasarAlSiguiente(renglon);
             }
         }, RoutingStrategies.Tunnel);
+
+        Lista.AddHandler(KeyDownEvent, AlMoverse, RoutingStrategies.Tunnel);
+
+        // "…" abre los datos del cheque: se corren a la vista y se empieza por el primero.
+        Lista.AddHandler(Button.ClickEvent, (_, e) =>
+        {
+            if (e.Source is ToggleButton { Tag: "MasDatos", IsChecked: true, DataContext: RenglonMedio renglon })
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    var panel = Lista.ContainerFromItem(renglon)?.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => Equals(b.Tag, "PanelDatos"));
+                    panel?.BringIntoView();
+                    Teclado.Enfocar(panel?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault());
+                }, DispatcherPriority.Background);
+            }
+        });
 
         // La lista de cheques: flechas para moverse, espacio tilda, Enter acepta.
         ListaCartera.AddHandler(KeyDownEvent, (_, e) =>
@@ -77,24 +95,73 @@ public partial class VistaMediosPago : UserControl
         }, RoutingStrategies.Tunnel);
     }
 
-    /// <summary>Con un pago parcial, Enter sigue en el primer campo del medio que viene (Tab va directo al botón de cerrar).</summary>
+    /// <summary>
+    /// Tab y Enter saltean el medio que no se usa: desde un primer campo vacío (tarjeta, banco) van al medio siguiente, y si se
+    /// escribió algo, a los demás datos del mismo. Las flechas vuelven al campo de al lado o al monto de arriba o de abajo.
+    /// </summary>
+    private void AlMoverse(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None || e.Source is not Control { DataContext: not null } origen || RenglonDe(origen) is not { } renglon)
+        {
+            return;
+        }
+
+        var campos = Campos(renglon);
+        var actual = campos.FindIndex(c => c == origen || c.IsVisualAncestorOf(origen));
+        if (actual < 0)
+        {
+            return;
+        }
+
+        if (e.Key is Key.Tab or Key.Enter)
+        {
+            var saltea = actual == 0 && (renglon.EsTarjeta || renglon.EsTransferencia || renglon.EsCheque) && origen is TextBox { Text: null or "" };
+            if (e.Key == Key.Tab && origen.FindAncestorOfType<AutoCompleteBox>() is { } lista && lista.DataContext is RenglonMedio)
+            {
+                Completar(lista);
+                lista.IsDropDownOpen = false;
+            }
+
+            // Enter en el monto ya lo resolvió antes; el último campo con Tab también pasa al medio siguiente.
+            e.Handled = (saltea || (e.Key == Key.Tab && actual == campos.Count - 1)) && PasarAlSiguiente(renglon);
+        }
+        else if (e.Key is Key.Up or Key.Down && Equals(campos[actual].Tag, "Monto"))
+        {
+            e.Handled = true;
+            var montos = Lista.GetVisualDescendants().OfType<NumericUpDown>().Where(n => Equals(n.Tag, "Monto") && n is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }).ToList();
+            Teclado.Enfocar(montos.ElementAtOrDefault(montos.IndexOf((NumericUpDown)campos[actual]) + (e.Key == Key.Down ? 1 : -1)));
+        }
+        else if (Teclado.EnElBorde(origen, e.Key) is { } paso && campos.ElementAtOrDefault(actual + paso) is { } vecino)
+        {
+            e.Handled = true;
+            Teclado.Enfocar(vecino);
+        }
+    }
+
+    private RenglonMedio? RenglonDe(Control origen) =>
+        Lista.ItemsView.OfType<RenglonMedio>().FirstOrDefault(r => Lista.ContainerFromItem(r)?.IsVisualAncestorOf(origen) == true);
+
+    /// <summary>Los campos de un medio, en el orden en que se cargan.</summary>
+    private List<Control> Campos(RenglonMedio renglon) => Lista.ContainerFromItem(renglon)?.GetVisualDescendants().OfType<Control>()
+        .Where(c => c is NumericUpDown or AutoCompleteBox or CalendarDatePicker or ComboBox or CheckBox || (c is TextBox && c.TemplatedParent is null) || (c is Button { IsTabStop: true } && c.TemplatedParent is null))
+        .Where(c => c is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }).ToList() ?? [];
+
+    /// <summary>El primer campo del medio que viene. En el último no hay: sigue el botón de cerrar.</summary>
     private bool PasarAlSiguiente(RenglonMedio renglon)
     {
-        var siguiente = Lista.ItemsView.SkipWhile(r => r != renglon).ElementAtOrDefault(1);
-        var campo = siguiente is null ? null : Lista.ContainerFromItem(siguiente)?.GetVisualDescendants().OfType<InputElement>()
-            .FirstOrDefault(c => c is TextBox or ComboBox or Button { IsTabStop: true } && c.IsEffectivelyVisible && c.IsEffectivelyEnabled);
+        var campo = Lista.ItemsView.OfType<RenglonMedio>().SkipWhile(r => r != renglon).Skip(1).Select(r => Campos(r).FirstOrDefault()).FirstOrDefault(c => c is not null);
         if (campo is null)
         {
             return false;
         }
 
-        if (campo is TextBox)
+        if (campo is ComboBox or Button)
         {
-            Teclado.Enfocar((Control)campo);
+            campo.Focus(NavigationMethod.Tab);
         }
         else
         {
-            campo.Focus(NavigationMethod.Tab);
+            Teclado.Enfocar(campo);
         }
 
         return true;

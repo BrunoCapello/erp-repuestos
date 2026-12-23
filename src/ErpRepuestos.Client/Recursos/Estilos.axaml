@@ -152,6 +152,10 @@
     <Setter Property="ShowButtonSpinner" Value="False" />
     <Setter Property="HorizontalContentAlignment" Value="Right" />
   </Style>
+  <!-- Sin los botones de subir y bajar, tampoco cambian el número las flechas ni la rueda del mouse. -->
+  <Style Selector="NumericUpDown[ShowButtonSpinner=False]">
+    <Setter Property="AllowSpin" Value="False" />
+  </Style>
   <!-- Al pasar con las flechas solo se pinta la fila. -->
   <Style Selector="TextBox.quieto:focus /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="Transparent" />

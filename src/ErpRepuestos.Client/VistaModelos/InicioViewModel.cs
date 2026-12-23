@@ -14,6 +14,11 @@ public sealed partial class InicioViewModel(IApiEmpresa api, Action<string> abri
 {
     private int ultimaCarga;
 
+    private IApiEmpresa api = api;
+
+    /// <summary>Los avisos son los del modo en el que se está.</summary>
+    public void UsarApi(IApiEmpresa nueva) => api = nueva;
+
     public ObservableCollection<TarjetaAviso> Avisos { get; } = [];
 
     [ObservableProperty]

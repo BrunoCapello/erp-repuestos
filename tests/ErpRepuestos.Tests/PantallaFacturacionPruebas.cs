@@ -27,7 +27,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
     {
         api = new ApiDePrueba(bd.CadenaConexion);
         http = await api.ComoAdminAsync();
-        cliente = new ClienteApi(http);
+        cliente = new ClienteApi(http, () => api.Fabrica.CreateClient());
     }
 
     public async ValueTask DisposeAsync() => await api.DisposeAsync();
@@ -261,12 +261,34 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         await principal.CambiarModoCommand.ExecuteAsync(null);
         Assert.Equal(ModoTrabajo.Negro, principal.Modo);
         Assert.False(principal.MostrarCambioModo);
-        Assert.DoesNotContain(principal.Pestanas, p => p is FacturacionViewModel); // la factura a medio hacer se cierra
+        // La factura a medio hacer queda abierta, en su modo.
+        var factura = Assert.IsType<FacturacionViewModel>(Assert.Single(principal.Pestanas, p => p is FacturacionViewModel));
+        Assert.Equal((ModoTrabajo.Blanco, "Factura"), (factura.ModoPropio, factura.TextoPestana));
 
         principal.AbrirFacturacionCommand.Execute(null);
         var presupuesto = Assert.IsType<FacturacionViewModel>(principal.PestanaSeleccionada);
         Assert.Equal("Presupuesto", presupuesto.Titulo);
         Assert.True(presupuesto.EsNegro);
+        Assert.Equal("Presupuesto · negro", presupuesto.TextoPestana);
+
+        // Cada una se graba en su modo, se haga en el orden que se haga.
+        var consumidor = await ClienteAsync("Cliente de los dos modos");
+        var articulo = await ArticuloAsync("ESPEJO DOS MODOS PRUEBA", 1000, 100);
+        foreach (var (pantalla, letraYNombre) in new[] { (factura, "Factura"), (presupuesto, "Presupuesto") })
+        {
+            principal.PestanaSeleccionada = pantalla;
+            Assert.Equal(pantalla.ModoPropio, principal.Modo);
+            pantalla.Buscador.Texto = consumidor.Codigo;
+            await pantalla.Buscador.BuscarAsync();
+            pantalla.Renglones[0].Codigo = articulo.Codigo;
+            await pantalla.BuscarArticuloAsync(pantalla.Renglones[0]);
+            pantalla.Renglones[0].Cantidad = 1;
+            await pantalla.ConfirmarAsync();
+            pantalla.Medios.Completar(pantalla.Medios.Primero(MedioPago.Efectivo));
+            await pantalla.CerrarComprobanteAsync();
+            Assert.Null(pantalla.Error);
+            Assert.Equal(letraYNombre, pantalla.UltimoComprobante!.Nombre);
+        }
 
         // Volver a blanco no pide clave.
         principal.PedirCambioModoCommand.Execute(null);
@@ -276,18 +298,29 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
     }
 
     [Fact]
-    public async Task Presupuesto_desde_el_menu_en_blanco_pide_el_modo_primero()
+    public async Task Nota_de_pedido_en_negro_avisa_y_pasa_a_blanco()
     {
         await cliente.GuardarClavesModoAsync(new ClavesModoDto("negro-menu", null));
         var principal = new VentanaPrincipalViewModel(Admin, cliente, cliente, cliente, cliente, cliente, cliente, cliente, cliente);
 
-        principal.AbrirCommand.Execute(Titulos.Presupuesto);
-        Assert.True(principal.MostrarCambioModo);
-        Assert.Equal(ModoTrabajo.Negro, principal.ModoElegido!.Modo);
-
+        Assert.DoesNotContain(principal.Modulos.SelectMany(m => m.Grupos).SelectMany(g => g.Opciones), o => o.Titulo == Titulos.Presupuesto);
+        principal.PedirCambioModoCommand.Execute(null);
         principal.ClaveModo = "negro-menu";
         await principal.CambiarModoCommand.ExecuteAsync(null);
-        Assert.Equal("Presupuesto", principal.PestanaSeleccionada!.Titulo);
+        Assert.Equal(ModoTrabajo.Negro, principal.Modo);
+
+        foreach (var titulo in new[] { Titulos.NotaPedido, Titulos.PlanillaPedidos })
+        {
+            principal.AbrirCommand.Execute(titulo);
+            Assert.True(principal.MostrarCambioModo);
+            Assert.Equal("Las notas de pedido se hacen en modo blanco.", principal.AvisoModo);
+            Assert.False(principal.PideClave);
+            Assert.DoesNotContain(principal.Pestanas, p => p.Titulo == titulo);
+        }
+
+        await principal.CambiarModoCommand.ExecuteAsync(null);
+        Assert.Equal(ModoTrabajo.Blanco, principal.Modo);
+        Assert.Equal(Titulos.PlanillaPedidos, principal.PestanaSeleccionada!.Titulo);
     }
 
     [Fact]
@@ -320,6 +353,9 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         await planilla.AbrirAsync();
         var renglonNp = planilla.Renglones[0];
         Assert.Equal((3m, 3m, 0m), (renglonNp.Cantidad, renglonNp.Pendiente, renglonNp.Preparado));
+        Assert.True(planilla.PrepararPendiente(renglonNp)); // el primer Enter pone lo pendiente
+        Assert.Equal(3m, renglonNp.Preparado);
+        Assert.False(planilla.PrepararPendiente(renglonNp)); // el segundo confirma
         renglonNp.Preparado = 4;
         planilla.ConfirmarPreparado(renglonNp);
         Assert.Contains("lo pendiente (3)", planilla.Error);

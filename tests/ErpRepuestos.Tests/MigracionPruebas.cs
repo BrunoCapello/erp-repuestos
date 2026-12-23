@@ -1,3 +1,4 @@
+using ErpRepuestos.Domain.Tesoreria;
 using System.Net.Http.Json;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Domain.Articulos;
@@ -262,6 +263,30 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
             await contexto.TablasAuxiliares.Where(t => t.Codigo!.StartsWith("80") && t.Tipo == TipoTabla.Banco).OrderBy(t => t.Codigo).Select(t => t.Codigo + " " + t.Nombre).ToListAsync(Ct));
         Assert.Equal("007 PUERTO", await contexto.SucursalesBancos.Select(x => x.Codigo + " " + x.Nombre).SingleAsync(Ct));
         Assert.Equal((0, 0), (await servicio.ImportarAsync(origen, simular: false, Ct)) is var otra ? (otra.BancosNuevos, otra.SucursalesNuevas) : default);
+    }
+
+    [Fact]
+    public async Task Las_cuentas_propias_se_agregan_una_sola_vez_con_el_nombre_del_banco()
+    {
+        await using var alcance = servicios.CreateAsyncScope();
+        var servicio = alcance.ServiceProvider.GetRequiredService<ServicioMigracionBancos>();
+        var contexto = Contexto(alcance);
+        contexto.CuentasBancarias.Add(new CuentaBancaria { Banco = "Otro nombre", Nombre = "La de siempre", Numero = "555-1/0" });
+        await contexto.SaveChangesAsync(Ct);
+        var origen = new BancosOrigen([new("901", "BANCO UNO"), new("902", "BILLETERA")], [new("901", "7", "PUERTO", null, null)],
+        [
+            new("901", "7", "100-1", null, "0001", false, true), new("901", null, "100-2", null, null, true, false),
+            new("902", null, "200", null, null, false, false), new("902", null, "5551-0", null, null, false, false), new("999", null, "300", null, null, false, false),
+        ]);
+
+        Assert.Equal((3, 1), (await servicio.ImportarAsync(origen, simular: true, Ct)) is var s ? (s.CuentasNuevas, s.CuentasYaCargadas) : default);
+        Assert.Equal(1, await contexto.CuentasBancarias.CountAsync(Ct));
+
+        var informe = await servicio.ImportarAsync(origen, simular: false, Ct);
+        Assert.Equal((3, 1, 1), (informe.CuentasNuevas, informe.CuentasYaCargadas, informe.Avisos.Count));
+        Assert.Equal(["BANCO UNO|100-1|PUERTO|Pesos|True", "BANCO UNO 100-2|100-2||Dolares|False", "BILLETERA|200||Pesos|False", "La de siempre|555-1/0||Pesos|False"],
+            (await contexto.CuentasBancarias.AsNoTracking().ToListAsync(Ct)).OrderBy(c => c.Nombre, StringComparer.Ordinal).Select(c => $"{c.Nombre}|{c.Numero}|{c.Sucursal}|{c.Moneda}|{c.EmiteCheques}"));
+        Assert.Equal((0, 4), (await servicio.ImportarAsync(origen, simular: false, Ct)) is var otra ? (otra.CuentasNuevas, otra.CuentasYaCargadas) : default);
     }
 
     [Fact]

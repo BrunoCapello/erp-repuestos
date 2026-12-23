@@ -12,7 +12,7 @@ namespace ErpRepuestos.Client.Comportamientos;
 /// <summary>
 /// Selección de renglones en las grillas que se cargan directo en la celda.
 /// Un clic elige la línea (un segundo clic en el mismo campo lo edita), Ctrl suma o saca, Mayús o arrastrar eligen varias
-/// y las flechas pasan de una a otra. Supr borra las elegidas. Con el botón derecho: eliminar y copiar.
+/// y las flechas pasan de una a otra o al campo de al lado. Supr borra las elegidas. Con el botón derecho: eliminar y copiar.
 /// </summary>
 public sealed class SeleccionFilas
 {
@@ -155,6 +155,22 @@ public sealed class SeleccionFilas
             {
                 ancla = filas[indice];
                 Pasar(filas[indice], filas[indice].Cargado ? (string)celda.Tag! : "Codigo");
+            }
+
+            return;
+        }
+
+        // Izquierda y derecha: el campo de al lado, si no hay texto por recorrer.
+        if (e.KeyModifiers == KeyModifiers.None && CeldasGrilla.De<IFilaCopiable>(e.Source) is var (origen, renglon) && renglon.Cargado
+            && Teclado.EnElBorde(origen, e.Key) is { } paso && !(Equals(origen.Tag, "Codigo") && Teclado.Editado(origen)))
+        {
+            e.Handled = true;
+            var campos = CeldasGrilla.Campos(grilla, renglon);
+            if (campos.ElementAtOrDefault(campos.IndexOf((string)origen.Tag!) + paso) is { } vecino)
+            {
+                Elegir([]);
+                ancla = renglon;
+                Pasar(renglon, vecino);
             }
 
             return;

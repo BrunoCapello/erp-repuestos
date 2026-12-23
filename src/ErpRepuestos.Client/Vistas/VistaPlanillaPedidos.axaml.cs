@@ -9,8 +9,8 @@ using ErpRepuestos.Client.VistaModelos;
 namespace ErpRepuestos.Client.Vistas;
 
 /// <summary>
-/// Teclado de la planilla de notas de pedido. En Preparado y Cantidad, Enter confirma lo escrito y pasa al campo
-/// siguiente; si no se tocó nada, primero lo selecciona. Las flechas cambian de renglón; en el código, un Enter busca el artículo (código, código de origen o descripción).
+/// Teclado de la planilla de notas de pedido. Enter confirma lo escrito y pasa al campo siguiente; si no se
+/// tocó nada, en Preparado pone lo pendiente y en los demás selecciona el contenido. Las flechas cambian de renglón; en el código, un Enter busca el artículo (código, código de origen o descripción).
 /// </summary>
 public partial class VistaPlanillaPedidos : UserControl
 {
@@ -60,7 +60,17 @@ public partial class VistaPlanillaPedidos : UserControl
             }
         }, RoutingStrategies.Tunnel);
         Seleccion.Confirmado += () => vm?.ElegirArticulo();
-        AttachedToVisualTree += (_, _) => Enfocar("Lista", null);
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (vm is { Abierta: true })
+            {
+                Enfocar("Preparado", vm.Renglones.FirstOrDefault());
+            }
+            else
+            {
+                Enfocar("Lista", null);
+            }
+        };
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -105,6 +115,22 @@ public partial class VistaPlanillaPedidos : UserControl
         }
 
         e.Handled = true;
+
+        // Sin escribir nada, el primer Enter pone todo lo pendiente y el segundo lo confirma y baja.
+        if (Equals(celda.Tag, "Preparado") && !Teclado.Editado(celda))
+        {
+            if (vm.PrepararPendiente(fila))
+            {
+                Dispatcher.UIThread.Post(() => Teclado.SeleccionarTodo(celda), DispatcherPriority.Background);
+            }
+            else
+            {
+                vm.ConfirmarPreparado(fila);
+            }
+
+            return;
+        }
+
         if ((!Equals(celda.Tag, "Codigo") || fila.Cargado) && !Teclado.Confirma(celda))
         {
             return;
@@ -160,8 +186,7 @@ public partial class VistaPlanillaPedidos : UserControl
                 return;
             }
 
-            // Preparado, como en el sistema anterior: el foco llega sin seleccionar. Se escribe la cantidad y Enter confirma;
-            // Enter sin haber escrito selecciona lo que tiene.
+            // El foco llega sin seleccionar: se escribe la cantidad, o Enter pone lo pendiente.
             Teclado.EnfocarSinSeleccionar(celda, resaltar: true);
         }, DispatcherPriority.Background);
     }

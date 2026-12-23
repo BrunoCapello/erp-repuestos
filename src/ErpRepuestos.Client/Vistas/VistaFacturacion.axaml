@@ -441,18 +441,17 @@
       </Border>
 
       <!-- Cobro: movimientos de caja -->
-      <Border Classes="modal" IsVisible="{Binding MostrarCobro}" Margin="60,40" c:Teclado.EnterAvanza="True">
+      <Border Classes="modal" IsVisible="{Binding MostrarCobro}" Margin="30,8" c:Teclado.EnterAvanza="True">
         <Grid ColumnDefinitions="*,20,280">
-          <StackPanel Spacing="10">
-            <DockPanel>
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top">
               <TextBlock DockPanel.Dock="Right" Text="Enter carga lo que falta; otro Enter cierra el comprobante" Foreground="#555" VerticalAlignment="Center" />
               <TextBlock Text="Cobro" FontSize="18" FontWeight="SemiBold" />
             </DockPanel>
-            <TextBlock Text="{Binding TextoCliente}" Foreground="#0F5FB8" FontWeight="SemiBold" />
-
+            <TextBlock DockPanel.Dock="Top" Text="{Binding TextoCliente}" Foreground="#0F5FB8" FontWeight="SemiBold" Margin="0,8" />
+            <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <v:VistaMediosPago x:Name="Medios" DataContext="{Binding Medios}" />
-            <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          </StackPanel>
+          </DockPanel>
 
           <DockPanel Grid.Column="2">
             <StackPanel DockPanel.Dock="Bottom" Spacing="8">

@@ -18,7 +18,14 @@ public sealed record FilaNotaPedido(NotaPedidoResumenDto Nota)
         : Nota.Confirmado < Nota.Pedido ? "En proceso"
         : "Preparado";
 
-    public bool SinConfirmar => !Nota.Anulado && Nota.Confirmado == 0;
+    // El color de la fila.
+    public bool EsSinEmpezar => Estado == "Sin empezar";
+
+    public bool EsEnProceso => Estado == "En proceso";
+
+    public bool EsPreparado => Estado == "Preparado";
+
+    public bool EsFinalizado => Estado == "Finalizado";
 
     /// <summary>Pasó la fecha de entrega prometida y todavía falta facturar algo.</summary>
     public bool Atrasado => !Nota.Anulado && Nota.Facturado < Nota.Pedido && Nota.FechaEntrega < DateOnly.FromDateTime(DateTime.Today);
@@ -253,6 +260,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
             {
                 "SinEmpezar" => "Sin empezar",
                 "EnProceso" => "En proceso",
+                "Preparado" => "Preparados",
                 "Finalizado" => "Finalizados",
                 _ => "Anulados",
             }, s.Cantidad, s.Total));
@@ -503,6 +511,19 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
 
     /// <summary>Enter en la cantidad: pasa al preparado del mismo renglón.</summary>
     public void ConfirmarCantidad(RenglonPlanilla fila) => Pedir("Preparado", fila);
+
+    /// <summary>Enter en un preparado en 0, sin haber escrito: pone todo lo pendiente.</summary>
+    /// <returns>false si ya tenía algo cargado o no queda nada pendiente.</returns>
+    public bool PrepararPendiente(RenglonPlanilla fila)
+    {
+        if (fila.Preparado is not (null or 0) || fila.Pendiente == 0)
+        {
+            return false;
+        }
+
+        fila.Preparado = fila.Pendiente;
+        return true;
+    }
 
     /// <summary>Enter en el preparado: lo controla y pasa al preparado del renglón siguiente.</summary>
     public void ConfirmarPreparado(RenglonPlanilla fila)

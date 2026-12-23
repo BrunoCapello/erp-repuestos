@@ -279,7 +279,7 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
         _ => CondicionIva.ConsumidorFinal,
     };
 
-    /// <summary>Los bancos y sus sucursales, con el número que llevan en el cheque.</summary>
+    /// <summary>Los bancos y sus sucursales, con el número que llevan en el cheque, y las cuentas propias activas.</summary>
     public async Task<BancosOrigen> LeerBancosAsync(CancellationToken ct = default)
     {
         await using var conexion = new FbConnection(cadenaConexion);
@@ -287,7 +287,9 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
         var bancos = await FilasAsync("SELECT CODIGOBANCO, NOMBREBANCO FROM BANCOS ORDER BY CODIGOBANCO", l => new BancoOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? ""));
         var sucursales = await FilasAsync("SELECT CODIGOBANCO, CODIGOSUCURSALBANCO, NOMBRESUCURSAL, DIRECCION, TELEFONO FROM SUCURSALESBANCOS ORDER BY CODIGOBANCO, CODIGOSUCURSALBANCO",
             l => new SucursalOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? "", Texto(l, 2) ?? "", Texto(l, 3), Texto(l, 4)));
-        return new BancosOrigen(bancos, sucursales);
+        var cuentas = await FilasAsync("SELECT CODIGOBANCO, CODIGOSUCURSALBANCO, NUMEROCUENTA, DENOMINACION, NUMEROCBU, CODIGOMONEDA, CHEQUERA FROM CUENTASBANCOS WHERE ACTIVO = 1 ORDER BY CODIGOBANCO, NUMEROCUENTA",
+            l => new CuentaOrigen(Texto(l, 0) ?? "", Texto(l, 1), Texto(l, 2) ?? "", Texto(l, 3), Texto(l, 4), Texto(l, 5) == "DOLARES", !l.IsDBNull(6) && Convert.ToInt32(l.GetValue(6)) == 1));
+        return new BancosOrigen(bancos, sucursales, cuentas);
 
         async Task<List<T>> FilasAsync<T>(string sql, Func<FbDataReader, T> leer)
         {

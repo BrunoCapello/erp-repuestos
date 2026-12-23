@@ -68,7 +68,14 @@ public static class EndpointsAuth
                 });
             }
 
-            return TypedResults.SignIn(await fabrica.CreateAsync(usuario), authenticationScheme: IdentityConstants.BearerScheme);
+            // El token nuevo sigue en el modo en el que se estaba.
+            var nuevo = await fabrica.CreateAsync(usuario);
+            if (principal.FindFirst(ClaimsErp.Modo) is { } modo)
+            {
+                ((ClaimsIdentity)nuevo.Identity!).AddClaim(new Claim(ClaimsErp.Modo, modo.Value));
+            }
+
+            return TypedResults.SignIn(nuevo, authenticationScheme: IdentityConstants.BearerScheme);
         }).RequireAuthorization(Politicas.SoloAutenticado);
 
         // Ctrl+2: cambia el modo de trabajo con la clave del modo. Devuelve un token nuevo que lleva el modo.

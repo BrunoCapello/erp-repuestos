@@ -45,10 +45,33 @@
     </Style>
     <Style Selector="TextBlock.estado">
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="#1B6A2E" />
     </Style>
-    <Style Selector="TextBlock.estado.sin">
-      <Setter Property="Foreground" Value="#B4361F" />
+    <!-- Un color por estado; las casillas de arriba llevan el mismo, como referencia. -->
+    <Style Selector="Border.sinEmpezar"><Setter Property="Background" Value="#FBDAD5" /></Style>
+    <Style Selector="Border.enProceso"><Setter Property="Background" Value="#FFEDB3" /></Style>
+    <Style Selector="Border.preparado"><Setter Property="Background" Value="#CDEBD2" /></Style>
+    <Style Selector="Border.finalizado"><Setter Property="Background" Value="#D3E3F8" /></Style>
+    <Style Selector="Border.anulado"><Setter Property="Background" Value="#DEDEDE" /></Style>
+    <Style Selector="Border.nota.anulado TextBlock"><Setter Property="Foreground" Value="#777" /></Style>
+    <Style Selector="Border.referencia">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,0" />
+    </Style>
+    <Style Selector="Border.nota">
+      <Setter Property="Padding" Value="4,7" />
+      <Setter Property="BorderThickness" Value="4,1,1,1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <!-- La fila elegida conserva el color de su estado y se marca con el borde. -->
+    <Style Selector="ListBox#Lista ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="ListBox#Lista ListBoxItem:selected Border.nota">
+      <Setter Property="BorderBrush" Value="#0F5FB8" />
+    </Style>
+    <Style Selector="ListBox#Lista ListBoxItem:selected Border.nota TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="TextBlock.entrega.atrasado">
       <Setter Property="Foreground" Value="#B4361F" />
@@ -92,10 +115,11 @@
           </Button>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="16">
-          <CheckBox IsChecked="{Binding VerSinEmpezar}" Content="Sin empezar" />
-          <CheckBox IsChecked="{Binding VerEnProceso}" Content="En proceso" />
-          <CheckBox IsChecked="{Binding VerFinalizados}" Content="Finalizados" />
-          <CheckBox IsChecked="{Binding VerAnulados}" Content="Anulados" />
+          <Border Classes="referencia sinEmpezar"><CheckBox IsChecked="{Binding VerSinEmpezar}" Content="Sin empezar" ToolTip.Tip="Todavía no se preparó nada" /></Border>
+          <Border Classes="referencia enProceso"><CheckBox IsChecked="{Binding VerEnProceso}" Content="En proceso" ToolTip.Tip="Se preparó una parte, o todo y falta facturar" /></Border>
+          <Border Classes="referencia preparado"><TextBlock Text="Preparado" VerticalAlignment="Center" ToolTip.Tip="En proceso, con todo preparado: listo para facturar" /></Border>
+          <Border Classes="referencia finalizado"><CheckBox IsChecked="{Binding VerFinalizados}" Content="Finalizados" ToolTip.Tip="Ya se facturó todo" /></Border>
+          <Border Classes="referencia anulado"><CheckBox IsChecked="{Binding VerAnulados}" Content="Anulados" /></Border>
           <TextBlock Text="{Binding AvisoCantidad}" Foreground="#6B4E00" VerticalAlignment="Center" />
         </StackPanel>
       </StackPanel>
@@ -137,6 +161,8 @@
           <ListBox x:Name="Lista" ItemsSource="{Binding Notas}" SelectedItem="{Binding Seleccionada}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FilaNotaPedido">
+                <Border Classes="nota" Classes.sinEmpezar="{Binding EsSinEmpezar}" Classes.enProceso="{Binding EsEnProceso}" Classes.preparado="{Binding EsPreparado}"
+                        Classes.finalizado="{Binding EsFinalizado}" Classes.anulado="{Binding Nota.Anulado}">
                 <Grid ColumnDefinitions="165,95,95,40,*,115,100,70,105,95,130,130">
                   <TextBlock Text="{Binding Nota.NumeroCompleto}" FontWeight="SemiBold" />
                   <TextBlock Grid.Column="1" Text="{Binding Nota.Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" />
@@ -150,9 +176,10 @@
                   <TextBlock Grid.Column="7" Classes="num" Text="{Binding Nota.Pedido, StringFormat='{}{0:#,0.###}'}" />
                   <TextBlock Grid.Column="8" Classes="num" Text="{Binding Nota.Confirmado, StringFormat='{}{0:#,0.###}'}" />
                   <TextBlock Grid.Column="9" Classes="num" Text="{Binding Nota.Facturado, StringFormat='{}{0:#,0.###}'}" />
-                  <TextBlock Grid.Column="10" Text="{Binding Estado}" Margin="16,0,0,0" Classes="estado" Classes.sin="{Binding SinConfirmar}" />
+                  <TextBlock Grid.Column="10" Text="{Binding Estado}" Margin="16,0,0,0" Classes="estado" />
                   <TextBlock Grid.Column="11" Classes="num" Text="{Binding Nota.Total, StringFormat='{}{0:C2}'}" />
                 </Grid>
+                </Border>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
@@ -246,7 +273,7 @@
                         <TextBlock Classes="num" Text="{Binding Pendiente, StringFormat='{}{0:#,0.###}'}" Foreground="#555" />
                       </Border>
                       <NumericUpDown Grid.Column="8" Tag="Preparado" Classes="preparado" Value="{Binding Preparado}" FormatString="#,0.###" Minimum="0"
-                                     IsVisible="{Binding Cargado}" ToolTip.Tip="Lo que hay para entregar: escribís la cantidad y Enter confirma." />
+                                     IsVisible="{Binding Cargado}" ToolTip.Tip="Lo que hay para entregar. Enter pone todo lo pendiente y otro Enter confirma y baja; si hay menos, escribís la cantidad." />
                       <Button Grid.Column="9" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent" IsVisible="{Binding Cargado}"
                               ToolTip.Tip="Borrar el renglón (Supr con la línea elegida, o Ctrl+Supr)"
                               Command="{Binding $parent[UserControl].((vm:PlanillaPedidosViewModel)DataContext).QuitarRenglonCommand}" CommandParameter="{Binding}" />

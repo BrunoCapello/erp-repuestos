@@ -27,6 +27,15 @@ public partial class VistaBancoCheque : UserControl
             }
         }, RoutingStrategies.Tunnel);
 
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Tab && (e.Source as Control)?.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { } campo)
+            {
+                Completar(campo);
+                campo.IsDropDownOpen = false;
+            }
+        }, RoutingStrategies.Tunnel);
+
         // Al salir con Tab o con el mouse, también.
         AddHandler(LostFocusEvent, (_, e) =>
         {

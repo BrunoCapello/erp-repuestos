@@ -88,6 +88,9 @@ public sealed class CamposFlexxusPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         var planilla = await LeerAsync<PlanillaPedidosDto>("/comprobantes/notas-pedido?texto=Taller sumario");
         Assert.Equal(2, planilla.Total); // sin las anuladas ni las finalizadas
         Assert.Equal([new TotalEstadoDto("SinEmpezar", 1, 2420), new TotalEstadoDto("EnProceso", 1, 4840)], planilla.Sumario);
+        await EnviarAsync<ComprobanteDto>($"/comprobantes/{enProceso.Id}/nota-pedido", new EditarNotaPedidoDto([new(enProceso.Items[0].Id, null, 2, 2)]), put: true);
+        planilla = await LeerAsync<PlanillaPedidosDto>("/comprobantes/notas-pedido?texto=Taller sumario&sinEmpezar=false");
+        Assert.Equal([new TotalEstadoDto("Preparado", 1, 4840)], planilla.Sumario); // sale con los que están en proceso
 
         planilla = await LeerAsync<PlanillaPedidosDto>("/comprobantes/notas-pedido?texto=Taller sumario&sinEmpezar=false&enProceso=false&anulados=true");
         Assert.Equal(anulado.Id, Assert.Single(planilla.Items).Id);

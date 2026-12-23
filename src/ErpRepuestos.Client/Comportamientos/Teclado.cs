@@ -181,7 +181,34 @@ public static class Teclado
         }, RoutingStrategies.Tunnel);
     }
 
-    private static bool Editado(Control campo) => TextoDe(campo)?.GetValue(EditadoProperty) == true;
+    /// <summary>
+    /// Izquierda o derecha en la punta del texto (o con todo seleccionado, como queda después de un Enter): -1 o 1, para pasar al
+    /// campo de al lado. Null: la flecha mueve el cursor adentro del texto.
+    /// </summary>
+    public static int? EnElBorde(Control campo, Key tecla)
+    {
+        if (tecla is not (Key.Left or Key.Right))
+        {
+            return null;
+        }
+
+        if (TextoDe(campo) is not { } texto || SinEditar(texto) || !texto.IsEffectivelyEnabled)
+        {
+            return tecla == Key.Left ? -1 : 1;
+        }
+
+        if (campo.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { IsDropDownOpen: true } && texto.Text is { Length: > 0 } && texto.SelectionStart == texto.SelectionEnd)
+        {
+            return null;
+        }
+
+        var (desde, hasta, largo) = (Math.Min(texto.SelectionStart, texto.SelectionEnd), Math.Max(texto.SelectionStart, texto.SelectionEnd), texto.Text?.Length ?? 0);
+        var todo = desde == 0 && hasta == largo;
+        return tecla == Key.Left && (todo || hasta == 0) ? -1 : tecla == Key.Right && (todo || desde == largo) ? 1 : null;
+    }
+
+    /// <summary>Se escribió o borró algo desde que se entró al campo.</summary>
+    public static bool Editado(Control campo) => TextoDe(campo)?.GetValue(EditadoProperty) == true;
 
     /// <summary>
     /// Qué hace Enter en un campo: true si confirma y sigue (se escribió algo, está vacío o ya estaba todo seleccionado);

@@ -46,7 +46,6 @@ public static class MenuModulos
                 ]),
                 ("Pedidos", "Icono.Pedidos",
                 [
-                    (Titulos.Presupuesto, Permisos.PresupuestosCrear),
                     (Titulos.NotaPedido, Permisos.PedidosCrear),
                     ("Pedidos web", Permisos.PedidosCrear),
                     (Titulos.PlanillaPedidos, Permisos.PedidosCrear),
