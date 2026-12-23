@@ -134,13 +134,12 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
     {
         var a = await ArticuloAsync("Optica con foto");
         var otro = await ArticuloAsync("Optica sin foto");
-        var vm = new ArticulosViewModel(Cliente, puedeEditar: true);
+        var vm = new ArticulosViewModel(Cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
         await vm.IniciarAsync();
         vm.FiltroTexto.Texto = "optica con foto";
-        await vm.BuscarCommand.ExecuteAsync(null);
+        await vm.ActualizarCommand.ExecuteAsync(null);
         await Esperar(() => vm.Ficha?.Id == a.Id);
         Assert.False(vm.TieneFoto);
-        vm.EditarCommand.Execute(null);
         vm.PonerFoto([1, 2, 3]);
         Assert.Contains("no es una imagen", vm.Error);
         vm.PonerFoto(Imagen(3000, 1500));
@@ -164,11 +163,9 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
         fa.RenglonActual = fa.Renglones[1];
         Assert.Null(fa.FotoArticulo);
 
-        vm.EditarCommand.Execute(null);
         vm.QuitarFotoCommand.Execute(null);
         vm.CancelarCommand.Execute(null);
         await Esperar(() => vm.TieneFoto); // se arrepintió: vuelve la que estaba
-        vm.EditarCommand.Execute(null);
         vm.QuitarFotoCommand.Execute(null);
         await vm.GuardarCommand.ExecuteAsync(null);
         Assert.False(vm.Ficha!.TieneFoto);

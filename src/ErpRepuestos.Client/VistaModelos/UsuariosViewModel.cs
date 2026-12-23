@@ -6,43 +6,12 @@ using ErpRepuestos.Contratos.Configuracion;
 
 namespace ErpRepuestos.Client.VistaModelos;
 
-/// <summary>
-/// Pantalla de usuarios: listado a la izquierda y ficha a la derecha.
-/// La ficha se edita solo después de "Nuevo" o "Editar", y se confirma con "Guardar".
-/// </summary>
-public partial class UsuariosViewModel(IApiUsuarios api)
-    : PestanaViewModel(Titulos.Usuarios, "Alta, edición y baja de usuarios.")
+/// <summary>Pantalla de usuarios: listado a la izquierda y ficha a la derecha.</summary>
+public partial class UsuariosViewModel(IApiUsuarios api) : ListaAbmViewModel<UsuarioDto>(Titulos.Usuarios, "Alta, edición y baja de usuarios.")
 {
-    private readonly List<UsuarioDto> todos = [];
-
-    /// <summary>Usuarios que pasan el filtro de búsqueda.</summary>
-    public ObservableCollection<UsuarioDto> Usuarios { get; } = [];
-
     public ObservableCollection<string> Roles { get; } = [];
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand),
-        nameof(DesbloquearCommand), nameof(ResetearClaveCommand))]
-    private UsuarioDto? seleccionado;
-
-    [ObservableProperty]
-    private string busqueda = "";
-
-    [ObservableProperty]
-    private bool mostrarInactivos;
-
     // Ficha
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(NuevoCommand), nameof(EditarCommand), nameof(GuardarCommand),
-        nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand),
-        nameof(DesbloquearCommand), nameof(ResetearClaveCommand))]
-    [NotifyPropertyChangedFor(nameof(SoloLectura))]
-    private bool editando;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PuedeCambiarUsuario))]
-    private bool esNuevo;
-
     [ObservableProperty]
     private string usuario = "";
 
@@ -72,243 +41,59 @@ public partial class UsuariosViewModel(IApiUsuarios api)
     [NotifyCanExecuteChangedFor(nameof(ResetearClaveCommand))]
     private string claveReseteo = "";
 
-    [ObservableProperty]
-    private string? mensaje;
+    protected override object Datos => new EditarUsuarioDto(NombreCompleto.Trim(), Rol ?? "", TopeDescuento, Comision, EsVendedor);
 
-    [ObservableProperty]
-    private string? error;
+    protected override Guid IdDe(UsuarioDto item) => item.Id;
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GuardarCommand), nameof(ActualizarCommand))]
-    private bool ocupado;
+    protected override bool EstaActivo(UsuarioDto item) => item.Activo;
 
-    public bool SoloLectura => !Editando;
+    protected override IEnumerable<string?> Textos(UsuarioDto item) => [item.Usuario, item.NombreCompleto];
 
-    /// <summary>El nombre de usuario se elige al crearlo y después no cambia (lo usa la auditoría).</summary>
-    public bool PuedeCambiarUsuario => EsNuevo;
+    public override string TituloFicha => EsNuevo ? "Usuario nuevo" : Seleccionado is { } u ? $"{u.Usuario} · {u.NombreCompleto}" : "Ficha del usuario";
 
-    partial void OnSeleccionadoChanged(UsuarioDto? value)
+    public override string TextoNuevo => "Nuevo usuario";
+
+    public override string PreguntaEliminar => $"¿Eliminar el usuario {Seleccionado?.Usuario}? No va a poder entrar más. Lo que hizo queda en la auditoría y se puede reactivar.";
+
+    public override string AyudaBusqueda => "Buscar por usuario o nombre";
+
+    /// <summary>Solo aparece cuando se bloqueó por 5 intentos fallidos.</summary>
+    public bool VeDesbloquear => !EsNuevo && Seleccionado is { Bloqueado: true };
+
+    public bool VeResetear => !EsNuevo && Seleccionado is not null;
+
+    protected override void Avisar()
     {
-        if (!Editando)
-        {
-            MostrarEnFicha(value);
-        }
+        base.Avisar();
+        OnPropertyChanged(nameof(VeDesbloquear));
+        OnPropertyChanged(nameof(VeResetear));
+        DesbloquearCommand.NotifyCanExecuteChanged();
+        ResetearClaveCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnBusquedaChanged(string value) => Filtrar();
-
-    partial void OnMostrarInactivosChanged(bool value) => Filtrar();
-
-    [RelayCommand(CanExecute = nameof(PuedeActualizar))]
-    public async Task ActualizarAsync()
+    protected override async Task<ResultadoApi<IReadOnlyList<UsuarioDto>>> PedirAsync()
     {
-        Ocupado = true;
-        Error = null;
-        try
+        if ((await api.ListarRolesAsync()).Valor is { } roles)
         {
-            var roles = await api.ListarRolesAsync();
-            var usuarios = await api.ListarUsuariosAsync();
-            if (!roles.Correcto || !usuarios.Correcto)
-            {
-                Error = roles.Error ?? usuarios.Error;
-                return;
-            }
-
             Roles.Clear();
-            foreach (var nombre in roles.Valor!)
+            foreach (var nombre in roles)
             {
                 Roles.Add(nombre);
             }
+        }
 
-            todos.Clear();
-            todos.AddRange(usuarios.Valor!);
-            Filtrar();
-        }
-        finally
-        {
-            Ocupado = false;
-        }
+        return await api.ListarUsuariosAsync();
     }
 
-    private bool PuedeActualizar() => !Ocupado;
-
-    [RelayCommand(CanExecute = nameof(NoEditando))]
-    private void Nuevo()
+    protected override void Vaciar()
     {
-        Seleccionado = null;
-        EsNuevo = true;
-        Usuario = "";
-        NombreCompleto = "";
+        base.Vaciar();
         Rol = Roles.FirstOrDefault(r => r == "Vendedor") ?? Roles.FirstOrDefault();
-        ClaveInicial = "";
-        TopeDescuento = null;
-        Comision = null;
-        EsVendedor = false;
-        CodigoVendedor = null;
-        Mensaje = null;
-        Error = null;
-        Editando = true;
     }
 
-    [RelayCommand(CanExecute = nameof(PuedeEditar))]
-    private void Editar()
+    protected override void Restaurar()
     {
-        EsNuevo = false;
-        Mensaje = null;
-        Error = null;
-        Editando = true;
-    }
-
-    private bool PuedeEditar() => !Editando && Seleccionado is not null;
-
-    private bool NoEditando() => !Editando;
-
-    [RelayCommand(CanExecute = nameof(PuedeGuardar))]
-    private async Task GuardarAsync()
-    {
-        Error = null;
-        if (string.IsNullOrWhiteSpace(NombreCompleto) || Rol is null || (EsNuevo && string.IsNullOrWhiteSpace(Usuario)))
-        {
-            Error = "Completá usuario, nombre y rol.";
-            return;
-        }
-
-        if (EsNuevo && ClaveInicial.Length == 0)
-        {
-            Error = "Indicá una clave inicial. El usuario la va a cambiar al entrar por primera vez.";
-            return;
-        }
-
-        Ocupado = true;
-        try
-        {
-            var resultado = EsNuevo
-                ? await api.CrearUsuarioAsync(new CrearUsuarioDto(Usuario.Trim(), NombreCompleto.Trim(), Rol, ClaveInicial, TopeDescuento, Comision, EsVendedor))
-                : await api.EditarUsuarioAsync(Seleccionado!.Id, new EditarUsuarioDto(NombreCompleto.Trim(), Rol, TopeDescuento, Comision, EsVendedor));
-
-            if (!resultado.Correcto)
-            {
-                Error = resultado.Error;
-                return;
-            }
-
-            Editando = false;
-            EsNuevo = false;
-            ClaveInicial = "";
-            Reemplazar(resultado.Valor!);
-            Mensaje = "Usuario guardado.";
-        }
-        finally
-        {
-            Ocupado = false;
-        }
-    }
-
-    private bool PuedeGuardar() => Editando && !Ocupado;
-
-    [RelayCommand(CanExecute = nameof(EstaEditando))]
-    private void Cancelar()
-    {
-        Editando = false;
-        EsNuevo = false;
-        Error = null;
-        MostrarEnFicha(Seleccionado);
-    }
-
-    private bool EstaEditando() => Editando;
-
-    [RelayCommand(CanExecute = nameof(PuedeDarDeBaja))]
-    private Task DarDeBajaAsync() => Accion(api.DarDeBajaUsuarioAsync(Seleccionado!.Id), "Usuario dado de baja.");
-
-    private bool PuedeDarDeBaja() => !Editando && Seleccionado is { Activo: true };
-
-    [RelayCommand(CanExecute = nameof(PuedeReactivar))]
-    private Task ReactivarAsync() => Accion(api.ReactivarUsuarioAsync(Seleccionado!.Id), "Usuario reactivado.");
-
-    private bool PuedeReactivar() => !Editando && Seleccionado is { Activo: false };
-
-    [RelayCommand(CanExecute = nameof(PuedeDesbloquear))]
-    private Task DesbloquearAsync() => Accion(api.DesbloquearUsuarioAsync(Seleccionado!.Id), "Usuario desbloqueado.");
-
-    private bool PuedeDesbloquear() => !Editando && Seleccionado is { Bloqueado: true };
-
-    [RelayCommand(CanExecute = nameof(PuedeResetearClave))]
-    private async Task ResetearClaveAsync()
-    {
-        await Accion(api.ResetearClaveAsync(Seleccionado!.Id, ClaveReseteo),
-            "Clave reseteada. El usuario la va a tener que cambiar al entrar.");
-        if (Error is null)
-        {
-            ClaveReseteo = "";
-        }
-    }
-
-    private bool PuedeResetearClave() => !Editando && Seleccionado is not null && ClaveReseteo.Length > 0;
-
-    private async Task Accion(Task<ResultadoApi<UsuarioDto>> pedido, string mensajeOk)
-    {
-        Mensaje = null;
-        Error = null;
-        Ocupado = true;
-        try
-        {
-            var resultado = await pedido;
-            if (resultado.Correcto)
-            {
-                Reemplazar(resultado.Valor!);
-                Mensaje = mensajeOk;
-            }
-            else
-            {
-                Error = resultado.Error;
-            }
-        }
-        finally
-        {
-            Ocupado = false;
-        }
-    }
-
-    /// <summary>Actualiza (o agrega) un usuario en la lista sin volver a pedir todo al servidor.</summary>
-    private void Reemplazar(UsuarioDto actualizado)
-    {
-        var indice = todos.FindIndex(u => u.Id == actualizado.Id);
-        if (indice >= 0)
-        {
-            todos[indice] = actualizado;
-        }
-        else
-        {
-            todos.Add(actualizado);
-        }
-
-        Filtrar();
-        Seleccionado = Usuarios.FirstOrDefault(u => u.Id == actualizado.Id);
-        MostrarEnFicha(actualizado);
-    }
-
-    private void Filtrar()
-    {
-        var idSeleccionado = Seleccionado?.Id;
-        var texto = Busqueda.Trim();
-        var filtrados = todos
-            .Where(u => MostrarInactivos || u.Activo)
-            .Where(u => texto.Length == 0
-                || u.Usuario.Contains(texto, StringComparison.CurrentCultureIgnoreCase)
-                || u.NombreCompleto.Contains(texto, StringComparison.CurrentCultureIgnoreCase))
-            .OrderBy(u => u.Usuario, StringComparer.CurrentCultureIgnoreCase);
-
-        Usuarios.Clear();
-        foreach (var u in filtrados)
-        {
-            Usuarios.Add(u);
-        }
-
-        Seleccionado = Usuarios.FirstOrDefault(u => u.Id == idSeleccionado);
-    }
-
-    private void MostrarEnFicha(UsuarioDto? u)
-    {
+        var u = Seleccionado;
         Usuario = u?.Usuario ?? "";
         NombreCompleto = u?.NombreCompleto ?? "";
         Rol = u?.Rol;
@@ -316,5 +101,43 @@ public partial class UsuariosViewModel(IApiUsuarios api)
         Comision = u?.Comision;
         EsVendedor = u?.EsVendedor ?? false;
         CodigoVendedor = u?.CodigoVendedor;
+        ClaveInicial = ClaveReseteo = "";
     }
+
+    protected override string? Revisar()
+    {
+        if (string.IsNullOrWhiteSpace(NombreCompleto) || Rol is null || (EsNuevo && string.IsNullOrWhiteSpace(Usuario)))
+        {
+            return "Completá usuario, nombre y rol.";
+        }
+
+        return EsNuevo && ClaveInicial.Length == 0 ? "Indicá una clave inicial. El usuario la va a cambiar al entrar por primera vez." : null;
+    }
+
+    protected override async Task<Enviado> EnviarAsync() => Listo(EsNuevo
+        ? await api.CrearUsuarioAsync(new CrearUsuarioDto(Usuario.Trim(), NombreCompleto.Trim(), Rol!, ClaveInicial, TopeDescuento, Comision, EsVendedor))
+        : await api.EditarUsuarioAsync(Seleccionado!.Id, (EditarUsuarioDto)Datos), "Usuario guardado.");
+
+    protected override async Task<Enviado> CambiarActivoAsync(bool activo) => activo
+        ? Listo(await api.ReactivarUsuarioAsync(Seleccionado!.Id), "Usuario reactivado.")
+        : Listo(await api.DarDeBajaUsuarioAsync(Seleccionado!.Id), "Usuario eliminado.");
+
+    [RelayCommand(CanExecute = nameof(PuedeDesbloquear))]
+    private Task DesbloquearAsync()
+    {
+        Limpiar();
+        return MandarAsync(async () => Listo(await api.DesbloquearUsuarioAsync(Seleccionado!.Id), "Usuario desbloqueado."), alGuardar: false);
+    }
+
+    private bool PuedeDesbloquear() => VeDesbloquear && !Editando && !Ocupado;
+
+    [RelayCommand(CanExecute = nameof(PuedeResetearClave))]
+    private Task ResetearClaveAsync()
+    {
+        Limpiar();
+        return MandarAsync(async () => Listo(await api.ResetearClaveAsync(Seleccionado!.Id, ClaveReseteo),
+            "Clave reseteada. El usuario la va a tener que cambiar al entrar."), alGuardar: false);
+    }
+
+    private bool PuedeResetearClave() => !Editando && !Ocupado && Seleccionado is not null && ClaveReseteo.Length > 0;
 }

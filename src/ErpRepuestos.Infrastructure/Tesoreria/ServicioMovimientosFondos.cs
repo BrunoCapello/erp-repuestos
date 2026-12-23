@@ -114,6 +114,10 @@ public sealed class ServicioMovimientosFondos(ErpDbContext contexto, IUsuarioAct
         return Resultado<MovimientosFondosDto>.Ok(await ListarAsync(d.CuentaId, fecha, fecha, ct));
     }
 
+    /// <summary>Las cuentas que toca un movimiento cargado a mano (null: la caja). Vacío si no existe.</summary>
+    public async Task<IReadOnlyList<Guid?>> CuentasDeAsync(Guid id, CancellationToken ct = default) =>
+        await Manuales().Where(m => m.Id == id || m.ContrapartidaId == id).Select(m => m.CuentaBancariaId).ToListAsync(ct);
+
     /// <summary>Anula un movimiento cargado a mano (y su otra mitad, si es un depósito o una extracción).</summary>
     public async Task<Resultado<bool>> AnularAsync(Guid id, CancellationToken ct = default)
     {

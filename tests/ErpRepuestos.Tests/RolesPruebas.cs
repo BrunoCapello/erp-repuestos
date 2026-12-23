@@ -41,15 +41,15 @@ public sealed class RolesPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
     [Fact]
     public async Task Crear_y_editar_un_rol_queda_auditado_y_aplica_al_ingresar()
     {
-        var creado = await CrearAsync("Cajero", Permisos.VentasConsultar, Permisos.BancosGestionar);
-        Assert.Equal([Permisos.VentasConsultar, Permisos.BancosGestionar], creado.Permisos);
+        var creado = await CrearAsync("Cajero", Permisos.VentasConsultar, Permisos.CajaDiaria);
+        Assert.Equal([Permisos.VentasConsultar, Permisos.CajaDiaria], creado.Permisos);
 
         var editado = await admin.PutAsJsonAsync($"/roles/{creado.Id}",
-            new GuardarRolDto("Caja", [Permisos.BancosGestionar, Permisos.ClientesVer]), Ct);
+            new GuardarRolDto("Caja", [Permisos.CajaDiaria, Permisos.ClientesVer]), Ct);
         Assert.Equal(HttpStatusCode.OK, editado.StatusCode);
         var rol = await editado.Content.ReadFromJsonAsync<RolDto>(Ct);
         Assert.Equal("Caja", rol!.Nombre);
-        Assert.Equal([Permisos.ClientesVer, Permisos.BancosGestionar], rol.Permisos);
+        Assert.Equal([Permisos.ClientesVer, Permisos.CajaDiaria], rol.Permisos);
 
         var auditoria = await AuditoriaDeAsync(creado.Id);
         Assert.Equal([AccionAuditoria.Alta, AccionAuditoria.Modificacion], auditoria.Select(r => r.Accion));
@@ -61,7 +61,7 @@ public sealed class RolesPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDeD
         await http.PostAsJsonAsync("/auth/cambiar-clave", new { claveActual = "1234", claveNueva = "4321" }, Ct);
         http = await api.ComoAsync("cajera", "4321");
         var sesion = await http.GetFromJsonAsync<SesionMinima>("/auth/yo", Ct);
-        Assert.Equivalent(new[] { Permisos.ClientesVer, Permisos.BancosGestionar }, sesion!.Permisos);
+        Assert.Equivalent(new[] { Permisos.ClientesVer, Permisos.CajaDiaria }, sesion!.Permisos);
     }
 
     [Fact]

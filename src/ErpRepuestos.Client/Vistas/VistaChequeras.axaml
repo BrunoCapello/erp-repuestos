@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:b="using:ErpRepuestos.Client.Comportamientos"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             x:Class="ErpRepuestos.Client.Vistas.VistaChequeras"
+             x:DataType="vm:ChequerasViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NuevoCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
+  </UserControl.KeyBindings>
+  <!-- Las chequeras de las cuentas que emiten cheques. -->
+  <DockPanel Margin="12">
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+      <v:BarraAbm />
+    </Border>
+    <Grid ColumnDefinitions="*,16,360">
+      <DataGrid Classes="listado" ItemsSource="{Binding Items}" SelectedItem="{Binding Seleccionado}" IsEnabled="{Binding SinCambios}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="te:ChequeraDto" Header="N.º chequera" Binding="{Binding Numero}" Width="120" />
+          <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Cuenta" Binding="{Binding Cuenta}" Width="*" />
+          <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Desde" Binding="{Binding Desde}" Width="100" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Hasta" Binding="{Binding Hasta}" Width="100" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Cantidad" Binding="{Binding Cantidad}" Width="100" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Disponibles" Binding="{Binding Disponibles}" Width="115" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Próximo" Binding="{Binding Proximo}" Width="100" CellStyleClasses="num" />
+          <DataGridCheckBoxColumn x:DataType="te:ChequeraDto" Header="Electrónica" Binding="{Binding Electronica}" Width="110" />
+          <DataGridCheckBoxColumn x:DataType="te:ChequeraDto" Header="Activa" Binding="{Binding Activa}" Width="80" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <Border Grid.Column="2" Classes="ficha" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="16" b:Teclado.EnterAvanza="True">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding TituloFicha}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <v:PieAbm DockPanel.Dock="Bottom" />
+          <ScrollViewer Margin="0,0,-12,0">
+            <StackPanel Margin="0,0,12,0">
+              <Grid ColumnDefinitions="1.6*,8,*">
+                <StackPanel>
+                  <TextBlock Classes="etiqueta" Text="Cuenta" />
+                  <ComboBox ItemsSource="{Binding Cuentas}" SelectedItem="{Binding Cuenta}" DisplayMemberBinding="{Binding Nombre}" IsEnabled="{Binding Habilitada}" PlaceholderText="Una que emita cheques" HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="etiqueta" Text="N.º de chequera" />
+                  <TextBox Text="{Binding Numero}" IsReadOnly="{Binding Bloqueada}" />
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,8,*">
+                <StackPanel>
+                  <TextBlock Classes="etiqueta" Text="Número desde" />
+                  <NumericUpDown Classes="importe" Value="{Binding Desde}" FormatString="0" IsReadOnly="{Binding Bloqueada}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="etiqueta" Text="Número hasta" />
+                  <NumericUpDown Classes="importe" Value="{Binding Hasta}" FormatString="0" IsReadOnly="{Binding Bloqueada}" />
+                </StackPanel>
+              </Grid>
+              <CheckBox Content="Electrónica" IsChecked="{Binding Electronica}" IsEnabled="{Binding Habilitada}" Margin="0,8,0,0" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

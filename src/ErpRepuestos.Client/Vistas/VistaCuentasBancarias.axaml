@@ -1,70 +1,23 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
-             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
-             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:b="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaCuentasBancarias"
              x:DataType="vm:CuentasBancariasViewModel">
-  <Grid Margin="12" RowDefinitions="Auto,1.35*,12,Auto,*" ColumnDefinitions="*,12,360">
-    <DockPanel Margin="0,0,0,6">
-      <CheckBox DockPanel.Dock="Right" Content="Mostrar inactivas" IsChecked="{Binding MuestraInactivas}" />
-      <TextBlock Text="Cuentas bancarias" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-    </DockPanel>
-    <DataGrid Classes="listado" ItemsSource="{Binding Cuentas}" SelectedItem="{Binding CuentaElegida}" Grid.Row="1">
-      <DataGrid.Columns>
-        <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Nombre" Binding="{Binding Nombre}" Width="*" />
-        <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Banco" Binding="{Binding Banco}" Width="*" />
-        <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Sucursal" Binding="{Binding Sucursal}" Width="110" />
-        <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="N.º de cuenta" Binding="{Binding Numero}" Width="140" />
-        <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Moneda" Binding="{Binding Moneda}" Width="95" />
-        <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Cuenta contable" Binding="{Binding CuentaContable}" Width="145" />
-        <DataGridCheckBoxColumn x:DataType="te:CuentaBancariaDto" Header="Chequera" Binding="{Binding EmiteCheques}" Width="100" />
-        <DataGridCheckBoxColumn x:DataType="te:CuentaBancariaDto" Header="Activa" Binding="{Binding Activa}" Width="80" />
-      </DataGrid.Columns>
-    </DataGrid>
-    <Border Grid.Column="2" Grid.RowSpan="2" Classes="panel" Padding="14" c:Teclado.EnterAvanza="True">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0"><Button Classes="accent" Command="{Binding GuardarCuentaCommand}"><StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding NuevaCuentaCommand}"><TextBlock Text="Nueva" /></Button></StackPanel>
-      <ScrollViewer>
-        <StackPanel Spacing="7">
-          <TextBlock Text="{Binding TituloCuenta}" FontWeight="SemiBold" FontSize="15" />
-          <Grid ColumnDefinitions="*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Banco" /><AutoCompleteBox Text="{Binding Banco}" ItemsSource="{Binding Bancos}" FilterMode="Contains" MinimumPrefixLength="0" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Sucursal" /><TextBox Text="{Binding Sucursal}" /></StackPanel></Grid>
-          <Grid ColumnDefinitions="*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Número de cuenta" /><TextBox Text="{Binding NumeroCuenta}" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Moneda" /><ComboBox ItemsSource="{x:Static vm:CuentasBancariasViewModel.Monedas}" SelectedItem="{Binding Moneda}" HorizontalAlignment="Stretch" /></StackPanel></Grid>
-          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Nombre para elegirla" /><TextBox Text="{Binding Nombre}" PlaceholderText="Vacío: banco y número" /></StackPanel>
-          <Grid ColumnDefinitions="*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Alias o CBU" /><TextBox Text="{Binding Cbu}" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Cuenta contable" /><TextBox Text="{Binding CuentaContable}" /></StackPanel></Grid>
-          <WrapPanel ItemSpacing="14"><CheckBox Content="Emite cheques" IsChecked="{Binding EmiteCheques}" /><CheckBox Content="Activa" IsChecked="{Binding CuentaActiva}" /></WrapPanel>
-          <TextBlock Classes="error" Text="{Binding ErrorCuenta}" TextWrapping="Wrap" IsVisible="{Binding ErrorCuenta, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </StackPanel>
-      </ScrollViewer>
-      </DockPanel>
-    </Border>
-    <TextBlock Grid.Row="3" Text="Chequeras" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6" />
-    <DataGrid Classes="listado" ItemsSource="{Binding Chequeras}" SelectedItem="{Binding ChequeraElegida}" Grid.Row="4">
-      <DataGrid.Columns>
-        <DataGridTextColumn x:DataType="te:ChequeraDto" Header="N.º chequera" Binding="{Binding Numero}" Width="120" />
-        <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Cuenta" Binding="{Binding Cuenta}" Width="*" />
-        <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Desde" Binding="{Binding Desde}" Width="100" CellStyleClasses="num" />
-        <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Hasta" Binding="{Binding Hasta}" Width="100" CellStyleClasses="num" />
-        <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Cantidad" Binding="{Binding Cantidad}" Width="100" CellStyleClasses="num" />
-        <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Disponibles" Binding="{Binding Disponibles}" Width="115" CellStyleClasses="num" />
-        <DataGridTextColumn x:DataType="te:ChequeraDto" Header="Próximo" Binding="{Binding Proximo}" Width="100" CellStyleClasses="num" />
-        <DataGridCheckBoxColumn x:DataType="te:ChequeraDto" Header="Electrónica" Binding="{Binding Electronica}" Width="110" />
-        <DataGridCheckBoxColumn x:DataType="te:ChequeraDto" Header="Activa" Binding="{Binding Activa}" Width="80" />
-      </DataGrid.Columns>
-    </DataGrid>
-    <Border Grid.Column="2" Grid.Row="3" Grid.RowSpan="2" Classes="panel" Padding="14" c:Teclado.EnterAvanza="True">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0"><Button Classes="accent" Command="{Binding GuardarChequeraCommand}"><StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel></Button><Button Command="{Binding NuevaChequeraCommand}"><TextBlock Text="Nueva" /></Button></StackPanel>
-      <ScrollViewer>
-        <StackPanel Spacing="7">
-          <TextBlock Text="{Binding TituloChequera}" FontWeight="SemiBold" FontSize="15" />
-          <Grid ColumnDefinitions="1.6*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cuenta" /><ComboBox ItemsSource="{Binding CuentasConCheques}" SelectedItem="{Binding CuentaChequera}" DisplayMemberBinding="{Binding Nombre}" PlaceholderText="Una que emita cheques" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="N.º de chequera" /><TextBox Text="{Binding NumeroChequera}" /></StackPanel></Grid>
-          <Grid ColumnDefinitions="*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Número desde" /><NumericUpDown Classes="importe" Value="{Binding Desde}" FormatString="0" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Número hasta" /><NumericUpDown Classes="importe" Value="{Binding Hasta}" FormatString="0" /></StackPanel></Grid>
-          <WrapPanel ItemSpacing="14"><CheckBox Content="Electrónica" IsChecked="{Binding Electronica}" /><CheckBox Content="Activa" IsChecked="{Binding ChequeraActiva}" /></WrapPanel>
-          <TextBlock Classes="error" Text="{Binding ErrorChequera}" TextWrapping="Wrap" IsVisible="{Binding ErrorChequera, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        </StackPanel>
-      </ScrollViewer>
-      </DockPanel>
-    </Border>
-  </Grid>
+  <TabControl Padding="0" Margin="12,4,12,0">
+    <TabControl.Styles>
+      <Style Selector="TabItem">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="10,0" />
+      </Style>
+    </TabControl.Styles>
+    <TabItem Header="Cuentas bancarias">
+      <v:VistaCuentas DataContext="{Binding Cuentas}" />
+    </TabItem>
+    <TabItem Header="Chequeras">
+      <v:VistaChequeras DataContext="{Binding Chequeras}" />
+    </TabItem>
+  </TabControl>
 </UserControl>

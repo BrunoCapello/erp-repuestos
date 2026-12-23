@@ -16,7 +16,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:PanelPuntoVenta">
-            <Border Classes="panel" Padding="14" Width="500">
+            <Border Classes="panel" Padding="14" Width="540">
               <StackPanel Spacing="5" c:Teclado.EnterAvanza="True">
                 <TextBlock Text="{Binding Titulo}" FontSize="15" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding Ayuda}" Foreground="#666" FontSize="12" />
@@ -24,7 +24,7 @@
                   <TextBlock Classes="rotulo" Text="Punto de venta" />
                   <TextBox Text="{Binding Numero}" Width="90" MaxLength="5" />
                 </StackPanel>
-                <Grid ColumnDefinitions="*,110,120" Margin="0,6,0,0">
+                <Grid ColumnDefinitions="*,120,130" Margin="0,6,0,0">
                   <TextBlock Classes="campo" Text="Comprobante" />
                   <TextBlock Grid.Column="1" Classes="campo" Text="Último emitido" />
                   <TextBlock Grid.Column="2" Classes="campo" Text="Próximo número" />
@@ -32,7 +32,7 @@
                 <ItemsControl ItemsSource="{Binding Numeraciones}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RenglonNumeracion">
-                      <Grid ColumnDefinitions="*,110,120" Margin="0,0,0,2">
+                      <Grid ColumnDefinitions="*,120,130" Margin="0,0,0,2">
                         <TextBlock Text="{Binding Nombre}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{Binding Ultimo}" VerticalAlignment="Center" />
                         <TextBox Grid.Column="2" Text="{Binding Proximo}" MaxLength="8" />

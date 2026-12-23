@@ -9,7 +9,7 @@
   <UserControl.KeyBindings>
     <KeyBinding Gesture="Ctrl+N" Command="{Binding NuevoCommand}" />
     <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
-    <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
     <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
   </UserControl.KeyBindings>
 
@@ -28,43 +28,26 @@
           </Style>
         </StackPanel.Styles>
         <StackPanel.KeyBindings>
-          <KeyBinding Gesture="Enter" Command="{Binding BuscarCommand}" />
+          <KeyBinding Gesture="Enter" Command="{Binding ActualizarCommand}" />
         </StackPanel.KeyBindings>
 
         <DockPanel>
-          <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding PuedeEditarArticulos}">
-            <Button Classes="icono" ToolTip.Tip="Nuevo artículo (Ctrl+N)" Command="{Binding NuevoCommand}">
-              <PathIcon Data="{StaticResource Icono.Nuevo}" />
-            </Button>
-            <Button Classes="icono" ToolTip.Tip="Editar" Command="{Binding EditarCommand}">
-              <PathIcon Data="{StaticResource Icono.Editar}" />
-            </Button>
-            <Button Classes="icono" ToolTip.Tip="Dar de baja" Command="{Binding DarDeBajaCommand}">
-              <PathIcon Data="{StaticResource Icono.Borrar}" />
-            </Button>
-            <Button Classes="icono" ToolTip.Tip="Reactivar" Command="{Binding ReactivarCommand}">
-              <PathIcon Data="{StaticResource Icono.Confirmar}" />
-            </Button>
-            <Rectangle Width="1" Fill="#E0E0E0" Margin="6,4" />
-          </StackPanel>
+          <v:BarraAbm DockPanel.Dock="Left" />
           <TextBlock DockPanel.Dock="Right" Text="{Binding TextoCotizacion}" Foreground="#555" VerticalAlignment="Center" />
-          <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
+          <StackPanel Orientation="Horizontal" Margin="12,0,0,0" IsEnabled="{Binding SinCambios}">
             <TextBox Width="400" PlaceholderText="{x:Static vm:BuscadorArticuloViewModel.Ayuda}" Text="{Binding FiltroTexto.Texto}">
               <TextBox.InnerLeftContent>
                 <PathIcon Data="{StaticResource Icono.Buscar}" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" />
               </TextBox.InnerLeftContent>
             </TextBox>
             <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroTexto.Todos}" />
-            <Button Classes="icono" ToolTip.Tip="Buscar (Enter / F5)" Command="{Binding BuscarCommand}">
-              <PathIcon Data="{StaticResource Icono.Actualizar}" />
-            </Button>
             <TextBlock Classes="filtro" Text="Lista" Margin="16,0,6,0" />
             <ComboBox ItemsSource="{x:Static vm:ArticulosViewModel.Listas}" SelectedItem="{Binding Lista}" Width="200"
                       ToolTip.Tip="Qué precios se muestran: los de consumidor final o los de mayorista" />
           </StackPanel>
         </DockPanel>
 
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Orientation="Horizontal" IsEnabled="{Binding SinCambios}">
           <TextBlock Classes="filtro" Text="Código desde" Margin="0,0,6,0" />
           <TextBox Text="{Binding FiltroCodigo.Desde}" Width="80" />
           <TextBlock Classes="filtro" Text="hasta" Margin="6,0" />
@@ -80,7 +63,7 @@
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroAlta.Todos}" />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Orientation="Horizontal" IsEnabled="{Binding SinCambios}">
           <TextBlock Classes="filtro" Text="Marca" Margin="0,0,6,0" />
           <AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}" Width="135"
                            FilterMode="StartsWith" MinimumPrefixLength="1" />
@@ -95,7 +78,7 @@
           <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroFamilia.Todos}" />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal">
+        <StackPanel Orientation="Horizontal" IsEnabled="{Binding SinCambios}">
           <TextBlock Classes="filtro" Text="Proveedor" Margin="0,0,6,0" />
           <AutoCompleteBox ItemsSource="{Binding FiltroProveedor.Nombres}" Text="{Binding FiltroProveedor.Texto}" Width="230"
                            FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Código o razón social" />
@@ -121,11 +104,7 @@
           <PathIcon Data="{StaticResource Icono.Siguiente}" />
         </Button>
       </StackPanel>
-      <StackPanel VerticalAlignment="Center">
-        <TextBlock Text="{Binding TextoPagina}" Foreground="#555" />
-        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </StackPanel>
+      <TextBlock Text="{Binding TextoPagina}" Foreground="#555" VerticalAlignment="Center" />
     </DockPanel>
 
     <Grid ColumnDefinitions="*,16,440">
@@ -133,7 +112,7 @@
       <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
         <!-- Código y descripción quedan fijos; con la barra de abajo se llega a Marca, Rubro y Familia. -->
         <DataGrid x:Name="Grilla" Classes="listado" ItemsSource="{Binding Articulos}" SelectedItem="{Binding Seleccionado}"
-                  IsEnabled="{Binding SoloLectura}" FrozenColumnCount="2" HorizontalScrollBarVisibility="Visible" ToolTip.Tip="Doble clic para editar">
+                  IsEnabled="{Binding SinCambios}" FrozenColumnCount="2" HorizontalScrollBarVisibility="Visible">
           <DataGrid.Styles>
             <!-- La barra se ve siempre: avisa que hay más columnas. -->
             <Style Selector="ScrollBar"><Setter Property="AllowAutoHide" Value="False" /></Style>
@@ -165,24 +144,13 @@
       </Border>
 
       <!-- Ficha: Enter pasa de un campo al siguiente -->
-      <Border Grid.Column="2" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" c:Teclado.EnterAvanza="True">
+      <Border Grid.Column="2" Classes="ficha" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" c:Teclado.EnterAvanza="True">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="16,8,16,12" IsVisible="{Binding Editando}">
-            <Button Classes="accent" Command="{Binding GuardarCommand}" ToolTip.Tip="Ctrl+S">
-              <StackPanel>
-                <PathIcon Data="{StaticResource Icono.Guardar}" />
-                <TextBlock Text="Guardar" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Command="{Binding CancelarCommand}" ToolTip.Tip="Esc">
-              <StackPanel>
-                <PathIcon Data="{StaticResource Icono.Cerrar}" />
-                <TextBlock Text="Cancelar" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-          </StackPanel>
+          <v:PieAbm DockPanel.Dock="Bottom" Margin="16,0,16,12" />
           <TextBlock DockPanel.Dock="Top" Text="{Binding TituloFicha}" FontWeight="SemiBold" FontSize="15"
                      Margin="16,12,16,0" TextTrimming="CharacterEllipsis" />
+          <TextBlock DockPanel.Dock="Top" Text="{Binding TextoPermisos}" Foreground="#666" FontSize="12" Margin="16,2,16,0" TextWrapping="Wrap"
+                     IsVisible="{Binding TextoPermisos, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TabControl Padding="0" Margin="8,4,8,0">
             <TabControl.Styles>
               <Style Selector="TabItem">
@@ -199,37 +167,37 @@
                   <Grid ColumnDefinitions="110,12,*">
                     <StackPanel>
                       <TextBlock Classes="etiqueta" Text="Código" Margin="0,0,0,2" />
-                      <TextBox Text="{Binding Codigo}" IsReadOnly="{Binding !PuedeCambiarCodigo}" PlaceholderText="Automático" />
+                      <TextBox Text="{Binding Codigo}" IsReadOnly="{Binding !EsNuevo}" PlaceholderText="Automático" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                       <TextBlock Classes="etiqueta" Text="Código de barras" Margin="0,0,0,2" />
-                      <TextBox Text="{Binding CodigoBarras}" IsReadOnly="{Binding SoloLectura}" />
+                      <TextBox Text="{Binding CodigoBarras}" IsReadOnly="{Binding BloqueaDatos}" />
                     </StackPanel>
                   </Grid>
                   <TextBlock Classes="etiqueta" Text="Descripción" />
-                  <TextBox Text="{Binding Descripcion}" IsReadOnly="{Binding SoloLectura}" />
+                  <TextBox Text="{Binding Descripcion}" IsReadOnly="{Binding BloqueaDatos}" />
 
                   <Grid ColumnDefinitions="*,8,*,8,*">
                     <StackPanel>
                       <TextBlock Classes="etiqueta" Text="Marca" />
-                      <ComboBox ItemsSource="{Binding Marcas}" SelectedItem="{Binding Marca}" IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" />
+                      <ComboBox ItemsSource="{Binding Marcas}" SelectedItem="{Binding Marca}" IsEnabled="{Binding HabilitaDatos}" HorizontalAlignment="Stretch" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                       <TextBlock Classes="etiqueta" Text="Rubro" />
-                      <ComboBox ItemsSource="{Binding Rubros}" SelectedItem="{Binding Rubro}" IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" />
+                      <ComboBox ItemsSource="{Binding Rubros}" SelectedItem="{Binding Rubro}" IsEnabled="{Binding HabilitaDatos}" HorizontalAlignment="Stretch" />
                     </StackPanel>
                     <StackPanel Grid.Column="4">
                       <TextBlock Classes="etiqueta" Text="Familia" />
-                      <ComboBox ItemsSource="{Binding Familias}" SelectedItem="{Binding Familia}" IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" />
+                      <ComboBox ItemsSource="{Binding Familias}" SelectedItem="{Binding Familia}" IsEnabled="{Binding HabilitaDatos}" HorizontalAlignment="Stretch" />
                     </StackPanel>
                   </Grid>
 
                   <TextBlock Classes="etiqueta" Text="Aplicaciones (motos y modelos)" />
-                  <TextBox Text="{Binding Aplicaciones}" IsReadOnly="{Binding SoloLectura}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" />
+                  <TextBox Text="{Binding Aplicaciones}" IsReadOnly="{Binding BloqueaDatos}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" />
                   <TextBlock Classes="etiqueta" Text="Códigos alternativos (separados por coma)" />
-                  <TextBox Text="{Binding CodigosAlternativos}" IsReadOnly="{Binding SoloLectura}" />
+                  <TextBox Text="{Binding CodigosAlternativos}" IsReadOnly="{Binding BloqueaDatos}" />
                   <TextBlock Classes="etiqueta" Text="Observaciones" />
-                  <TextBox Text="{Binding Observaciones}" IsReadOnly="{Binding SoloLectura}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" />
+                  <TextBox Text="{Binding Observaciones}" IsReadOnly="{Binding BloqueaDatos}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" />
                   <TextBlock Classes="etiqueta" Text="Foto (opcional)" />
                   <StackPanel Orientation="Horizontal" Spacing="12">
                     <Border Width="150" Height="120" BorderBrush="#D5DAE1" BorderThickness="1" CornerRadius="4" ClipToBounds="True" Background="White">
@@ -238,7 +206,7 @@
                         <Image Source="{Binding Foto, Converter={x:Static v:ImagenDeBytes.Unica}}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
                       </Panel>
                     </Border>
-                    <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding Editando}">
+                    <StackPanel Spacing="8" VerticalAlignment="Center" IsVisible="{Binding HabilitaDatos}">
                       <Button x:Name="ElegirFoto" ToolTip.Tip="PNG o JPG de cualquier tamaño: se achica sola."><TextBlock Text="Elegir foto…" /></Button>
                       <Button Command="{Binding QuitarFotoCommand}"><TextBlock Text="Quitar foto" /></Button>
                     </StackPanel>
@@ -256,16 +224,16 @@
                     <StackPanel>
                       <TextBlock Classes="etiqueta" Text="Moneda" Margin="0,0,0,2" />
                       <ComboBox ItemsSource="{x:Static vm:ArticulosViewModel.Monedas}" SelectedItem="{Binding MonedaCosto}"
-                                IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" />
+                                IsEnabled="{Binding HabilitaPrecios}" HorizontalAlignment="Stretch" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                       <TextBlock Classes="etiqueta" Text="Costo" Margin="0,0,0,2" />
-                      <NumericUpDown Value="{Binding Costo}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" IsReadOnly="{Binding SoloLectura}" />
+                      <NumericUpDown Value="{Binding Costo}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" IsReadOnly="{Binding BloqueaPrecios}" />
                     </StackPanel>
                     <StackPanel Grid.Column="4">
                       <TextBlock Classes="etiqueta" Text="IVA" Margin="0,0,0,2" />
                       <ComboBox ItemsSource="{x:Static vm:ArticulosViewModel.Alicuotas}" SelectedItem="{Binding AlicuotaIva}"
-                                IsEnabled="{Binding Editando}" HorizontalAlignment="Stretch" />
+                                IsEnabled="{Binding HabilitaPrecios}" HorizontalAlignment="Stretch" />
                     </StackPanel>
                   </Grid>
                   <TextBlock Text="{Binding TextoCostoEnPesos}" Foreground="#555" FontSize="12" Margin="0,6,0,0"
@@ -288,7 +256,7 @@
                         <TextBlock Grid.Row="1" IsVisible="{Binding EsPublico}" Text="Público" FontWeight="SemiBold" />
                         <StackPanel Grid.Row="1" IsVisible="{Binding EsPublico}" Grid.Column="1" Margin="0,4,8,4">
                           <NumericUpDown Value="{Binding MargenPublico}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
-                                         IsReadOnly="{Binding SoloLectura}" PlaceholderText="Tabla" />
+                                         IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Tabla" />
                           <TextBlock Text="{Binding TextoMargenPublico}" FontSize="11" Foreground="#777" />
                         </StackPanel>
                         <TextBlock Grid.Row="1" IsVisible="{Binding EsPublico}" Grid.Column="2" Text="{Binding PublicoNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" />
@@ -298,7 +266,7 @@
                         <TextBlock Grid.Row="2" IsVisible="{Binding EsMayorista}" Text="Mayorista" FontWeight="SemiBold" />
                         <StackPanel Grid.Row="2" IsVisible="{Binding EsMayorista}" Grid.Column="1" Margin="0,4,8,4">
                           <NumericUpDown Value="{Binding MargenMayorista}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
-                                         IsReadOnly="{Binding SoloLectura}" PlaceholderText="Tabla" />
+                                         IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Tabla" />
                           <TextBlock Text="{Binding TextoMargenMayorista}" FontSize="11" Foreground="#777" />
                         </StackPanel>
                         <TextBlock Grid.Row="2" IsVisible="{Binding EsMayorista}" Grid.Column="2" Text="{Binding MayoristaNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
@@ -308,7 +276,7 @@
                         <TextBlock Grid.Row="3" IsVisible="{Binding EsMecanicos}" Text="Mecánicos" FontWeight="SemiBold" />
                         <StackPanel Grid.Row="3" IsVisible="{Binding EsMecanicos}" Grid.Column="1" Margin="0,4,8,4">
                           <NumericUpDown Value="{Binding MargenMecanicos}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
-                                         IsReadOnly="{Binding SoloLectura}" PlaceholderText="Tabla" />
+                                         IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Tabla" />
                           <TextBlock Text="{Binding TextoMargenMecanicos}" FontSize="11" Foreground="#777" />
                         </StackPanel>
                         <TextBlock Grid.Row="3" IsVisible="{Binding EsMecanicos}" Grid.Column="2" Text="{Binding MecanicosNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
@@ -325,17 +293,17 @@
                     <StackPanel ToolTip.Tip="Lo más que se puede descontar sobre el precio de esta lista. Vacío: sin tope.">
                       <TextBlock Classes="etiqueta" Text="{Binding TextoDescuentoMaximo}" Margin="0,0,0,2" />
                       <NumericUpDown IsVisible="{Binding EsPublico}" Value="{Binding DescuentoMaximoPublico}" Minimum="0" Maximum="100"
-                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding SoloLectura}" PlaceholderText="Sin tope" />
+                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Sin tope" />
                       <NumericUpDown IsVisible="{Binding EsMayorista}" Value="{Binding DescuentoMaximoMayorista}" Minimum="0" Maximum="100"
-                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding SoloLectura}" PlaceholderText="Sin tope" />
+                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Sin tope" />
                       <NumericUpDown IsVisible="{Binding EsMecanicos}" Value="{Binding DescuentoMaximoMecanicos}" Minimum="0" Maximum="100"
-                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding SoloLectura}" PlaceholderText="Sin tope" />
+                                     FormatString="0.##" ShowButtonSpinner="False" IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Sin tope" />
                       <TextBlock Text="Lo más que se le puede descontar. Vacío: sin tope." FontSize="11" Foreground="#777" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                       <TextBlock Classes="etiqueta" Text="Impuestos internos %" Margin="0,0,0,2" />
                       <NumericUpDown Value="{Binding ImpuestoInterno}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False"
-                                     IsReadOnly="{Binding SoloLectura}" PlaceholderText="0" />
+                                     IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="0" />
                       <TextBlock Text="Se suman al total de la factura, sin IVA." FontSize="11" Foreground="#777" TextWrapping="Wrap" />
                     </StackPanel>
                   </Grid>
@@ -350,32 +318,32 @@
                   <StackPanel>
                     <TextBlock Classes="etiqueta" Text="Stock mínimo" />
                     <NumericUpDown Value="{Binding StockMinimo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
-                                   IsReadOnly="{Binding SoloLectura}" />
+                                   IsReadOnly="{Binding BloqueaDatos}" />
                   </StackPanel>
                   <StackPanel Grid.Column="2">
                     <TextBlock Classes="etiqueta" Text="Stock óptimo" />
                     <NumericUpDown Value="{Binding StockOptimo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
-                                   IsReadOnly="{Binding SoloLectura}" />
+                                   IsReadOnly="{Binding BloqueaDatos}" />
                   </StackPanel>
                   <StackPanel Grid.Column="4">
                     <TextBlock Classes="etiqueta" Text="Stock máximo" />
                     <NumericUpDown Value="{Binding StockMaximo}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False"
-                                   IsReadOnly="{Binding SoloLectura}" />
+                                   IsReadOnly="{Binding BloqueaDatos}" />
                   </StackPanel>
                 </Grid>
                 <TextBlock Text="Cuando baja del mínimo, la orden de compra propone reponer hasta el óptimo." Foreground="#777"
                            FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
                 <TextBlock Classes="etiqueta" Text="Garantía (meses)" />
                 <NumericUpDown Value="{Binding GarantiaMeses}" Minimum="0" Maximum="240" FormatString="0" ShowButtonSpinner="False"
-                               IsReadOnly="{Binding SoloLectura}" Width="140" HorizontalAlignment="Left" PlaceholderText="Sin garantía" />
+                               IsReadOnly="{Binding BloqueaDatos}" Width="140" HorizontalAlignment="Left" PlaceholderText="Sin garantía" />
                 <TextBlock Classes="etiqueta" Text="Ubicación en el depósito" />
                 <AutoCompleteBox Text="{Binding Ubicacion}" ItemsSource="{Binding Ubicaciones}" FilterMode="StartsWith"
-                                 MinimumPrefixLength="0" MaxLength="20" IsEnabled="{Binding Editando}" Width="140"
+                                 MinimumPrefixLength="0" MaxLength="20" IsEnabled="{Binding HabilitaUbicacion}" Width="140"
                                  HorizontalAlignment="Left" PlaceholderText="Ej. 10D" />
                 <TextBlock Text="Se elige de las que ya existen o se escribe una nueva. Sale en la nota de pedido." Foreground="#777"
                            FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
                 <CheckBox Content="Permite vender sin stock (stock negativo)" IsChecked="{Binding PermiteStockNegativo}"
-                          IsEnabled="{Binding Editando}" Margin="0,12,0,0" />
+                          IsEnabled="{Binding HabilitaDatos}" Margin="0,12,0,0" />
                 <TextBlock Text="El stock por depósito y sus movimientos se ven en Stock → Movimientos." Foreground="#777"
                            FontSize="11" Margin="0,12,0,0" TextWrapping="Wrap" />
               </StackPanel>
@@ -385,7 +353,7 @@
               <ScrollViewer>
                 <StackPanel Margin="8">
                   <TextBlock Classes="etiqueta" Text="Posición arancelaria" />
-                  <TextBox Text="{Binding PosicionArancelaria}" IsReadOnly="{Binding SoloLectura}" MaxLength="20" Width="180"
+                  <TextBox Text="{Binding PosicionArancelaria}" IsReadOnly="{Binding BloqueaDatos}" MaxLength="20" Width="180"
                            HorizontalAlignment="Left" PlaceholderText="Ej. 8714.10.00" />
                   <ItemsControl ItemsSource="{Binding Proveedores}" Margin="0,10,0,0">
                     <ItemsControl.ItemTemplate>
@@ -395,17 +363,17 @@
                             <DockPanel>
                               <Button DockPanel.Dock="Right" Content="✕" Padding="6,2" Background="Transparent" IsTabStop="False" VerticalAlignment="Bottom"
                                       ToolTip.Tip="Quitar el proveedor"
-                                      IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).Editando}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).HabilitaDatos}"
                                       Command="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).QuitarProveedorCommand}" CommandParameter="{Binding}" />
                               <TextBlock Classes="etiqueta" Text="Proveedor" />
                             </DockPanel>
                             <AutoCompleteBox ItemsSource="{Binding Proveedor.Nombres}" Text="{Binding Proveedor.Texto}" FilterMode="Contains" MinimumPrefixLength="1"
-                                             IsEnabled="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).Editando}" PlaceholderText="Código o razón social" />
+                                             IsEnabled="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).HabilitaDatos}" PlaceholderText="Código o razón social" />
                             <Grid ColumnDefinitions="*,12,130">
                               <StackPanel>
                                 <TextBlock Classes="etiqueta" Text="Código de origen" ToolTip.Tip="El código que el proveedor le da a este artículo" />
                                 <TextBox Text="{Binding CodigoArticulo}" MaxLength="50"
-                                         IsReadOnly="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).SoloLectura}" />
+                                         IsReadOnly="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).BloqueaDatos}" />
                               </StackPanel>
                               <StackPanel Grid.Column="2">
                                 <TextBlock Classes="etiqueta" Text="Último ingreso" />
@@ -416,12 +384,12 @@
                               <StackPanel>
                                 <TextBlock Classes="etiqueta" Text="Precio de compra" ToolTip.Tip="El de la lista del proveedor, sin IVA. Es el que propone la orden de compra." />
                                 <NumericUpDown Classes="importe" Value="{Binding Precio}" FormatString="#,0.00##" Minimum="0" PlaceholderText="Sin precio"
-                                               IsReadOnly="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).SoloLectura}" />
+                                               IsReadOnly="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).BloqueaPrecios}" />
                               </StackPanel>
                               <StackPanel Grid.Column="2">
                                 <TextBlock Classes="etiqueta" Text="Moneda" />
                                 <ComboBox ItemsSource="{x:Static vm:RenglonProveedor.Monedas}" SelectedItem="{Binding MonedaPrecio}" HorizontalAlignment="Stretch"
-                                          IsEnabled="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).Editando}" />
+                                          IsEnabled="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).HabilitaPrecios}" />
                               </StackPanel>
                               <StackPanel Grid.Column="4">
                                 <TextBlock Classes="etiqueta" Text="Vigente desde" />
@@ -433,7 +401,7 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <Button Command="{Binding AgregarProveedorCommand}" IsVisible="{Binding Editando}" HorizontalAlignment="Left">
+                  <Button Command="{Binding AgregarProveedorCommand}" IsVisible="{Binding HabilitaDatos}" HorizontalAlignment="Left">
                     <StackPanel>
                       <PathIcon Data="{StaticResource Icono.Nuevo}" />
                       <TextBlock Text="Agregar proveedor" VerticalAlignment="Center" />
@@ -448,11 +416,11 @@
             <TabItem Header="Web">
               <StackPanel Margin="8">
                 <StackPanel Orientation="Horizontal" Spacing="16">
-                  <CheckBox Content="Publicar en la web" IsChecked="{Binding PublicarWeb}" IsEnabled="{Binding Editando}" />
-                  <CheckBox Content="Destacado" IsChecked="{Binding DestacadoWeb}" IsEnabled="{Binding Editando}" />
+                  <CheckBox Content="Publicar en la web" IsChecked="{Binding PublicarWeb}" IsEnabled="{Binding HabilitaDatos}" />
+                  <CheckBox Content="Destacado" IsChecked="{Binding DestacadoWeb}" IsEnabled="{Binding HabilitaDatos}" />
                 </StackPanel>
                 <TextBlock Classes="etiqueta" Text="Descripción para la web (vacía: se usa la descripción)" />
-                <TextBox Text="{Binding DescripcionWeb}" IsReadOnly="{Binding SoloLectura}" AcceptsReturn="True" TextWrapping="Wrap"
+                <TextBox Text="{Binding DescripcionWeb}" IsReadOnly="{Binding BloqueaDatos}" AcceptsReturn="True" TextWrapping="Wrap"
                          MinHeight="160" MaxLength="4000" />
               </StackPanel>
             </TabItem>

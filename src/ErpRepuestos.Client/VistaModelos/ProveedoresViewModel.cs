@@ -6,12 +6,13 @@ using ErpRepuestos.Contratos.Compras;
 
 namespace ErpRepuestos.Client.VistaModelos;
 
-/// <summary>Maestro de proveedores: listado a la izquierda y ficha a la derecha, igual que Clientes.</summary>
-public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Titulos.Proveedores, "")
+/// <summary>Maestro de proveedores: listado a la izquierda y ficha a la derecha, como las demás pantallas de datos.</summary>
+public partial class ProveedoresViewModel(IApiCompras api, bool puedeEditar) : AbmViewModel(Titulos.Proveedores, "", puedeEditar)
 {
     public const int TamanoPagina = 50;
 
     private int ultimaBusqueda;
+    private Guid? ultimo;
     private bool sinCargarFicha;
 
     public static IReadOnlyList<OpcionTexto> Condiciones => ClientesViewModel.Condiciones;
@@ -21,9 +22,6 @@ public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Ti
     public ObservableCollection<string> Clases { get; } = [];
 
     public ObservableCollection<string> Transportes { get; } = [];
-
-    [ObservableProperty] private string texto = "";
-    [ObservableProperty] private bool mostrarInactivos;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TextoPagina))]
@@ -38,32 +36,14 @@ public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Ti
     [ObservableProperty] private ProveedorResumenDto? seleccionado;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
-    [NotifyPropertyChangedFor(nameof(TituloFicha), nameof(TextoAlta))]
     private ProveedorDto? ficha;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(NuevoCommand), nameof(EditarCommand), nameof(GuardarCommand), nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
-    [NotifyPropertyChangedFor(nameof(SoloLectura), nameof(PuedeCambiarCodigo), nameof(TituloFicha))]
-    private bool editando;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PuedeCambiarCodigo), nameof(TituloFicha), nameof(TextoAlta))]
-    private bool esNuevo;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GuardarCommand))]
-    private bool ocupado;
-
-    [ObservableProperty] private string? error;
-    [ObservableProperty] private string? mensaje;
 
     // Campos de la ficha
     [ObservableProperty] private string? codigo;
     [ObservableProperty] private string? razonSocial;
     [ObservableProperty] private string? nombreFantasia;
     [ObservableProperty] private string? cuit;
-    [ObservableProperty] private OpcionTexto condicionIva = Condiciones[0];
+    [ObservableProperty] private OpcionTexto? condicionIva = Condiciones[0];
     [ObservableProperty] private string? ingresosBrutos;
     [ObservableProperty] private string? direccion;
     [ObservableProperty] private string? localidad;
@@ -83,27 +63,47 @@ public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Ti
     [ObservableProperty] private string? cbu;
     [ObservableProperty] private string? observaciones;
 
-    public bool SoloLectura => !Editando;
+    protected override object Datos => new GuardarProveedorDto(Codigo, RazonSocial ?? "", NombreFantasia, Cuit, CondicionIva?.Valor ?? "", IngresosBrutos, Direccion, Localidad,
+        Provincia, CodigoPostal, Telefono, Fax, Contacto, Email, PaginaWeb, CuentaCorriente, (int?)DiasVencimiento, LimiteCredito, Bonificacion ?? 0, ClaseComprobante,
+        Transporte, Cbu, Observaciones);
 
-    public bool PuedeCambiarCodigo => Editando && EsNuevo;
+    protected override bool HayElegido => Ficha is not null;
+
+    protected override bool ElegidoActivo => Ficha is { Activo: true };
 
     private int TotalPaginas => Math.Max(1, (Total + TamanoPagina - 1) / TamanoPagina);
 
     public string TextoPagina => Total == 0 ? "Sin resultados" : $"{Total} proveedores · página {Pagina} de {TotalPaginas}";
 
-    public string TituloFicha => EsNuevo && Editando ? "Proveedor nuevo" : Ficha is { } f ? $"{f.Codigo} · {f.RazonSocial}" : "";
+    public override string TituloFicha => EsNuevo ? "Proveedor nuevo" : Ficha is { } f ? $"{f.Codigo} · {f.RazonSocial}" : "Ficha del proveedor";
+
+    public override string TextoNuevo => "Nuevo proveedor";
+
+    public override string AyudaBusqueda => "Razón social, CUIT o código (Enter)";
 
     public string TextoAlta => Ficha is { } f && !EsNuevo ? $"Alta: {f.CreadoEn.ToLocalTime():dd/MM/yyyy}" : "";
 
     partial void OnSeleccionadoChanged(ProveedorResumenDto? value)
     {
+        ultimo = value?.Id ?? ultimo;
         if (!Editando && !sinCargarFicha)
         {
             _ = CargarFichaAsync(value);
         }
     }
 
-    partial void OnMostrarInactivosChanged(bool value) => _ = CargarPaginaAsync(1);
+    protected override void Avisar()
+    {
+        base.Avisar();
+        OnPropertyChanged(nameof(TextoAlta));
+    }
+
+    protected override void Filtrado() => _ = CargarPaginaAsync(1);
+
+    /// <summary>Son muchos: se busca en el servidor, con Enter.</summary>
+    protected override void Buscando()
+    {
+    }
 
     public async Task IniciarAsync()
     {
@@ -118,8 +118,7 @@ public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Ti
         await CargarPaginaAsync(1);
     }
 
-    [RelayCommand]
-    private Task BuscarAsync() => CargarPaginaAsync(1);
+    protected override Task RecargarAsync() => CargarPaginaAsync(1);
 
     [RelayCommand(CanExecute = nameof(HayAnterior))]
     private Task AnteriorAsync() => CargarPaginaAsync(Pagina - 1);
@@ -131,98 +130,30 @@ public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Ti
 
     private bool HaySiguiente() => Pagina < TotalPaginas;
 
-    [RelayCommand(CanExecute = nameof(SoloLectura))]
-    private void Nuevo()
+    protected override void Vaciar()
     {
         Seleccionado = null;
         Ficha = null;
-        Mostrar(null);
-        EsNuevo = true;
-        Limpiar();
-        Editando = true;
+        Restaurar();
     }
 
-    [RelayCommand(CanExecute = nameof(PuedeEditar))]
-    private void Editar()
+    protected override void VolverALaLista() => Seleccionado = Proveedores.FirstOrDefault(x => x.Id == ultimo) ?? Proveedores.FirstOrDefault();
+
+    protected override async Task<Enviado> EnviarAsync()
     {
-        Limpiar();
-        EsNuevo = false;
-        Editando = true;
+        var nuevo = EsNuevo;
+        var r = await api.GuardarProveedorAsync(nuevo ? null : Ficha!.Id, (GuardarProveedorDto)Datos);
+        return Enviado.De(r, Actualizar, nuevo ? $"Proveedor {r.Valor?.Codigo} creado." : "Proveedor guardado.");
     }
 
-    private bool PuedeEditar() => !Editando && Ficha is not null;
-
-    [RelayCommand(CanExecute = nameof(PuedeGuardar))]
-    private async Task GuardarAsync()
-    {
-        Limpiar();
-        Ocupado = true;
-        try
-        {
-            var nuevo = EsNuevo;
-            var datos = new GuardarProveedorDto(Codigo, RazonSocial ?? "", NombreFantasia, Cuit, CondicionIva.Valor, IngresosBrutos, Direccion, Localidad, Provincia,
-                CodigoPostal, Telefono, Fax, Contacto, Email, PaginaWeb, CuentaCorriente, (int?)DiasVencimiento, LimiteCredito, Bonificacion ?? 0, ClaseComprobante,
-                Transporte, Cbu, Observaciones);
-            var r = await api.GuardarProveedorAsync(nuevo ? null : Ficha!.Id, datos);
-            if (!r.Correcto)
-            {
-                Error = r.Error;
-                return;
-            }
-
-            Editando = false;
-            EsNuevo = false;
-            Actualizar(r.Valor!);
-            Mensaje = nuevo ? $"Proveedor {r.Valor!.Codigo} creado." : "Proveedor guardado.";
-        }
-        finally
-        {
-            Ocupado = false;
-        }
-    }
-
-    private bool PuedeGuardar() => Editando && !Ocupado;
-
-    [RelayCommand(CanExecute = nameof(Editando))]
-    private void Cancelar()
-    {
-        Editando = false;
-        EsNuevo = false;
-        Limpiar();
-        Mostrar(Ficha);
-    }
-
-    [RelayCommand(CanExecute = nameof(PuedeDarDeBaja))]
-    private Task DarDeBajaAsync() => CambiarActivoAsync(false, "Proveedor dado de baja.");
-
-    private bool PuedeDarDeBaja() => PuedeEditar() && Ficha!.Activo;
-
-    [RelayCommand(CanExecute = nameof(PuedeReactivar))]
-    private Task ReactivarAsync() => CambiarActivoAsync(true, "Proveedor reactivado.");
-
-    private bool PuedeReactivar() => PuedeEditar() && !Ficha!.Activo;
-
-    private async Task CambiarActivoAsync(bool activo, string listo)
-    {
-        Limpiar();
-        var r = await api.CambiarActivoProveedorAsync(Ficha!.Id, activo);
-        if (!r.Correcto)
-        {
-            Error = r.Error;
-            return;
-        }
-
-        Actualizar(r.Valor!);
-        Mensaje = listo;
-    }
-
-    private void Limpiar() => (Error, Mensaje) = (null, null);
+    protected override async Task<Enviado> CambiarActivoAsync(bool activo) =>
+        Enviado.De(await api.CambiarActivoProveedorAsync(Ficha!.Id, activo), Actualizar, activo ? "Proveedor reactivado." : "Proveedor eliminado.");
 
     private async Task CargarPaginaAsync(int numero)
     {
         var esta = ++ultimaBusqueda;
         Error = null;
-        var r = await api.ProveedoresAsync(new FiltroProveedoresDto(string.IsNullOrWhiteSpace(Texto) ? null : Texto.Trim(), MostrarInactivos ? true : null, numero, TamanoPagina));
+        var r = await api.ProveedoresAsync(new FiltroProveedoresDto(string.IsNullOrWhiteSpace(Busqueda) ? null : Busqueda.Trim(), MostrarInactivos ? true : null, numero, TamanoPagina));
         if (esta != ultimaBusqueda)
         {
             return;
@@ -249,7 +180,6 @@ public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Ti
     {
         if (resumen is null)
         {
-            Ficha = null;
             Mostrar(null);
             return;
         }
@@ -266,14 +196,12 @@ public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Ti
             return;
         }
 
-        Ficha = r.Valor;
-        Mostrar(Ficha);
+        Mostrar(r.Valor);
     }
 
     /// <summary>Deja la ficha y su fila como quedaron guardadas.</summary>
     private void Actualizar(ProveedorDto p)
     {
-        Ficha = p;
         Mostrar(p);
         var d = p.Datos;
         var resumen = new ProveedorResumenDto(p.Id, p.Codigo, d.RazonSocial, d.Cuit, d.CondicionIva, d.Localidad, d.Telefono, d.Bonificacion, p.Activo);
@@ -292,9 +220,15 @@ public partial class ProveedoresViewModel(IApiCompras api) : PestanaViewModel(Ti
         sinCargarFicha = false;
     }
 
-    private void Mostrar(ProveedorDto? proveedor)
+    private void Mostrar(ProveedorDto? proveedor) => Cargar(() =>
     {
-        var d = proveedor?.Datos;
+        Ficha = proveedor;
+        Restaurar();
+    });
+
+    protected override void Restaurar()
+    {
+        var d = Ficha?.Datos;
         Codigo = d?.Codigo;
         RazonSocial = d?.RazonSocial;
         NombreFantasia = d?.NombreFantasia;

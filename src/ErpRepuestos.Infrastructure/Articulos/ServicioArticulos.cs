@@ -170,8 +170,10 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         return articulo is null ? null : await FichaAsync(articulo, ct);
     }
 
-    public async Task<Resultado<ArticuloDto>> CrearAsync(GuardarArticuloDto datos)
+    /// <param name="partes">Lo que puede cargar quien lo pide. null: todo.</param>
+    public async Task<Resultado<ArticuloDto>> CrearAsync(GuardarArticuloDto datos, PartesArticulo? partes = null)
     {
+        datos = Permitido(datos, null, partes ?? PartesArticulo.Todas);
         var error = await ValidarAsync(datos, idActual: null);
         if (error is not null)
         {
@@ -217,7 +219,8 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         }
     }
 
-    public async Task<Resultado<ArticuloDto>> EditarAsync(Guid id, GuardarArticuloDto datos)
+    /// <param name="partes">Lo que puede cambiar quien lo pide; el resto queda como estaba. null: todo.</param>
+    public async Task<Resultado<ArticuloDto>> EditarAsync(Guid id, GuardarArticuloDto datos, PartesArticulo? partes = null)
     {
         var articulo = await contexto.Articulos.Include(a => a.Proveedores).FirstOrDefaultAsync(a => a.Id == id);
         if (articulo is null)
@@ -225,6 +228,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
             return Resultado<ArticuloDto>.NoEncontrado();
         }
 
+        datos = Permitido(datos, articulo, partes ?? PartesArticulo.Todas);
         var error = await ValidarAsync(datos, id);
         if (error is not null)
         {
@@ -300,6 +304,50 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         articulo.FotoCargadaEn = datos is null ? null : reloj.GetUtcNow();
         await contexto.SaveChangesAsync(ct);
         return Resultado<ArticuloDto>.Ok(await FichaAsync(articulo, ct));
+    }
+
+    /// <summary>
+    /// Deja de lo pedido solo las partes que la persona puede cambiar; el resto sale del artículo, o queda vacío si es nuevo.
+    /// Así, quien acomoda el depósito guarda la ubicación aunque la pantalla mande la ficha entera.
+    /// </summary>
+    private static GuardarArticuloDto Permitido(GuardarArticuloDto pedido, Articulo? a, PartesArticulo partes)
+    {
+        var actual = a is null
+            ? new GuardarArticuloDto(null, "", null, null, null, nameof(Moneda.Pesos), 0, null, null, nameof(AlicuotaIva.General), null, null, null, 0, null)
+            : new GuardarArticuloDto(null, a.Descripcion, a.RubroId, a.FamiliaId, a.MarcaId, a.MonedaCosto.ToString(), a.Costo, a.MargenPublico, a.MargenMayorista,
+                a.AlicuotaIva.ToString(), a.CodigoBarras, a.CodigosAlternativos, a.Aplicaciones, a.StockMinimo, a.Observaciones, a.PermiteStockNegativo,
+                a.PublicarWeb, a.DestacadoWeb, a.DescripcionWeb, a.Ubicacion, a.MargenMecanicos, a.DescuentoMaximoPublico, a.DescuentoMaximoMayorista,
+                a.DescuentoMaximoMecanicos, a.ImpuestoInterno, a.GarantiaMeses, a.StockOptimo, a.StockMaximo, a.PosicionArancelaria,
+                [.. a.Proveedores.Select(v => new GuardarArticuloProveedorDto(v.ProveedorId, v.CodigoArticulo, v.Precio, v.MonedaPrecio.ToString()))]);
+
+        var salida = partes.Datos ? pedido : actual with { Codigo = pedido.Codigo };
+        salida = salida with { Ubicacion = partes.Ubicacion ? pedido.Ubicacion : actual.Ubicacion };
+        var precios = partes.Precios ? pedido : actual;
+        salida = salida with
+        {
+            MonedaCosto = precios.MonedaCosto,
+            Costo = precios.Costo,
+            MargenPublico = precios.MargenPublico,
+            MargenMayorista = precios.MargenMayorista,
+            MargenMecanicos = precios.MargenMecanicos,
+            AlicuotaIva = precios.AlicuotaIva,
+            DescuentoMaximoPublico = precios.DescuentoMaximoPublico,
+            DescuentoMaximoMayorista = precios.DescuentoMaximoMayorista,
+            DescuentoMaximoMecanicos = precios.DescuentoMaximoMecanicos,
+            ImpuestoInterno = precios.ImpuestoInterno,
+        };
+
+        // Los proveedores son datos del artículo, pero el precio de compra de cada uno es un precio.
+        return salida with
+        {
+            Proveedores = salida.Proveedores?.Select(p =>
+            {
+                var precio = precios.Proveedores?.FirstOrDefault(x => x.ProveedorId == p.ProveedorId);
+                return precio is null
+                    ? partes.Precios ? p : p with { Precio = null, MonedaPrecio = nameof(Moneda.Pesos) }
+                    : p with { Precio = precio.Precio, MonedaPrecio = precio.MonedaPrecio };
+            }).ToList(),
+        };
     }
 
     private async Task<Resultado<ArticuloDto>?> ValidarAsync(GuardarArticuloDto d, Guid? idActual)
@@ -526,4 +574,10 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
 
     private static string EscaparLike(string texto) =>
         texto.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+}
+
+/// <summary>Las partes de la ficha de un artículo que se habilitan por separado en los roles.</summary>
+public sealed record PartesArticulo(bool Datos, bool Ubicacion, bool Precios)
+{
+    public static PartesArticulo Todas { get; } = new(true, true, true);
 }

@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:b="using:ErpRepuestos.Client.Comportamientos"
+             xmlns:co="using:ErpRepuestos.Contratos.Configuracion"
+             x:Class="ErpRepuestos.Client.Vistas.VistaTablaAuxiliar"
+             x:DataType="vm:TablaAuxiliar">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NuevoCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
+  </UserControl.KeyBindings>
+  <!-- Una de las tablas auxiliares. -->
+  <DockPanel Margin="12">
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+      <v:BarraAbm />
+    </Border>
+    <Grid ColumnDefinitions="*,16,360">
+      <DataGrid Classes="listado" ItemsSource="{Binding Items}" SelectedItem="{Binding Seleccionado}" IsEnabled="{Binding SinCambios}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="co:ItemTablaDto" Header="Código" Binding="{Binding Codigo}" Width="110" />
+          <DataGridTextColumn x:DataType="co:ItemTablaDto" Header="Nombre" Binding="{Binding Nombre}" Width="*" />
+          <DataGridCheckBoxColumn x:DataType="co:ItemTablaDto" Header="Por defecto" Binding="{Binding PorDefecto}" Width="120" />
+          <DataGridCheckBoxColumn x:DataType="co:ItemTablaDto" Header="Activo" Binding="{Binding Activo}" Width="85" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <Border Grid.Column="2" Classes="ficha" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="16" b:Teclado.EnterAvanza="True">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding TituloFicha}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <v:PieAbm DockPanel.Dock="Bottom" />
+          <ScrollViewer Margin="0,0,-12,0">
+            <StackPanel Margin="0,0,12,0">
+              <TextBlock Text="{Binding Ayuda}" Foreground="#666" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+              <TextBlock Classes="etiqueta" Text="Código" />
+              <TextBox Text="{Binding Codigo}" IsReadOnly="{Binding Bloqueada}" MaxLength="20" PlaceholderText="Automático" Width="140" HorizontalAlignment="Left" />
+              <TextBlock Classes="etiqueta" Text="Nombre" />
+              <TextBox Text="{Binding Nombre}" IsReadOnly="{Binding Bloqueada}" MaxLength="100" />
+              <CheckBox IsChecked="{Binding PorDefecto}" Content="Viene elegida en un comprobante nuevo" IsEnabled="{Binding Habilitada}" IsVisible="{Binding TienePorDefecto}" Margin="0,8,0,0" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

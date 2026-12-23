@@ -177,7 +177,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 _ = auditoria.IniciarAsync();
                 return auditoria;
             case Titulos.Articulos:
-                var articulos = new ArticulosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosEditar));
+                var articulos = new ArticulosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosEditar),
+                    Sesion.TienePermiso(Permisos.ArticulosUbicacion), Sesion.TienePermiso(Permisos.ArticulosPrecios));
                 _ = articulos.IniciarAsync();
                 return articulos;
             case Titulos.Clasificaciones:
@@ -189,7 +190,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 _ = cotizacion.IniciarAsync();
                 return cotizacion;
             case Titulos.ListasPrecios:
-                var listas = new ListasPreciosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosEditar));
+                var listas = new ListasPreciosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosPrecios));
                 _ = listas.IniciarAsync();
                 return listas;
             case Titulos.ActualizacionCostos:
@@ -217,7 +218,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 _ = clientes.IniciarAsync();
                 return clientes;
             case Titulos.Proveedores when apiCompras is not null:
-                var proveedores = new ProveedoresViewModel(apiCompras);
+                var proveedores = new ProveedoresViewModel(apiCompras, Sesion.TienePermiso(Permisos.ProveedoresEditar));
                 _ = proveedores.IniciarAsync();
                 return proveedores;
             case Titulos.GenerarOrden or Titulos.OrdenCompra when apiCompras is not null && Modo != ModoTrabajo.Blanco:
@@ -250,6 +251,12 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 }, Modo, Sesion.NombreCompleto, CotizacionAsync);
                 compra.PagoPedido += c =>
                 {
+                    if (!Sesion.TienePermiso(Permisos.ComprasPagos))
+                    {
+                        compra.Mensaje += " Queda para que la pague quien maneja los pagos.";
+                        return;
+                    }
+
                     Abrir(Titulos.CuentaProveedores);
                     if (PestanaSeleccionada is CuentaCorrienteViewModel pago)
                     {
@@ -285,7 +292,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                         _ = destino.TraerAsync(c);
                     }
                 };
-                recibidas.PuedeEtiquetar = Sesion.TienePermiso(Permisos.ArticulosEditar) && apiEmpresa is not null;
+                recibidas.PuedeCargarFactura = Sesion.TienePermiso(Permisos.ComprasComprobantes);
+                recibidas.PuedeEtiquetar = Sesion.TienePermiso(Permisos.ArticulosEtiquetas) && apiEmpresa is not null;
                 _ = recibidas.IniciarAsync();
                 return recibidas;
             case Titulos.PlanillaPedidos when apiVentas is not null:
@@ -400,7 +408,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     /// <summary>Registrar un cobro, o un pago si son cuentas de proveedores.</summary>
     private bool PuedeCobrar(ICuentas cuentas) => Modo != ModoTrabajo.Gris
-        && (cuentas.Textos.DeProveedores ? Sesion.TienePermiso(Permisos.ComprasGestionar)
+        && (cuentas.Textos.DeProveedores ? Sesion.TienePermiso(Permisos.ComprasPagos)
             : Sesion.TienePermiso(Permisos.FacturasCrear) || Sesion.TienePermiso(Permisos.PresupuestosCrear));
 
     private void OfrecerCuentas(MediosPagoViewModel medios, bool aProveedor = false)

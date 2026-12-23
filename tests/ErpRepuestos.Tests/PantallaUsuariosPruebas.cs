@@ -23,7 +23,7 @@ public sealed class PantallaUsuariosPruebas(BaseDeDatosDePrueba bd) : IClassFixt
     public void Al_abrir_carga_usuarios_y_roles()
     {
         Assert.Null(vm.Error);
-        Assert.Contains(vm.Usuarios, u => u.Usuario == "admin");
+        Assert.Contains(vm.Items, u => u.Usuario == "admin");
         Assert.Equal([RolesPredefinidos.Administrador, RolesPredefinidos.Consulta, RolesPredefinidos.Vendedor], vm.Roles.Order());
     }
 
@@ -45,11 +45,14 @@ public sealed class PantallaUsuariosPruebas(BaseDeDatosDePrueba bd) : IClassFixt
         Assert.Equal("mostrador", vm.Seleccionado?.Usuario);
         Assert.Equal(15, vm.Seleccionado?.TopeDescuento);
 
-        await vm.DarDeBajaCommand.ExecuteAsync(null);
-        Assert.DoesNotContain(vm.Usuarios, u => u.Usuario == "mostrador");
+        vm.EliminarCommand.Execute(null);
+        Assert.True(vm.Confirmando);
+        await vm.ConfirmarCommand.ExecuteAsync(null);
+        Assert.False(vm.Confirmando);
+        Assert.DoesNotContain(vm.Items, u => u.Usuario == "mostrador");
 
         vm.MostrarInactivos = true;
-        vm.Seleccionado = vm.Usuarios.Single(u => u.Usuario == "mostrador");
+        vm.Seleccionado = vm.Items.Single(u => u.Usuario == "mostrador");
         Assert.True(vm.ReactivarCommand.CanExecute(null));
         await vm.ReactivarCommand.ExecuteAsync(null);
         Assert.True(vm.Seleccionado?.Activo);
@@ -59,7 +62,6 @@ public sealed class PantallaUsuariosPruebas(BaseDeDatosDePrueba bd) : IClassFixt
     public async Task Editar_y_resetear_clave()
     {
         await CrearAsync("caja", "Caja");
-        vm.EditarCommand.Execute(null);
         vm.NombreCompleto = "Caja principal";
         vm.Rol = RolesPredefinidos.Consulta;
         await vm.GuardarCommand.ExecuteAsync(null);
@@ -92,7 +94,7 @@ public sealed class PantallaUsuariosPruebas(BaseDeDatosDePrueba bd) : IClassFixt
     [Fact]
     public async Task Sin_clave_inicial_no_llama_al_servidor()
     {
-        var cantidad = vm.Usuarios.Count;
+        var cantidad = vm.Items.Count;
         vm.NuevoCommand.Execute(null);
         vm.Usuario = "sinclave";
         vm.NombreCompleto = "Sin clave";
@@ -102,18 +104,28 @@ public sealed class PantallaUsuariosPruebas(BaseDeDatosDePrueba bd) : IClassFixt
         Assert.StartsWith("Indicá una clave inicial", vm.Error);
         vm.CancelarCommand.Execute(null);
         Assert.False(vm.Editando);
-        Assert.Equal(cantidad, vm.Usuarios.Count);
+        Assert.Equal(cantidad, vm.Items.Count);
     }
 
     [Fact]
     public void Mientras_se_edita_no_se_puede_dar_de_baja_ni_crear_otro()
     {
-        vm.Seleccionado = vm.Usuarios.First();
-        vm.EditarCommand.Execute(null);
+        vm.Seleccionado = vm.Items.First();
+        Assert.True(vm.Habilitada); // sin tocar ningún "editar"
+        Assert.False(vm.GuardarCommand.CanExecute(null));
+        Assert.True(vm.EliminarCommand.CanExecute(null));
+        var nombre = vm.NombreCompleto;
 
+        vm.NombreCompleto = nombre + " y algo";
         Assert.False(vm.NuevoCommand.CanExecute(null));
-        Assert.False(vm.DarDeBajaCommand.CanExecute(null));
+        Assert.False(vm.EliminarCommand.CanExecute(null));
         Assert.True(vm.GuardarCommand.CanExecute(null));
+        Assert.False(vm.SinCambios);
+
+        // Si vuelve a quedar como estaba, no hay nada que guardar.
+        vm.NombreCompleto = nombre;
+        Assert.True(vm.SinCambios);
+        Assert.False(vm.GuardarCommand.CanExecute(null));
     }
 
     private async Task CrearAsync(string usuario, string nombre)

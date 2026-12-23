@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using ErpRepuestos.Api.Seguridad;
 using ErpRepuestos.Api.Tesoreria;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Domain.Seguridad;
@@ -34,7 +35,7 @@ public static class EndpointsEmpresa
 
         app.MapGet("/inicio", (ClaimsPrincipal u, ServicioInicio s, CancellationToken ct) => s.AvisosAsync(p => u.HasClaim(ClaimsErp.Permiso, p), ct)).RequireAuthorization();
 
-        var etiquetas = app.MapGroup("/etiquetas").RequireAuthorization(Permisos.ArticulosEditar);
+        var etiquetas = app.MapGroup("/etiquetas").RequireAuthorization(Permisos.ArticulosEtiquetas);
         etiquetas.MapGet("/", (ServicioEtiquetas s, CancellationToken ct) => s.ObtenerAsync(ct));
         etiquetas.MapPut("/formato", async (FormatoEtiquetasDto datos, ServicioEtiquetas s, CancellationToken ct) => Respuestas.De(await s.GuardarAsync(datos, ct)));
 
@@ -42,11 +43,11 @@ public static class EndpointsEmpresa
         imprimir.MapGet("/venta/{id:guid}", async (Guid id, ClaimsPrincipal u, ServicioEmpresa s, CancellationToken ct) =>
             DeVentas.Any(p => u.HasClaim(ClaimsErp.Permiso, p)) ? O404(await s.VentaAsync(id, ct)) : Results.Forbid());
         imprimir.MapGet("/compra/{id:guid}", async (Guid id, ServicioEmpresa s, CancellationToken ct) => O404(await s.CompraAsync(id, ct)))
-            .RequireAuthorization(Permisos.ComprasGestionar);
+            .RequiereAlguno(Permisos.ComprasOrdenes, Permisos.ComprasComprobantes, Permisos.ComprasPagos);
         imprimir.MapGet("/recibo/{id:guid}", async (Guid id, ServicioEmpresa s, CancellationToken ct) => O404(await s.ReciboAsync(id, ct)))
             .RequireAuthorization(Permisos.ClientesVer);
         imprimir.MapGet("/pago/{id:guid}", async (Guid id, ServicioEmpresa s, CancellationToken ct) => O404(await s.PagoAsync(id, ct)))
-            .RequireAuthorization(Permisos.ComprasGestionar);
+            .RequireAuthorization(Permisos.ComprasPagos);
     }
 
     private static IResult O404(ParaImprimirDto? datos) => datos is null ? Results.NotFound() : Results.Ok(datos);

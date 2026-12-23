@@ -1,39 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:b="using:ErpRepuestos.Client.Comportamientos"
              xmlns:co="using:ErpRepuestos.Contratos.Configuracion"
-             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaDepositos"
              x:DataType="vm:DepositosViewModel">
   <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NuevoCommand}" />
     <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
   </UserControl.KeyBindings>
-  <Grid Margin="12" ColumnDefinitions="*,12,360">
-    <DataGrid Classes="listado" ItemsSource="{Binding Depositos}" SelectedItem="{Binding Elegido}">
-      <DataGrid.Columns>
-        <DataGridTextColumn x:DataType="co:DepositoFichaDto" Header="Nombre" Binding="{Binding Nombre}" Width="*" />
-        <DataGridTextColumn x:DataType="co:DepositoFichaDto" Header="Dirección" Binding="{Binding Direccion}" Width="*" />
-        <DataGridTextColumn x:DataType="co:DepositoFichaDto" Header="Unidades" Binding="{Binding Unidades, StringFormat='{}{0:#,##0.##}'}" Width="110" CellStyleClasses="num" />
-        <DataGridCheckBoxColumn x:DataType="co:DepositoFichaDto" Header="Principal" Binding="{Binding Principal}" Width="100" />
-        <DataGridCheckBoxColumn x:DataType="co:DepositoFichaDto" Header="Activo" Binding="{Binding Activo}" Width="85" />
-      </DataGrid.Columns>
-    </DataGrid>
-    <Border Grid.Column="2" Classes="panel" Padding="14" VerticalAlignment="Top">
-      <StackPanel Spacing="9" c:Teclado.EnterAvanza="True">
-        <TextBlock Text="{Binding TituloFicha}" FontWeight="SemiBold" FontSize="15" />
-        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Nombre" /><TextBox Text="{Binding Nombre}" MaxLength="100" /></StackPanel>
-        <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Dirección" /><TextBox Text="{Binding Direccion}" MaxLength="200" /></StackPanel>
-        <CheckBox Content="Principal: se propone en ventas y compras" IsChecked="{Binding Principal}" />
-        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="accent" Command="{Binding GuardarCommand}" ToolTip.Tip="Ctrl+S">
-            <StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel>
-          </Button>
-          <Button Command="{Binding NuevoCommand}"><TextBlock Text="Nuevo" /></Button>
-          <Button Command="{Binding CambiarActivoCommand}" IsVisible="{Binding HayElegido}"><TextBlock Text="{Binding TextoActivo}" /></Button>
-        </StackPanel>
-      </StackPanel>
+  <DockPanel Margin="12">
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+      <v:BarraAbm />
     </Border>
-  </Grid>
+    <Grid ColumnDefinitions="*,16,360">
+      <DataGrid Classes="listado" ItemsSource="{Binding Items}" SelectedItem="{Binding Seleccionado}" IsEnabled="{Binding SinCambios}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="co:DepositoFichaDto" Header="Nombre" Binding="{Binding Nombre}" Width="*" />
+          <DataGridTextColumn x:DataType="co:DepositoFichaDto" Header="Dirección" Binding="{Binding Direccion}" Width="*" />
+          <DataGridTextColumn x:DataType="co:DepositoFichaDto" Header="Unidades" Binding="{Binding Unidades, StringFormat='{}{0:#,##0.##}'}" Width="110" CellStyleClasses="num" />
+          <DataGridCheckBoxColumn x:DataType="co:DepositoFichaDto" Header="Principal" Binding="{Binding Principal}" Width="100" />
+          <DataGridCheckBoxColumn x:DataType="co:DepositoFichaDto" Header="Activo" Binding="{Binding Activo}" Width="85" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <Border Grid.Column="2" Classes="ficha" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="16" b:Teclado.EnterAvanza="True">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding TituloFicha}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <v:PieAbm DockPanel.Dock="Bottom" />
+          <ScrollViewer Margin="0,0,-12,0">
+            <StackPanel Margin="0,0,12,0">
+              <TextBlock Classes="etiqueta" Text="Nombre" />
+              <TextBox Text="{Binding Nombre}" IsReadOnly="{Binding Bloqueada}" MaxLength="100" />
+              <TextBlock Classes="etiqueta" Text="Dirección" />
+              <TextBox Text="{Binding Direccion}" IsReadOnly="{Binding Bloqueada}" MaxLength="200" />
+              <CheckBox Content="Principal: se propone en ventas y compras" IsChecked="{Binding Principal}" IsEnabled="{Binding Habilitada}" Margin="0,8,0,0" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
 </UserControl>

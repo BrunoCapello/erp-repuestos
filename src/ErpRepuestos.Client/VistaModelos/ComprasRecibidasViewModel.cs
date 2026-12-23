@@ -164,7 +164,10 @@ public sealed partial class ComprasRecibidasViewModel : PestanaViewModel, IExpor
 
     public bool PuedeAnular => puedeEditar && Detalle is { Anulado: false, Estado: not "Recibida" };
 
-    public bool PuedeSeguir => puedeEditar && Detalle is { Anulado: false } d && (EsOrdenes ? d.Estado != "Recibida" : d.Tipo == "Factura");
+    public bool PuedeSeguir => puedeEditar && PuedeCargarFactura && Detalle is { Anulado: false } d && (EsOrdenes ? d.Estado != "Recibida" : d.Tipo == "Factura");
+
+    /// <summary>Lo que sigue es siempre una factura o una nota: quien solo hace órdenes no lo ve.</summary>
+    public bool PuedeCargarFactura { get; set; } = true;
 
     public string TextoSeguir => EsOrdenes ? "Recibir (cargar la factura)" : "Nota de crédito";
 

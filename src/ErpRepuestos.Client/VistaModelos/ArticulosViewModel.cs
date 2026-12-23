@@ -22,9 +22,10 @@ public sealed record OpcionTexto(string Valor, string Texto)
 /// <summary>
 /// Pantalla de artículos: búsqueda con filtros y listado a la izquierda, ficha a la derecha.
 /// El precio de la ficha se recalcula mientras se escribe el costo o el margen.
+/// Los datos, la ubicación y los precios son permisos distintos: lo que el usuario no puede cambiar se ve, pero bloqueado.
 /// </summary>
-public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
-    : PestanaViewModel(Titulos.Articulos, "Artículos.")
+public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool puedeUbicacion, bool puedePrecios)
+    : AbmViewModel(Titulos.Articulos, "Artículos.", puedeDatos || puedeUbicacion || puedePrecios)
 {
     public const int TamanoPagina = 50;
 
@@ -37,7 +38,27 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     public static IReadOnlyList<OpcionTexto> Listas { get; } =
         [new(nameof(ListaPrecio.Publico), "Consumidor final / minorista"), new(nameof(ListaPrecio.Mecanicos), "Mecánicos"), new(nameof(ListaPrecio.Mayorista), "Mayorista")];
 
-    public bool PuedeEditarArticulos { get; } = puedeEditar;
+    public override bool PuedeCrear => puedeDatos;
+
+    public bool HabilitaDatos => Habilitada && puedeDatos;
+
+    public bool BloqueaDatos => !HabilitaDatos;
+
+    public bool HabilitaUbicacion => Habilitada && puedeUbicacion;
+
+    public bool HabilitaPrecios => Habilitada && puedePrecios;
+
+    public bool BloqueaPrecios => !HabilitaPrecios;
+
+    /// <summary>"Solo podés cambiar la ubicación", para que se entienda por qué el resto está bloqueado.</summary>
+    public string TextoPermisos
+    {
+        get
+        {
+            (bool Puede, string Que)[] partes = [(puedeDatos, "los datos"), (puedeUbicacion, "la ubicación"), (puedePrecios, "los precios")];
+            return !PuedeEditar || partes.All(p => p.Puede) ? "" : $"Tu rol permite cambiar solo {string.Join(" y ", partes.Where(p => p.Puede).Select(p => p.Que))}.";
+        }
+    }
 
     /// <summary>Lista cuyos precios se muestran en el listado y en la ficha.</summary>
     [ObservableProperty]
@@ -71,9 +92,6 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     public ObservableCollection<Opcion> Familias { get; } = [];
     public ObservableCollection<Opcion> Marcas { get; } = [];
 
-    [ObservableProperty]
-    private bool mostrarInactivos;
-
     /// <summary>Junto con <see cref="MostrarInactivos"/>: siempre queda tildado al menos uno de los dos.</summary>
     [ObservableProperty]
     private bool mostrarActivos = true;
@@ -102,24 +120,11 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     private IReadOnlyList<TramoPrecio> tramos = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
     private ArticuloResumenDto? seleccionado;
 
     /// <summary>La ficha completa del artículo seleccionado.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand))]
-    [NotifyPropertyChangedFor(nameof(TituloFicha), nameof(TextoAlta), nameof(TextoCostoModificado))]
     private ArticuloDto? ficha;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(NuevoCommand), nameof(EditarCommand), nameof(GuardarCommand),
-        nameof(CancelarCommand), nameof(DarDeBajaCommand), nameof(ReactivarCommand), nameof(AgregarProveedorCommand), nameof(QuitarProveedorCommand), nameof(QuitarFotoCommand))]
-    [NotifyPropertyChangedFor(nameof(SoloLectura), nameof(PuedeCambiarCodigo), nameof(TituloFicha))]
-    private bool editando;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PuedeCambiarCodigo), nameof(TituloFicha), nameof(TextoAlta), nameof(TextoCostoModificado))]
-    private bool esNuevo;
 
     // Campos de la ficha
     [ObservableProperty] private string codigo = "";
@@ -190,23 +195,35 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     /// <summary>Ubicaciones que ya usa algún artículo, para elegir en la solapa Stock.</summary>
     public ObservableCollection<string> Ubicaciones { get; } = [];
 
-    [ObservableProperty] private string? mensaje;
-    [ObservableProperty] private string? error;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(BuscarCommand), nameof(GuardarCommand))]
-    private bool ocupado;
-
     private bool cargado;
     private bool escuchando;
     private bool sinCargarFicha;
 
     /// <summary>Número de la última búsqueda pedida: si llega la respuesta de una anterior, se descarta.</summary>
     private int ultimaBusqueda;
+    private Guid? ultimo;
 
-    public bool SoloLectura => !Editando;
+    protected override bool HayElegido => Ficha is not null;
 
-    public bool PuedeCambiarCodigo => Editando && EsNuevo;
+    protected override bool ElegidoActivo => Ficha is { Activo: true };
+
+    public override string TextoNuevo => "Nuevo artículo";
+
+    /// <summary>Tiene su propia barra, con todos los filtros.</summary>
+    public override bool BuscaArriba => false;
+
+    protected override void Avisar()
+    {
+        base.Avisar();
+        foreach (var nombre in new[] { nameof(HabilitaDatos), nameof(BloqueaDatos), nameof(HabilitaUbicacion), nameof(HabilitaPrecios), nameof(BloqueaPrecios), nameof(TextoAlta), nameof(TextoCostoModificado) })
+        {
+            OnPropertyChanged(nombre);
+        }
+
+        AgregarProveedorCommand.NotifyCanExecuteChanged();
+        QuitarProveedorCommand.NotifyCanExecuteChanged();
+        QuitarFotoCommand.NotifyCanExecuteChanged();
+    }
 
     public int TotalPaginas => Math.Max(1, (Total + TamanoPagina - 1) / TamanoPagina);
 
@@ -217,9 +234,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         : "Dólar: sin cargar";
 
     /// <summary>Título de la ficha: "3054 · Pastillas de freno" o "Artículo nuevo".</summary>
-    public string TituloFicha => EsNuevo && Editando
-        ? "Artículo nuevo"
-        : Ficha is { } f ? $"{f.Codigo} · {f.Descripcion}" : "";
+    public override string TituloFicha => EsNuevo ? "Artículo nuevo" : Ficha is { } f ? $"{f.Codigo} · {f.Descripcion}" : "Ficha del artículo";
 
     public string TextoAlta => Ficha is { CreadoEn: var c } && c != default && !EsNuevo
         ? $"Alta: {c.ToLocalTime():dd/MM/yyyy}"
@@ -258,15 +273,16 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     partial void OnSeleccionadoChanged(ArticuloResumenDto? value)
     {
+        ultimo = value?.Id ?? ultimo;
         if (!Editando && !sinCargarFicha)
         {
             _ = CargarFichaAsync(value);
         }
     }
 
-    partial void OnMostrarInactivosChanged(bool value)
+    protected override void Filtrado()
     {
-        MostrarActivos |= !value;
+        MostrarActivos |= !MostrarInactivos;
         BuscarSiCargado();
     }
 
@@ -384,10 +400,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         await CargarPaginaAsync(1);
     }
 
-    [RelayCommand(CanExecute = nameof(NoOcupado))]
-    private Task BuscarAsync() => CargarPaginaAsync(1);
-
-    private bool NoOcupado() => !Ocupado;
+    protected override Task RecargarAsync() => CargarPaginaAsync(1);
 
     [RelayCommand(CanExecute = nameof(HayAnterior))]
     private Task AnteriorAsync() => CargarPaginaAsync(Pagina - 1);
@@ -399,141 +412,118 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
     private bool HaySiguiente() => Pagina < TotalPaginas;
 
-    [RelayCommand(CanExecute = nameof(PuedeNuevo))]
-    private void Nuevo()
+    protected override void Vaciar()
     {
         Seleccionado = null;
         Ficha = null;
-        MostrarEnFicha(null);
-        EsNuevo = true;
-        Limpiar();
-        Editando = true;
+        Restaurar();
     }
 
-    private bool PuedeNuevo() => PuedeEditarArticulos && !Editando;
+    protected override void VolverALaLista() => Seleccionado = Articulos.FirstOrDefault(x => x.Id == ultimo) ?? Articulos.FirstOrDefault();
 
-    [RelayCommand(CanExecute = nameof(PuedeEditar))]
-    private void Editar()
+    /// <summary>Un renglón sin proveedor no cuenta, salvo que le hayan puesto un código o un precio.</summary>
+    private List<RenglonProveedor> RenglonesCargados() =>
+        Proveedores.Where(p => p.Proveedor.Valor is not null || p.CodigoArticulo.Trim().Length > 0 || p.Precio is not null).ToList();
+
+    protected override object Datos => new
     {
-        EsNuevo = false;
-        Limpiar();
-        Editando = true;
+        Articulo = ArticuloAGuardar([]),
+        Proveedores = RenglonesCargados().Select(p => new { p.Proveedor.Id, p.Proveedor.Valor, p.CodigoArticulo, p.Precio, Moneda = p.Precio is null ? null : p.MonedaPrecio?.Valor }),
+        fotoCambiada,
+    };
+
+    private GuardarArticuloDto ArticuloAGuardar(IReadOnlyList<GuardarArticuloProveedorDto> proveedores) => new(
+        EsNuevo ? Codigo.Trim() is { Length: > 0 } pedido ? pedido : null : Ficha?.Codigo,
+        Descripcion,
+        Rubro?.Id,
+        Familia?.Id,
+        Marca?.Id,
+        MonedaCosto.Valor,
+        Costo ?? 0,
+        MargenPublico,
+        MargenMayorista,
+        AlicuotaIva.Valor,
+        CodigoBarras,
+        CodigosAlternativos.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+        Aplicaciones,
+        StockMinimo ?? 0,
+        Observaciones,
+        PermiteStockNegativo,
+        PublicarWeb,
+        DestacadoWeb,
+        DescripcionWeb,
+        Ubicacion,
+        MargenMecanicos,
+        DescuentoMaximoPublico,
+        DescuentoMaximoMayorista,
+        DescuentoMaximoMecanicos,
+        ImpuestoInterno ?? 0,
+        GarantiaMeses,
+        StockOptimo ?? 0,
+        StockMaximo ?? 0,
+        PosicionArancelaria,
+        proveedores);
+
+    protected override string? Revisar()
+    {
+        if (EsNuevo && !Codigo.Trim().All(char.IsAsciiDigit))
+        {
+            return "El código tiene que ser un número (o dejalo vacío para que se asigne solo).";
+        }
+
+        return RenglonesCargados().FirstOrDefault(p => p.Proveedor.Id is null) is not { } sinElegir ? null
+            : sinElegir.Proveedor.Valor is { } escrito ? $"Solapa Proveedores: elegí de la lista el proveedor \"{escrito}\"."
+            : "Solapa Proveedores: falta elegir un proveedor.";
     }
 
-    private bool PuedeEditar() => PuedeEditarArticulos && !Editando && Ficha is not null;
-
-    [RelayCommand(CanExecute = nameof(PuedeGuardar))]
-    private async Task GuardarAsync()
+    protected override async Task<Enviado> EnviarAsync()
     {
-        Limpiar();
-        string? codigoPedido = null;
-        if (EsNuevo && Codigo.Trim().Length > 0)
+        var nuevo = EsNuevo;
+        var datos = ArticuloAGuardar(RenglonesCargados().Select(p => new GuardarArticuloProveedorDto(p.Proveedor.Id!.Value, p.CodigoArticulo, p.Precio, p.MonedaPrecio.Valor)).ToList());
+        var r = nuevo ? await api.CrearArticuloAsync(datos) : await api.EditarArticuloAsync(Ficha!.Id, datos);
+        if (r.Correcto && fotoCambiada)
         {
-            codigoPedido = Codigo.Trim();
-            if (!codigoPedido.All(char.IsAsciiDigit))
+            var conFoto = await api.GuardarFotoArticuloAsync(r.Valor!.Id, Foto);
+            if (!conFoto.Correcto)
             {
-                Error = "El código tiene que ser un número (o dejalo vacío para que se asigne solo).";
-                return;
+                // El artículo ya está: queda editando sobre él para reintentar solo la foto.
+                EsNuevo = false;
+                Ficha = r.Valor;
+                Codigo = r.Valor.Codigo;
+                ReemplazarEnLista(r.Valor);
+                return new($"Se guardó el artículo pero no la foto: {conFoto.Error}");
             }
+
+            r = conFoto;
+            fotoCambiada = false;
+            fotoDe = r.Valor!.Id;
         }
 
-        // Un renglón sin proveedor no cuenta, salvo que le hayan puesto un código o un precio.
-        var elegidos = Proveedores.Where(p => p.Proveedor.Valor is not null || p.CodigoArticulo.Trim().Length > 0 || p.Precio is not null).ToList();
-        if (elegidos.FirstOrDefault(p => p.Proveedor.Id is null) is { } sinElegir)
+        return Enviado.De(r, async a =>
         {
-            Error = sinElegir.Proveedor.Valor is { } escrito ? $"Solapa Proveedores: elegí de la lista el proveedor \"{escrito}\"." : "Solapa Proveedores: falta elegir un proveedor.";
-            return;
-        }
-
-        var datos = new GuardarArticuloDto(
-            EsNuevo ? codigoPedido : Ficha?.Codigo,
-            Descripcion,
-            Rubro?.Id,
-            Familia?.Id,
-            Marca?.Id,
-            MonedaCosto.Valor,
-            Costo ?? 0,
-            MargenPublico,
-            MargenMayorista,
-            AlicuotaIva.Valor,
-            CodigoBarras,
-            CodigosAlternativos.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-            Aplicaciones,
-            StockMinimo ?? 0,
-            Observaciones,
-            PermiteStockNegativo,
-            PublicarWeb,
-            DestacadoWeb,
-            DescripcionWeb,
-            Ubicacion,
-            MargenMecanicos,
-            DescuentoMaximoPublico,
-            DescuentoMaximoMayorista,
-            DescuentoMaximoMecanicos,
-            ImpuestoInterno ?? 0,
-            GarantiaMeses,
-            StockOptimo ?? 0,
-            StockMaximo ?? 0,
-            PosicionArancelaria,
-            elegidos.Select(p => new GuardarArticuloProveedorDto(p.Proveedor.Id!.Value, p.CodigoArticulo, p.Precio, p.MonedaPrecio.Valor)).ToList());
-
-        Ocupado = true;
-        try
-        {
-            var resultado = EsNuevo ? await api.CrearArticuloAsync(datos) : await api.EditarArticuloAsync(Ficha!.Id, datos);
-            if (!resultado.Correcto)
-            {
-                Error = resultado.Error;
-                return;
-            }
-
-            if (fotoCambiada)
-            {
-                var conFoto = await api.GuardarFotoArticuloAsync(resultado.Valor!.Id, Foto);
-                if (!conFoto.Correcto)
-                {
-                    // El artículo ya está: queda editando sobre él para reintentar solo la foto.
-                    EsNuevo = false;
-                    Ficha = resultado.Valor;
-                    Codigo = resultado.Valor.Codigo;
-                    ReemplazarEnLista(resultado.Valor);
-                    Error = $"Se guardó el artículo pero no la foto: {conFoto.Error}";
-                    return;
-                }
-
-                resultado = conFoto;
-                fotoCambiada = false;
-                fotoDe = resultado.Valor!.Id;
-            }
-
-            Editando = false;
-            var nuevo = EsNuevo;
-            EsNuevo = false;
-            Ficha = resultado.Valor;
-            MostrarEnFicha(Ficha);
-            ReemplazarEnLista(resultado.Valor!);
-            Mensaje = nuevo ? $"Artículo {resultado.Valor!.Codigo} creado." : "Artículo guardado.";
-            if (resultado.Valor!.Ubicacion is { } u && !Ubicaciones.Contains(u))
+            Mostrar(a);
+            ReemplazarEnLista(a);
+            if (a.Ubicacion is { } u && !Ubicaciones.Contains(u))
             {
                 await CargarUbicacionesAsync();
             }
-        }
-        finally
-        {
-            Ocupado = false;
-        }
+        }, nuevo ? $"Artículo {r.Valor?.Codigo} creado." : "Artículo guardado.");
     }
 
-    private bool PuedeGuardar() => Editando && !Ocupado;
+    protected override async Task<Enviado> CambiarActivoAsync(bool activo) => Enviado.De(await api.CambiarActivoArticuloAsync(Ficha!.Id, activo), a =>
+    {
+        Mostrar(a);
+        ReemplazarEnLista(a);
+    }, activo ? "Artículo reactivado." : "Artículo eliminado.");
 
     [RelayCommand(CanExecute = nameof(PuedeQuitarFoto))]
     private void QuitarFoto()
     {
-        Foto = null;
         fotoCambiada = true;
+        Foto = null;
     }
 
-    private bool PuedeQuitarFoto() => Editando && TieneFoto;
+    private bool PuedeQuitarFoto() => HabilitaDatos && TieneFoto;
 
     /// <summary>La que se eligió del disco, de cualquier tamaño: se achica acá.</summary>
     public void PonerFoto(byte[] archivo)
@@ -545,56 +535,28 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             return;
         }
 
-        Foto = lista;
         fotoCambiada = true;
+        Foto = lista;
     }
 
-    [RelayCommand(CanExecute = nameof(EstaEditando))]
-    private void AgregarProveedor() => Proveedores.Add(new RenglonProveedor(FiltroProveedor.Opciones));
+    [RelayCommand(CanExecute = nameof(HabilitaDatos))]
+    private void AgregarProveedor() => Sumar(new RenglonProveedor(FiltroProveedor.Opciones));
 
-    [RelayCommand(CanExecute = nameof(EstaEditando))]
+    private void Sumar(RenglonProveedor renglon)
+    {
+        Vigilar(renglon);
+        Vigilar(renglon.Proveedor);
+        Proveedores.Add(renglon);
+    }
+
+    [RelayCommand(CanExecute = nameof(HabilitaDatos))]
     private void QuitarProveedor(RenglonProveedor? renglon)
     {
         if (renglon is not null)
         {
             Proveedores.Remove(renglon);
+            Comparar();
         }
-    }
-
-    [RelayCommand(CanExecute = nameof(EstaEditando))]
-    private void Cancelar()
-    {
-        Editando = false;
-        EsNuevo = false;
-        Limpiar();
-        MostrarEnFicha(Ficha);
-    }
-
-    private bool EstaEditando() => Editando;
-
-    [RelayCommand(CanExecute = nameof(PuedeDarDeBaja))]
-    private Task DarDeBajaAsync() => CambiarActivoAsync(false, "Artículo dado de baja.");
-
-    private bool PuedeDarDeBaja() => PuedeEditarArticulos && !Editando && Ficha is { Activo: true };
-
-    [RelayCommand(CanExecute = nameof(PuedeReactivar))]
-    private Task ReactivarAsync() => CambiarActivoAsync(true, "Artículo reactivado.");
-
-    private bool PuedeReactivar() => PuedeEditarArticulos && !Editando && Ficha is { Activo: false };
-
-    private async Task CambiarActivoAsync(bool activo, string mensajeOk)
-    {
-        Limpiar();
-        var resultado = await api.CambiarActivoArticuloAsync(Ficha!.Id, activo);
-        if (!resultado.Correcto)
-        {
-            Error = resultado.Error;
-            return;
-        }
-
-        Ficha = resultado.Valor;
-        ReemplazarEnLista(resultado.Valor!);
-        Mensaje = mensajeOk;
     }
 
     private async Task CargarPaginaAsync(int numero)
@@ -678,8 +640,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     {
         if (resumen is null)
         {
-            Ficha = null;
-            MostrarEnFicha(null);
+            Mostrar(null);
             return;
         }
 
@@ -691,8 +652,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
 
         if (resultado.Correcto && Seleccionado?.Id == resumen.Id)
         {
-            MostrarEnFicha(resultado.Valor);
-            Ficha = resultado.Valor;
+            Mostrar(resultado.Valor);
         }
         else if (!resultado.Correcto)
         {
@@ -768,8 +728,15 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
         sinCargarFicha = false;
     }
 
-    private void MostrarEnFicha(ArticuloDto? a)
+    private void Mostrar(ArticuloDto? articulo) => Cargar(() =>
     {
+        Ficha = articulo;
+        Restaurar();
+    });
+
+    protected override void Restaurar()
+    {
+        var a = Ficha;
         Codigo = a?.Codigo ?? "";
         Descripcion = a?.Descripcion ?? "";
         Rubro = Rubros.FirstOrDefault(r => r.Id == a?.RubroId) ?? Rubros.FirstOrDefault();
@@ -808,7 +775,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
             // Uno dado de baja no está para elegir, pero el que ya lo tiene lo conserva.
             var opcion = new Opcion(p.ProveedorId, VistaModelos.FiltroProveedor.Rotulo(p.Codigo, p.RazonSocial));
             var opciones = FiltroProveedor.Opciones.Any(o => o.Id == p.ProveedorId) ? FiltroProveedor.Opciones : [.. FiltroProveedor.Opciones, opcion];
-            Proveedores.Add(new RenglonProveedor(opciones, opcion.Nombre, p.CodigoArticulo ?? "", p.UltimoIngreso, p.Precio, p.MonedaPrecio, p.VigenciaPrecio));
+            Sumar(new RenglonProveedor(opciones, opcion.Nombre, p.CodigoArticulo ?? "", p.UltimoIngreso, p.Precio, p.MonedaPrecio, p.VigenciaPrecio));
         }
 
         Ubicacion = a?.Ubicacion;
@@ -850,10 +817,4 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeEditar)
     private string TextoMargen(decimal? propio, ListaPrecio lista) => propio is not null
         ? "propio"
         : $"tabla: {Tabla().Margen(ArticuloDeLaFicha(), lista):0.##} %";
-
-    private void Limpiar()
-    {
-        Mensaje = null;
-        Error = null;
-    }
 }

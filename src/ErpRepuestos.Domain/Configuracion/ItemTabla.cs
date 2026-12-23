@@ -1,3 +1,4 @@
+using System.Globalization;
 using ErpRepuestos.Domain.Comun;
 
 namespace ErpRepuestos.Domain.Configuracion;
@@ -34,8 +35,23 @@ public class ItemTabla : Entidad
 
     public TipoTabla Tipo { get; set; }
 
-    /// <summary>Opcional. En las cuentas contables, el número de cuenta.</summary>
+    /// <summary>No se repite dentro de la tabla. Si no se escribe, se asigna el número que sigue. En las cuentas contables, el número de cuenta.</summary>
     public string? Codigo { get; set; }
+
+    /// <summary>
+    /// Los próximos códigos libres de una tabla: siguen al número más alto que ya tiene. Los que no son un número corto
+    /// (una cuenta "4.1.01") no cuentan para la numeración.
+    /// </summary>
+    public static IEnumerable<string> CodigosLibres(IEnumerable<string?> usados)
+    {
+        const int LargoAutomatico = 9;
+        var ultimo = usados.Select(c => c is { Length: <= LargoAutomatico } && int.TryParse(c, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0)
+            .DefaultIfEmpty(0).Max();
+        while (true)
+        {
+            yield return (++ultimo).ToString(CultureInfo.InvariantCulture);
+        }
+    }
 
     public required string Nombre { get; set; }
 
