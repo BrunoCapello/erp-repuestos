@@ -8,6 +8,17 @@ También los clientes y los proveedores (más abajo está el detalle).
 Solo **lee** Flexxus: no le cambia nada. Se puede correr las veces que haga falta: la segunda vez actualiza lo que haya
 cambiado en Flexxus y no duplica nada.
 
+Todos los comandos van en PowerShell, desde la carpeta del repo. Qué hacer según lo que necesites:
+
+| Quiero traer | Sección |
+| --- | --- |
+| Artículos, clientes, proveedores y stock | [Simular](#2-simular) y [Grabar](#3-grabar) |
+| Solo bancos y sucursales | [Bancos y sucursales](#bancos-y-sucursales) |
+| Solo las fotos de los artículos | [Fotos de los artículos](#fotos-de-los-artículos) |
+
+Antes, siempre: tener abierto Docker Desktop, haber arrancado la API al menos una vez con la última versión (es la que
+actualiza la base) y tener levantado el Firebird del punto 1 (`docker start flexxus-fb` si ya lo habías creado).
+
 ## 1. Preparar Flexxus (una sola vez)
 
 La base de Flexxus es Firebird 2.5 (archivo `.gdb`). Se levanta un Firebird 2.5 en Docker, apuntando a una **copia**
@@ -67,7 +78,14 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 ## Bancos y sucursales
 
 - Van con la importación completa. Para agregar solo eso, sin tocar artículos, clientes ni stock, poné `--solo-bancos`
-  (primero sin `--aplicar`, para ver cuántos son).
+  (primero sin `--aplicar`, para ver cuántos son):
+
+```powershell
+dotnet run --project src/ErpRepuestos.Importador -- --solo-bancos `
+  --flexxus "DataSource=localhost;Port=3051;Database=/firebird/data/DB-GBCMOTOS.gdb;User=SYSDBA;Password=masterkey;Charset=WIN1252" `
+  --erp "Host=localhost;Port=5433;Database=erp;Username=erp;Password=erp"
+```
+
 - El banco se reconoce por su número (las 3 primeras cifras del cheque) y la sucursal por el suyo dentro del banco. Lo que ya
   está cargado en el ERP no se cambia.
 - Los cheques de Flexxus no se importan: los que sigan en cartera se cargan con "Ingresar cheque" en la cartera.
