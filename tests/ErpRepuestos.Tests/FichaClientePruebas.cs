@@ -119,7 +119,7 @@ public sealed class FichaClientePruebas(BaseDeDatosDePrueba bd) : PruebasConApi(
         {
             var fila = vm.Renglones.Last();
             fila.Codigo = articulo.Codigo;
-            await vm.BuscarCodigoAsync(fila);
+            await vm.BuscarArticuloAsync(fila);
             Assert.Equal(esperado, fila.Bonificacion);
         }
 
@@ -173,9 +173,9 @@ public sealed class FichaClientePruebas(BaseDeDatosDePrueba bd) : PruebasConApi(
         articulos.Porcentaje = 10;
         articulos.Agregar();
         Assert.NotNull(articulos.Error);
-        articulos.Descripcion = "bujía ventana";
-        await articulos.BuscarDescripcionAsync();
-        Assert.Equal(a.Codigo, articulos.Codigo);
+        articulos.Buscador!.Texto = "bujía ventana";
+        await articulos.Buscador.BuscarAsync();
+        Assert.StartsWith(a.Codigo, articulos.Buscador.Texto);
         articulos.Agregar();
         rubros.Seleccionada = rubros.Filas[0];
         rubros.Modificar();

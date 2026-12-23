@@ -12,12 +12,8 @@ public partial class VistaAjusteStock : UserControl
     {
         InitializeComponent();
 
-        // El desplegable de la descripción busca en la API mientras se escribe.
-        Descripcion.AsyncPopulator = (texto, ct) =>
-            DataContext is AjusteStockViewModel actual ? actual.BuscarPorDescripcionAsync(texto, ct) : Task.FromResult<IEnumerable<object>>([]);
-
-        // Al abrir la pantalla, el cursor arranca en el código.
-        AttachedToVisualTree += (_, _) => Teclado.Enfocar(Codigo);
+        // Al abrir la pantalla, el cursor arranca en el artículo.
+        AttachedToVisualTree += (_, _) => Buscador.Enfocar();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -35,10 +31,5 @@ public partial class VistaAjusteStock : UserControl
         }
     }
 
-    private void Enfocar(string campo) => Teclado.Enfocar(campo switch
-    {
-        "Codigo" => Codigo,
-        _ when vm?.Solapa == AjusteStockViewModel.SolapaConteo => CantidadContada,
-        _ => CantidadIngreso,
-    });
+    private void Enfocar(string campo) => Teclado.Enfocar(vm?.Solapa == AjusteStockViewModel.SolapaConteo ? CantidadContada : CantidadIngreso);
 }

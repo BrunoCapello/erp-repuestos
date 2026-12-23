@@ -20,19 +20,19 @@ namespace ErpRepuestos.Client.VistaModelos;
 public sealed partial class RenglonVenta : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total))]
+    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total), nameof(AnchoBusqueda))]
     private ArticuloVentaDto? articulo;
 
     /// <summary>Nota de débito: un concepto sin artículo (ej. "Intereses por mora"). Lleva IVA al 21 %.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total))]
+    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total), nameof(AnchoBusqueda))]
     private bool esConcepto;
 
-    /// <summary>Lo que se escribe en la celda Código.</summary>
+    /// <summary>Lo que se escribe para buscar: código propio, código de origen o descripción. Con el artículo cargado, su código.</summary>
     [ObservableProperty]
     private string codigo = "";
 
-    /// <summary>Lo que se escribe en la celda Artículo (para buscar por descripción).</summary>
+    /// <summary>La del artículo, o el concepto de la nota de débito, que se escribe.</summary>
     [ObservableProperty]
     private string descripcion = "";
 
@@ -60,6 +60,9 @@ public sealed partial class RenglonVenta : ObservableObject
     public bool TieneOrigen => Origen is not null;
 
     public bool Cargado => Articulo is not null || EsConcepto;
+
+    /// <summary>En el renglón vacío, la celda donde se busca ocupa también la columna de la descripción.</summary>
+    public int AnchoBusqueda => Cargado ? 1 : 2;
 
     public string Nombre => Articulo?.Codigo ?? Descripcion;
 
@@ -97,8 +100,9 @@ public sealed record OpcionCondicion(CondicionVenta Valor, string Texto)
 /// <summary>
 /// Factura, presupuesto, nota de crédito, nota de pedido o remito, con el recorrido del sistema anterior (F4).
 /// Cabecera: cliente (código + Enter, o Tab a razón social y elegir de la lista), comprobante (contado o cuenta
-/// corriente), vendedor, lista de precios y fechas. Después se carga directo en la grilla: código + Enter (o Tab a
-/// la descripción y elegir con flechas + Enter), cantidad, % de bonificación y Enter para el renglón siguiente.
+/// corriente), vendedor, lista de precios y fechas. Después se carga directo en la grilla: código, código de origen o
+/// descripción + Enter (si hay más de uno se elige con flechas + Enter), cantidad, % de bonificación y Enter para el
+/// renglón siguiente.
 /// Confirmar abre el cobro (Movimientos de caja) en la factura contado; la cuenta corriente, la nota de pedido y el
 /// remito se graban directo.
 /// </summary>
@@ -1003,8 +1007,11 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     // ---------- Grilla ----------
 
-    /// <summary>Enter en la celda Código. Con el renglón vacío y artículos cargados, pasa a confirmar.</summary>
-    public async Task BuscarCodigoAsync(RenglonVenta fila)
+    /// <summary>
+    /// Enter en la celda donde se busca: código propio, código de origen o palabras de la descripción. Si coincide uno solo
+    /// se carga; si no, abre "Selección de artículos". Con el renglón vacío y artículos cargados, pasa a confirmar.
+    /// </summary>
+    public async Task BuscarArticuloAsync(RenglonVenta fila)
     {
         Error = null;
         if (!ControlarCliente())
@@ -1012,10 +1019,19 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             return;
         }
 
-        var codigo = fila.Codigo.Trim();
-        if (codigo.Length == 0)
+        var texto = fila.Codigo.Trim();
+        if (texto.Length == 0)
         {
-            if (!fila.Cargado && Cargados.Any())
+            if (fila.EsConcepto)
+            {
+                Pedir("Precio", fila);
+            }
+            else if (fila.Articulo is { } cargado)
+            {
+                fila.Codigo = cargado.Codigo;
+                Pedir("Cantidad", fila);
+            }
+            else if (Cargados.Any())
             {
                 await ConfirmarAsync();
             }
@@ -1023,51 +1039,9 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             return;
         }
 
-        if (fila.Articulo?.Codigo == codigo)
+        if (fila.Articulo?.Codigo == texto)
         {
             Pedir("Cantidad", fila);
-            return;
-        }
-
-        var resultado = await api.ArticuloVentaPorCodigoAsync(codigo, Cliente!.Id, ListaDistinta);
-        if (!resultado.Correcto)
-        {
-            Error = resultado.Error;
-            return;
-        }
-
-        if (resultado.Valor is null)
-        {
-            Error = $"No hay ningún artículo activo con el código {codigo}. Con Tab buscás por descripción.";
-            return;
-        }
-
-        UsarArticulo(fila, resultado.Valor);
-    }
-
-    /// <summary>Enter en la celda Artículo: abre "Selección de artículos". Busca por palabras sueltas, en cualquier orden (cam 250).</summary>
-    public async Task BuscarDescripcionAsync(RenglonVenta fila)
-    {
-        Error = null;
-        if (!ControlarCliente())
-        {
-            return;
-        }
-
-        var texto = fila.Descripcion.Trim();
-        if (texto.Length == 0 || (fila.Articulo is { } a && a.Descripcion == texto))
-        {
-            if (fila.Cargado)
-            {
-                Pedir("Cantidad", fila);
-            }
-
-            return;
-        }
-
-        if (AdmiteConceptos)
-        {
-            UsarConcepto(fila);
             return;
         }
 
@@ -1078,22 +1052,34 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
             return;
         }
 
-        ResultadosArticulos.Clear();
-        foreach (var r in resultado.Valor!)
+        var encontrados = resultado.Valor!;
+        if (AdmiteConceptos && !encontrados.PorCodigo)
         {
-            ResultadosArticulos.Add(r);
-        }
-
-        if (ResultadosArticulos.Count == 0)
-        {
-            Error = $"Ningún artículo coincide con \"{texto}\". Probá con menos palabras o más cortas (ej. cam 250).";
+            UsarConcepto(fila, texto);
             return;
         }
 
-        renglonEnBusqueda = fila;
-        ResultadoElegido = ResultadosArticulos[0];
-        MostrarSeleccion = true;
-        Pedir("Seleccion");
+        switch (encontrados.Articulos.Count)
+        {
+            case 0:
+                Error = BuscadorArticuloViewModel.SinResultados(texto);
+                break;
+            case 1:
+                UsarArticulo(fila, encontrados.Articulos[0]);
+                break;
+            default:
+                ResultadosArticulos.Clear();
+                foreach (var a in encontrados.Articulos)
+                {
+                    ResultadosArticulos.Add(a);
+                }
+
+                renglonEnBusqueda = fila;
+                ResultadoElegido = ResultadosArticulos[0];
+                MostrarSeleccion = true;
+                Pedir("Seleccion");
+                break;
+        }
     }
 
     /// <summary>Enter (o doble clic) en la selección de artículos.</summary>
@@ -1110,7 +1096,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         }
         else
         {
-            Pedir("Descripcion", fila);
+            Pedir("Codigo", fila);
         }
     }
 
@@ -1125,31 +1111,47 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         }
         else
         {
-            Pedir("Descripcion", renglonEnBusqueda ?? Renglones.Last());
+            var fila = renglonEnBusqueda ?? Renglones.Last();
+            fila.Codigo = fila.Articulo?.Codigo ?? fila.Codigo; // no se cambió: vuelve el código que tenía
+            Pedir("Codigo", fila);
         }
 
         renglonEnBusqueda = null;
     }
 
-    /// <summary>La nota de débito cobra conceptos (intereses, gastos): lo escrito en la descripción va como está.</summary>
+    /// <summary>La nota de débito cobra conceptos (intereses, gastos): si lo escrito no es un código, va como está.</summary>
     public bool AdmiteConceptos => Tipo == TipoComprobante.NotaDebito;
 
-    public string AyudaDescripcion => AdmiteConceptos ? "Concepto y Enter (ej. Intereses por mora)" : "Palabras de la descripción y Enter (ej. cam 250)";
+    public string AyudaBusqueda => AdmiteConceptos ? "Código, código de origen o el concepto (ej. Intereses por mora), y Enter" : BuscadorArticuloViewModel.Ayuda;
 
-    private void UsarConcepto(RenglonVenta fila)
+    private void UsarConcepto(RenglonVenta fila, string concepto)
     {
-        if (fila.Articulo is null && !fila.EsConcepto)
+        if (!fila.EsConcepto)
         {
+            var eraNuevo = !fila.Cargado;
             fila.EsConcepto = true;
+            fila.Articulo = null;
             fila.Cantidad = 1;
-            if (fila == Renglones.Last())
+            fila.PrecioUnitario = fila.Bonificacion = null;
+            if (eraNuevo && fila == Renglones.Last())
             {
                 Renglones.Add(new RenglonVenta());
             }
         }
 
+        fila.Codigo = "";
+        fila.Descripcion = concepto;
         RenglonActual = fila;
         Pedir("Precio", fila);
+    }
+
+    /// <summary>Enter en el concepto ya cargado, que se puede corregir.</summary>
+    public void ConfirmarConcepto(RenglonVenta fila)
+    {
+        if (fila.EsConcepto)
+        {
+            Pedir("Precio", fila);
+        }
     }
 
     // ---------- Comprobante original (nota de crédito y nota de débito) ----------
@@ -1364,6 +1366,16 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     private (string Texto, string Campo)? ErrorDeFila(RenglonVenta fila)
     {
+        if (fila.Articulo is { } cargado && fila.Codigo.Trim() != cargado.Codigo)
+        {
+            return ($"{cargado.Codigo}: escribiste \"{fila.Codigo.Trim()}\" para cambiar el artículo y falta el Enter.", "Codigo");
+        }
+
+        if (fila.EsConcepto && fila.Descripcion.Trim().Length == 0)
+        {
+            return ("Falta escribir el concepto.", "Descripcion");
+        }
+
         var cant = fila.Cantidad ?? 0;
         if (EsNotaCredito && cant > 0)
         {

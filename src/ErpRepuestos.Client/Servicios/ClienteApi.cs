@@ -23,8 +23,8 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
     public Task<ResultadoApi<ClienteDto>> ObtenerClienteVentaAsync(Guid id) =>
         EnviarAsync<ClienteDto>(() => http.GetAsync($"/clientes/{id}"));
 
-    public Task<ResultadoApi<IReadOnlyList<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId, string? lista = null) =>
-        EnviarAsync<IReadOnlyList<ArticuloVentaDto>>(() => http.GetAsync(
+    public Task<ResultadoApi<BusquedaArticulosDto<ArticuloVentaDto>>> BuscarArticulosVentaAsync(string texto, Guid clienteId, string? lista = null) =>
+        EnviarAsync<BusquedaArticulosDto<ArticuloVentaDto>>(() => http.GetAsync(
             $"/ventas/articulos?texto={Uri.EscapeDataString(texto)}&clienteId={clienteId}{ParametroLista(lista)}"));
 
     public async Task<ResultadoApi<ArticuloVentaDto?>> ArticuloVentaPorCodigoAsync(string codigo, Guid clienteId, string? lista = null) =>
@@ -272,12 +272,13 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
         Agregar("soloWeb", filtro.SoloWeb == true ? "true" : null);
         Agregar("pagina", filtro.Pagina?.ToString(CultureInfo.InvariantCulture));
         Agregar("tamano", filtro.Tamano?.ToString(CultureInfo.InvariantCulture));
-        Agregar("descripcion", filtro.Descripcion);
         Agregar("codigoBarras", filtro.CodigoBarras);
         Agregar("proveedor", filtro.Proveedor?.ToString());
-        Agregar("codigoProveedor", filtro.CodigoProveedor);
         return EnviarAsync<PaginaDto<ArticuloResumenDto>>(() => http.GetAsync("/articulos?" + string.Join("&", parametros)));
     }
+
+    public Task<ResultadoApi<BusquedaArticulosDto<ArticuloResumenDto>>> ElegirArticuloAsync(string texto) =>
+        EnviarAsync<BusquedaArticulosDto<ArticuloResumenDto>>(() => http.GetAsync($"/articulos/elegir?texto={Uri.EscapeDataString(texto)}"));
 
     public Task<ResultadoApi<IReadOnlyList<OpcionProveedorDto>>> ProveedoresDeArticulosAsync() =>
         EnviarAsync<IReadOnlyList<OpcionProveedorDto>>(() => http.GetAsync("/articulos/proveedores"));
@@ -435,6 +436,7 @@ public sealed partial class ClienteApi(HttpClient http) : IClienteApi, IApiUsuar
 
         Agregar("fecha", filtro.Fecha?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         Agregar("costo", filtro.Costo);
+        Agregar("texto", filtro.Texto);
         Agregar("codigoDesde", filtro.CodigoDesde?.ToString(CultureInfo.InvariantCulture));
         Agregar("codigoHasta", filtro.CodigoHasta?.ToString(CultureInfo.InvariantCulture));
         Agregar("marca", filtro.Marca?.ToString());

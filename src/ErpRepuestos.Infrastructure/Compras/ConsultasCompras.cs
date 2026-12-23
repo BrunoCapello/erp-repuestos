@@ -1,3 +1,5 @@
+using ErpRepuestos.Infrastructure.Articulos;
+using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Compras;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Compras;
@@ -16,23 +18,12 @@ public sealed class ConsultasCompras(ErpDbContext contexto, IModoActual modoActu
 {
     private const int MaximoResultados = 100;
 
-    /// <summary>Por palabras sueltas en cualquier orden, igual que en la venta.</summary>
-    public async Task<IReadOnlyList<ArticuloCompraDto>> ArticulosAsync(string? texto, Guid? proveedorId, CancellationToken ct = default)
+    /// <summary>Artículos activos por código propio, código de origen de este proveedor o descripción.</summary>
+    public async Task<BusquedaArticulosDto<ArticuloCompraDto>> ArticulosAsync(string? texto, Guid? proveedorId, CancellationToken ct = default)
     {
-        var limpio = texto?.Trim() ?? "";
-        if (limpio.Length == 0)
-        {
-            return [];
-        }
-
-        var consulta = contexto.Articulos.AsNoTracking().Where(a => a.Activo);
-        foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct().Take(8))
-        {
-            var patron = Busqueda.Contiene(palabra);
-            consulta = consulta.Where(a => EF.Functions.ILike(a.Descripcion, patron, "\\") || a.Codigo == palabra || a.CodigosAlternativos.Contains(palabra));
-        }
-
-        return await ADtoAsync(await consulta.Include(a => a.Marca).OrderBy(a => a.Descripcion).Take(MaximoResultados).ToListAsync(ct), proveedorId, ct);
+        var (porCodigo, articulos) = await contexto.Articulos.AsNoTracking().Include(a => a.Marca).Where(a => a.Activo)
+            .BuscarAsync(texto, proveedorId, MaximoResultados, ct);
+        return new(porCodigo, await ADtoAsync(articulos, proveedorId, ct));
     }
 
     public async Task<ArticuloCompraDto?> ArticuloPorCodigoAsync(string codigo, Guid? proveedorId, CancellationToken ct = default)
@@ -51,15 +42,6 @@ public sealed class ConsultasCompras(ErpDbContext contexto, IModoActual modoActu
         return articulo is null ? null : (await ADtoAsync([articulo], proveedorId, ct))[0];
     }
 
-    /// <summary>Por el código que le da el proveedor. Puede haber más de uno: a veces usa el mismo para dos artículos nuestros.</summary>
-    public async Task<IReadOnlyList<ArticuloCompraDto>> PorCodigoOrigenAsync(string? codigo, Guid proveedorId, CancellationToken ct = default)
-    {
-        var limpio = codigo?.Trim().ToLowerInvariant() ?? "";
-        return limpio.Length == 0 ? [] : await ADtoAsync(await contexto.Articulos.AsNoTracking().Include(a => a.Marca)
-            .Where(a => a.Activo && a.Proveedores.Any(p => p.ProveedorId == proveedorId && p.CodigoArticulo != null && p.CodigoArticulo.Trim().ToLower() == limpio))
-            .OrderBy(a => a.Descripcion).Take(MaximoResultados).ToListAsync(ct), proveedorId, ct);
-    }
-
     /// <summary>Todo lo que trae un proveedor, según la solapa Proveedores de cada artículo.</summary>
     public async Task<IReadOnlyList<ArticuloCompraDto>> DelProveedorAsync(FiltroArticulosProveedorDto f, CancellationToken ct = default)
     {
@@ -67,13 +49,8 @@ public sealed class ConsultasCompras(ErpDbContext contexto, IModoActual modoActu
             .Where(a => a.Activo && a.Proveedores.Any(p => p.ProveedorId == f.ProveedorId)
                 && (f.CodigoDesde == null || a.CodigoNumero >= f.CodigoDesde) && (f.CodigoHasta == null || a.CodigoNumero <= f.CodigoHasta)
                 && (f.Marca == null || a.MarcaId == f.Marca) && (f.Rubro == null || a.RubroId == f.Rubro));
-        foreach (var palabra in Palabras(f.Descripcion))
-        {
-            var patron = Busqueda.Contiene(palabra);
-            consulta = consulta.Where(a => EF.Functions.ILike(a.Descripcion, patron, "\\"));
-        }
-
-        var filas = await ADtoAsync(await consulta.OrderBy(a => a.Descripcion).ToListAsync(ct), f.ProveedorId, ct);
+        var (encontrados, orden) = await consulta.FiltrarPorTextoAsync(f.Texto, f.ProveedorId, ct);
+        var filas = await ADtoAsync(await orden.Aplicar(encontrados).ThenBy(a => a.Descripcion).ToListAsync(ct), f.ProveedorId, ct);
         return f.Stock switch
         {
             "BajoMinimo" => filas.Where(a => a.Sugerido > 0).ToList(),
@@ -196,23 +173,20 @@ public sealed class ConsultasCompras(ErpDbContext contexto, IModoActual modoActu
             consulta = consulta.Where(c => EF.Functions.ILike(c.Usuario, parte, "\\"));
         }
 
-        if (!string.IsNullOrWhiteSpace(f.CodigoArticulo))
-        {
-            var codigo = f.CodigoArticulo.Trim();
-            consulta = consulta.Where(c => c.Items.Any(i => i.Codigo == codigo));
-        }
-
-        // Todas las palabras, en el mismo renglón.
+        // Por el artículo como está hoy o por cómo figura en el renglón, con todas las palabras en el mismo.
         if (Palabras(f.Articulo).ToList() is { Count: > 0 } palabras)
         {
-            var renglones = contexto.ItemsCompra.AsQueryable();
+            var codigo = f.Articulo!.Trim();
+            var articulos = (await contexto.Articulos.FiltrarPorTextoAsync(codigo, null, ct)).Consulta.Select(a => (Guid?)a.Id);
+            var porTexto = contexto.ItemsCompra.AsQueryable();
             foreach (var palabra in palabras)
             {
                 var patron = Busqueda.Contiene(palabra);
-                renglones = renglones.Where(i => EF.Functions.ILike(i.Descripcion, patron, "\\"));
+                porTexto = porTexto.Where(i => EF.Functions.ILike(i.Descripcion, patron, "\\"));
             }
 
-            consulta = consulta.Where(c => renglones.Any(i => i.ComprobanteId == c.Id));
+            consulta = consulta.Where(c => porTexto.Any(i => i.ComprobanteId == c.Id)
+                || c.Items.Any(i => i.Codigo == codigo || articulos.Contains(i.ArticuloId)));
         }
 
         if (f.Marca is not null || f.Rubro is not null)

@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
-using ErpRepuestos.Client.Comportamientos;
 using ErpRepuestos.Client.VistaModelos;
 
 namespace ErpRepuestos.Client.Vistas;
@@ -14,17 +13,6 @@ public partial class VistaArticulos : UserControl
     {
         InitializeComponent();
         ElegirFoto.Click += async (_, _) => await ElegirFotoAsync();
-
-        // Doble clic o Enter en una fila abre la ficha para editar, como en el sistema anterior.
-        Listado.AlAbrir(Grilla, () =>
-        {
-            if (vm?.EditarCommand.CanExecute(null) == true)
-            {
-                vm.EditarCommand.Execute(null);
-            }
-
-            return Task.CompletedTask;
-        });
     }
 
     private async Task ElegirFotoAsync()

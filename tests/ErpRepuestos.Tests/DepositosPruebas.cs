@@ -75,12 +75,15 @@ public sealed class DepositosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         var depositos = new DepositosViewModel(api);
         await depositos.IniciarAsync();
         Assert.True(depositos.Principal);
-        depositos.Nuevo();
+        depositos.NuevoCommand.Execute(null);
         depositos.Nombre = "Altillo";
-        await depositos.GuardarAsync();
-        Assert.Equal(("Altillo", "Depósito guardado."), (depositos.Elegido?.Nombre, depositos.Mensaje));
-        await depositos.CambiarActivoAsync();
-        Assert.Equal("Reactivar", depositos.TextoActivo);
+        await depositos.GuardarCommand.ExecuteAsync(null);
+        Assert.Equal(("Altillo", "Depósito guardado."), (depositos.Seleccionado?.Nombre, depositos.Mensaje));
+        await depositos.ConfirmarCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(depositos.Items, d => d.Nombre == "Altillo");
+        depositos.MostrarInactivos = true;
+        depositos.Busqueda = "alti";
+        Assert.Equal((false, true), (depositos.VeEliminar, depositos.VeReactivar));
 
         var puntos = new PuntosVentaViewModel(api);
         await puntos.IniciarAsync();

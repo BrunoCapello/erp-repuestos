@@ -67,8 +67,9 @@ public sealed partial class PedidosPendientesViewModel : ObservableObject
     [ObservableProperty]
     private string numero = "";
 
+    /// <summary>La barra: código, código de origen o descripción. Filtra mientras se escribe.</summary>
     [ObservableProperty]
-    private string codigoArticulo = "";
+    private string articulo = "";
 
     /// <summary>Sin agrupar se ven solo los artículos.</summary>
     [ObservableProperty]
@@ -99,7 +100,7 @@ public sealed partial class PedidosPendientesViewModel : ObservableObject
         Titulo = queEs;
         Error = null;
         Desde = Hasta = null;
-        Numero = CodigoArticulo = "";
+        Numero = Articulo = "";
         Agrupado = true;
         foreach (var p in pedidos)
         {
@@ -196,19 +197,23 @@ public sealed partial class PedidosPendientesViewModel : ObservableObject
 
     partial void OnNumeroChanged(string value) => Filtrar();
 
-    partial void OnCodigoArticuloChanged(string value) => Filtrar();
+    partial void OnArticuloChanged(string value) => Filtrar();
 
     partial void OnAgrupadoChanged(bool value) => Filtrar();
 
     private void Filtrar()
     {
         var pedido = Numero.Trim();
-        var codigo = CodigoArticulo.Trim();
+        var buscado = Articulo.Trim();
+        var palabras = buscado.Split([' ', '%'], StringSplitOptions.RemoveEmptyEntries);
+        bool Coincide(ItemPendienteDto i) => i.Articulo.Codigo.StartsWith(buscado, StringComparison.OrdinalIgnoreCase)
+            || i.CodigosOrigen?.Any(c => c.Contains(buscado, StringComparison.OrdinalIgnoreCase)) == true
+            || palabras.All(p => i.Articulo.Descripcion.Contains(p, StringComparison.OrdinalIgnoreCase));
         var visibles = todas.Where(l => l.EsItem
             && (Desde is not { } d || l.Pedido.Fecha >= DateOnly.FromDateTime(d))
             && (Hasta is not { } h || l.Pedido.Fecha <= DateOnly.FromDateTime(h))
             && l.Pedido.NumeroCompleto.Contains(pedido, StringComparison.OrdinalIgnoreCase)
-            && l.Item!.Articulo.Codigo.StartsWith(codigo, StringComparison.OrdinalIgnoreCase)).ToHashSet();
+            && Coincide(l.Item!)).ToHashSet();
 
         // Lo que se deja de ver no va a la factura sin que se note.
         foreach (var oculta in todas.Where(l => l.Elegida && !visibles.Contains(l)))

@@ -2,18 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
              xmlns:vi="using:ErpRepuestos.Client.Vistas"
-             xmlns:ar="using:ErpRepuestos.Contratos.Articulos"
              xmlns:c="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaEtiquetas"
              x:DataType="vm:EtiquetasViewModel">
   <Grid Margin="12" ColumnDefinitions="*,12,300,12,330">
     <Grid RowDefinitions="Auto,*,Auto">
-      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-        <TextBox x:Name="Busqueda" Text="{Binding Busqueda}" Width="280" PlaceholderText="Código o descripción, y Enter" />
-        <Button Classes="icono" Command="{Binding BuscarCommand}" ToolTip.Tip="Buscar"><PathIcon Data="{StaticResource Icono.Buscar}" /></Button>
-        <Button Command="{Binding QuitarCommand}" ToolTip.Tip="Quita el artículo elegido"><TextBlock Text="Quitar" /></Button>
-        <Button Command="{Binding VaciarCommand}"><TextBlock Text="Vaciar" /></Button>
-      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+        <vi:VistaBuscadorArticulo x:Name="Buscador" DataContext="{Binding Buscador}" />
+        <Button Grid.Column="1" VerticalAlignment="Top" Margin="8,0" Command="{Binding QuitarCommand}" ToolTip.Tip="Quita el artículo elegido"><TextBlock Text="Quitar" /></Button>
+        <Button Grid.Column="2" VerticalAlignment="Top" Command="{Binding VaciarCommand}"><TextBlock Text="Vaciar" /></Button>
+      </Grid>
       <DataGrid x:Name="Lista" Grid.Row="1" Classes="listado" ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}">
         <DataGrid.Columns>
           <DataGridTextColumn x:DataType="vm:FilaEtiqueta" Header="Código" Binding="{Binding Codigo}" Width="90" IsReadOnly="True" />
@@ -27,18 +25,6 @@
           </DataGridTemplateColumn>
         </DataGrid.Columns>
       </DataGrid>
-      <Border Grid.Row="1" Classes="modal" Padding="10" IsVisible="{Binding Eligiendo}" VerticalAlignment="Top" MaxHeight="420">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="Elegí el artículo con las flechas y Enter. Esc vuelve." Foreground="#666" Margin="0,0,0,6" />
-          <DataGrid x:Name="Encontrados" Classes="listado" ItemsSource="{Binding Encontrados}" SelectedItem="{Binding Encontrado}">
-            <DataGrid.Columns>
-              <DataGridTextColumn x:DataType="ar:ArticuloResumenDto" Header="Código" Binding="{Binding Codigo}" Width="90" />
-              <DataGridTextColumn x:DataType="ar:ArticuloResumenDto" Header="Artículo" Binding="{Binding Descripcion}" Width="*" />
-              <DataGridTextColumn x:DataType="ar:ArticuloResumenDto" Header="Marca" Binding="{Binding Marca}" Width="120" />
-            </DataGrid.Columns>
-          </DataGrid>
-        </DockPanel>
-      </Border>
       <StackPanel Grid.Row="2" Margin="0,8,0,0" Spacing="4">
         <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />

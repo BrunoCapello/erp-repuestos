@@ -49,7 +49,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
 
         var fila = Assert.Single(vm.Renglones);
         fila.Codigo = articulo.Codigo;
-        await vm.BuscarCodigoAsync(fila);
+        await vm.BuscarArticuloAsync(fila);
         Assert.Equal(2420m, fila.PrecioUnitario);
         Assert.Equal(2, vm.Renglones.Count); // siempre queda un renglón vacío al final
         fila.Cantidad = 2;
@@ -60,7 +60,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.Equal(["Codigo", "Cantidad", "Codigo"], focos); // cliente → artículo → cantidad → renglón siguiente
 
         // Enter con el código vacío en el último renglón pasa a confirmar; Enter en un monto vacío carga lo que falta.
-        await vm.BuscarCodigoAsync(vm.Renglones.Last());
+        await vm.BuscarArticuloAsync(vm.Renglones.Last());
         Assert.True(vm.MostrarCobro);
         vm.Medios.Completar(vm.Medios.Primero(MedioPago.Efectivo));
         Assert.Equal(0m, vm.Medios.Diferencia);
@@ -89,7 +89,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
 
         var fila = vm.Renglones[0];
         fila.Codigo = articulo.Codigo;
-        await vm.BuscarCodigoAsync(fila);
+        await vm.BuscarArticuloAsync(fila);
         await vm.ConfirmarAsync();
 
         Assert.False(vm.MostrarCobro);
@@ -110,7 +110,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.False(vm.HayPedidos || vm.HayRemitos); // consumidor final: sin botones Pedidos ni Remitos
         var fila = vm.Renglones[0];
         fila.Codigo = articulo.Codigo;
-        await vm.BuscarCodigoAsync(fila);
+        await vm.BuscarArticuloAsync(fila);
         vm.MonedaElegida = FacturacionViewModel.Monedas[1];
 
         Assert.Equal(2m, vm.Total);
@@ -134,7 +134,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         vm.CodigoCliente = consumidor.Codigo;
         await vm.BuscarClientePorCodigoAsync();
         vm.Renglones[0].Codigo = articulo.Codigo;
-        await vm.BuscarCodigoAsync(vm.Renglones[0]);
+        await vm.BuscarArticuloAsync(vm.Renglones[0]);
         await vm.ConfirmarAsync();
         vm.Medios.Primero(MedioPago.Efectivo).Monto = 100;
         await vm.CerrarComprobanteAsync();
@@ -205,7 +205,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         await np.BuscarClientePorCodigoAsync();
         Assert.Equal("X", np.Letra);
         np.Renglones[0].Codigo = articulo.Codigo;
-        await np.BuscarCodigoAsync(np.Renglones[0]);
+        await np.BuscarArticuloAsync(np.Renglones[0]);
         np.Renglones[0].Cantidad = 3;
         await np.ConfirmarAsync();
         Assert.False(np.MostrarCobro);

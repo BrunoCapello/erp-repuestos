@@ -14,19 +14,22 @@ public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
     {
         var vm = new CuentasBancariasViewModel(Cliente);
         await vm.IniciarAsync();
-        Assert.Contains("Galicia", vm.Bancos);
-        vm.NuevaCuenta();
-        (vm.Banco, vm.NumeroCuenta, vm.Nombre, vm.EmiteCheques) = ("Galicia", "1-" + nombre, nombre, true);
-        await vm.GuardarCuentaAsync();
-        Assert.Null(vm.ErrorCuenta);
+        var cuentas = vm.Cuentas;
+        Assert.Contains("Galicia", cuentas.Bancos);
+        cuentas.NuevoCommand.Execute(null);
+        (cuentas.Banco, cuentas.Numero, cuentas.Nombre, cuentas.EmiteCheques) = ("Galicia", "1-" + nombre, nombre, true);
+        await cuentas.GuardarCommand.ExecuteAsync(null);
+        Assert.Null(cuentas.Error);
 
-        vm.NuevaChequera();
-        vm.CuentaChequera = vm.CuentasConCheques.Single(c => c.Nombre == nombre);
-        (vm.NumeroChequera, vm.Desde, vm.Hasta) = ("1", 1, 10);
-        await vm.GuardarChequeraAsync();
-        Assert.Null(vm.ErrorChequera);
-        Assert.Equal(1, vm.ChequeraElegida!.Proximo);
-        return vm.CuentaElegida!;
+        var chequeras = vm.Chequeras;
+        await chequeras.ActualizarAsync();
+        chequeras.NuevoCommand.Execute(null);
+        chequeras.Cuenta = chequeras.Cuentas.Single(c => c.Nombre == nombre);
+        (chequeras.Numero, chequeras.Desde, chequeras.Hasta) = ("1", 1, 10);
+        await chequeras.GuardarCommand.ExecuteAsync(null);
+        Assert.Null(chequeras.Error);
+        Assert.Equal(1, chequeras.Seleccionado!.Proximo);
+        return cuentas.Seleccionado!;
     }
 
     [Fact]

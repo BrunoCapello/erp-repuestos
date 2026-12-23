@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.PieAbm"
+             x:DataType="vm:AbmViewModel">
+  <!-- El pie de la ficha de todas las pantallas de alta, baja y modificación. -->
+  <StackPanel Spacing="8" Margin="0,10,0,0">
+    <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Border Classes="pregunta" Margin="0" IsVisible="{Binding Confirmando}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding PreguntaEliminar}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Sí, eliminar" Command="{Binding ConfirmarCommand}" />
+          <Button Content="No" Command="{Binding NoEliminarCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding PuedeEditar}">
+      <Button Classes="accent" Command="{Binding GuardarCommand}" ToolTip.Tip="Ctrl+S">
+        <StackPanel>
+          <PathIcon Data="{StaticResource Icono.Guardar}" />
+          <TextBlock Text="Guardar" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <Button Command="{Binding CancelarCommand}" ToolTip.Tip="Esc">
+        <StackPanel>
+          <PathIcon Data="{StaticResource Icono.Cerrar}" />
+          <TextBlock Text="Cancelar" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </StackPanel>
+    <Button Command="{Binding EliminarCommand}" IsVisible="{Binding VeEliminar}">
+      <StackPanel>
+        <PathIcon Data="{StaticResource Icono.Borrar}" Foreground="#B00020" />
+        <TextBlock Text="Eliminar" Foreground="#B00020" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+    <Button Command="{Binding ReactivarCommand}" IsVisible="{Binding VeReactivar}">
+      <StackPanel>
+        <PathIcon Data="{StaticResource Icono.Reactivar}" />
+        <TextBlock Text="Reactivar" VerticalAlignment="Center" />
+      </StackPanel>
+    </Button>
+  </StackPanel>
+</UserControl>

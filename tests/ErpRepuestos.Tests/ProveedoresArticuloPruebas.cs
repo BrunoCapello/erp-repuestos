@@ -53,12 +53,11 @@ public sealed class ProveedoresArticuloPruebas(BaseDeDatosDePrueba bd) : Pruebas
         var a = await ArticuloAsync("Guardabarro con proveedor");
         await ArticuloAsync("Guardabarro sin proveedor");
 
-        var vm = new ArticulosViewModel(api, puedeEditar: true);
+        var vm = new ArticulosViewModel(api, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
-        vm.FiltroDescripcion.Texto = "guardabarro con";
-        await vm.BuscarCommand.ExecuteAsync(null);
+        vm.FiltroTexto.Texto = "guardabarro con";
+        await vm.ActualizarCommand.ExecuteAsync(null);
         await EsperarAsync(() => vm.Ficha?.Id == a.Id);
-        vm.EditarCommand.Execute(null);
         vm.PosicionArancelaria = " 8714.10.00 ";
         vm.AgregarProveedorCommand.Execute(null);
         vm.Proveedores[0].Proveedor.Texto = uno.Codigo; // alcanza con el código
@@ -72,17 +71,16 @@ public sealed class ProveedoresArticuloPruebas(BaseDeDatosDePrueba bd) : Pruebas
         Assert.Null(vm.Error);
         Assert.Equal(("8714.10.00", 2), (vm.Ficha!.PosicionArancelaria, vm.Ficha.Proveedores!.Count));
 
-        // Cada campo busca lo suyo: por proveedor y por el código que le da el proveedor.
-        vm.FiltroDescripcion.Todos = true;
+        // La barra también busca por el código que le da el proveedor (entero o una parte), y se combina con los filtros.
         vm.FiltroProveedor.Texto = "Frenos Demo";
-        vm.FiltroCodigoProveedor.Texto = "d-100";
-        await vm.BuscarCommand.ExecuteAsync(null);
+        vm.FiltroTexto.Texto = "d-100";
+        await vm.ActualizarCommand.ExecuteAsync(null);
         Assert.Equal((a.Id, "Frenos Demo SA", "FD-100/A"), Assert.Single(vm.Articulos.Select(x => (x.Id, x.Proveedor, x.CodigoProveedor))));
         vm.FiltroProveedor.Texto = dos.Codigo;
-        await vm.BuscarCommand.ExecuteAsync(null);
+        await vm.ActualizarCommand.ExecuteAsync(null);
         Assert.Empty(vm.Articulos); // ese código es del otro proveedor
         vm.FiltroProveedor.Texto = "no existe";
-        await vm.BuscarCommand.ExecuteAsync(null);
+        await vm.ActualizarCommand.ExecuteAsync(null);
         Assert.StartsWith("Elegí el proveedor", vm.Error);
 
         // Guardar sin mandar proveedores (otra pantalla) no los borra; mandar la lista, sí.

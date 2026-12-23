@@ -132,7 +132,7 @@ public sealed class ActualizacionCostosPruebas(BaseDeDatosDePrueba bd) : IClassF
     }
 
     private async Task<decimal> CostoAsync(Guid id) =>
-        (await admin.GetFromJsonAsync<ArticuloDto>($"/articulos/{id}", Ct))!.Costo;
+        (await admin.GetFromJsonAsync<ArticuloDto>($"/articulos/{id}", Ct))!.Costo!.Value;
 
     private async Task<ClasificacionDto> CrearMarcaAsync(string nombre)
     {

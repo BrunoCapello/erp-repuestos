@@ -9,8 +9,7 @@
       <TextBlock Text="Dólar comprador vigente" Foreground="#555" />
       <TextBlock Text="{Binding Vigente.Valor, StringFormat='{}{0:C2}', FallbackValue='Sin cargar'}" FontSize="28" FontWeight="SemiBold" />
       <TextBlock Foreground="#555" IsVisible="{Binding HayVigente}">
-        <Run Text="Cargado por" /><Run Text="{Binding Vigente.Usuario}" />
-        <Run Text="el" /><Run Text="{Binding Vigente.Fecha.LocalDateTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
+        <Run Text="Cargado por " /><Run Text="{Binding Vigente.Usuario}" /><Run Text=" el " /><Run Text="{Binding Vigente.Fecha.LocalDateTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
       </TextBlock>
 
       <TextBlock Classes="etiqueta" Text="Nueva cotización" Margin="0,18,0,2" />

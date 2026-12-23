@@ -45,7 +45,7 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         vm.Condicion = CompraViewModel.Condiciones[0];
         Assert.True(vm.Fecha is null && vm.FechaVencimiento is null);
         vm.Filas[0].Codigo = a.Codigo;
-        await vm.BuscarCodigoAsync(vm.Filas[0]);
+        await vm.BuscarArticuloAsync(vm.Filas[0]);
         (vm.Filas[0].Cantidad, vm.Filas[0].Precio, vm.PuntoVenta, vm.Numero) = (1, 100, 7, 880011);
         await vm.ConfirmarAsync();
         Assert.Equal("Fecha", foco);
@@ -221,12 +221,12 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
 
         var orden = Pantalla(TipoCompra.OrdenCompra);
         await orden.IniciarAsync();
-        await orden.BuscarCodigoAsync(orden.Filas[0]);
+        await orden.BuscarArticuloAsync(orden.Filas[0]);
         Assert.Contains("proveedor", orden.Error);
         orden.Buscador.Codigo = p.Codigo;
         await orden.Buscador.BuscarCodigoAsync();
         orden.Filas[0].Codigo = a.Codigo;
-        await orden.BuscarCodigoAsync(orden.Filas[0]);
+        await orden.BuscarArticuloAsync(orden.Filas[0]);
         Assert.Equal((100m, 100m, 10m), (orden.Filas[0].Precio, orden.Filas[0].PrecioAnterior, orden.Filas[0].Bonificacion));
         orden.Filas[0].Cantidad = 4;
         Assert.Equal((360m, 435.6m), (orden.Totales.Neto, orden.Totales.Total));
@@ -245,9 +245,9 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Equal((4m, 100m), (factura.Filas[0].Cantidad, factura.Filas[0].Precio));
 
         // Un gasto sin artículo: nada coincide y queda como está escrito.
-        factura.Filas[^1].Descripcion = "Encomienda terminal";
-        await factura.BuscarDescripcionAsync(factura.Filas[^1]);
-        Assert.True(factura.Filas[1].EsConcepto);
+        factura.Filas[^1].Codigo = "Encomienda terminal";
+        await factura.BuscarArticuloAsync(factura.Filas[^1]);
+        Assert.Equal((true, "Encomienda terminal"), (factura.Filas[1].EsConcepto, factura.Filas[1].Descripcion));
         factura.Filas[1].Precio = 40;
         await factura.ConfirmarAsync();
         Assert.Contains("punto de venta", factura.Error);
@@ -298,10 +298,10 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await vm.IniciarAsync();
         await vm.Buscador.ElegirAsync(new CuentaElegida(p.Id, p.Codigo, p.RazonSocial, null));
 
-        // Sale con nuestro código. El renglón siguiente arranca en la misma columna.
+        // Sale con nuestro código.
         var fila = vm.Filas[0];
-        fila.CodigoOrigen = " ac-77/b ";
-        await vm.BuscarCodigoOrigenAsync(fila);
+        fila.Codigo = " ac-77/b ";
+        await vm.BuscarArticuloAsync(fila);
         Assert.Equal((conocido.Codigo, "AC-77/B", "Cantidad"), (fila.Codigo, fila.CodigoOrigen, foco));
         fila.Precio = 1200;
         Assert.Equal((1000m, 20m, "subió 20 %", "N"), (fila.PrecioAnterior, fila.Diferencia, fila.TextoDiferencia, fila.Actualiza));
@@ -310,24 +310,25 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         fila.Bonificacion = null;
         fila.ActualizaCosto = true;
         vm.ConfirmarFila(fila);
-        Assert.Equal("CodigoOrigen", foco);
+        Assert.Equal("Codigo", foco);
 
         // El mismo código en dos artículos: se elige.
-        vm.Filas[1].CodigoOrigen = "T5";
-        await vm.BuscarCodigoOrigenAsync(vm.Filas[1]);
-        Assert.True(vm.MostrarSeleccion);
+        vm.Filas[1].Codigo = "T5";
+        await vm.BuscarArticuloAsync(vm.Filas[1]);
+        Assert.True(vm is { MostrarSeleccion: true, PuedeSerGasto: false });
         Assert.Equal([gemeloA.Codigo, gemeloB.Codigo], vm.Resultados.Select(a => a.Codigo));
         vm.Resultado = vm.Resultados[1];
         vm.ElegirArticulo();
         Assert.Equal(gemeloB.Codigo, vm.Filas[1].Codigo);
 
         // El de otro proveedor no vale para este; se carga por el nuestro y queda guardado.
-        vm.Filas[2].CodigoOrigen = "ZZ-1";
-        await vm.BuscarCodigoOrigenAsync(vm.Filas[2]);
+        vm.Filas[2].Codigo = "ZZ-1";
+        await vm.BuscarArticuloAsync(vm.Filas[2]);
         Assert.Contains("todavía no está", vm.Error);
         Assert.Equal("Codigo", foco);
+        Assert.False(vm.Filas[2].Cargado);
         vm.Filas[2].Codigo = nuevo.Codigo;
-        await vm.BuscarCodigoAsync(vm.Filas[2]);
+        await vm.BuscarArticuloAsync(vm.Filas[2]);
         Assert.Contains("ZZ-1 queda como código de origen", vm.Mensaje);
 
         (vm.PuntoVenta, vm.Numero, vm.Fecha, vm.FechaVencimiento) = (7, 7001, DateTime.Today, DateTime.Today);
@@ -353,7 +354,7 @@ public sealed class ComprasPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await vm.IniciarAsync();
         await vm.Buscador.ElegirAsync(new CuentaElegida(p.Id, p.Codigo, p.RazonSocial, null));
         vm.Filas[0].Codigo = a.Codigo;
-        await vm.BuscarCodigoAsync(vm.Filas[0]);
+        await vm.BuscarArticuloAsync(vm.Filas[0]);
         vm.Moneda = CompraViewModel.Monedas[1];
         Assert.Equal(3, vm.Filas[0].Precio);
         vm.Cotizacion = 1500;

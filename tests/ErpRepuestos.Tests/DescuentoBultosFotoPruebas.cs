@@ -25,7 +25,7 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
         if (articulo is not null)
         {
             vm.Renglones[0].Codigo = articulo;
-            await vm.BuscarCodigoAsync(vm.Renglones[0]);
+            await vm.BuscarArticuloAsync(vm.Renglones[0]);
             vm.Renglones[0].Cantidad = cantidad;
         }
 
@@ -134,13 +134,12 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
     {
         var a = await ArticuloAsync("Optica con foto");
         var otro = await ArticuloAsync("Optica sin foto");
-        var vm = new ArticulosViewModel(Cliente, puedeEditar: true);
+        var vm = new ArticulosViewModel(Cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
-        vm.FiltroDescripcion.Texto = "optica con foto";
-        await vm.BuscarCommand.ExecuteAsync(null);
+        vm.FiltroTexto.Texto = "optica con foto";
+        await vm.ActualizarCommand.ExecuteAsync(null);
         await Esperar(() => vm.Ficha?.Id == a.Id);
         Assert.False(vm.TieneFoto);
-        vm.EditarCommand.Execute(null);
         vm.PonerFoto([1, 2, 3]);
         Assert.Contains("no es una imagen", vm.Error);
         vm.PonerFoto(Imagen(3000, 1500));
@@ -160,15 +159,13 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
         fa.RenglonActual = fa.Renglones[0];
         await Esperar(() => fa.FotoArticulo is not null);
         fa.Renglones[1].Codigo = otro.Codigo;
-        await fa.BuscarCodigoAsync(fa.Renglones[1]);
+        await fa.BuscarArticuloAsync(fa.Renglones[1]);
         fa.RenglonActual = fa.Renglones[1];
         Assert.Null(fa.FotoArticulo);
 
-        vm.EditarCommand.Execute(null);
         vm.QuitarFotoCommand.Execute(null);
         vm.CancelarCommand.Execute(null);
         await Esperar(() => vm.TieneFoto); // se arrepintió: vuelve la que estaba
-        vm.EditarCommand.Execute(null);
         vm.QuitarFotoCommand.Execute(null);
         await vm.GuardarCommand.ExecuteAsync(null);
         Assert.False(vm.Ficha!.TieneFoto);

@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:b="using:ErpRepuestos.Client.Comportamientos"
+             xmlns:te="using:ErpRepuestos.Contratos.Tesoreria"
+             x:Class="ErpRepuestos.Client.Vistas.VistaCuentas"
+             x:DataType="vm:CuentasViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NuevoCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
+  </UserControl.KeyBindings>
+  <!-- Las cuentas propias, en bancos y billeteras. -->
+  <DockPanel Margin="12">
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+      <v:BarraAbm />
+    </Border>
+    <Grid ColumnDefinitions="*,16,360">
+      <DataGrid Classes="listado" ItemsSource="{Binding Items}" SelectedItem="{Binding Seleccionado}" IsEnabled="{Binding SinCambios}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Nombre" Binding="{Binding Nombre}" Width="*" />
+          <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Banco" Binding="{Binding Banco}" Width="*" />
+          <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Sucursal" Binding="{Binding Sucursal}" Width="110" />
+          <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="N.º de cuenta" Binding="{Binding Numero}" Width="140" />
+          <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Moneda" Binding="{Binding Moneda}" Width="95" />
+          <DataGridTextColumn x:DataType="te:CuentaBancariaDto" Header="Cuenta contable" Binding="{Binding CuentaContable}" Width="145" />
+          <DataGridCheckBoxColumn x:DataType="te:CuentaBancariaDto" Header="Chequera" Binding="{Binding EmiteCheques}" Width="100" />
+          <DataGridCheckBoxColumn x:DataType="te:CuentaBancariaDto" Header="Activa" Binding="{Binding Activa}" Width="80" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <Border Grid.Column="2" Classes="ficha" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="16" b:Teclado.EnterAvanza="True">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding TituloFicha}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <v:PieAbm DockPanel.Dock="Bottom" />
+          <ScrollViewer Margin="0,0,-12,0">
+            <StackPanel Margin="0,0,12,0">
+              <Grid ColumnDefinitions="*,8,*">
+                <StackPanel>
+                  <TextBlock Classes="etiqueta" Text="Banco" />
+                  <AutoCompleteBox Text="{Binding Banco}" ItemsSource="{Binding Bancos}" FilterMode="Contains" MinimumPrefixLength="0" IsEnabled="{Binding Habilitada}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="etiqueta" Text="Sucursal" />
+                  <TextBox Text="{Binding Sucursal}" IsReadOnly="{Binding Bloqueada}" />
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,8,*">
+                <StackPanel>
+                  <TextBlock Classes="etiqueta" Text="Número de cuenta" />
+                  <TextBox Text="{Binding Numero}" IsReadOnly="{Binding Bloqueada}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="etiqueta" Text="Moneda" />
+                  <ComboBox ItemsSource="{x:Static vm:CuentasViewModel.Monedas}" SelectedItem="{Binding Moneda}" IsEnabled="{Binding Habilitada}" HorizontalAlignment="Stretch" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="etiqueta" Text="Nombre para elegirla" />
+              <TextBox Text="{Binding Nombre}" IsReadOnly="{Binding Bloqueada}" PlaceholderText="Vacío: banco y número" />
+              <Grid ColumnDefinitions="*,8,*">
+                <StackPanel>
+                  <TextBlock Classes="etiqueta" Text="Alias o CBU" />
+                  <TextBox Text="{Binding Cbu}" IsReadOnly="{Binding Bloqueada}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="etiqueta" Text="Cuenta contable" />
+                  <TextBox Text="{Binding CuentaContable}" IsReadOnly="{Binding Bloqueada}" />
+                </StackPanel>
+              </Grid>
+              <CheckBox Content="Emite cheques" IsChecked="{Binding EmiteCheques}" IsEnabled="{Binding Habilitada}" Margin="0,8,0,0" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

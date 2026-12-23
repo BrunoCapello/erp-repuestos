@@ -90,7 +90,7 @@ public sealed partial class GenerarOrdenViewModel : PestanaViewModel, IDependeDe
 
     public FiltroRango<string> FiltroCodigo { get; } = new();
 
-    public FiltroCampo FiltroDescripcion { get; } = new();
+    public FiltroCampo FiltroTexto { get; } = new();
 
     public FiltroLista FiltroMarca { get; } = new("marca");
 
@@ -216,7 +216,7 @@ public sealed partial class GenerarOrdenViewModel : PestanaViewModel, IDependeDe
         cotizacion = await cotizacionVigente();
         var ficha = await api.ProveedorAsync(p.Id);
         bonificacion = ficha.Valor?.Datos.Bonificacion ?? 0;
-        var r = await api.ArticulosDelProveedorAsync(new FiltroArticulosProveedorDto(p.Id, desde, hasta, FiltroDescripcion.Valor, FiltroMarca.Id, FiltroRubro.Id, Stock.Valor));
+        var r = await api.ArticulosDelProveedorAsync(new FiltroArticulosProveedorDto(p.Id, desde, hasta, FiltroTexto.Valor, FiltroMarca.Id, FiltroRubro.Id, Stock.Valor));
         Ocupado = false;
         if (!r.Correcto)
         {
@@ -408,7 +408,7 @@ public sealed partial class GenerarOrdenViewModel : PestanaViewModel, IDependeDe
         AComprar.Clear();
         Filas.Clear();
         Buscador.Limpiar();
-        FiltroCodigo.Todos = FiltroDescripcion.Todos = FiltroMarca.Todos = FiltroRubro.Todos = true;
+        FiltroCodigo.Todos = FiltroTexto.Todos = FiltroMarca.Todos = FiltroRubro.Todos = true;
         Stock = Stocks[0];
         Resumen = "Elegí el proveedor y tocá Actualizar.";
         FocoPedido?.Invoke("Proveedor");

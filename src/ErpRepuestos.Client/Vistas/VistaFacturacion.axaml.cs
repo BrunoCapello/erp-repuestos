@@ -30,8 +30,7 @@ public partial class VistaFacturacion : UserControl
             }
 
             return Task.CompletedTask; });
-        Enter(Seleccion, () => { Vm.ElegirArticulo(null); return Task.CompletedTask; });
-        Seleccion.DoubleTapped += (_, _) => Vm.ElegirArticulo(null);
+        Seleccion.Confirmado += () => Vm.ElegirArticulo(null);
         Enter(ListaFacturas, async () => await Vm.ElegirFacturaAsync());
         ListaFacturas.DoubleTapped += async (_, _) => await Vm.ElegirFacturaAsync();
         Coincidencias.DoubleTapped += async (_, _) => await Vm.ElegirClienteAsync(null);
@@ -159,10 +158,10 @@ public partial class VistaFacturacion : UserControl
         switch (celda.Tag)
         {
             case "Codigo":
-                await vm.BuscarCodigoAsync(fila);
+                await vm.BuscarArticuloAsync(fila);
                 break;
             case "Descripcion":
-                await vm.BuscarDescripcionAsync(fila);
+                vm.ConfirmarConcepto(fila);
                 break;
             case "Cantidad" when !Teclado.TodoSeleccionado(celda):
                 break;
@@ -184,7 +183,7 @@ public partial class VistaFacturacion : UserControl
         if (indice >= 0 && indice < Vm.Renglones.Count)
         {
             var destino = Vm.Renglones[indice];
-            Enfocar(destino.Cargado || campo is "Codigo" or "Descripcion" ? campo : "Codigo", destino);
+            Enfocar(destino.Cargado ? campo : "Codigo", destino);
         }
     }
 
@@ -223,13 +222,18 @@ public partial class VistaFacturacion : UserControl
             return;
         }
 
+        if (campo == "Seleccion")
+        {
+            Seleccion.Enfocar();
+            return;
+        }
+
         Control? destino = campo switch
         {
             "Cliente" => CodigoCliente,
             "RazonSocial" => RazonSocial,
             "Coincidencias" => Coincidencias,
             "Vendedor" => CodigoVendedor,
-            "Seleccion" => Seleccion,
             "Facturas" => ListaFacturas,
             _ => null,
         };

@@ -372,9 +372,11 @@
                   <DataTemplate x:DataType="vm:RenglonVenta">
                     <Border Classes="fila">
                       <Grid Classes="renglon" ColumnDefinitions="100,*,150,80,65,120,55,55,115,30" Margin="6,0">
-                        <TextBox Tag="Codigo" Text="{Binding Codigo}" ToolTip.Tip="Código y Enter. Tab: buscar por descripción. Enter con el renglón vacío: confirmar." />
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                          <TextBox Tag="Descripcion" Text="{Binding Descripcion}" PlaceholderText="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).AyudaDescripcion}" />
+                        <TextBox Classes.cargado="{Binding Cargado}" Tag="Codigo" Text="{Binding Codigo}" Grid.ColumnSpan="{Binding AnchoBusqueda}" VerticalContentAlignment="Center"
+                                 PlaceholderText="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).AyudaBusqueda}"
+                                 ToolTip.Tip="Código, código de origen (el del proveedor) o palabras de la descripción, y Enter. Enter con el renglón vacío: confirmar." />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" IsVisible="{Binding Cargado}">
+                          <TextBox Tag="Descripcion" Text="{Binding Descripcion}" IsReadOnly="{Binding !EsConcepto}" IsTabStop="{Binding EsConcepto}" />
                           <TextBlock Text="{Binding Origen}" FontSize="11" Foreground="#6A7380" Margin="10,0,0,3" IsVisible="{Binding TieneOrigen}" />
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="{Binding Articulo.Proveedor}" ToolTip.Tip="{Binding Articulo.Proveedor}" Foreground="#555" FontSize="13"
@@ -419,52 +421,8 @@
       </Border>
 
       <!-- Selección de artículos -->
-      <Border Classes="modal" IsVisible="{Binding MostrarSeleccion}" Margin="40,90,40,60">
-        <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <TextBlock DockPanel.Dock="Right" Text="Flechas y Enter para elegir · Esc cancela" Foreground="#555" />
-            <TextBlock Text="Selección de artículos" FontSize="16" FontWeight="SemiBold" />
-          </DockPanel>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="75,*,140,110,80,90,70,110,85,115" Margin="10,0,10,4">
-            <Grid.Styles>
-              <Style Selector="TextBlock">
-                <Setter Property="Foreground" Value="#555" />
-                <Setter Property="FontWeight" Value="SemiBold" />
-              </Style>
-            </Grid.Styles>
-            <TextBlock Text="Código" />
-            <TextBlock Grid.Column="1" Text="Descripción" />
-            <TextBlock Grid.Column="2" Text="Proveedor" />
-            <TextBlock Grid.Column="3" Text="Marca" />
-            <TextBlock Grid.Column="4" Text="Ubicación" />
-            <TextBlock Grid.Column="5" Text="Remanente" HorizontalAlignment="Right" ToolTip.Tip="Stock real menos lo comprometido" />
-            <TextBlock Grid.Column="6" Text="Real" HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="7" Text="Comprometido" HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="8" Text="Ing. pend." HorizontalAlignment="Right" ToolTip.Tip="Ingreso pendiente: pedido al proveedor y sin llegar" />
-            <TextBlock Grid.Column="9" Text="Precio" HorizontalAlignment="Right" />
-          </Grid>
-          <ListBox x:Name="Seleccion" ItemsSource="{Binding ResultadosArticulos}" SelectedItem="{Binding ResultadoElegido}">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="ve:ArticuloVentaDto">
-                <Grid ColumnDefinitions="75,*,140,110,80,90,70,110,85,115">
-                  <TextBlock Text="{Binding Codigo}" />
-                  <TextBlock Grid.Column="1" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="2" Text="{Binding Proveedor}" TextTrimming="CharacterEllipsis" Foreground="#555" Margin="0,0,6,0" />
-                  <TextBlock Grid.Column="3" Text="{Binding Marca}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="4" Text="{Binding Ubicacion}" />
-                  <TextBlock Grid.Column="5" Classes="num" FontWeight="SemiBold" Text="{Binding Remanente, StringFormat='{}{0:#,0.###}'}" />
-                  <TextBlock Grid.Column="6" Classes="num" Text="{Binding Stock, StringFormat='{}{0:#,0.###}'}" />
-                  <TextBlock Grid.Column="7" Classes="num" Text="{Binding Comprometido, StringFormat='{}{0:#,0.###}'}" />
-                  <TextBlock Grid.Column="8" Classes="num" Text="{Binding PorRecibir, StringFormat='{}{0:#,0.###}'}" />
-                  <TextBlock Grid.Column="9" Classes="num" Text="{Binding PrecioConIva, StringFormat='{}{0:C2}'}"
-                             IsVisible="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).PreciosConIva}" />
-                  <TextBlock Grid.Column="9" Classes="num" Text="{Binding PrecioNeto, StringFormat='{}{0:C2}'}"
-                             IsVisible="{Binding !$parent[UserControl].((vm:FacturacionViewModel)DataContext).PreciosConIva}" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </DockPanel>
+      <Border Classes="modal" IsVisible="{Binding MostrarSeleccion}" Margin="20,90,20,60">
+        <v:VistaSeleccionArticulos x:Name="Seleccion" Articulos="{Binding ResultadosArticulos}" Elegido="{Binding ResultadoElegido}" ConIva="{Binding PreciosConIva}" />
       </Border>
 
       <!-- Facturas del cliente, para la nota de crédito o de débito (F7) -->

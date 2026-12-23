@@ -15,30 +15,28 @@ namespace ErpRepuestos.Client.VistaModelos;
 public sealed partial class FilaCompra : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(EsArticulo), nameof(Total))]
+    [NotifyPropertyChangedFor(nameof(Cargado), nameof(EsArticulo), nameof(Total), nameof(AnchoBusqueda), nameof(TieneCodigoOrigen))]
     private ArticuloCompraDto? articulo;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total))]
+    [NotifyPropertyChangedFor(nameof(Cargado), nameof(Total), nameof(AnchoBusqueda))]
     private bool esConcepto;
 
+    /// <summary>Lo que se escribe para buscar: código propio, código de origen, descripción o un gasto. Con el artículo cargado, su código.</summary>
     [ObservableProperty]
     private string codigo = "";
 
-    /// <summary>El código que le da el proveedor, el que trae el papel.</summary>
+    /// <summary>El código que le da el proveedor, el que trae el papel. Se escribe solo si el artículo todavía no lo tiene.</summary>
     [ObservableProperty]
     private string codigoOrigen = "";
 
-    /// <summary>Se buscó y no era de ningún artículo: queda para el que se cargue en este renglón.</summary>
+    /// <summary>Se buscó, parece un código de origen y no era de ningún artículo: queda para el que se cargue en este renglón.</summary>
     public string? OrigenSinArticulo { get; set; }
 
-    partial void OnCodigoOrigenChanged(string value)
-    {
-        if (value.Trim() != OrigenSinArticulo)
-        {
-            OrigenSinArticulo = null; // se corrigió lo escrito
-        }
-    }
+    public bool TieneCodigoOrigen => !string.IsNullOrWhiteSpace(Articulo?.CodigoProveedor);
+
+    /// <summary>En el renglón vacío, la celda donde se busca ocupa también las columnas del código de origen y la descripción.</summary>
+    public int AnchoBusqueda => Cargado ? 1 : 3;
 
     /// <summary>Para guardar en el artículo, que con este proveedor todavía no tenía código.</summary>
     public string? OrigenNuevo => Articulo is not null && string.IsNullOrWhiteSpace(Articulo.CodigoProveedor) && CodigoOrigen.Trim() is { Length: > 0 } codigo ? codigo : null;
@@ -124,9 +122,6 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     private readonly Func<Task<decimal?>> cotizacionVigente;
     private readonly Circuito circuito;
     private FilaCompra? filaEnBusqueda;
-
-    /// <summary>Con cuál de los dos códigos se viene cargando: el renglón siguiente arranca ahí.</summary>
-    private string campoCodigo = "Codigo";
 
     /// <summary>Con qué cotización están los precios de la grilla (1: en pesos).</summary>
     private decimal cambioAplicado = 1;
@@ -598,10 +593,12 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     }
 
     /// <summary>
-    /// Enter en la celda Código. Con el renglón vacío y algo cargado va al botón Confirmar: como graba directo, un Enter de
-    /// más no tiene que alcanzar.
+    /// Enter en la celda donde se busca: código propio, código de origen de este proveedor o palabras de la descripción. Por
+    /// código, si es uno solo se carga. Por descripción siempre abre la selección, porque puede ser un gasto que se parece a
+    /// un artículo. Con el renglón vacío y algo cargado va al botón Confirmar: como graba directo, un Enter de más no tiene
+    /// que alcanzar.
     /// </summary>
-    public async Task BuscarCodigoAsync(FilaCompra fila)
+    public async Task BuscarArticuloAsync(FilaCompra fila)
     {
         Error = Mensaje = null;
         if (!ControlarProveedor())
@@ -609,33 +606,62 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             return;
         }
 
-        var codigo = fila.Codigo.Trim();
-        if (codigo.Length == 0)
+        var texto = fila.Codigo.Trim();
+        if (texto.Length == 0)
         {
+            fila.Codigo = fila.Articulo?.Codigo ?? "";
             SeguirSinCodigo(fila);
             return;
         }
 
-        if (fila.Articulo?.Codigo == codigo)
+        if (fila.Articulo?.Codigo == texto)
         {
             FocoPedido?.Invoke("Cantidad", fila);
             return;
         }
 
-        var r = await api.ArticuloCompraPorCodigoAsync(codigo, Proveedor!.Id);
+        var r = await api.BuscarArticulosCompraAsync(texto, Proveedor!.Id);
         if (!r.Correcto)
         {
             Error = r.Error;
+            return;
         }
-        else if (r.Valor is null)
+
+        var (porCodigo, articulos) = r.Valor!;
+        if (articulos.Count == 0)
         {
-            Error = $"No hay ningún artículo activo con el código {codigo}. Con Tab buscás por código de origen o por descripción.";
+            NoEsUnArticulo(fila, texto);
+        }
+        else if (porCodigo && articulos.Count == 1)
+        {
+            UsarArticulo(fila, articulos[0]);
         }
         else
         {
-            // Si primero se probó con el código de origen y no estaba, se viene cargando con ese.
-            campoCodigo = fila.OrigenSinArticulo is null ? "Codigo" : "CodigoOrigen";
-            UsarArticulo(fila, r.Valor);
+            AbrirSeleccion(fila, articulos, gasto: !porCodigo);
+        }
+    }
+
+    /// <summary>
+    /// Nada coincide. Palabras: es un gasto (un flete, la luz). Letras y números juntos: es un código de origen que todavía no
+    /// está, y queda para el artículo que se cargue en el renglón. Solo números: puede ser un código propio mal tipeado, así
+    /// que no se guarda en ningún lado.
+    /// </summary>
+    private void NoEsUnArticulo(FilaCompra fila, string texto)
+    {
+        if (fila.EsArticulo || texto.All(char.IsAsciiDigit))
+        {
+            Error = $"No hay ningún artículo activo con \"{texto}\" como código, código de origen de {Proveedor!.RazonSocial} ni descripción.";
+        }
+        else if (!texto.Contains(' ') && texto.Any(char.IsAsciiDigit))
+        {
+            fila.OrigenSinArticulo = texto;
+            Error = $"{texto} todavía no está en ningún artículo de {Proveedor!.RazonSocial}. Buscalo por tu código o por la descripción y queda guardado para la próxima. Si es un gasto, Ctrl+Enter.";
+            FocoPedido?.Invoke("Codigo", fila);
+        }
+        else
+        {
+            UsarConcepto(fila, texto);
         }
     }
 
@@ -651,58 +677,12 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         }
     }
 
-    /// <summary>
-    /// Enter en la celda "Cód. origen": busca entre los códigos que usa este proveedor. Si no está, se carga el artículo por
-    /// el código nuestro y el de origen queda guardado para la próxima.
-    /// </summary>
-    public async Task BuscarCodigoOrigenAsync(FilaCompra fila)
+    /// <summary>Enter en "Cód. origen": el del artículo, que se escribe si con este proveedor todavía no lo tenía.</summary>
+    public void ConfirmarCodigoOrigen(FilaCompra fila)
     {
-        Error = Mensaje = null;
-        if (!ControlarProveedor())
-        {
-            return;
-        }
-
-        var codigo = fila.CodigoOrigen.Trim();
-        var conocido = fila.Articulo?.CodigoProveedor;
-        if (codigo.Length == 0 || string.Equals(codigo, conocido?.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            fila.OrigenSinArticulo = null;
-            SeguirSinCodigo(fila);
-            return;
-        }
-
-        var r = await api.ArticulosPorCodigoOrigenAsync(codigo, Proveedor!.Id);
-        if (!r.Correcto)
-        {
-            Error = r.Error;
-            return;
-        }
-
-        switch (r.Valor!.Count)
-        {
-            case 1:
-                campoCodigo = "CodigoOrigen";
-                UsarArticulo(fila, r.Valor[0]);
-                break;
-            case > 1:
-                campoCodigo = "CodigoOrigen";
-                AbrirSeleccion(fila, r.Valor, gasto: false);
-                break;
-            case 0 when fila.OrigenNuevo is not null:
-                Mensaje = $"Al confirmar, {codigo} queda como código de origen de {fila.Codigo}.";
-                FocoPedido?.Invoke("Cantidad", fila);
-                break;
-            case 0 when fila.Articulo is not null:
-                fila.CodigoOrigen = conocido!;
-                Error = $"{Proveedor.RazonSocial} no tiene ningún artículo con el código {codigo}. El de {fila.Codigo} es {conocido}: se cambia en Artículos.";
-                break;
-            default:
-                fila.OrigenSinArticulo = codigo;
-                Error = $"{codigo} todavía no está en ningún artículo de {Proveedor.RazonSocial}. Cargalo por tu código o por la descripción y queda guardado para la próxima.";
-                FocoPedido?.Invoke("Codigo", fila);
-                break;
-        }
+        Error = null;
+        Mensaje = fila.OrigenNuevo is { } codigo ? $"Al confirmar, {codigo} queda como código de origen de {fila.Codigo}." : null;
+        FocoPedido?.Invoke("Cantidad", fila);
     }
 
     private void AbrirSeleccion(FilaCompra fila, IReadOnlyList<ArticuloCompraDto> articulos, bool gasto)
@@ -718,42 +698,6 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         Resultado = Resultados[0];
         MostrarSeleccion = true;
         FocoPedido?.Invoke("Seleccion", null);
-    }
-
-    /// <summary>Enter en la celda Artículo: abre la selección. Si nada coincide, queda como gasto o servicio.</summary>
-    public async Task BuscarDescripcionAsync(FilaCompra fila)
-    {
-        Error = null;
-        if (!ControlarProveedor())
-        {
-            return;
-        }
-
-        var texto = fila.Descripcion.Trim();
-        if (texto.Length == 0 || fila.EsConcepto || fila.Articulo?.Descripcion == texto)
-        {
-            if (fila.Cargado && texto.Length > 0)
-            {
-                FocoPedido?.Invoke("Cantidad", fila);
-            }
-
-            return;
-        }
-
-        var r = await api.BuscarArticulosCompraAsync(texto, Proveedor!.Id);
-        if (!r.Correcto)
-        {
-            Error = r.Error;
-            return;
-        }
-
-        if (r.Valor!.Count == 0)
-        {
-            UsarConcepto(fila);
-            return;
-        }
-
-        AbrirSeleccion(fila, r.Valor, gasto: true);
     }
 
     [RelayCommand]
@@ -773,13 +717,16 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
     public void CargarComoConcepto()
     {
         MostrarSeleccion = false;
-        UsarConcepto(filaEnBusqueda ?? Filas.Last());
+        var fila = filaEnBusqueda ?? Filas.Last();
+        UsarConcepto(fila, fila.Codigo);
         filaEnBusqueda = null;
     }
 
-    public void UsarConcepto(FilaCompra fila)
+    /// <summary>Ctrl+Enter donde se busca: va como gasto sin buscar.</summary>
+    public void UsarConcepto(FilaCompra fila, string concepto)
     {
-        if (!ControlarProveedor() || fila.Descripcion.Trim().Length == 0)
+        Error = null;
+        if (!ControlarProveedor() || concepto.Trim().Length == 0)
         {
             return;
         }
@@ -787,6 +734,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         var nueva = !fila.Cargado;
         fila.Articulo = null;
         fila.EsConcepto = true;
+        fila.Descripcion = concepto.Trim();
         fila.Codigo = fila.CodigoOrigen = "";
         fila.OrigenSinArticulo = null;
         fila.PrecioAnterior = null;
@@ -808,7 +756,12 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         var fila = filaEnBusqueda;
         MostrarSeleccion = MostrarParaTraer = MostrarFaltantes = false;
         filaEnBusqueda = null;
-        FocoPedido?.Invoke(fila is null ? "Codigo" : PuedeSerGasto ? "Descripcion" : "CodigoOrigen", fila ?? Filas.Last());
+        if (fila is not null)
+        {
+            fila.Codigo = fila.Articulo?.Codigo ?? fila.Codigo; // no se cambió: vuelve el código que tenía
+        }
+
+        FocoPedido?.Invoke("Codigo", fila ?? Filas.Last());
     }
 
     public bool HayVentanita => MostrarSeleccion || MostrarParaTraer || MostrarFaltantes;
@@ -830,7 +783,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
         fila.CodigoOrigen = string.IsNullOrWhiteSpace(a.CodigoProveedor) ? escrito ?? "" : a.CodigoProveedor;
         if (escrito is not null)
         {
-            Mensaje = fila.OrigenNuevo is not null ? $"Al confirmar, {escrito} queda como código de origen de {a.Codigo}."
+            Mensaje = fila.OrigenNuevo is not null ? $"Al confirmar, {escrito} queda como código de origen de {a.Codigo}. Si no es ese, borralo de la columna."
                 : $"{a.Codigo} ya tiene otro código de origen con este proveedor ({a.CodigoProveedor}). Si cambió, corregilo en Artículos.";
             fila.OrigenSinArticulo = null;
         }
@@ -873,7 +826,7 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
             return;
         }
 
-        FocoPedido?.Invoke(campoCodigo, fila.Cargado ? Filas.Last() : fila);
+        FocoPedido?.Invoke("Codigo", fila.Cargado ? Filas.Last() : fila);
     }
 
     [RelayCommand]
@@ -901,6 +854,11 @@ public sealed partial class CompraViewModel : PestanaViewModel, IDependeDelModo
 
     private (string Texto, string Campo)? ErrorDeFila(FilaCompra fila)
     {
+        if (fila.Articulo is { } cargado && fila.Codigo.Trim() != cargado.Codigo)
+        {
+            return ($"{cargado.Codigo}: escribiste \"{fila.Codigo.Trim()}\" para cambiar el artículo y falta el Enter.", "Codigo");
+        }
+
         if (EsNotaCredito && fila.Cantidad > 0)
         {
             fila.Cantidad = -fila.Cantidad; // en la nota de crédito las cantidades van en negativo

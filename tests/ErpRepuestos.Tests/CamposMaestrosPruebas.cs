@@ -132,12 +132,12 @@ public sealed class CamposMaestrosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
             null, null, null, 0, null, DestacadoWeb: true));
         await EnviarAsync<ArticuloDto>($"/articulos/{baja.Id}/baja", null);
 
-        var vm = new ArticulosViewModel(new ClienteApi(Admin), true);
+        var vm = new ArticulosViewModel(new ClienteApi(Admin), puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         async Task<List<string>> VerAsync()
         {
-            vm.FiltroDescripcion.Texto = "tuerca filtro";
-            await vm.BuscarCommand.ExecuteAsync(null);
+            vm.FiltroTexto.Texto = "tuerca filtro";
+            await vm.ActualizarCommand.ExecuteAsync(null);
             return vm.Articulos.Select(a => a.Descripcion["Tuerca de filtro ".Length..]).Order().ToList();
         }
 

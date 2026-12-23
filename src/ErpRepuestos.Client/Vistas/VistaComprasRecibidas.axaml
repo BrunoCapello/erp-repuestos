@@ -15,8 +15,7 @@
         </StackPanel.KeyBindings>
         <WrapPanel ItemSpacing="10" LineSpacing="6">
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Razón social" /><TextBox x:Name="Proveedor" Text="{Binding Texto}" Width="220" PlaceholderText="Todas" /></StackPanel>
-          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Código artículo" /><TextBox Text="{Binding CodigoArticulo}" Width="115" PlaceholderText="Todos" /></StackPanel>
-          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Artículo" /><TextBox Text="{Binding Articulo}" Width="210" PlaceholderText="Todos" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Artículo" /><TextBox Text="{Binding Articulo}" Width="335" PlaceholderText="Código, código de origen o descripción" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Marca" /><AutoCompleteBox ItemsSource="{Binding FiltroMarca.Nombres}" Text="{Binding FiltroMarca.Texto}" Width="140" MinimumPrefixLength="0" PlaceholderText="Todas" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Rubro" /><AutoCompleteBox ItemsSource="{Binding FiltroRubro.Nombres}" Text="{Binding FiltroRubro.Texto}" Width="160" MinimumPrefixLength="0" PlaceholderText="Todos" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="N.º desde / hasta" /><StackPanel Orientation="Horizontal" Spacing="4"><NumericUpDown Value="{Binding NumeroDesde}" Minimum="0" FormatString="0" Width="80" MinWidth="0" ShowButtonSpinner="False" /><NumericUpDown Value="{Binding NumeroHasta}" Minimum="0" FormatString="0" Width="80" MinWidth="0" ShowButtonSpinner="False" /></StackPanel></StackPanel>

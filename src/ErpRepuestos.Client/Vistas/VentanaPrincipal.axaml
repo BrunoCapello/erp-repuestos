@@ -8,6 +8,8 @@
         x:Name="Ventana"
         Title="{Binding Titulo}"
         Width="1200" Height="760"
+        MinWidth="1024" MinHeight="600"
+        WindowState="Maximized"
         WindowStartupLocation="CenterScreen">
   <Window.Styles>
     <Style Selector="Button.modo">
@@ -27,6 +29,12 @@
     </Style>
   </Window.Styles>
   <Window.DataTemplates>
+    <DataTemplate DataType="vm:TablaAuxiliar">
+      <v:VistaTablaAuxiliar />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ListaClasificacion">
+      <v:VistaListaClasificacion />
+    </DataTemplate>
     <!-- El primero que coincide gana: las pantallas concretas van antes que la genérica. -->
     <DataTemplate DataType="vm:UsuariosViewModel">
       <v:VistaUsuarios />
@@ -254,8 +262,7 @@
 
   <!-- Cambio de modo (Ctrl+2): cualquiera puede, con la clave fija del modo. -->
   <Border Background="#66000000" IsVisible="{Binding MostrarCambioModo}">
-    <Border Background="White" CornerRadius="6" Padding="18" Width="360" HorizontalAlignment="Center" VerticalAlignment="Center"
-            BoxShadow="0 6 24 0 #55000000">
+    <Border Classes="modal" Width="360" HorizontalAlignment="Center" VerticalAlignment="Center">
       <StackPanel Spacing="10">
         <TextBlock Text="Cambiar de modo" FontSize="18" FontWeight="SemiBold" />
         <ComboBox x:Name="ComboModo" ItemsSource="{Binding Modos}" SelectedItem="{Binding ModoElegido}" HorizontalAlignment="Stretch">
@@ -282,10 +289,4 @@
     </Border>
   </Border>
   </Grid>
-
-  <Window.KeyBindings>
-    <KeyBinding Gesture="Ctrl+F10" Command="{Binding AbrirConsultaVentasCommand}" />
-    <KeyBinding Gesture="F4" Command="{Binding AbrirFacturacionCommand}" />
-    <KeyBinding Gesture="Ctrl+D2" Command="{Binding PedirCambioModoCommand}" />
-  </Window.KeyBindings>
 </Window>

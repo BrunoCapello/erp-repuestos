@@ -567,8 +567,11 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
     /// <summary>Agrega a una tabla auxiliar los nombres que no estén.</summary>
     private async Task SumarATablaAsync(TipoTabla tipo, IEnumerable<string?> nombres, CancellationToken ct)
     {
-        var estan = (await contexto.TablasAuxiliares.Where(t => t.Tipo == tipo).Select(t => t.Nombre).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        contexto.TablasAuxiliares.AddRange(nombres.OfType<string>().Where(estan.Add).Select(n => new ItemTabla { Tipo = tipo, Nombre = n }));
+        var cargados = await contexto.TablasAuxiliares.Where(t => t.Tipo == tipo).Select(t => new { t.Codigo, t.Nombre }).ToListAsync(ct);
+        var estan = cargados.Select(t => t.Nombre).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var nuevos = nombres.OfType<string>().Where(estan.Add).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+        contexto.TablasAuxiliares.AddRange(nuevos.Zip(ItemTabla.CodigosLibres(cargados.Select(t => t.Codigo)),
+            (nombre, codigo) => new ItemTabla { Tipo = tipo, Codigo = codigo, Nombre = nombre }));
     }
 
     private static object Huella(Cliente c) =>

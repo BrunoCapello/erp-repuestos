@@ -1,3 +1,4 @@
+using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Compras;
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Configuracion;
@@ -31,13 +32,10 @@ public interface IApiCompras
     /// <summary>Lo que se le debe, según el modo.</summary>
     Task<ResultadoApi<SaldoProveedorDto>> SaldoProveedorAsync(Guid id);
 
-    Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> BuscarArticulosCompraAsync(string texto, Guid proveedorId);
+    Task<ResultadoApi<BusquedaArticulosDto<ArticuloCompraDto>>> BuscarArticulosCompraAsync(string texto, Guid proveedorId);
 
     /// <summary>null si no hay ningún artículo activo con ese código.</summary>
     Task<ResultadoApi<ArticuloCompraDto?>> ArticuloCompraPorCodigoAsync(string codigo, Guid proveedorId);
-
-    /// <summary>Los artículos a los que ese proveedor les da ese código.</summary>
-    Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> ArticulosPorCodigoOrigenAsync(string codigo, Guid proveedorId);
 
     /// <summary>Lo que conviene pedir, por los pedidos de clientes y el stock mínimo.</summary>
     Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> FaltantesAsync(Guid proveedorId, bool soloDelProveedor);
@@ -101,20 +99,17 @@ public sealed partial class ClienteApi : IApiCompras
 
     public Task<ResultadoApi<SaldoProveedorDto>> SaldoProveedorAsync(Guid id) => LeerAsync<SaldoProveedorDto>($"/compras/proveedores/{id}/saldo");
 
-    public Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> BuscarArticulosCompraAsync(string texto, Guid proveedorId) =>
-        LeerAsync<IReadOnlyList<ArticuloCompraDto>>("/compras/articulos" + Consulta(("texto", texto), ("proveedorId", proveedorId)));
+    public Task<ResultadoApi<BusquedaArticulosDto<ArticuloCompraDto>>> BuscarArticulosCompraAsync(string texto, Guid proveedorId) =>
+        LeerAsync<BusquedaArticulosDto<ArticuloCompraDto>>("/compras/articulos" + Consulta(("texto", texto), ("proveedorId", proveedorId)));
 
     public Task<ResultadoApi<ArticuloCompraDto?>> ArticuloCompraPorCodigoAsync(string codigo, Guid proveedorId) =>
         ObtenerOpcionalAsync<ArticuloCompraDto>($"/compras/articulos/codigo/{Uri.EscapeDataString(codigo)}" + Consulta(("proveedorId", proveedorId)));
-
-    public Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> ArticulosPorCodigoOrigenAsync(string codigo, Guid proveedorId) =>
-        LeerAsync<IReadOnlyList<ArticuloCompraDto>>("/compras/articulos/origen" + Consulta(("codigo", codigo), ("proveedorId", proveedorId)));
 
     public Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> FaltantesAsync(Guid proveedorId, bool soloDelProveedor) =>
         LeerAsync<IReadOnlyList<ArticuloCompraDto>>("/compras/faltantes" + Consulta(("proveedorId", proveedorId), ("soloDelProveedor", soloDelProveedor)));
 
     public Task<ResultadoApi<IReadOnlyList<ArticuloCompraDto>>> ArticulosDelProveedorAsync(FiltroArticulosProveedorDto f) => LeerAsync<IReadOnlyList<ArticuloCompraDto>>(
-        "/compras/articulos/proveedor" + Consulta(("proveedorId", f.ProveedorId), ("codigoDesde", f.CodigoDesde), ("codigoHasta", f.CodigoHasta), ("descripcion", f.Descripcion),
+        "/compras/articulos/proveedor" + Consulta(("proveedorId", f.ProveedorId), ("codigoDesde", f.CodigoDesde), ("codigoHasta", f.CodigoHasta), ("texto", f.Texto),
             ("marca", f.Marca), ("rubro", f.Rubro), ("stock", f.Stock)));
 
     public Task<ResultadoApi<PreciosArticuloDto>> PreciosArticuloAsync(Guid articuloId, int meses) =>
@@ -124,7 +119,7 @@ public sealed partial class ClienteApi : IApiCompras
 
     public Task<ResultadoApi<IReadOnlyList<CompraResumenDto>>> ComprasAsync(FiltroComprasDto f) => LeerAsync<IReadOnlyList<CompraResumenDto>>("/compras/comprobantes" + Consulta(
         ("tipo", f.Tipo), ("desde", f.Desde), ("hasta", f.Hasta), ("texto", f.Texto), ("proveedorId", f.ProveedorId), ("pendientes", f.Pendientes), ("anulados", f.Anulados),
-        ("porEntrega", f.PorEntrega), ("codigoArticulo", f.CodigoArticulo), ("articulo", f.Articulo), ("marca", f.Marca), ("rubro", f.Rubro),
+        ("porEntrega", f.PorEntrega), ("articulo", f.Articulo), ("marca", f.Marca), ("rubro", f.Rubro),
         ("numeroDesde", f.NumeroDesde), ("numeroHasta", f.NumeroHasta), ("depositoId", f.DepositoId), ("usuario", f.Usuario)));
 
     public Task<ResultadoApi<CompraDto>> CompraAsync(Guid id) => LeerAsync<CompraDto>($"/compras/comprobantes/{id}");

@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:b="using:ErpRepuestos.Client.Comportamientos"
+             xmlns:a="using:ErpRepuestos.Contratos.Articulos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaListaClasificacion"
+             x:DataType="vm:ListaClasificacion">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NuevoCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding CancelarCommand}" />
+  </UserControl.KeyBindings>
+  <!-- Rubros, familias o marcas. -->
+  <DockPanel Margin="12">
+    <Border DockPanel.Dock="Top" BorderBrush="#E0E0E0" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+      <v:BarraAbm />
+    </Border>
+    <Grid ColumnDefinitions="*,16,360">
+      <DataGrid Classes="listado" ItemsSource="{Binding Items}" SelectedItem="{Binding Seleccionado}" IsEnabled="{Binding SinCambios}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="a:ClasificacionDto" Header="Nombre" Binding="{Binding Nombre}" Width="*" />
+          <DataGridCheckBoxColumn x:DataType="a:ClasificacionDto" Header="Activo" Binding="{Binding Activo}" Width="85" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <Border Grid.Column="2" Classes="ficha" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="16" b:Teclado.EnterAvanza="True">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding TituloFicha}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <v:PieAbm DockPanel.Dock="Bottom" />
+          <ScrollViewer Margin="0,0,-12,0">
+            <StackPanel Margin="0,0,12,0">
+              <TextBlock Classes="etiqueta" Text="Nombre" />
+              <TextBox Text="{Binding Nombre}" IsReadOnly="{Binding Bloqueada}" MaxLength="100" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

@@ -38,7 +38,8 @@ public sealed record ArticuloVentaDto(
     decimal PorRecibir = 0,
     string? Proveedor = null,
     bool TieneFoto = false,
-    decimal Bonificacion = 0)
+    decimal Bonificacion = 0,
+    string? CodigoProveedor = null)
 {
     /// <summary>Lo que queda para vender: el stock menos lo comprometido en notas de pedido.</summary>
     public decimal Remanente => Stock - Comprometido;
@@ -322,13 +323,15 @@ public sealed record PendienteFacturarDto(
 
 /// <param name="ItemId">Va en NuevoItemDto.ItemOrigenId al facturar.</param>
 /// <param name="PrecioUnitario">El del pedido o remito, como se ve en la factura (con o sin IVA).</param>
+/// <param name="CodigosOrigen">Los que le da cada proveedor que lo trae, para buscarlo.</param>
 public sealed record ItemPendienteDto(
     long ItemId,
     decimal Pendiente,
     decimal PrecioUnitario,
     decimal Bonificacion,
     ArticuloVentaDto Articulo,
-    int Linea = 0);
+    int Linea = 0,
+    IReadOnlyList<string>? CodigosOrigen = null);
 
 /// <summary>Una fila de la planilla de notas de pedido.</summary>
 /// <param name="Pedido">Suma de lo pedido.</param>

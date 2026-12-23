@@ -38,12 +38,15 @@ public partial class FilaTramo : ObservableObject
 
 /// <summary>
 /// Tabla de precios: tramos de costo con el porcentaje que se suma para la lista pública, la de mecánicos y la mayorista.
-/// Se edita como una planilla y se guarda entera.
+/// Se edita como una planilla y se guarda entera. Abajo, los artículos con el precio que les queda en cada lista.
 /// </summary>
-public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
+/// <param name="veCostos">Sin esto quedan solo los artículos con sus precios de venta.</param>
+public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar, bool veCostos)
     : PestanaViewModel(Titulos.ListasPrecios, "Listas de precios por tramo de costo.")
 {
     public bool PuedeEditarTabla { get; } = puedeEditar;
+
+    public bool VeCostos { get; } = veCostos;
 
     public bool SoloLectura => !PuedeEditarTabla;
 
@@ -60,10 +63,77 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
     [ObservableProperty] private string? mensaje;
     [ObservableProperty] private string? error;
 
+    // ---------- Artículos ----------
+
+    public const int TamanoPagina = 50;
+
+    private int ultimaBusqueda;
+
+    /// <summary>La barra: código, código de origen o descripción.</summary>
+    [ObservableProperty]
+    private string busqueda = "";
+
+    [ObservableProperty]
+    private IReadOnlyList<ArticuloResumenDto> articulos = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoPagina))]
+    [NotifyCanExecuteChangedFor(nameof(AnteriorCommand), nameof(SiguienteCommand))]
+    private int total;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoPagina))]
+    [NotifyCanExecuteChangedFor(nameof(AnteriorCommand), nameof(SiguienteCommand))]
+    private int pagina = 1;
+
+    private int TotalPaginas => Math.Max(1, (Total + TamanoPagina - 1) / TamanoPagina);
+
+    public string TextoPagina => Total == 0 ? "Sin resultados" : $"Página {Pagina} de {TotalPaginas} · {Total} artículos";
+
+    [RelayCommand]
+    private Task BuscarAsync() => CargarArticulosAsync(1);
+
+    [RelayCommand(CanExecute = nameof(HayAnterior))]
+    private Task AnteriorAsync() => CargarArticulosAsync(Pagina - 1);
+
+    [RelayCommand(CanExecute = nameof(HaySiguiente))]
+    private Task SiguienteAsync() => CargarArticulosAsync(Pagina + 1);
+
+    private bool HayAnterior() => Pagina > 1;
+
+    private bool HaySiguiente() => Pagina < TotalPaginas;
+
+    private async Task CargarArticulosAsync(int numero)
+    {
+        var esta = ++ultimaBusqueda;
+        var r = await api.BuscarArticulosAsync(new FiltroArticulosDto(string.IsNullOrWhiteSpace(Busqueda) ? null : Busqueda.Trim(), Pagina: numero, Tamano: TamanoPagina));
+        if (esta != ultimaBusqueda)
+        {
+            return;
+        }
+
+        Error = r.Error;
+        if (r.Valor is { } hallados)
+        {
+            (Articulos, Total, Pagina) = (hallados.Items, hallados.Total, hallados.Pagina);
+        }
+    }
+
+    // ---------- Tramos ----------
+
     public async Task IniciarAsync()
     {
+        await CargarArticulosAsync(1);
+        if (VeCostos)
+        {
+            await CargarTramosAsync();
+        }
+    }
+
+    private async Task CargarTramosAsync()
+    {
         var resultado = await api.ListarTramosAsync();
-        Error = resultado.Error;
+        Error = resultado.Error ?? Error;
         Mostrar(resultado.Valor ?? []);
     }
 
@@ -99,6 +169,7 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
             if (resultado.Correcto)
             {
                 Mostrar(resultado.Valor!);
+                await CargarArticulosAsync(Pagina); // los precios cambiaron
                 Mensaje = "Tabla guardada. Los precios de los artículos ya usan los porcentajes nuevos.";
             }
         }
@@ -112,7 +183,8 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
     private Task DescartarAsync()
     {
         Mensaje = null;
-        return IniciarAsync();
+        Error = null;
+        return CargarTramosAsync();
     }
 
     private bool PuedeGuardar() => PuedeEditarTabla && Modificado && !Ocupado;

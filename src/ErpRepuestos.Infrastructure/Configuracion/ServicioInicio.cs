@@ -56,18 +56,26 @@ public sealed class ServicioInicio(
             Agregar("DeudaPorVencer", deudas.Count(d => d.VenceEn7Dias > 0), deudas.Sum(d => d.VenceEn7Dias));
         }
 
-        if (puede(Permisos.ComprasGestionar))
+        if (puede(Permisos.ComprasPagos))
         {
             var vencidas = await pagos.DeudasAsync(null, soloVencidas: true, ct);
             Agregar("PagosVencidos", vencidas.Count, vencidas.Sum(Vencido));
+        }
+
+        if (puede(Permisos.ComprasOrdenes))
+        {
             Agregar("OrdenesPendientes", (await compras.BuscarAsync(new FiltroComprasDto("OrdenCompra", Pendientes: true), ct)).Count);
             Agregar("Faltantes", (await compras.FaltantesAsync(null, false, ct)).Count);
         }
 
-        if (puede(Permisos.BancosGestionar))
+        if (puede(Permisos.ChequesTerceros))
         {
             var enCartera = await cheques.ListarAsync(new FiltroChequesDto("EnCartera", PorFecha: "Cheque", Hasta: hoy), ct);
             Agregar("ChequesParaDepositar", enCartera.Count, enCartera.Sum(c => c.Importe));
+        }
+
+        if (puede(Permisos.ChequesPropios))
+        {
             var propios = await bancos.PropiosAsync(new FiltroChequesPropiosDto(PorFecha: "Cheque", Hasta: hoy.AddDays(DiasDebito)), ct);
             Agregar("ChequesPorDebitarse", propios.Count, propios.Sum(c => c.Importe));
         }

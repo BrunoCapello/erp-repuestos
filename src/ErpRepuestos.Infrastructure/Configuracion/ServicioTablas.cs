@@ -88,6 +88,12 @@ public sealed class ServicioTablas(ErpDbContext contexto)
             return Resultado<ItemTablaDto>.Invalido("nombre", $"Ya existe \"{nombre}\".");
         }
 
+        var usados = await contexto.TablasAuxiliares.Where(t => t.Tipo == item.Tipo && t.Id != item.Id).Select(t => new { t.Codigo, t.Nombre }).ToListAsync(ct);
+        if (codigo is not null && usados.FirstOrDefault(u => string.Equals(u.Codigo, codigo, StringComparison.OrdinalIgnoreCase)) is { } otro)
+        {
+            return Resultado<ItemTablaDto>.Invalido("codigo", $"El código {codigo} ya es de \"{otro.Nombre}\".");
+        }
+
         if (datos.PorDefecto)
         {
             if (!item.Activo)
@@ -102,7 +108,7 @@ public sealed class ServicioTablas(ErpDbContext contexto)
         }
 
         item.Nombre = nombre;
-        item.Codigo = codigo;
+        item.Codigo = codigo ?? item.Codigo ?? ItemTabla.CodigosLibres(usados.Select(u => u.Codigo)).First();
         item.PorDefecto = datos.PorDefecto;
         return null;
     }

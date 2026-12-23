@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:ar="using:ErpRepuestos.Contratos.Articulos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaBuscadorArticulo"
+             x:DataType="vm:BuscadorArticuloViewModel">
+  <StackPanel Spacing="2">
+    <Panel>
+      <TextBox x:Name="Texto" Text="{Binding Texto}" PlaceholderText="{x:Static vm:BuscadorArticuloViewModel.Ayuda}" HorizontalAlignment="Stretch">
+        <TextBox.InnerLeftContent>
+          <PathIcon Data="{StaticResource Icono.Buscar}" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <Popup IsOpen="{Binding MostrarCoincidencias, Mode=TwoWay}" PlacementTarget="{Binding #Texto}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+        <Border Classes="modal" Padding="6" Width="860" MaxHeight="340">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Elegí el artículo con las flechas y Enter. Esc vuelve." Foreground="#666" Margin="12,2,0,6" />
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="80,130,*,170,110" Margin="12,0,12,4">
+              <Grid.Styles>
+                <Style Selector="TextBlock">
+                  <Setter Property="Foreground" Value="#555" />
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                </Style>
+              </Grid.Styles>
+              <TextBlock Text="Código" />
+              <TextBlock Grid.Column="1" Text="Cód. origen" />
+              <TextBlock Grid.Column="2" Text="Descripción" />
+              <TextBlock Grid.Column="3" Text="Proveedor" />
+              <TextBlock Grid.Column="4" Text="Marca" />
+            </Grid>
+            <ListBox x:Name="Coincidencias" ItemsSource="{Binding Coincidencias}" SelectedItem="{Binding Coincidencia}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="ar:ArticuloResumenDto">
+                  <Grid ColumnDefinitions="80,130,*,170,110">
+                    <TextBlock Text="{Binding Codigo}" />
+                    <TextBlock Grid.Column="1" Text="{Binding CodigoProveedor}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding Proveedor}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="4" Text="{Binding Marca}" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+      </Popup>
+    </Panel>
+    <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </StackPanel>
+</UserControl>

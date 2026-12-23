@@ -1,5 +1,19 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:ErpRepuestos.Client.Comportamientos">
+  <!-- En todas las listas desplegables se busca escribiendo. Sin virtualizar: la búsqueda esconde renglones. -->
+  <Style Selector="ComboBox">
+    <Setter Property="c:Buscable.Activo" Value="True" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="AutoCompleteBox">
+    <Setter Property="c:Buscable.Activo" Value="True" />
+  </Style>
+
   <!--
     Convenciones de botones:
     - "icono": solo el ícono, para acciones frecuentes de la barra de herramientas. Siempre llevan ToolTip.Tip.
@@ -60,11 +74,16 @@
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="BoxShadow" Value="0 6 24 0 #55000000" />
     <Setter Property="Padding" Value="16" />
+    <Setter Property="c:Movible.Activo" Value="True" />
   </Style>
   <!-- Título chico arriba de un campo -->
   <Style Selector="TextBlock.campo">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Foreground" Value="#6A7380" />
+  </Style>
+  <!-- En las fichas, lo que no se puede cambiar se ve gris. -->
+  <Style Selector="Border.ficha TextBox[IsReadOnly=True] /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#F0F2F5" />
   </Style>
   <Style Selector="Border.pregunta">
     <Setter Property="Background" Value="#FFF4D6" />
@@ -218,5 +237,9 @@
   <Style Selector="Button.grupo TextBlock">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="FontSize" Value="13" />
+  </Style>
+  <!-- Con el renglón cargado la celda del código es angosta: sin el texto de ayuda, que quedaría cortado. -->
+  <Style Selector="TextBox.cargado /template/ TextBlock#PART_Placeholder">
+    <Setter Property="Opacity" Value="0" />
   </Style>
 </Styles>

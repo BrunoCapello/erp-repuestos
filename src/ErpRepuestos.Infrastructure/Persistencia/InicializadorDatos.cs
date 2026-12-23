@@ -81,7 +81,7 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
     {
         if (!await contexto.TablasAuxiliares.AnyAsync(t => t.Tipo == tipo, ct))
         {
-            contexto.TablasAuxiliares.Add(new ItemTabla { Tipo = tipo, Nombre = nombre, PorDefecto = true });
+            contexto.TablasAuxiliares.Add(new ItemTabla { Tipo = tipo, Codigo = "1", Nombre = nombre, PorDefecto = true });
             await contexto.SaveChangesAsync(ct);
         }
     }
@@ -96,7 +96,7 @@ public sealed class InicializadorDatos(ErpDbContext contexto, RoleManager<Rol> r
 
         string[] bancos = ["Nación", "Provincia de Buenos Aires", "Ciudad", "Galicia", "Santander", "BBVA", "Macro", "Credicoop", "ICBC", "Patagonia",
             "Supervielle", "Comafi", "Hipotecario", "Bancor (Córdoba)", "Mercado Pago"];
-        contexto.TablasAuxiliares.AddRange(bancos.Select(b => new ItemTabla { Tipo = TipoTabla.Banco, Nombre = b }));
+        contexto.TablasAuxiliares.AddRange(bancos.Zip(ItemTabla.CodigosLibres([]), (b, codigo) => new ItemTabla { Tipo = TipoTabla.Banco, Codigo = codigo, Nombre = b }));
         await contexto.SaveChangesAsync(ct);
     }
 

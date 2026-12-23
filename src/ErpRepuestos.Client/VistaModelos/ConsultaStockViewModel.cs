@@ -19,13 +19,18 @@ public sealed record FilaStock(StockArticuloDto Dato)
 /// Consulta de stock (inventario valorizado): filtros con "Todos" al lado, como en Artículos,
 /// qué stock mostrar (menor, igual o mayor a cero) y el total valorizado al costo en pesos.
 /// </summary>
-public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArticulos)
-    : PestanaViewModel(Titulos.ConsultaStock, "Stock por artículo y depósito, valorizado al costo."), IExportable
+/// <param name="veCostos">Sin esto se ve el stock sin valorizar.</param>
+public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArticulos, bool veCostos)
+    : PestanaViewModel(Titulos.ConsultaStock, veCostos ? "Stock por artículo y depósito, valorizado al costo." : "Stock por artículo y depósito."), IExportable
 {
     public static IReadOnlyList<OpcionTexto> Costos { get; } = [new("", "Reposición"), new("UltimaCompra", "Última compra")];
 
+    public bool VeCostos => veCostos;
+
     private int ultimaConsulta;
 
+    /// <summary>La barra: código, código de origen o descripción.</summary>
+    public FiltroCampo FiltroTexto { get; } = new();
     public FiltroRango<string> FiltroCodigo { get; } = new();
     public FiltroLista FiltroMarca { get; } = new("marca");
     public FiltroLista FiltroFamilia { get; } = new("familia");
@@ -53,11 +58,13 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
 
     [ObservableProperty] private FilaStock? seleccionada;
 
-    public string TextoTotal => Resultado is null ? "" : Resultado.Total.ToString("C2", CultureInfo.CurrentCulture);
+    public string TextoTotal => Resultado?.Total is not { } total ? "" : total.ToString("C2", CultureInfo.CurrentCulture);
 
     public string TextoResumen => Resultado switch
     {
         null => "",
+        { Items.Count: 0 } when FiltroTexto.Valor is not null && (MenorACero || IgualACero || MayorACero) && !(MenorACero && IgualACero && MayorACero)
+            => "0 artículos. Puede que exista con otro stock: probá con las otras tildes de \"Con stock\".",
         { Items.Count: 1 } r => Resumen("1 artículo", r),
         var r => Resumen($"{r.Items.Count} artículos", r),
     };
@@ -93,6 +100,7 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
     [RelayCommand]
     private async Task LimpiarFiltrosAsync()
     {
+        FiltroTexto.Todos = true;
         FiltroCodigo.Todos = true;
         FiltroMarca.Todos = true;
         FiltroFamilia.Todos = true;
@@ -125,7 +133,7 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
             var respuesta = await api.ConsultarStockAsync(new FiltroStockDto(
                 desde, hasta, FiltroMarca.Id, FiltroFamilia.Id, FiltroRubro.Id, FiltroDeposito.Id,
                 MenorACero ? true : null, IgualACero ? true : null, MayorACero ? true : null,
-                Fecha is { } dia && dia.Date < DateTime.Today ? DateOnly.FromDateTime(dia) : null, Costo.Valor.Length == 0 ? null : Costo.Valor));
+                Fecha is { } dia && dia.Date < DateTime.Today ? DateOnly.FromDateTime(dia) : null, Costo.Valor.Length == 0 ? null : Costo.Valor, FiltroTexto.Valor));
             if (esta != Volatile.Read(ref ultimaConsulta))
             {
                 return;
@@ -158,8 +166,9 @@ public partial class ConsultaStockViewModel(IApiStock api, IApiArticulos apiArti
     }
 
     TablaExportable? IExportable.Exportar() => Resultado is null ? null : new TablaExportable("Stock",
-        ["Código", "Descripción", "Rubro", "Stock", "En tránsito", "Costo unitario", "Valorizado"],
-        Resultado.Items.Select(i => new object?[] { i.Codigo, i.Descripcion, i.Rubro, i.Stock, i.EnTransito, i.CostoUnitario, i.Valorizado }).ToList());
+        ["Código", "Cód. origen", "Descripción", "Proveedor", "Rubro", "Stock", "En tránsito", .. veCostos ? new[] { "Costo unitario", "Valorizado" } : []],
+        Resultado.Items.Select(i => (object?[])[i.Codigo, i.CodigoProveedor, i.Descripcion, i.Proveedor, i.Rubro, i.Stock, i.EnTransito,
+            .. veCostos ? new object?[] { i.CostoUnitario, i.Valorizado } : []]).ToList());
 
     private static string Resumen(string articulos, ConsultaStockDto r) =>
         r.SinCosto == 0 ? articulos : $"{articulos} · {r.SinCosto} sin costo (no suman al total)";

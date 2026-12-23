@@ -48,7 +48,7 @@ public sealed class ProveedoresPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(b
     [Fact]
     public async Task Alta_y_edicion_desde_la_pantalla()
     {
-        var vm = new ProveedoresViewModel(new ClienteApi(Admin));
+        var vm = new ProveedoresViewModel(new ClienteApi(Admin), puedeEditar: true);
         await vm.IniciarAsync();
         vm.NuevoCommand.Execute(null);
         vm.RazonSocial = "Cubiertas La Rueda";
@@ -62,14 +62,13 @@ public sealed class ProveedoresPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(b
         Assert.False(vm.Editando);
         Assert.Equal((45, 12.5m, "20-12345678-6"), (vm.Ficha!.Datos.DiasVencimiento, vm.Ficha.Datos.Bonificacion, vm.Cuit));
 
-        vm.EditarCommand.Execute(null);
         vm.RazonSocial = "";
         await vm.GuardarCommand.ExecuteAsync(null);
         Assert.Contains("razón social", vm.Error);
 
         vm.CancelarCommand.Execute(null);
         Assert.Equal("Cubiertas La Rueda", vm.RazonSocial);
-        await vm.DarDeBajaCommand.ExecuteAsync(null);
+        await vm.ConfirmarCommand.ExecuteAsync(null);
         Assert.False(vm.Seleccionado!.Activo);
         Assert.True(vm.ReactivarCommand.CanExecute(null));
     }

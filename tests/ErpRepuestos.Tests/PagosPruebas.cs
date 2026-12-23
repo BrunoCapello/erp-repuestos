@@ -208,6 +208,9 @@ public sealed class PagosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.DoesNotContain(vm.Medios.Renglones, r => r.EsTarjeta);
 
         vm.Medios.ElegirCartera();
+        Assert.Equal("", vm.Medios.EnCartera.Single(c => c.Dato.Numero == "80001").Condicion);
+        var marcas = new ChequeElegible(vm.Medios.EnCartera[0].Dato with { Datos = new(NoALaOrden: true, Cruzado: true) });
+        Assert.Equal((true, "No a la orden, Cruzado"), (marcas.NoALaOrden, marcas.Condicion));
         vm.Medios.EnCartera.Single(c => c.Dato.Numero == "80001").Marcado = true;
         Assert.Equal(250, vm.Medios.TotalMarcado);
         vm.Medios.AceptarCartera();

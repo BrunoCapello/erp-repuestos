@@ -1,55 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
-             xmlns:a="using:ErpRepuestos.Contratos.Configuracion"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             xmlns:b="using:ErpRepuestos.Client.Comportamientos"
              x:Class="ErpRepuestos.Client.Vistas.VistaTablas"
              x:DataType="vm:TablasViewModel">
-  <ItemsControl ItemsSource="{Binding Tablas}" Margin="12">
-    <ItemsControl.ItemsPanel>
-      <ItemsPanelTemplate>
-        <UniformGrid Rows="1" />
-      </ItemsPanelTemplate>
-    </ItemsControl.ItemsPanel>
-    <ItemsControl.ItemTemplate>
-      <DataTemplate x:DataType="vm:TablaAuxiliar">
-        <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,12,0">
-          <DockPanel>
-            <TextBlock DockPanel.Dock="Top" Text="{Binding Titulo}" FontSize="16" FontWeight="SemiBold" />
-            <TextBlock DockPanel.Dock="Top" Text="{Binding Ayuda}" Foreground="#666" FontSize="12" TextWrapping="Wrap" MinHeight="34" Margin="0,2,0,8" />
-            <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
-              <Grid ColumnDefinitions="80,6,*">
-                <TextBox Text="{Binding Codigo}" PlaceholderText="Código" MaxLength="20" />
-                <TextBox Grid.Column="2" Text="{Binding Nombre}" PlaceholderText="Nombre" MaxLength="100" />
-              </Grid>
-              <CheckBox IsChecked="{Binding PorDefecto}" Content="Viene elegida en un comprobante nuevo" IsVisible="{Binding TienePorDefecto}" />
-              <StackPanel Orientation="Horizontal" Spacing="2">
-                <Button Classes="icono" ToolTip.Tip="Agregar como nueva" Command="{Binding AgregarCommand}">
-                  <PathIcon Data="{StaticResource Icono.Nuevo}" />
-                </Button>
-                <Button Classes="icono" ToolTip.Tip="Guardar los cambios del elegido" Command="{Binding GuardarCommand}">
-                  <PathIcon Data="{StaticResource Icono.Guardar}" />
-                </Button>
-                <Button Classes="icono" ToolTip.Tip="Dar de baja o reactivar el elegido" Command="{Binding CambiarActivoCommand}">
-                  <PathIcon Data="{StaticResource Icono.Borrar}" />
-                </Button>
-              </StackPanel>
-              <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            </StackPanel>
-            <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Seleccionado}" Background="Transparent">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="a:ItemTablaDto">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="{Binding Codigo}" Foreground="#666" IsVisible="{Binding Codigo, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Text="{Binding Nombre}" />
-                    <TextBlock Text="(por defecto)" Foreground="#0F5FB8" IsVisible="{Binding PorDefecto}" />
-                    <TextBlock Text="(de baja)" Foreground="#888" IsVisible="{Binding !Activo}" />
-                  </StackPanel>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </DockPanel>
-        </Border>
+  <TabControl ItemsSource="{Binding Tablas}" Padding="0" Margin="12,4,12,0">
+    <TabControl.Styles>
+      <Style Selector="TabItem">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="10,0" />
+      </Style>
+    </TabControl.Styles>
+    <TabControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:PestanaViewModel">
+        <TextBlock Text="{Binding Titulo}" />
       </DataTemplate>
-    </ItemsControl.ItemTemplate>
-  </ItemsControl>
+    </TabControl.ItemTemplate>
+  </TabControl>
 </UserControl>
