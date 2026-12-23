@@ -279,6 +279,25 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
         _ => CondicionIva.ConsumidorFinal,
     };
 
+    /// <summary>Qué archivo de foto tiene enlazado cada artículo.</summary>
+    public async Task<IReadOnlyList<FotoOrigen>> LeerFotosAsync(CancellationToken ct = default)
+    {
+        await using var conexion = new FbConnection(cadenaConexion);
+        await conexion.OpenAsync(ct);
+        await using var comando = new FbCommand("SELECT CODIGOPARTICULAR, FOTO FROM ARTICULOS WHERE FOTO IS NOT NULL AND FOTO <> ''", conexion);
+        await using var lector = await comando.ExecuteReaderAsync(ct);
+        var fotos = new List<FotoOrigen>();
+        while (await lector.ReadAsync(ct))
+        {
+            if (Texto(lector, 0) is { Length: > 0 } codigo && Texto(lector, 1) is { Length: > 0 } ruta)
+            {
+                fotos.Add(new FotoOrigen(codigo, ruta));
+            }
+        }
+
+        return fotos;
+    }
+
     private static string? Texto(FbDataReader lector, int i) => lector.IsDBNull(i) ? null : Convert.ToString(lector.GetValue(i), CultureInfo.InvariantCulture)?.Trim();
 
     private static decimal? Numero(FbDataReader lector, int i) =>

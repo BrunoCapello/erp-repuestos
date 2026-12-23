@@ -8,5 +8,10 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FirebirdSql.Data.FirebirdClient" />
+    <PackageReference Include="SkiaSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Las fotos se achican igual que cuando se cargan desde el programa. -->
+    <Compile Include="..\ErpRepuestos.Client\Servicios\Fotos.cs" Link="Fotos.cs" />
   </ItemGroup>
 </Project>

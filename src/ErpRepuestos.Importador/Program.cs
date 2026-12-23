@@ -1,3 +1,4 @@
+using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Importador;
 using ErpRepuestos.Infrastructure;
 using ErpRepuestos.Infrastructure.Auditoria;
@@ -7,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 // Uso:
 //   ErpRepuestos.Importador --flexxus "<conexión Firebird>" --erp "<conexión PostgreSQL>" [--flexxus-compras "<conexión Firebird>"] [--tramos] [--aplicar]
 // Sin --aplicar solo simula: muestra qué haría y no cambia nada.
+//   ErpRepuestos.Importador --fotos "<carpeta>" --erp "<conexión PostgreSQL>" [--flexxus "<conexión Firebird>"] [--por-nombre] [--aplicar]
+// Con --fotos carga solo las fotos: no toca artículos, clientes ni stock.
 // Con --tramos no se copian los márgenes de cada artículo (los precios salen de la tabla por tramos).
 
 var opciones = Argumentos.Leer(args);
@@ -19,19 +22,29 @@ if (opciones is null)
           --flexxus-compras  la segunda base (DB-MLT...), para que el último ingreso de cada artículo cuente también esas compras
           --tramos   no copia el margen de cada artículo: los precios salen de la tabla por tramos
           --aplicar  graba los cambios (sin esto, solo simula)
+
+        Solo las fotos: ErpRepuestos.Importador --fotos "<carpeta>" --erp "<conexión PostgreSQL>" [--flexxus "<conexión Firebird>"] [--por-nombre] [--aplicar]
+          --fotos       la carpeta, de esta PC o de la red (ej. "C:\Fotos")
+          --flexxus     usa las fotos que cada artículo tiene enlazadas
+          --por-nombre  usa también los archivos cuyo nombre empieza con el código del artículo (ej. "2832 Bujia.jpg")
         """);
     return 1;
 }
-
-Console.WriteLine("Leyendo Flexxus...");
-var origen = await new LectorFlexxus(opciones.Flexxus, opciones.Compras).LeerAsync();
-Console.WriteLine($"  {origen.Articulos.Count} artículos, {origen.Clientes?.Count ?? 0} clientes, {origen.Proveedores?.Count ?? 0} proveedores, dólar {origen.CotizacionDolar}");
 
 var servicios = new ServiceCollection();
 servicios.AgregarInfraestructura(opciones.Erp);
 servicios.AddScoped<IUsuarioActual, UsuarioMigracion>();
 await using var proveedor = servicios.BuildServiceProvider();
 await using var alcance = proveedor.CreateAsyncScope();
+if (opciones.Fotos is not null)
+{
+    return await ImportarFotosAsync(opciones, alcance.ServiceProvider.GetRequiredService<ServicioMigracionFotos>());
+}
+
+Console.WriteLine("Leyendo Flexxus...");
+var origen = await new LectorFlexxus(opciones.Flexxus!, opciones.Compras).LeerAsync();
+Console.WriteLine($"  {origen.Articulos.Count} artículos, {origen.Clientes?.Count ?? 0} clientes, {origen.Proveedores?.Count ?? 0} proveedores, dólar {origen.CotizacionDolar}");
+
 var informe = await alcance.ServiceProvider.GetRequiredService<ServicioMigracion>()
     .ImportarAsync(origen, new OpcionesMigracion(!opciones.Tramos, Simular: !opciones.Aplicar));
 
@@ -49,17 +62,60 @@ foreach (var aviso in informe.Avisos)
 
 return 0;
 
+static async Task<int> ImportarFotosAsync(Argumentos opciones, ServicioMigracionFotos servicio)
+{
+    if (!Directory.Exists(opciones.Fotos))
+    {
+        Console.Error.WriteLine($"No encuentro la carpeta {opciones.Fotos}");
+        return 1;
+    }
+
+    var enlazadas = opciones.Flexxus is null ? [] : await new LectorFlexxus(opciones.Flexxus).LeerFotosAsync();
+    Console.WriteLine($"Buscando fotos en {opciones.Fotos}...");
+    var informe = await servicio.ImportarAsync(opciones.Fotos, enlazadas, new OpcionesFotos(opciones.PorNombre, Simular: !opciones.Aplicar), Fotos.Preparar,
+        (van, son) =>
+        {
+            if (van % 50 == 0 || van == son)
+            {
+                Console.WriteLine($"  {van} de {son}");
+            }
+        });
+
+    Console.WriteLine(informe.Simulado ? "SIMULACIÓN (no se grabó nada; usá --aplicar para grabar):" : "Fotos cargadas:");
+    Console.WriteLine($"  Imágenes en la carpeta: {informe.Archivos}");
+    Console.WriteLine($"  Fotos para cargar: {informe.Elegidas.Count} ({informe.Elegidas.Count(e => e.Enlazada)} enlazadas en Flexxus, {informe.Elegidas.Count(e => !e.Enlazada)} por el nombre)");
+    Console.WriteLine($"  Artículos que ya tenían foto (no se tocan): {informe.YaTenian}");
+    Console.WriteLine($"  Enlazadas en Flexxus, sin el archivo en la carpeta: {informe.NoEncontradas.Count}");
+    foreach (var f in informe.NoEncontradas)
+    {
+        Console.WriteLine($"    {f.Codigo}: {f.Ruta}");
+    }
+
+    foreach (var f in informe.Fallidas)
+    {
+        Console.WriteLine($"  Aviso: no se pudo leer {f.Archivo} (artículo {f.Codigo})");
+    }
+
+    // Para revisarlas en Excel antes de grabar.
+    const string lista = "fotos-importadas.csv";
+    string Celda(string texto) => $"\"{texto.Replace("\"", "\"\"")}\"";
+    await File.WriteAllLinesAsync(lista, ["Código;Descripción;Cómo;Archivo", .. informe.Elegidas.Select(e =>
+        string.Join(';', Celda(e.Codigo), Celda(e.Descripcion), e.Enlazada ? "Flexxus" : "Nombre", Celda(e.Archivo)))], new System.Text.UTF8Encoding(true));
+    Console.WriteLine($"  El detalle quedó en {Path.GetFullPath(lista)}");
+    return 0;
+}
+
 sealed class UsuarioMigracion : IUsuarioActual
 {
     public string Nombre => "migracion";
 }
 
-sealed record Argumentos(string Flexxus, string Erp, string? Compras, bool Tramos, bool Aplicar)
+sealed record Argumentos(string? Flexxus, string Erp, string? Compras, bool Tramos, bool Aplicar, string? Fotos, bool PorNombre)
 {
     public static Argumentos? Leer(string[] args)
     {
-        string? flexxus = null, erp = null, compras = null;
-        bool tramos = false, aplicar = false;
+        string? flexxus = null, erp = null, compras = null, fotos = null;
+        bool tramos = false, aplicar = false, porNombre = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -67,12 +123,16 @@ sealed record Argumentos(string Flexxus, string Erp, string? Compras, bool Tramo
                 case "--flexxus" when i + 1 < args.Length: flexxus = args[++i]; break;
                 case "--erp" when i + 1 < args.Length: erp = args[++i]; break;
                 case "--flexxus-compras" when i + 1 < args.Length: compras = args[++i]; break;
+                case "--fotos" when i + 1 < args.Length: fotos = args[++i]; break;
+                case "--por-nombre": porNombre = true; break;
                 case "--tramos": tramos = true; break;
                 case "--aplicar": aplicar = true; break;
                 default: return null;
             }
         }
 
-        return flexxus is null || erp is null ? null : new Argumentos(flexxus, erp, compras, tramos, aplicar);
+        // Para las fotos alcanza con Flexxus o con los nombres; para lo demás, Flexxus es obligatorio.
+        var faltaOrigen = flexxus is null && !(fotos is not null && porNombre);
+        return faltaOrigen || erp is null ? null : new Argumentos(flexxus, erp, compras, tramos, aplicar, fotos, porNombre);
     }
 }

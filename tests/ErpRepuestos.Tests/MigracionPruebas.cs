@@ -237,4 +237,53 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     }
 
     private static ErpDbContext Contexto(AsyncServiceScope alcance) => alcance.ServiceProvider.GetRequiredService<ErpDbContext>();
+
+    [Fact]
+    public async Task Las_fotos_se_toman_de_una_carpeta_y_solo_las_de_algun_articulo()
+    {
+        var origen = new DatosOrigen([A("6100", "Filtro con foto enlazada"), A("6095", "Filtro sin foto"), A("6200", "Lampara por nombre"), A("6300", "Foto rota")], null);
+        await using var alcance = servicios.CreateAsyncScope();
+        await alcance.ServiceProvider.GetRequiredService<ServicioMigracion>().ImportarAsync(origen, new OpcionesMigracion(true, Simular: false), Ct);
+        var servicio = alcance.ServiceProvider.GetRequiredService<ServicioMigracionFotos>();
+
+        var carpeta = Directory.CreateTempSubdirectory("fotos-prueba").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(carpeta, "sub"));
+            using var imagen = new SkiaSharp.SKBitmap(2000, 1000);
+            var jpg = imagen.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 80).ToArray();
+            foreach (var nombre in new[] { "6095 Filtro.JPG", "sub/6200 - Lampara.jpg", "6999 No existe.jpg", "Local del negocio.jpg" })
+            {
+                await File.WriteAllBytesAsync(Path.Combine(carpeta, nombre), jpg, Ct);
+            }
+
+            await File.WriteAllTextAsync(Path.Combine(carpeta, "6300.jpg"), "no es una imagen", Ct);
+            // La foto que se llama 6095 está enlazada a 6100: no se le da a 6095.
+            FotoOrigen[] enlazadas = [new("6100", @"\\SERVIDOR\Fotos\6095 filtro.jpg"), new("6200", @"\\SERVIDOR\Fotos\perdida.jpg")];
+            Task<InformeFotos> Importar(bool simular, bool porNombre = true) =>
+                servicio.ImportarAsync(carpeta, enlazadas, new OpcionesFotos(porNombre, simular), Client.Servicios.Fotos.Preparar, ct: Ct);
+
+            Assert.Equal("6100", Assert.Single((await Importar(simular: true, porNombre: false)).Elegidas).Codigo);
+            var simulacion = await Importar(simular: true);
+            Assert.Equal((5, 3), (simulacion.Archivos, simulacion.Elegidas.Count));
+
+            var informe = await Importar(simular: false);
+            Assert.Equal([("6100", true), ("6200", false)], informe.Elegidas.Select(e => (e.Codigo, e.Enlazada)));
+            Assert.Equal("6300", Assert.Single(informe.Fallidas).Codigo);
+            Assert.Equal("6200", Assert.Single(informe.NoEncontradas).Codigo);
+
+            var contexto = alcance.ServiceProvider.GetRequiredService<ErpDbContext>();
+            var foto = await contexto.FotosArticulo.AsNoTracking().SingleAsync(f => contexto.Articulos.Any(a => a.Id == f.ArticuloId && a.Codigo == "6100"), Ct);
+            using var guardada = SkiaSharp.SKBitmap.Decode(foto.Datos);
+            Assert.Equal((1200, 600), (guardada.Width, guardada.Height));
+
+            // De nuevo: las que ya están no se tocan.
+            var segunda = await Importar(simular: false);
+            Assert.Equal((0, 2), (segunda.Elegidas.Count, segunda.YaTenian));
+        }
+        finally
+        {
+            Directory.Delete(carpeta, recursive: true);
+        }
+    }
 }
