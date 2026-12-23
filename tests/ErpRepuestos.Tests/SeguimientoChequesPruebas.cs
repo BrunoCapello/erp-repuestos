@@ -166,7 +166,8 @@ public sealed class SeguimientoChequesPruebas(BaseDeDatosDePrueba bd) : PruebasC
         await EsperarAsync(() => sucursales.Bancos.Any(b => b.Codigo == "920"));
 
         sucursales.Banco = sucursales.Bancos.Single(b => b.Codigo == "920");
-        await EsperarAsync(() => sucursales.Items.Count == 0);
+        await EsperarAsync(() => !sucursales.Ocupado); // "Nuevo" se habilita al terminar de traer las del banco
+        Assert.Empty(sucursales.Items);
         sucursales.NuevoCommand.Execute(null);
         (sucursales.Codigo, sucursales.Nombre) = ("1", "Casa central");
         await sucursales.GuardarCommand.ExecuteAsync(null);
