@@ -46,14 +46,16 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     [Fact]
     public async Task Importa_articulos_clasificaciones_stock_y_cotizacion_y_se_puede_repetir()
     {
+        // Rubro y marca propios: las pruebas comparten la base y corren en cualquier orden.
+        static ArticuloOrigen Propio(ArticuloOrigen a) => a with { Rubro = "CUBIERTAS", Marca = "MARCA NUEVA" };
         var datos = new DatosOrigen(
         [
-            A("7001", "Cubierta  delantera   2.75-18", stock: 12) with
+            Propio(A("7001", "Cubierta  delantera   2.75-18", stock: 12)) with
             {
                 DescuentoMaximoPublico = 17, DescuentoMaximoMayorista = 3, DescuentoMaximoMecanicos = 0,
             },
-            A("7002", "Cámara 300-17", stock: 4.5m, moneda: Moneda.Dolares, costo: 1.234567m, margen: 140),
-            A("7003", "Artículo viejo", activo: false),
+            Propio(A("7002", "Cámara 300-17", stock: 4.5m, moneda: Moneda.Dolares, costo: 1.234567m, margen: 140)),
+            Propio(A("7003", "Artículo viejo", activo: false)),
         ], 1500);
 
         var simulado = await Importar(datos, new OpcionesMigracion(Simular: true));
@@ -71,7 +73,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
             var contexto = Contexto(alcance);
             var cubierta = await contexto.Articulos.Include(a => a.Rubro).Include(a => a.Marca).SingleAsync(a => a.Codigo == "7001", Ct);
             Assert.Equal("Cubierta delantera 2.75-18", cubierta.Descripcion);
-            Assert.Equal(("FRENOS", "MARCA UNO", 50m, 25m, 40m), (cubierta.Rubro!.Nombre, cubierta.Marca!.Nombre, cubierta.MargenPublico!.Value, cubierta.MargenMayorista!.Value, cubierta.MargenMecanicos!.Value));
+            Assert.Equal(("CUBIERTAS", "MARCA NUEVA", 50m, 25m, 40m), (cubierta.Rubro!.Nombre, cubierta.Marca!.Nombre, cubierta.MargenPublico!.Value, cubierta.MargenMayorista!.Value, cubierta.MargenMecanicos!.Value));
             var camara = await contexto.Articulos.SingleAsync(a => a.Codigo == "7002", Ct);
             Assert.Equal((Moneda.Dolares, 1.2346m), (camara.MonedaCosto, camara.Costo));
             Assert.False((await contexto.Articulos.SingleAsync(a => a.Codigo == "7003", Ct)).Activo);
@@ -88,7 +90,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         // Volver a correrlo no cambia nada; si cambió el stock en el origen, se ajusta solo la diferencia.
         var repetido = await Importar(datos, new OpcionesMigracion());
         Assert.Equal((0, 0, 3, 0, false), (repetido.ArticulosNuevos, repetido.ArticulosActualizados, repetido.ArticulosSinCambios, repetido.AjustesDeStock, repetido.CotizacionCargada));
-        var conCambios = await Importar(datos with { Articulos = [A("7001", "Cubierta delantera 2.75-18", stock: 10), datos.Articulos[1], datos.Articulos[2]] }, new OpcionesMigracion());
+        var conCambios = await Importar(datos with { Articulos = [Propio(A("7001", "Cubierta delantera 2.75-18", stock: 10)), datos.Articulos[1], datos.Articulos[2]] }, new OpcionesMigracion());
         Assert.Equal(1, conCambios.AjustesDeStock);
     }
 
