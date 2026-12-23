@@ -15,8 +15,8 @@ public sealed class ServicioEtiquetas(ErpDbContext contexto)
     public async Task<DatosEtiquetasDto> ObtenerAsync(CancellationToken ct = default)
     {
         var formato = await contexto.FormatosEtiquetas.AsNoTracking().OrderBy(f => f.CreadoEn).FirstOrDefaultAsync(ct);
-        var empresa = await contexto.Empresas.AsNoTracking().OrderBy(e => e.CreadoEn).Select(e => new { e.Nombre, e.Logo }).FirstOrDefaultAsync(ct);
-        return new DatosEtiquetasDto(formato is null ? new FormatoEtiquetasDto() : ADto(formato), empresa?.Nombre ?? "", empresa?.Logo);
+        var empresa = await contexto.Empresas.AsNoTracking().OrderBy(e => e.CreadoEn).Select(e => new { e.Nombre, e.Logo, e.PrefijoCodigo }).FirstOrDefaultAsync(ct);
+        return new DatosEtiquetasDto(formato is null ? new FormatoEtiquetasDto() : ADto(formato), empresa?.Nombre ?? "", empresa?.Logo, empresa?.PrefijoCodigo ?? "");
     }
 
     public async Task<Resultado<FormatoEtiquetasDto>> GuardarAsync(FormatoEtiquetasDto d, CancellationToken ct = default)

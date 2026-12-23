@@ -4,6 +4,7 @@ using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Client.VistaModelos;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Clientes;
+using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Domain.Ventas;
@@ -72,6 +73,32 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         Assert.Equal("Contado", vm.UltimoComprobante.CondicionVenta);
         Assert.False(Assert.Single(vm.Renglones).Cargado);
         Assert.Contains("grabado", vm.Mensaje);
+    }
+
+    [Fact]
+    public async Task En_el_cobro_se_ofrece_el_saldo_a_favor_y_nunca_usa_mas_de_lo_que_hay()
+    {
+        var taller = await ClienteAsync("Taller de pantalla con saldo", "Monotributo");
+        var articulo = await ArticuloAsync("CADENA PANTALLA SALDO", 1000, 100);
+        (await http.PostAsJsonAsync("/recibos", new NuevoReciboDto(taller.Id, [], [new("Efectivo", 420)]), Ct)).EnsureSuccessStatusCode();
+        var vm = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.Factura);
+        vm.Buscador.Texto = taller.Codigo;
+        await vm.Buscador.BuscarAsync();
+        Assert.Equal(("Saldo a favor", 420m.ToString("C2")), (vm.RotuloSaldo, vm.TextoSaldo));
+
+        vm.Renglones[0].Codigo = articulo.Codigo;
+        await vm.BuscarArticuloAsync(vm.Renglones[0]);
+        await vm.ConfirmarAsync();
+        var saldo = vm.Medios.Primero(MedioPago.SaldoAFavor);
+        vm.Medios.Completar(saldo);
+        Assert.Equal((420m, 2000m), (saldo.Monto, vm.Medios.Diferencia));
+        var retencion = vm.Medios.Primero(MedioPago.Retencion);
+        Assert.Equal("Ingresos Brutos", retencion.Detalle);
+        (retencion.Monto, retencion.Numero) = (50, "123");
+        vm.Medios.Completar(vm.Medios.Primero(MedioPago.Efectivo));
+        await vm.CerrarComprobanteAsync();
+        Assert.Null(vm.Error);
+        Assert.Equal(0m, (await cliente.SaldoCuentaCorrienteAsync(taller.Id)).Valor!.AFavor);
     }
 
     [Fact]

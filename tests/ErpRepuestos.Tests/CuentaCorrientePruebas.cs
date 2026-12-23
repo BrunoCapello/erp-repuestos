@@ -70,6 +70,36 @@ public sealed class CuentaCorrientePruebas(BaseDeDatosDePrueba bd) : PruebasConA
     }
 
     [Fact]
+    public async Task Una_factura_de_contado_se_paga_con_retencion_y_saldo_a_favor()
+    {
+        var articulo = await ArticuloAsync("Corona con saldo");
+        var cliente = await ClienteAsync("Taller con saldo", "Monotributo", cuentaCorriente: true);
+        await EnviarAsync<ReciboDto>("/recibos", new NuevoReciboDto(cliente.Id, [], [Efectivo(500)]));
+        await EnviarAsync<ReciboDto>("/recibos", new NuevoReciboDto(cliente.Id, [], [Efectivo(700)]));
+        var saldo = await LeerAsync<SaldoClienteDto>($"/ventas/clientes/{cliente.Id}/saldo");
+        Assert.Equal((-1200m, 1200m), (saldo.Saldo, saldo.AFavor));
+
+        NuevoComprobanteDto Contado(params NuevoPagoDto[] pagos) => new("Factura", cliente.Id, [new(articulo.Id, 1)], pagos);
+        await RechazaAsync("/comprobantes", Contado(new("SaldoAFavor", 1300), Efectivo(1120)), "a favor");
+        await RechazaAsync("/comprobantes", Contado(new("Retencion", 100, "Ingresos Brutos"), Efectivo(2320)), "certificado");
+        var factura = await ConfirmarAsync(Contado(new("SaldoAFavor", 900), new("Retencion", 100, "Ingresos Brutos", "0001-77"), Efectivo(1420)));
+        Assert.Equal("Contado", factura.CondicionVenta);
+
+        // Usó todo el primero y 400 del segundo; la factura no queda como deuda.
+        var cuenta = await CuentaAsync(cliente);
+        Assert.Equal(-300m, Assert.Single(cuenta.Partidas).Deuda);
+        Assert.Equal(300m, (await LeerAsync<SaldoClienteDto>($"/ventas/clientes/{cliente.Id}/saldo")).AFavor);
+        var uso = (await LeerAsync<List<ReciboResumenDto>>($"/recibos?texto={cliente.Codigo}")).Single(r => r.Total == 0);
+        var recibo = await LeerAsync<ReciboDto>($"/recibos/{uso.Id}");
+        Assert.Equal([900m, -500m, -400m], recibo.Aplicaciones.Select(a => a.Importe));
+        Assert.Contains(factura.NumeroCompleto, recibo.Observaciones);
+
+        // En una cobranza el crédito se marca en la cuenta, y en una devolución no hay retenciones.
+        await RechazaAsync("/recibos", new NuevoReciboDto(cliente.Id, [], [new("SaldoAFavor", 100)]), "marcá el crédito");
+        await RechazaAsync("/comprobantes", new NuevoComprobanteDto("NotaCredito", cliente.Id, [new(articulo.Id, -1)], [new("Retencion", -2420, "Ingresos Brutos", "1")]), "devolución");
+    }
+
+    [Fact]
     public async Task Los_movimientos_llevan_debe_haber_y_saldo_con_saldo_inicial()
     {
         var hoy = DateOnly.FromDateTime(DateTime.Now);

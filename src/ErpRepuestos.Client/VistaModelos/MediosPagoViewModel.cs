@@ -61,8 +61,13 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
 
     public bool EsRetencion => Medio == MedioPago.Retencion;
 
+    public bool EsSaldoAFavor => Medio == MedioPago.SaldoAFavor;
+
+    /// <summary>Cuánto tiene a favor el cliente.</summary>
+    public decimal AFavor { get; init; }
+
     /// <summary>Efectivo y dólares van una sola vez; de los demás puede haber varios.</summary>
-    public bool SePuedeRepetir => Medio is not (MedioPago.Efectivo or MedioPago.Dolares) && !(AProveedor && Medio == MedioPago.Cheque);
+    public bool SePuedeRepetir => Medio is not (MedioPago.Efectivo or MedioPago.Dolares or MedioPago.SaldoAFavor) && !(AProveedor && Medio == MedioPago.Cheque);
 
     /// <summary>Lo que se escribe: pesos, o dólares en el renglón de dólares.</summary>
     [ObservableProperty]
@@ -133,7 +138,7 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
         MedioPago.ChequePropio => new(Medio.ToString(), Importe, Numero: Numero, Fecha: Dia(Fecha), CuentaId: CuentaCheque?.Id, Cheque: new DatosChequeDto(Electronico: Electronico)),
         MedioPago.Cheque => new(Medio.ToString(), Importe, Detalle, Numero, Fecha: Dia(Fecha),
             Cheque: new DatosChequeDto(Sucursal, Dia(FechaClearing), DelCliente, Electronico, CodigoElectronico, NoALaOrden, Cruzado, Cuit, NumeroCuenta, Titular)),
-        MedioPago.Efectivo => new(Medio.ToString(), Importe),
+        MedioPago.Efectivo or MedioPago.SaldoAFavor => new(Medio.ToString(), Importe),
         MedioPago.Transferencia => new(Medio.ToString(), Importe, Detalle),
         _ => new(Medio.ToString(), Importe, Detalle, Numero, Fecha: Dia(Fecha)),
     };
@@ -167,23 +172,23 @@ public sealed partial class ChequeElegible(ChequeDto dato) : ObservableObject
 /// </summary>
 public sealed partial class MediosPagoViewModel : ObservableObject
 {
-    private readonly bool retenciones;
-
     private readonly bool aProveedor;
     private IApiFondos? fondos;
     private IApiCompras? compras;
     private IReadOnlyList<ChequeraDto> chequeras = [];
 
-    public MediosPagoViewModel(bool retenciones = false, bool aProveedor = false)
+    public MediosPagoViewModel(bool aProveedor = false)
     {
-        this.retenciones = retenciones;
         this.aProveedor = aProveedor;
         Reiniciar(0, null);
     }
 
     public static IReadOnlyList<string> TiposTarjeta { get; } = ["Débito", "Crédito"];
 
-    public static IReadOnlyList<string> Impuestos { get; } = ["IVA", "Ganancias", "Ingresos Brutos", "SUSS"];
+    public static IReadOnlyList<string> Impuestos { get; } =
+        [IngresosBrutos, $"{IngresosBrutos} Buenos Aires", $"{IngresosBrutos} CABA", "IVA", "Ganancias", "SUSS"];
+
+    private const string IngresosBrutos = "Ingresos Brutos";
 
     /// <summary>Las cuentas propias en pesos, para elegir dónde entró una transferencia.</summary>
     [ObservableProperty]
@@ -332,7 +337,8 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     public event Action? Completo;
 
     /// <summary>Vacía todo y arranca con un renglón de cada medio.</summary>
-    public void Reiniciar(decimal total, decimal? cotizacion)
+    /// <param name="aFavor">Lo que el cliente tiene a favor, para usarlo en este cobro.</param>
+    public void Reiniciar(decimal total, decimal? cotizacion, decimal aFavor = 0)
     {
         foreach (var r in Renglones)
         {
@@ -344,9 +350,17 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         MedioPago[] medios = aProveedor
             ? [MedioPago.Efectivo, MedioPago.Dolares, MedioPago.Transferencia, MedioPago.Cheque, MedioPago.ChequePropio]
             : [MedioPago.Efectivo, MedioPago.Dolares, MedioPago.Tarjeta, MedioPago.Transferencia, MedioPago.Cheque];
-        foreach (var medio in retenciones ? [.. medios, MedioPago.Retencion] : medios)
+        foreach (var medio in total < 0 ? medios : [.. medios, MedioPago.Retencion]) // en una devolución no hay retenciones
         {
-            Insertar(Renglones.Count, new RenglonMedio(medio) { AProveedor = aProveedor, Cotizacion = medio == MedioPago.Dolares ? cotizacion : null });
+            Insertar(Renglones.Count, new RenglonMedio(medio)
+            {
+                AProveedor = aProveedor, Cotizacion = medio == MedioPago.Dolares ? cotizacion : null, Detalle = ImpuestoHabitual(medio),
+            });
+        }
+
+        if (total > 0 && aFavor > 0)
+        {
+            Insertar(Renglones.Count, new RenglonMedio(MedioPago.SaldoAFavor) { AFavor = aFavor });
         }
 
         if (aProveedor && CuentasCheque.Count > 0)
@@ -360,13 +374,16 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         Avisar();
     }
 
+    /// <summary>Lo que retiene un cliente es casi siempre Ingresos Brutos.</summary>
+    private string ImpuestoHabitual(MedioPago medio) => medio == MedioPago.Retencion && !aProveedor ? IngresosBrutos : "";
+
     /// <summary>El primer renglón de un medio.</summary>
     public RenglonMedio Primero(MedioPago medio) => Renglones.First(r => r.Medio == medio);
 
     [RelayCommand]
     public void Agregar(RenglonMedio renglon)
     {
-        var nuevo = new RenglonMedio(renglon.Medio) { AProveedor = aProveedor };
+        var nuevo = new RenglonMedio(renglon.Medio) { AProveedor = aProveedor, Detalle = ImpuestoHabitual(renglon.Medio) };
         Insertar(Renglones.IndexOf(renglon) + 1, nuevo);
         if (nuevo.EsChequePropio)
         {
@@ -424,7 +441,11 @@ public sealed partial class MediosPagoViewModel : ObservableObject
             return;
         }
 
-        if (!renglon.EsDolares)
+        if (renglon.EsSaldoAFavor)
+        {
+            renglon.Monto = Math.Clamp(Diferencia, 0, renglon.AFavor);
+        }
+        else if (!renglon.EsDolares)
         {
             renglon.Monto = Diferencia;
         }

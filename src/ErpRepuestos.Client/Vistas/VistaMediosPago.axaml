@@ -127,6 +127,9 @@
                 </StackPanel>
               </Grid>
 
+              <TextBlock Grid.Column="2" IsVisible="{Binding EsSaldoAFavor}" VerticalAlignment="Center"
+                         Text="{Binding AFavor, StringFormat='Tiene {0:C2} a favor'}" Foreground="#1B7F4B" />
+
               <StackPanel Grid.Column="4" VerticalAlignment="Bottom" Spacing="1" IsVisible="{Binding !EsElegirCartera}">
                 <TextBlock Classes="campo" Text="US$" HorizontalAlignment="Right" IsVisible="{Binding EsDolares}" />
                 <NumericUpDown Tag="Monto" Value="{Binding Monto}" FormatString="N2" IsReadOnly="{Binding MontoFijo}" />

@@ -58,10 +58,10 @@ public sealed record NuevoItemDto(
     long? ItemOrigenId = null);
 
 /// <summary>
-/// Medio: "Efectivo", "Dolares", "Tarjeta", "Transferencia", "Cheque" o "CuentaCorriente".
+/// Medio: "Efectivo", "Dolares", "Tarjeta", "Transferencia", "Cheque", "Retencion", "SaldoAFavor" o "CuentaCorriente".
 /// Importe en pesos (negativo en las notas de crédito). Dólares: MontoDolares y Cotizacion; el importe es su producto.
 /// Tarjeta: Detalle (tarjeta y plan), Cuotas y Numero (cupón). Transferencia: Detalle (cuenta).
-/// Cheque: Detalle (banco), Numero y Fecha.
+/// Cheque: Detalle (banco), Numero y Fecha. Retención: Detalle (impuesto) y Numero (certificado).
 /// En un pago a proveedor, "Cheque" es uno de la cartera (ChequeId; el importe es el suyo) y "ChequePropio" se emite:
 /// CuentaId, Numero, Fecha y si es electrónico.
 /// </summary>
@@ -97,7 +97,8 @@ public sealed record DatosChequeDto(
 /// <param name="Saldo">Lo que debe.</param>
 /// <param name="Cheques">Cheques suyos que todavía no se cobraron: ocupan límite de crédito.</param>
 /// <param name="SinFacturar">Notas de pedido y remitos sin facturar: también ocupan límite.</param>
-public sealed record SaldoClienteDto(decimal Saldo, decimal Cheques, decimal SinFacturar = 0);
+/// <param name="AFavor">Notas de crédito y pagos a cuenta sin usar: sirven para pagar una factura de contado.</param>
+public sealed record SaldoClienteDto(decimal Saldo, decimal Cheques, decimal SinFacturar = 0, decimal AFavor = 0);
 
 /// <summary>Un importe que va a otra cuenta contable, como se ve en pantalla. Se suma al total, gravado al 21 %.</summary>
 public sealed record OtraCuentaDto(string Cuenta, decimal Importe);

@@ -355,6 +355,13 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     public bool MuestraSaldo => TextoSaldo.Length > 0;
 
+    /// <summary>false: el saldo es a favor del cliente.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RotuloSaldo))]
+    private bool debeSaldo = true;
+
+    public string RotuloSaldo => DebeSaldo ? "Saldo a pagar" : "Saldo a favor";
+
     // ---------- Comprobante (contado o cuenta corriente), vendedor y lista ----------
 
     public IReadOnlyList<OpcionCondicion> Condiciones { get; }
@@ -716,25 +723,32 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         await Task.WhenAll(CalcularDisponibleAsync(), AvisarPendientesAsync());
     }
 
+    /// <summary>Notas de crédito y pagos a cuenta que el cliente todavía no usó.</summary>
+    private decimal saldoAFavor;
+
     private async Task CalcularDisponibleAsync()
     {
         TextoDisponible = "";
         TextoSaldo = "";
+        saldoAFavor = 0;
+        Medios.Reiniciar(0, null); // lo cargado para otro cliente no sirve
         if (Cliente is not { } c)
         {
             return;
+        }
+
+        var saldo = await api.SaldoCuentaCorrienteAsync(c.Id);
+        if (saldo.Correcto && Cliente?.Id == c.Id)
+        {
+            saldoAFavor = saldo.Valor!.AFavor;
+            DebeSaldo = saldo.Valor.Saldo >= 0;
+            TextoSaldo = c.CuentaCorriente || saldo.Valor.Saldo != 0 ? Math.Abs(saldo.Valor.Saldo).ToString("C2") : "";
         }
 
         if (!c.CuentaCorriente)
         {
             TextoDisponible = "Sin cuenta corriente";
             return;
-        }
-
-        var saldo = await api.SaldoCuentaCorrienteAsync(c.Id);
-        if (saldo.Correcto)
-        {
-            TextoSaldo = saldo.Valor!.Saldo.ToString("C2");
         }
 
         TextoDisponible = c.LimiteCredito is not { } limite ? "Sin límite"
@@ -1424,7 +1438,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         await CargarCotizacionAsync();
         if (Medios.Total != TotalACobrar || Medios.Cargado == 0)
         {
-            Medios.Reiniciar(TotalACobrar, Cotizacion);
+            Medios.Reiniciar(TotalACobrar, Cotizacion, Tipo == TipoComprobante.Factura ? saldoAFavor : 0);
         }
 
         MostrarCobro = true;

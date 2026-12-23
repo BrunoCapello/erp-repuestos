@@ -15,4 +15,5 @@ public sealed record FormatoEtiquetasDto(
     bool ConBordes = true);
 
 /// <param name="Empresa">Sale en lugar del logo si no hay uno cargado.</param>
-public sealed record DatosEtiquetasDto(FormatoEtiquetasDto Formato, string Empresa, byte[]? Logo);
+/// <param name="Prefijo">Va pegado adelante del código ("ABC2832"). Las barras no lo llevan: el lector devuelve el código a secas.</param>
+public sealed record DatosEtiquetasDto(FormatoEtiquetasDto Formato, string Empresa, byte[]? Logo, string Prefijo = "");

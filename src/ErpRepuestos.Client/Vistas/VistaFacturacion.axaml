@@ -21,6 +21,12 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="TextBlock.dato.debe">
+      <Setter Property="Foreground" Value="#B4361F" />
+    </Style>
+    <Style Selector="TextBlock.dato.aFavor">
+      <Setter Property="Foreground" Value="#1B7F4B" />
+    </Style>
     <Style Selector="NumericUpDown">
       <Setter Property="ShowButtonSpinner" Value="False" />
       <Setter Property="HorizontalContentAlignment" Value="Right" />
@@ -75,8 +81,8 @@
               <TextBlock Grid.Column="3" Classes="rotulo" Text="Disp. a cta." />
               <TextBlock Grid.Column="5" Classes="dato" Text="{Binding TextoDisponible}"
                          ToolTip.Tip="Límite de crédito menos lo que debe, sus cheques sin cobrar y sus pedidos y remitos sin facturar." />
-              <TextBlock Grid.Column="7" Classes="rotulo" Text="Saldo a pagar" IsVisible="{Binding MuestraSaldo}" />
-              <TextBlock Grid.Column="9" Classes="dato" Text="{Binding TextoSaldo}" IsVisible="{Binding MuestraSaldo}" Foreground="#B4361F" />
+              <TextBlock Grid.Column="7" Classes="rotulo" Text="{Binding RotuloSaldo}" IsVisible="{Binding MuestraSaldo}" />
+              <TextBlock Grid.Column="9" Classes="dato" Text="{Binding TextoSaldo}" IsVisible="{Binding MuestraSaldo}" Classes.debe="{Binding DebeSaldo}" Classes.aFavor="{Binding !DebeSaldo}" />
             </Grid>
 
             <!-- Datos del cliente, para controlar que sea el correcto -->

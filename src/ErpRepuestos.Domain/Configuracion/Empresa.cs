@@ -35,7 +35,7 @@ public class Empresa : Entidad
 
     public string? Email { get; set; }
 
-    /// <summary>Se antepone al código de cada artículo en facturas y remitos impresos (ej. "GBC" + "2832"). En la nota de pedido no.</summary>
+    /// <summary>Se antepone al código de cada artículo en facturas, remitos y etiquetas (ej. "ABC" + "2832" = "ABC2832"). En la nota de pedido no.</summary>
     public string? PrefijoCodigo { get; set; }
 
     /// <summary>Texto libre al pie de todos los comprobantes.</summary>
