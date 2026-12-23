@@ -30,6 +30,7 @@
           <Button Command="{Binding PedirRechazoCommand}" IsEnabled="{Binding PuedeRechazar}"><TextBlock Text="Rechazar" /></Button>
           <Button Command="{Binding VolverACarteraCommand}" IsEnabled="{Binding PuedeVolverACartera}"><TextBlock Text="Volver a cartera" /></Button>
           <Button Command="{Binding DeshacerRechazoCommand}" IsEnabled="{Binding PuedeDeshacerRechazo}"><TextBlock Text="Deshacer rechazo" /></Button>
+          <Button Command="{Binding VerSeguimientoCommand}" IsEnabled="{Binding Seleccionada, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Con qué entró, qué pagó y a dónde fue"><TextBlock Text="Seguimiento" /></Button>
           <Button Command="{Binding NuevoCommand}" ToolTip.Tip="Uno que ya tenías antes de usar el sistema"><TextBlock Text="Ingresar cheque" /></Button>
           <TextBlock Text="{Binding TextoMarcados}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#0F5FB8" />
         </StackPanel>
@@ -51,7 +52,7 @@
           <DataGridTextColumn x:DataType="vm:FilaCheque" Header="F. ingreso" Binding="{Binding Dato.FechaIngreso, StringFormat='{}{0:dd/MM/yyyy}'}" Width="112" />
           <DataGridTextColumn x:DataType="vm:FilaCheque" Header="F. cheque" Binding="{Binding Dato.FechaCheque, StringFormat='{}{0:dd/MM/yyyy}'}" Width="112" />
           <DataGridTextColumn x:DataType="vm:FilaCheque" Header="F. clearing" Binding="{Binding Dato.Datos.FechaClearing, StringFormat='{}{0:dd/MM/yyyy}'}" Width="112" />
-          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Número" Binding="{Binding Dato.Numero}" Width="130" />
+          <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Número" Binding="{Binding Dato.NumeroCompleto}" Width="160" />
           <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Banco" Binding="{Binding BancoCompleto}" Width="1.2*" />
           <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Cliente" Binding="{Binding Dato.RazonSocial}" Width="1.4*" />
           <DataGridTextColumn x:DataType="vm:FilaCheque" Header="Tipo" Binding="{Binding Tipo}" Width="140" />
@@ -81,7 +82,7 @@
         <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding TituloDatos}" />
         <v:VistaBuscadorCuenta DataContext="{Binding Buscador}" IsVisible="{Binding $parent[UserControl].((vm:CarteraChequesViewModel)DataContext).Datos.EsNuevo}" />
         <StackPanel Spacing="8" DataContext="{Binding Datos}">
-          <Grid ColumnDefinitions="*,8,*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Banco" /><AutoCompleteBox Text="{Binding Banco}" ItemsSource="{Binding $parent[UserControl].((vm:CarteraChequesViewModel)DataContext).Bancos}" FilterMode="Contains" MinimumPrefixLength="0" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Sucursal" /><TextBox Text="{Binding Sucursal}" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Número" /><TextBox Text="{Binding Numero}" /></StackPanel></Grid>
+          <v:VistaBancoCheque DataContext="{Binding Banco}" />
           <Grid ColumnDefinitions="*,8,*,8,*,8,*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="Importe" /><NumericUpDown Classes="importe" Value="{Binding Importe}" FormatString="N2" IsEnabled="{Binding EsNuevo}" ToolTip.Tip="Es parte del cobro: no se modifica" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="F. ingreso" /><CalendarDatePicker SelectedDate="{Binding FechaIngreso}" IsEnabled="{Binding EsNuevo}" HorizontalAlignment="Stretch" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Fecha cheque" /><CalendarDatePicker SelectedDate="{Binding FechaCheque}" HorizontalAlignment="Stretch" PlaceholderText="dd/mm/aaaa" /></StackPanel><StackPanel Grid.Column="6" Spacing="2"><TextBlock Classes="campo" Text="Fecha clearing" /><CalendarDatePicker SelectedDate="{Binding FechaClearing}" HorizontalAlignment="Stretch" PlaceholderText="La del cheque" /></StackPanel></Grid>
           <WrapPanel ItemSpacing="14"><CheckBox Content="Cheque propio del cliente" IsChecked="{Binding DelCliente}" /><CheckBox Content="No a la orden" IsChecked="{Binding NoALaOrden}" /><CheckBox Content="Cruzado" IsChecked="{Binding Cruzado}" /><CheckBox Content="Es electrónico" IsChecked="{Binding Electronico}" /><TextBox Text="{Binding CodigoElectronico}" Width="130" PlaceholderText="Código electrónico" IsEnabled="{Binding Electronico}" /></WrapPanel>
           <Grid ColumnDefinitions="*,8,*,8,1.6*"><StackPanel Spacing="2"><TextBlock Classes="campo" Text="CUIT" /><TextBox Text="{Binding Cuit}" MaxLength="13" /></StackPanel><StackPanel Grid.Column="2" Spacing="2"><TextBlock Classes="campo" Text="Número de cuenta" /><TextBox Text="{Binding NumeroCuenta}" /></StackPanel><StackPanel Grid.Column="4" Spacing="2"><TextBlock Classes="campo" Text="Titular de la cuenta" /><TextBox Text="{Binding Titular}" /></StackPanel></Grid>

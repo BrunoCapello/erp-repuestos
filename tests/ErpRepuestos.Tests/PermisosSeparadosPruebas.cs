@@ -141,7 +141,8 @@ public sealed class PermisosSeparadosPruebas(BaseDeDatosDePrueba bd) : PruebasCo
     public async Task Las_tablas_auxiliares_numeran_solas_y_no_repiten()
     {
         var bancos = await LeerAsync<List<ItemTablaDto>>("/tablas/Banco");
-        Assert.All(bancos, b => Assert.False(string.IsNullOrEmpty(b.Codigo)));
+        // El número de un banco es el del cheque, no uno automático: Mercado Pago no tiene.
+        Assert.Equal("Mercado Pago", Assert.Single(bancos, b => b.Codigo is null).Nombre);
         Assert.Equal(bancos.Count, bancos.Select(b => b.Codigo).Distinct().Count());
 
         var zona = await EnviarAsync<ItemTablaDto>("/tablas/Zona", new GuardarItemTablaDto(null, "Centro"));

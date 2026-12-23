@@ -11,6 +11,14 @@ public interface IApiFondos
     /// <summary>Los bancos que se ofrecen al cargar un cheque (tabla auxiliar).</summary>
     Task<ResultadoApi<IReadOnlyList<ItemTablaDto>>> BancosAsync();
 
+    Task<ResultadoApi<IReadOnlyList<SucursalBancoDto>>> SucursalesBancoAsync(Guid bancoId, bool inactivas = false);
+
+    /// <param name="id">null: una nueva.</param>
+    Task<ResultadoApi<SucursalBancoDto>> GuardarSucursalBancoAsync(Guid bancoId, Guid? id, GuardarSucursalBancoDto datos);
+
+    /// <summary>Alta rápida al cargar un cheque: el banco, la sucursal o los dos.</summary>
+    Task<ResultadoApi<BancoAgregadoDto>> AgregarBancoAsync(AgregarBancoDto datos);
+
     Task<ResultadoApi<IReadOnlyList<CuentaBancariaDto>>> CuentasBancariasAsync(bool inactivas = false);
 
     /// <param name="id">null: una nueva.</param>
@@ -21,6 +29,11 @@ public interface IApiFondos
     Task<ResultadoApi<ChequeraDto>> GuardarChequeraAsync(Guid? id, GuardarChequeraDto datos);
 
     Task<ResultadoApi<IReadOnlyList<ChequeDto>>> ChequesAsync(FiltroChequesDto filtro);
+
+    /// <param name="numero">Completo (banco, sucursal y número) o solo el número del cheque.</param>
+    Task<ResultadoApi<IReadOnlyList<SeguimientoChequeDto>>> SeguirChequesAsync(string numero);
+
+    Task<ResultadoApi<SeguimientoChequeDto>> SeguirChequeAsync(Guid id);
 
     Task<ResultadoApi<ChequeDto>> IngresarChequeAsync(NuevoChequeDto datos);
 
@@ -57,6 +70,14 @@ public sealed partial class ClienteApi : IApiFondos
 {
     public Task<ResultadoApi<IReadOnlyList<ItemTablaDto>>> BancosAsync() => ListarTablaAsync("Banco");
 
+    public Task<ResultadoApi<IReadOnlyList<SucursalBancoDto>>> SucursalesBancoAsync(Guid bancoId, bool inactivas = false) =>
+        LeerAsync<IReadOnlyList<SucursalBancoDto>>($"/bancos/{bancoId}/sucursales" + Consulta(("inactivas", inactivas)));
+
+    public Task<ResultadoApi<SucursalBancoDto>> GuardarSucursalBancoAsync(Guid bancoId, Guid? id, GuardarSucursalBancoDto datos) =>
+        GuardarAsync<SucursalBancoDto>($"/bancos/{bancoId}/sucursales", id, datos);
+
+    public Task<ResultadoApi<BancoAgregadoDto>> AgregarBancoAsync(AgregarBancoDto datos) => MandarAsync<BancoAgregadoDto>("/bancos/agregar", datos);
+
     public Task<ResultadoApi<IReadOnlyList<CuentaBancariaDto>>> CuentasBancariasAsync(bool inactivas = false) =>
         LeerAsync<IReadOnlyList<CuentaBancariaDto>>("/cuentas-bancarias" + Consulta(("inactivas", inactivas)));
 
@@ -71,6 +92,11 @@ public sealed partial class ClienteApi : IApiFondos
     public Task<ResultadoApi<IReadOnlyList<ChequeDto>>> ChequesAsync(FiltroChequesDto f) => LeerAsync<IReadOnlyList<ChequeDto>>("/cheques" + Consulta(
         ("estado", f.Estado), ("numero", f.Numero), ("cuenta", f.Cuenta), ("banco", f.Banco), ("cliente", f.Cliente), ("destino", f.Destino),
         ("porFecha", f.PorFecha), ("desde", f.Desde), ("hasta", f.Hasta), ("diferido", f.Diferido), ("electronico", f.Electronico)));
+
+    public Task<ResultadoApi<IReadOnlyList<SeguimientoChequeDto>>> SeguirChequesAsync(string numero) =>
+        LeerAsync<IReadOnlyList<SeguimientoChequeDto>>("/cheques/seguimiento" + Consulta(("numero", numero)));
+
+    public Task<ResultadoApi<SeguimientoChequeDto>> SeguirChequeAsync(Guid id) => LeerAsync<SeguimientoChequeDto>($"/cheques/{id}/seguimiento");
 
     public Task<ResultadoApi<ChequeDto>> IngresarChequeAsync(NuevoChequeDto datos) => MandarAsync<ChequeDto>("/cheques", datos);
 

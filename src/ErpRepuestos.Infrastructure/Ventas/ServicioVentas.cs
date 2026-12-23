@@ -586,6 +586,7 @@ public sealed class ServicioVentas(
             {
                 var cheque = LectorPagos.Cheque(pago, dato.Cheque, cliente, circuito.Value, fecha);
                 cheque.ComprobanteId = comprobante.Id;
+                await contexto.NumerarAsync(cheque, ct);
                 contexto.Cheques.Add(cheque);
             }
         }

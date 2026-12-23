@@ -3,6 +3,7 @@ using ErpRepuestos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Clientes;
+using ErpRepuestos.Domain.Configuracion;
 using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
 
@@ -112,6 +113,8 @@ internal static class LectorPagos
     {
         cheque.FechaClearing = datos.FechaClearing ?? cheque.FechaCheque;
         cheque.Sucursal = Texto(datos.Sucursal, 100);
+        cheque.CodigoBanco = NumeroCheque.Codigo(datos.CodigoBanco);
+        cheque.CodigoSucursal = NumeroCheque.Codigo(datos.CodigoSucursal);
         cheque.DelCliente = datos.DelCliente;
         cheque.Electronico = datos.Electronico;
         cheque.CodigoElectronico = datos.Electronico ? Texto(datos.CodigoElectronico, 50) : null;
@@ -120,6 +123,39 @@ internal static class LectorPagos
         cheque.Cuit = Texto(datos.Cuit, 13)?.Replace("-", "");
         cheque.NumeroCuenta = Texto(datos.NumeroCuenta, 50);
         cheque.Titular = Texto(datos.Titular, 200);
+    }
+
+    /// <summary>
+    /// Completa los números de banco y sucursal que no vinieron, buscando por el nombre, y separa el número si se escribió
+    /// completo (banco, sucursal y cheque seguidos).
+    /// </summary>
+    public static async Task NumerarAsync(this ErpDbContext contexto, Cheque cheque, CancellationToken ct)
+    {
+        if (NumeroCheque.Leer(cheque.Numero) is { Banco: not null } n)
+        {
+            (cheque.CodigoBanco, cheque.CodigoSucursal, cheque.Numero) = (n.Banco, n.Sucursal, n.Numero);
+        }
+
+        var nombre = cheque.Banco.ToLower();
+        var bancos = contexto.TablasAuxiliares.AsNoTracking().Where(b => b.Tipo == TipoTabla.Banco);
+        var banco = cheque.CodigoBanco is { } codigo
+            ? await bancos.FirstOrDefaultAsync(b => b.Codigo == codigo, ct)
+            : await bancos.FirstOrDefaultAsync(b => b.Nombre.ToLower() == nombre, ct);
+        if (banco is null)
+        {
+            return;
+        }
+
+        cheque.CodigoBanco = NumeroCheque.Codigo(banco.Codigo);
+        var sucursales = contexto.SucursalesBancos.AsNoTracking().Where(s => s.BancoId == banco.Id);
+        if (cheque.CodigoSucursal is { } sucursal)
+        {
+            cheque.Sucursal ??= (await sucursales.FirstOrDefaultAsync(s => s.Codigo == sucursal, ct))?.Nombre;
+        }
+        else if (cheque.Sucursal?.ToLower() is { } texto && await sucursales.Where(s => s.Nombre.ToLower() == texto).Take(2).ToListAsync(ct) is [var unica])
+        {
+            cheque.CodigoSucursal = unica.Codigo;
+        }
     }
 
     /// <summary>Anota a qué cuenta propia (en pesos) fue cada transferencia: así aparece en sus movimientos.</summary>

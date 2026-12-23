@@ -56,7 +56,7 @@ public sealed class PantallaCuentasPruebas(BaseDeDatosDePrueba bd) : PruebasConA
         await vm.ConfirmarCobroAsync();
         Assert.Contains("Falta asignar", vm.Error);
         var cheque = vm.Medios.Primero(MedioPago.Cheque);
-        (cheque.Detalle, cheque.Numero, cheque.Fecha) = ("Banco de prueba", "00000001", DateTime.Today.AddDays(30));
+        (cheque.Banco!.Banco, cheque.Banco.Numero, cheque.Fecha) = ("Banco de prueba", "00000001", DateTime.Today.AddDays(30));
         vm.Medios.Completar(cheque);
         await vm.ConfirmarCobroAsync();
         Assert.Null(vm.Error);

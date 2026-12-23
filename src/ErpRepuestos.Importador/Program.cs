@@ -10,6 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 // Sin --aplicar solo simula: muestra qué haría y no cambia nada.
 //   ErpRepuestos.Importador --fotos "<carpeta>" --erp "<conexión PostgreSQL>" [--flexxus "<conexión Firebird>"] [--por-nombre] [--aplicar]
 // Con --fotos carga solo las fotos: no toca artículos, clientes ni stock.
+//   ErpRepuestos.Importador --solo-bancos --flexxus "<conexión Firebird>" --erp "<conexión PostgreSQL>" [--aplicar]
+// Con --solo-bancos agrega los bancos y las sucursales que falten: no toca nada más. En la importación completa también van.
 // Con --tramos no se copian los márgenes de cada artículo (los precios salen de la tabla por tramos).
 
 var opciones = Argumentos.Leer(args);
@@ -21,6 +23,7 @@ if (opciones is null)
           --erp      ej. "Host=localhost;Port=5433;Database=erp;Username=erp;Password=erp"
           --flexxus-compras  la segunda base (DB-MLT...), para que el último ingreso de cada artículo cuente también esas compras
           --tramos   no copia el margen de cada artículo: los precios salen de la tabla por tramos
+          --solo-bancos  agrega únicamente los bancos y las sucursales que falten: no toca artículos, clientes ni stock
           --aplicar  graba los cambios (sin esto, solo simula)
 
         Solo las fotos: ErpRepuestos.Importador --fotos "<carpeta>" --erp "<conexión PostgreSQL>" [--flexxus "<conexión Firebird>"] [--por-nombre] [--aplicar]
@@ -42,7 +45,15 @@ if (opciones.Fotos is not null)
 }
 
 Console.WriteLine("Leyendo Flexxus...");
-var origen = await new LectorFlexxus(opciones.Flexxus!, opciones.Compras).LeerAsync();
+var lector = new LectorFlexxus(opciones.Flexxus!, opciones.Compras);
+if (opciones.SoloBancos)
+{
+    Console.WriteLine(opciones.Aplicar ? "Bancos cargados:" : "SIMULACIÓN (no se grabó nada; usá --aplicar para grabar):");
+    await ImportarBancosAsync();
+    return 0;
+}
+
+var origen = await lector.LeerAsync();
 Console.WriteLine($"  {origen.Articulos.Count} artículos, {origen.Clientes?.Count ?? 0} clientes, {origen.Proveedores?.Count ?? 0} proveedores, dólar {origen.CotizacionDolar}");
 
 var informe = await alcance.ServiceProvider.GetRequiredService<ServicioMigracion>()
@@ -60,7 +71,19 @@ foreach (var aviso in informe.Avisos)
     Console.WriteLine($"  Aviso: {aviso}");
 }
 
+await ImportarBancosAsync();
 return 0;
+
+async Task ImportarBancosAsync()
+{
+    var bancos = await alcance.ServiceProvider.GetRequiredService<ServicioMigracionBancos>().ImportarAsync(await lector.LeerBancosAsync(), simular: !opciones.Aplicar);
+    Console.WriteLine($"  Bancos nuevos: {bancos.BancosNuevos}, ya cargados: {bancos.BancosYaCargados}");
+    Console.WriteLine($"  Sucursales nuevas: {bancos.SucursalesNuevas}, ya cargadas: {bancos.SucursalesYaCargadas}");
+    foreach (var aviso in bancos.Avisos)
+    {
+        Console.WriteLine($"  Aviso: {aviso}");
+    }
+}
 
 static async Task<int> ImportarFotosAsync(Argumentos opciones, ServicioMigracionFotos servicio)
 {
@@ -110,12 +133,12 @@ sealed class UsuarioMigracion : IUsuarioActual
     public string Nombre => "migracion";
 }
 
-sealed record Argumentos(string? Flexxus, string Erp, string? Compras, bool Tramos, bool Aplicar, string? Fotos, bool PorNombre)
+sealed record Argumentos(string? Flexxus, string Erp, string? Compras, bool Tramos, bool Aplicar, string? Fotos, bool PorNombre, bool SoloBancos)
 {
     public static Argumentos? Leer(string[] args)
     {
         string? flexxus = null, erp = null, compras = null, fotos = null;
-        bool tramos = false, aplicar = false, porNombre = false;
+        bool tramos = false, aplicar = false, porNombre = false, soloBancos = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -125,6 +148,7 @@ sealed record Argumentos(string? Flexxus, string Erp, string? Compras, bool Tram
                 case "--flexxus-compras" when i + 1 < args.Length: compras = args[++i]; break;
                 case "--fotos" when i + 1 < args.Length: fotos = args[++i]; break;
                 case "--por-nombre": porNombre = true; break;
+                case "--solo-bancos": soloBancos = true; break;
                 case "--tramos": tramos = true; break;
                 case "--aplicar": aplicar = true; break;
                 default: return null;
@@ -133,6 +157,6 @@ sealed record Argumentos(string? Flexxus, string Erp, string? Compras, bool Tram
 
         // Para las fotos alcanza con Flexxus o con los nombres; para lo demás, Flexxus es obligatorio.
         var faltaOrigen = flexxus is null && !(fotos is not null && porNombre);
-        return faltaOrigen || erp is null ? null : new Argumentos(flexxus, erp, compras, tramos, aplicar, fotos, porNombre);
+        return faltaOrigen || erp is null ? null : new Argumentos(flexxus, erp, compras, tramos, aplicar, fotos, porNombre, soloBancos);
     }
 }

@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ServicioStock>();
         services.AddScoped<ServicioMigracion>();
         services.AddScoped<ServicioMigracionFotos>();
+        services.AddScoped<ServicioMigracionBancos>();
         services.AddScoped<ServicioClientes>();
         services.AddScoped<ServicioProveedores>();
         services.AddScoped<ServicioCompras>();
@@ -73,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<ServicioCuentaCorriente>();
         services.AddScoped<ServicioCheques>();
         services.AddScoped<ServicioBancos>();
+        services.AddScoped<ServicioSucursales>();
         services.AddScoped<ServicioMovimientosFondos>();
         services.AddScoped<ServicioTablas>();
         services.AddScoped<ServicioDepositos>();

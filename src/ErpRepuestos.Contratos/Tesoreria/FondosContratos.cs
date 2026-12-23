@@ -19,6 +19,7 @@ public sealed record GuardarChequeraDto(Guid CuentaId, string Numero, long Desde
 
 /// <summary>Un cheque de terceros.</summary>
 /// <param name="Destino">Dónde se depositó o a qué proveedor se entregó.</param>
+/// <param name="NumeroCompleto">Banco-sucursal-número. Solo el número si no se conocen los otros dos.</param>
 public sealed record ChequeDto(
     Guid Id,
     string Estado,
@@ -38,7 +39,8 @@ public sealed record ChequeDto(
     DateOnly? FechaRechazo,
     string? MotivoRechazo,
     string? EntidadRechazo,
-    string? Observaciones);
+    string? Observaciones,
+    string NumeroCompleto = "");
 
 /// <param name="Estado">"EnCartera", "Depositado", "Entregado", "Rechazado", "Anulado". Vacío: todos.</param>
 /// <param name="PorFecha">Sobre cuál van desde y hasta: "Cheque", "Ingreso", "Clearing", "Egreso" o "Rechazo".</param>

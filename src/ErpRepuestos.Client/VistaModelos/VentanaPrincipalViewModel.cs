@@ -346,8 +346,23 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 return cobros;
             case Titulos.CarteraCheques or Titulos.ChequesRechazados when apiFondos is not null && cuentasClientes is not null:
                 var cartera = new CarteraChequesViewModel(apiFondos, cuentasClientes, titulo == Titulos.ChequesRechazados);
+                cartera.SeguimientoPedido += c =>
+                {
+                    Abrir(Titulos.SeguimientoCheques);
+                    _ = (PestanaSeleccionada as SeguimientoChequesViewModel)?.VerAsync(c);
+                };
                 _ = cartera.IniciarAsync();
                 return cartera;
+            case Titulos.SeguimientoCheques when apiFondos is not null:
+                var seguimiento = new SeguimientoChequesViewModel(apiFondos);
+                seguimiento.ImpresionDeCheque += async cheque =>
+                {
+                    if (apiEmpresa is not null)
+                    {
+                        AbrirImpresion(ArmadorImpresos.SeguimientoCheque((await apiEmpresa.EmpresaAsync()).Valor ?? new EmpresaDto(""), cheque));
+                    }
+                };
+                return seguimiento;
             case Titulos.ChequesPropios when apiFondos is not null:
                 var propios = new ChequesPropiosViewModel(apiFondos);
                 _ = propios.IniciarAsync();
@@ -360,8 +375,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var movimientos = new MovimientosFondosViewModel(apiFondos, titulo == Titulos.CajaDiaria, Modo != ModoTrabajo.Gris);
                 _ = movimientos.IniciarAsync();
                 return movimientos;
-            case Titulos.Tablas when apiVentas is not null:
-                var tablas = new TablasViewModel(apiVentas);
+            case Titulos.Tablas when apiVentas is not null && apiFondos is not null:
+                var tablas = new TablasViewModel(apiVentas, apiFondos);
                 _ = tablas.IniciarAsync();
                 return tablas;
             case Titulos.ClavesModo when apiVentas is not null:

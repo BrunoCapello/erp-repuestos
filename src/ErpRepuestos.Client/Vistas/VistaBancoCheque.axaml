@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:v="using:ErpRepuestos.Client.Vistas"
+             x:Class="ErpRepuestos.Client.Vistas.VistaBancoCheque"
+             x:DataType="vm:BancoChequeViewModel">
+  <!-- Banco, sucursal y número de un cheque de terceros, con el alta rápida del banco o la sucursal que falte. -->
+  <StackPanel Spacing="4">
+    <Grid ColumnDefinitions="*,8,*,8,120">
+      <StackPanel Spacing="1">
+        <TextBlock Classes="campo" Text="Banco" />
+        <AutoCompleteBox Tag="Banco" Text="{Binding Banco}" ItemsSource="{Binding Bancos}" FilterMode="Custom" ItemFilter="{x:Static v:VistaMediosPago.Coincide}" MinimumPrefixLength="0" PlaceholderText="N.º o nombre" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Spacing="1">
+        <TextBlock Classes="campo" Text="Sucursal" />
+        <AutoCompleteBox Tag="Sucursal" Text="{Binding Sucursal}" ItemsSource="{Binding Sucursales}" FilterMode="Custom" ItemFilter="{x:Static v:VistaMediosPago.Coincide}" MinimumPrefixLength="0" PlaceholderText="N.º o nombre" />
+      </StackPanel>
+      <StackPanel Grid.Column="4" Spacing="1">
+        <TextBlock Classes="campo" Text="N.º de cheque" />
+        <TextBox Text="{Binding Numero}" MaxLength="50" ToolTip.Tip="También el número completo: banco, sucursal y cheque (14 cifras)" />
+      </StackPanel>
+    </Grid>
+    <DockPanel IsVisible="{Binding TextoFalta, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Button DockPanel.Dock="Right" Padding="10,2" IsTabStop="False" Command="{Binding PedirAgregarCommand}"><TextBlock Text="Agregar" /></Button>
+      <TextBlock Text="{Binding TextoFalta}" Foreground="#9A5B00" VerticalAlignment="Center" TextWrapping="Wrap" />
+    </DockPanel>
+    <Border IsVisible="{Binding Agregando}" Background="#FFF8EA" BorderBrush="#EBD9AE" BorderThickness="1" CornerRadius="4" Padding="8,6">
+      <StackPanel Spacing="4">
+        <Grid ColumnDefinitions="60,6,*,10,60,6,*">
+          <StackPanel Spacing="1"><TextBlock Classes="campo" Text="N.º" /><TextBox Tag="CodigoBanco" Text="{Binding NuevoCodigoBanco}" MaxLength="3" IsReadOnly="{Binding BancoFijo}" /></StackPanel>
+          <StackPanel Grid.Column="2" Spacing="1"><TextBlock Classes="campo" Text="Banco" /><TextBox Text="{Binding NuevoBanco}" MaxLength="100" IsReadOnly="{Binding BancoFijo}" /></StackPanel>
+          <StackPanel Grid.Column="4" Spacing="1"><TextBlock Classes="campo" Text="N.º" /><TextBox Tag="CodigoSucursal" Text="{Binding NuevoCodigoSucursal}" MaxLength="3" /></StackPanel>
+          <StackPanel Grid.Column="6" Spacing="1"><TextBlock Classes="campo" Text="Sucursal" /><TextBox Text="{Binding NuevaSucursal}" MaxLength="100" /></StackPanel>
+        </Grid>
+        <TextBlock Classes="error" Text="{Binding ErrorAgregar}" TextWrapping="Wrap" IsVisible="{Binding ErrorAgregar, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Classes="accent" Padding="10,3" Command="{Binding AgregarCommand}"><TextBlock Text="Agregar" /></Button>
+          <Button Padding="10,3" Command="{Binding CancelarAgregarCommand}"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

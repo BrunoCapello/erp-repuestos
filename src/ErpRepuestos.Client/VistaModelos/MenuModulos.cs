@@ -100,6 +100,7 @@ public static class MenuModulos
                 ("Cheques", "Icono.Cheques",
                 [
                     (Titulos.CarteraCheques, Permisos.ChequesTerceros),
+                    (Titulos.SeguimientoCheques, Permisos.ChequesTerceros),
                     (Titulos.ChequesRechazados, Permisos.ChequesTerceros),
                     (Titulos.ChequesPropios, Permisos.ChequesPropios),
                 ]),

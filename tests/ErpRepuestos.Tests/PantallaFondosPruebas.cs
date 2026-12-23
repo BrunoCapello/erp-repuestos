@@ -50,7 +50,7 @@ public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
             vm.Nuevo();
             vm.Buscador.Texto = cliente.Codigo;
             await vm.Buscador.BuscarAsync();
-            (vm.Datos.Banco, vm.Datos.Numero, vm.Datos.Importe, vm.Datos.FechaCheque) = ("Macro", numero, importe, DateTime.Today);
+            (vm.Datos.Banco.Banco, vm.Datos.Banco.Numero, vm.Datos.Importe, vm.Datos.FechaCheque) = ("Macro", numero, importe, DateTime.Today);
             await vm.GuardarDatosAsync();
             Assert.Null(vm.ErrorFormulario);
             Assert.False(vm.EnDatos);

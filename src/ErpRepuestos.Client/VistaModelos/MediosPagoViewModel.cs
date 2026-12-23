@@ -41,7 +41,7 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
 
     public ChequeDto? Cartera { get; init; }
 
-    public string TextoCartera => Cartera is { } c ? $"{c.Banco} {c.Numero} · {c.FechaCheque:dd/MM/yyyy} · {c.RazonSocial}" : "";
+    public string TextoCartera => Cartera is { } c ? $"{c.Banco} {c.NumeroCompleto} · {c.FechaCheque:dd/MM/yyyy} · {c.RazonSocial}" : "";
 
     /// <summary>El de un cheque de la cartera no se cambia: se entrega entero.</summary>
     public bool MontoFijo => EsDeCartera;
@@ -58,6 +58,9 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
     /// <summary>De qué cuenta es el cheque propio.</summary>
     [ObservableProperty]
     private CuentaBancariaDto? cuentaCheque;
+
+    /// <summary>En un cheque del cliente: banco, sucursal y número.</summary>
+    public BancoChequeViewModel? Banco { get; init; }
 
     public bool EsRetencion => Medio == MedioPago.Retencion;
 
@@ -81,11 +84,11 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
     /// <summary>En pesos.</summary>
     public decimal Importe => EsDolares ? CalculadoraComprobante.Redondear((Monto ?? 0) * (Cotizacion ?? 0)) : Monto ?? 0;
 
-    /// <summary>Tarjeta y plan, cuenta, banco o impuesto.</summary>
+    /// <summary>Tarjeta y plan, cuenta o impuesto.</summary>
     [ObservableProperty]
     private string detalle = "";
 
-    /// <summary>Cupón, número de cheque o de certificado.</summary>
+    /// <summary>Cupón, número de cheque propio o de certificado.</summary>
     [ObservableProperty]
     private string numero = "";
 
@@ -99,9 +102,6 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
 
     [ObservableProperty]
     private bool masDatos;
-
-    [ObservableProperty]
-    private string sucursal = "";
 
     [ObservableProperty]
     private DateTime? fechaClearing;
@@ -136,8 +136,9 @@ public sealed partial class RenglonMedio(MedioPago medio) : ObservableObject
         MedioPago.Tarjeta => new(Medio.ToString(), Importe, Detalle, Numero, Cuotas),
         MedioPago.Cheque when Cartera is { } c => new(Medio.ToString(), Importe, ChequeId: c.Id),
         MedioPago.ChequePropio => new(Medio.ToString(), Importe, Numero: Numero, Fecha: Dia(Fecha), CuentaId: CuentaCheque?.Id, Cheque: new DatosChequeDto(Electronico: Electronico)),
-        MedioPago.Cheque => new(Medio.ToString(), Importe, Detalle, Numero, Fecha: Dia(Fecha),
-            Cheque: new DatosChequeDto(Sucursal, Dia(FechaClearing), DelCliente, Electronico, CodigoElectronico, NoALaOrden, Cruzado, Cuit, NumeroCuenta, Titular)),
+        MedioPago.Cheque => new(Medio.ToString(), Importe, Banco!.NombreBanco, Banco.Numero, Fecha: Dia(Fecha),
+            Cheque: new DatosChequeDto(Banco.NombreSucursal, Dia(FechaClearing), DelCliente, Electronico, CodigoElectronico, NoALaOrden, Cruzado, Cuit, NumeroCuenta, Titular,
+                Banco.CodigoBanco, Banco.CodigoSucursal)),
         MedioPago.Efectivo or MedioPago.SaldoAFavor => new(Medio.ToString(), Importe),
         MedioPago.Transferencia => new(Medio.ToString(), Importe, Detalle),
         _ => new(Medio.ToString(), Importe, Detalle, Numero, Fecha: Dia(Fecha)),
@@ -196,8 +197,7 @@ public sealed partial class MediosPagoViewModel : ObservableObject
 
     private IReadOnlyList<CuentaBancariaDto> cuentasPropias = [];
 
-    [ObservableProperty]
-    private IReadOnlyList<string> bancos = [];
+    private readonly CatalogoBancos catalogo = new();
 
     /// <summary>Trae las cuentas y los bancos que se ofrecen. Sin ellos igual se puede escribir.</summary>
     /// <param name="compras">Para pagarle a un proveedor: de ahí salen los cheques en cartera y las chequeras.</param>
@@ -214,7 +214,11 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         }
 
         CuentasCheque = propias.Where(c => c.EmiteCheques).ToList();
-        Bancos = (await api.BancosAsync()).Valor?.Select(b => b.Nombre).ToList() ?? [];
+        if (!aProveedor)
+        {
+            await catalogo.CargarAsync(api);
+        }
+
         if (compras is not null)
         {
             chequeras = (await compras.ChequerasParaPagarAsync()).Valor ?? [];
@@ -354,7 +358,7 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         {
             Insertar(Renglones.Count, new RenglonMedio(medio)
             {
-                AProveedor = aProveedor, Cotizacion = medio == MedioPago.Dolares ? cotizacion : null, Detalle = ImpuestoHabitual(medio),
+                AProveedor = aProveedor, Cotizacion = medio == MedioPago.Dolares ? cotizacion : null, Detalle = ImpuestoHabitual(medio), Banco = NuevoBanco(medio),
             });
         }
 
@@ -377,13 +381,15 @@ public sealed partial class MediosPagoViewModel : ObservableObject
     /// <summary>Lo que retiene un cliente es casi siempre Ingresos Brutos.</summary>
     private string ImpuestoHabitual(MedioPago medio) => medio == MedioPago.Retencion && !aProveedor ? IngresosBrutos : "";
 
+    private BancoChequeViewModel? NuevoBanco(MedioPago medio) => medio == MedioPago.Cheque && !aProveedor ? new BancoChequeViewModel(catalogo) : null;
+
     /// <summary>El primer renglón de un medio.</summary>
     public RenglonMedio Primero(MedioPago medio) => Renglones.First(r => r.Medio == medio);
 
     [RelayCommand]
     public void Agregar(RenglonMedio renglon)
     {
-        var nuevo = new RenglonMedio(renglon.Medio) { AProveedor = aProveedor, Detalle = ImpuestoHabitual(renglon.Medio) };
+        var nuevo = new RenglonMedio(renglon.Medio) { AProveedor = aProveedor, Detalle = ImpuestoHabitual(renglon.Medio), Banco = NuevoBanco(renglon.Medio) };
         Insertar(Renglones.IndexOf(renglon) + 1, nuevo);
         if (nuevo.EsChequePropio)
         {
@@ -403,7 +409,7 @@ public sealed partial class MediosPagoViewModel : ObservableObject
                 ?? Sugerencias.Mejor(cuentasPropias, texto, c => $"{c.Banco} {c.Sucursal} {c.Numero}")?.Nombre;
         }
 
-        var opciones = renglon.EsTarjeta ? TiposTarjeta : renglon.EsRetencion ? Impuestos : renglon.EsCheque ? Bancos : [];
+        var opciones = renglon.EsTarjeta ? TiposTarjeta : renglon.EsRetencion ? Impuestos : [];
         return Sugerencias.Mejor(opciones, texto, o => o);
     }
 

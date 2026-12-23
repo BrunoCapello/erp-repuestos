@@ -192,6 +192,7 @@ public sealed class ServicioCuentaCorriente(
             {
                 var cheque = LectorPagos.Cheque(pago, dato.Cheque, cliente, circuito, fecha);
                 cheque.ReciboId = recibo.Id;
+                await contexto.NumerarAsync(cheque, ct);
                 contexto.Cheques.Add(cheque);
             }
         }

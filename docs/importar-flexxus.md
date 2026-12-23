@@ -64,6 +64,14 @@ El mismo comando con `--aplicar` al final. Todo entra en una sola transacción: 
 - Se importan junto con los clientes y con las mismas reglas: código tal cual (`00121`), CUIT validado, límite 0 = sin límite.
 - Días de vencimiento 0 en Flexxus queda vacío: se usa el plazo general.
 
+## Bancos y sucursales
+
+- Van con la importación completa. Para agregar solo eso, sin tocar artículos, clientes ni stock, poné `--solo-bancos`
+  (primero sin `--aplicar`, para ver cuántos son).
+- El banco se reconoce por su número (las 3 primeras cifras del cheque) y la sucursal por el suyo dentro del banco. Lo que ya
+  está cargado en el ERP no se cambia.
+- Los cheques de Flexxus no se importan: los que sigan en cartera se cargan con "Ingresar cheque" en la cartera.
+
 ## Fotos de los artículos
 
 Se cargan aparte, desde una carpeta de la PC. No hace falta subir las fotos a ningún lado: el importador lee la carpeta,

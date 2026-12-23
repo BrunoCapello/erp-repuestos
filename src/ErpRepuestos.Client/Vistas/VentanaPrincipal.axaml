@@ -32,6 +32,9 @@
     <DataTemplate DataType="vm:TablaAuxiliar">
       <v:VistaTablaAuxiliar />
     </DataTemplate>
+    <DataTemplate DataType="vm:SucursalesBancoViewModel">
+      <v:VistaSucursalesBanco />
+    </DataTemplate>
     <DataTemplate DataType="vm:ListaClasificacion">
       <v:VistaListaClasificacion />
     </DataTemplate>
@@ -125,6 +128,9 @@
     </DataTemplate>
     <DataTemplate DataType="vm:CarteraChequesViewModel">
       <v:VistaCarteraCheques />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SeguimientoChequesViewModel">
+      <v:VistaSeguimientoCheques />
     </DataTemplate>
     <DataTemplate DataType="vm:ChequesPropiosViewModel">
       <v:VistaChequesPropios />

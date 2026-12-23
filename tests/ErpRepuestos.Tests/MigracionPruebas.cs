@@ -239,6 +239,30 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
     private static ErpDbContext Contexto(AsyncServiceScope alcance) => alcance.ServiceProvider.GetRequiredService<ErpDbContext>();
 
     [Fact]
+    public async Task Los_bancos_y_las_sucursales_se_agregan_sin_pisar_lo_cargado()
+    {
+        await using var alcance = servicios.CreateAsyncScope();
+        var servicio = alcance.ServiceProvider.GetRequiredService<ServicioMigracionBancos>();
+        var contexto = Contexto(alcance);
+        contexto.TablasAuxiliares.Add(new ItemTabla { Tipo = TipoTabla.Banco, Codigo = "801", Nombre = "Con nombre propio" });
+        contexto.TablasAuxiliares.Add(new ItemTabla { Tipo = TipoTabla.Banco, Nombre = "Sin numero" });
+        await contexto.SaveChangesAsync(Ct);
+        var origen = new BancosOrigen(
+            [new("801", "NOMBRE VIEJO"), new("802", "SIN NUMERO"), new("803", "FUSIONADO"), new("804", "FUSIONADO"), new("", "SIN CODIGO")],
+            [new("801", "  7", "PUERTO", "CALLE 1", ""), new("801", "007", "REPETIDA", null, null), new("803", "1", "", null, null), new("899", "001", "HUERFANA", null, null)]);
+
+        Assert.Equal((2, 1), (await servicio.ImportarAsync(origen, simular: true, Ct)) is var s ? (s.BancosNuevos, s.SucursalesNuevas) : default);
+        Assert.False(await contexto.TablasAuxiliares.AnyAsync(t => t.Codigo == "803", Ct));
+
+        var informe = await servicio.ImportarAsync(origen, simular: false, Ct);
+        Assert.Equal((2, 2, 1, 1, 3), (informe.BancosNuevos, informe.BancosYaCargados, informe.SucursalesNuevas, informe.SucursalesYaCargadas, informe.Avisos.Count));
+        Assert.Equal(["801 Con nombre propio", "802 Sin numero", "803 FUSIONADO", "804 FUSIONADO (804)"],
+            await contexto.TablasAuxiliares.Where(t => t.Codigo!.StartsWith("80") && t.Tipo == TipoTabla.Banco).OrderBy(t => t.Codigo).Select(t => t.Codigo + " " + t.Nombre).ToListAsync(Ct));
+        Assert.Equal("007 PUERTO", await contexto.SucursalesBancos.Select(x => x.Codigo + " " + x.Nombre).SingleAsync(Ct));
+        Assert.Equal((0, 0), (await servicio.ImportarAsync(origen, simular: false, Ct)) is var otra ? (otra.BancosNuevos, otra.SucursalesNuevas) : default);
+    }
+
+    [Fact]
     public async Task Las_fotos_se_toman_de_una_carpeta_y_solo_las_de_algun_articulo()
     {
         var origen = new DatosOrigen([A("6100", "Filtro con foto enlazada"), A("6095", "Filtro sin foto"), A("6200", "Lampara por nombre"), A("6300", "Foto rota")], null);

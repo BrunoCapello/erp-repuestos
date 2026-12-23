@@ -22,7 +22,7 @@ public partial class VistaMediosPago : UserControl
         // En un campo con opciones, el primer Enter completa lo que se empezó a escribir; el segundo pasa al siguiente.
         Lista.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && (e.Source as Control)?.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { } campo)
+            if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && (e.Source as Control)?.FindAncestorOfType<AutoCompleteBox>(includeSelf: true) is { DataContext: RenglonMedio } campo)
             {
                 e.Handled = Completar(campo);
                 campo.IsDropDownOpen = false;

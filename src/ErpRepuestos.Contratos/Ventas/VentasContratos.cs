@@ -81,6 +81,7 @@ public sealed record NuevoPagoDto(
 /// <summary>Los demás datos de un cheque recibido. Se pueden completar después, en la cartera.</summary>
 /// <param name="DelCliente">El cheque es del mismo cliente que lo entrega.</param>
 /// <param name="FechaClearing">Cuándo se acredita. Vacío: 2 días después de la fecha del cheque.</param>
+/// <param name="CodigoBanco">El número del banco (3 cifras). Vacío: se busca por el nombre.</param>
 public sealed record DatosChequeDto(
     string? Sucursal = null,
     DateOnly? FechaClearing = null,
@@ -91,7 +92,9 @@ public sealed record DatosChequeDto(
     bool Cruzado = false,
     string? Cuit = null,
     string? NumeroCuenta = null,
-    string? Titular = null);
+    string? Titular = null,
+    string? CodigoBanco = null,
+    string? CodigoSucursal = null);
 
 /// <summary>La cuenta corriente de un cliente en pocos números, para la factura.</summary>
 /// <param name="Saldo">Lo que debe.</param>

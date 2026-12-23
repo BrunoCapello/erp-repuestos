@@ -13,6 +13,9 @@ public sealed partial class TablaAuxiliar(IApiVentas api, TipoTabla tipo, string
     /// <summary>Los campos dinámicos no se eligen: no tienen opción por defecto.</summary>
     public bool TienePorDefecto { get; } = tipo is not (TipoTabla.CampoDinamico or TipoTabla.Banco or TipoTabla.Zona);
 
+    /// <summary>El de un banco no se inventa: es el que va impreso en el cheque.</summary>
+    public string AyudaCodigo { get; } = tipo == TipoTabla.Banco ? "3 cifras" : "Automático";
+
     /// <summary>Vacío: el servidor le pone el número que sigue.</summary>
     [ObservableProperty]
     private string codigo = "";
@@ -43,25 +46,52 @@ public sealed partial class TablaAuxiliar(IApiVentas api, TipoTabla tipo, string
     protected override void Restaurar() =>
         (Codigo, Nombre, PorDefecto) = (Seleccionado?.Codigo ?? "", Seleccionado?.Nombre ?? "", Seleccionado?.PorDefecto ?? false);
 
+    /// <summary>Se guardó, se eliminó o se reactivó una.</summary>
+    public event Action? Cambio;
+
+    private Enviado Avisando(ResultadoApi<ItemTablaDto> r, string mensaje)
+    {
+        if (r.Correcto)
+        {
+            Cambio?.Invoke();
+        }
+
+        return Listo(r, mensaje);
+    }
+
     protected override async Task<Enviado> EnviarAsync() =>
-        Listo(await api.GuardarItemTablaAsync(tipo.ToString(), EsNuevo ? null : Seleccionado!.Id, (GuardarItemTablaDto)Datos), "Guardado.");
+        Avisando(await api.GuardarItemTablaAsync(tipo.ToString(), EsNuevo ? null : Seleccionado!.Id, (GuardarItemTablaDto)Datos), "Guardado.");
 
     protected override async Task<Enviado> CambiarActivoAsync(bool activo) =>
-        Listo(await api.CambiarActivoItemTablaAsync(tipo.ToString(), Seleccionado!.Id, activo), activo ? "Reactivado." : "Eliminado.");
+        Avisando(await api.CambiarActivoItemTablaAsync(tipo.ToString(), Seleccionado!.Id, activo), activo ? "Reactivado." : "Eliminado.");
 }
 
 /// <summary>Configuración → Empresa → Tablas auxiliares: las opciones de los combos de la factura, una solapa por tabla.</summary>
-public sealed class TablasViewModel(IApiVentas api) : PestanaViewModel(Titulos.Tablas, "")
+public sealed class TablasViewModel : PestanaViewModel
 {
-    public IReadOnlyList<TablaAuxiliar> Tablas { get; } =
-    [
-        new(api, TipoTabla.ClaseComprobante, "Clases de comprobante", "clase", "Ej. Bienes de cambio, Servicios."),
-        new(api, TipoTabla.CuentaContable, "Cuentas contables", "cuenta", "Ej. Ventas, Fletes. Se eligen en la factura y en Otras cuentas."),
-        new(api, TipoTabla.Transporte, "Transportes", "transporte", "Quién lleva la mercadería."),
-        new(api, TipoTabla.Zona, "Zonas", "zona", "Zonas de reparto o de venta de los clientes."),
-        new(api, TipoTabla.Banco, "Bancos", "banco", "Los que se ofrecen al cargar un cheque o una cuenta."),
-        new(api, TipoTabla.CampoDinamico, "Campos dinámicos", "campo", "Datos propios que se cargan en cada comprobante, ej. Patente."),
-    ];
+    private readonly IReadOnlyList<TablaAuxiliar> auxiliares;
+    private readonly SucursalesBancoViewModel sucursales;
 
-    public Task IniciarAsync() => Task.WhenAll(Tablas.Select(t => t.IniciarAsync()));
+    public TablasViewModel(IApiVentas api, IApiFondos fondos)
+        : base(Titulos.Tablas, "")
+    {
+        var bancos = new TablaAuxiliar(api, TipoTabla.Banco, "Bancos", "banco", "Los que se ofrecen al cargar un cheque o una cuenta. El código es el número del banco: las 3 primeras cifras del cheque.");
+        auxiliares =
+        [
+            new(api, TipoTabla.ClaseComprobante, "Clases de comprobante", "clase", "Ej. Bienes de cambio, Servicios."),
+            new(api, TipoTabla.CuentaContable, "Cuentas contables", "cuenta", "Ej. Ventas, Fletes. Se eligen en la factura y en Otras cuentas."),
+            new(api, TipoTabla.Transporte, "Transportes", "transporte", "Quién lleva la mercadería."),
+            new(api, TipoTabla.Zona, "Zonas", "zona", "Zonas de reparto o de venta de los clientes."),
+            bancos,
+            new(api, TipoTabla.CampoDinamico, "Campos dinámicos", "campo", "Datos propios que se cargan en cada comprobante, ej. Patente."),
+        ];
+        sucursales = new SucursalesBancoViewModel(fondos);
+        bancos.Cambio += () => _ = sucursales.TraerBancosAsync();
+        var lugar = 1 + auxiliares.ToList().IndexOf(bancos);
+        Tablas = [.. auxiliares.Take(lugar), sucursales, .. auxiliares.Skip(lugar)];
+    }
+
+    public IReadOnlyList<PestanaViewModel> Tablas { get; }
+
+    public Task IniciarAsync() => Task.WhenAll([.. auxiliares.Select(t => t.IniciarAsync()), sucursales.TraerBancosAsync()]);
 }
