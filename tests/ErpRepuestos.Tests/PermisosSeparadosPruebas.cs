@@ -76,8 +76,7 @@ public sealed class PermisosSeparadosPruebas(BaseDeDatosDePrueba bd) : PruebasCo
         foreach (var ruta in new[] { "/articulos?texto=pedal", "/articulos/elegir?texto=pedal", $"/articulos/{a.Id}", $"/articulos/codigo/{a.Codigo}", "/stock?texto=pedal", $"/stock/articulo/{a.Id}/movimientos" })
         {
             var texto = await http.GetStringAsync(ruta, Ct);
-            Assert.DoesNotContain("1000", texto);
-            Assert.DoesNotContain("990", texto);
+            Assert.DoesNotMatch(@":(1000|990)(\.0+)?[,}\]]", texto); // como valor: suelto, puede aparecer en una fecha o en un id
             Assert.Matches("\"costo(Unitario)?\":null", texto);
             Assert.DoesNotMatch("\"margen[A-Z][a-z]+\":[0-9]", texto);
         }

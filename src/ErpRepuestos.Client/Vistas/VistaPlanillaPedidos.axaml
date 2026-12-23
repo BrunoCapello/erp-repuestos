@@ -36,7 +36,7 @@
       <Setter Property="MinHeight" Value="28" />
       <Setter Property="CornerRadius" Value="0" />
     </Style>
-    <Style Selector="Grid.renglon TextBox:focus-within, Grid.renglon NumericUpDown:focus-within">
+    <Style Selector="Grid.renglon TextBox:focus-within:not(.quieto), Grid.renglon NumericUpDown:focus-within:not(.quieto)">
       <Setter Property="Background" Value="#FFF8D6" />
     </Style>
     <Style Selector="Grid.renglon NumericUpDown.preparado">
@@ -60,6 +60,9 @@
     </Style>
     <Style Selector="Border.fila:focus-within">
       <Setter Property="Background" Value="#EAF2FC" />
+    </Style>
+    <Style Selector="Border.fila.elegida">
+      <Setter Property="Background" Value="#D3E5FB" />
     </Style>
   </UserControl.Styles>
 
@@ -243,9 +246,9 @@
                         <TextBlock Classes="num" Text="{Binding Pendiente, StringFormat='{}{0:#,0.###}'}" Foreground="#555" />
                       </Border>
                       <NumericUpDown Grid.Column="8" Tag="Preparado" Classes="preparado" Value="{Binding Preparado}" FormatString="#,0.###" Minimum="0"
-                                     IsVisible="{Binding Cargado}" ToolTip.Tip="Lo que hay para entregar. Enter selecciona, escribís la cantidad y Enter confirma." />
+                                     IsVisible="{Binding Cargado}" ToolTip.Tip="Lo que hay para entregar: escribís la cantidad y Enter confirma." />
                       <Button Grid.Column="9" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent" IsVisible="{Binding Cargado}"
-                              ToolTip.Tip="Borrar el renglón (Ctrl+Supr)"
+                              ToolTip.Tip="Borrar el renglón (Supr con la línea elegida, o Ctrl+Supr)"
                               Command="{Binding $parent[UserControl].((vm:PlanillaPedidosViewModel)DataContext).QuitarRenglonCommand}" CommandParameter="{Binding}" />
                     </Grid>
                   </Border>

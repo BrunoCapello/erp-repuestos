@@ -22,7 +22,7 @@ public partial class VistaBancoCheque : UserControl
                 campo.IsDropDownOpen = false;
                 if (e.Handled)
                 {
-                    Teclado.TodoSeleccionado(campo);
+                    Teclado.SeleccionarTodo(campo);
                 }
             }
         }, RoutingStrategies.Tunnel);

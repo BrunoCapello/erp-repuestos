@@ -28,7 +28,7 @@ public partial class VistaMediosPago : UserControl
                 campo.IsDropDownOpen = false;
                 if (e.Handled)
                 {
-                    Teclado.TodoSeleccionado(campo);
+                    Teclado.SeleccionarTodo(campo);
                 }
             }
         }, RoutingStrategies.Tunnel);
@@ -42,13 +42,14 @@ public partial class VistaMediosPago : UserControl
             }
         });
 
-        // Va antes que el monto: con el campo vacío, Enter carga lo que falta.
+        // Va antes que el monto: con el campo vacío, Enter carga lo que falta; el segundo Enter cierra.
         Lista.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && DataContext is MediosPagoViewModel vm
-                && (e.Source as Control)?.FindAncestorOfType<NumericUpDown>(includeSelf: true) is { Tag: "Monto", DataContext: RenglonMedio renglon })
+                && (e.Source as Control)?.FindAncestorOfType<NumericUpDown>(includeSelf: true) is { Tag: "Monto", DataContext: RenglonMedio renglon } monto)
             {
-                e.Handled = vm.Enter(renglon);
+                // Un importe recién escrito que completa el total también lleva dos: uno lo toma y el otro cierra.
+                e.Handled = (vm.Cubierto && Teclado.Tomar(monto)) || vm.Enter(renglon) || PasarAlSiguiente(renglon);
             }
         }, RoutingStrategies.Tunnel);
 
@@ -74,6 +75,29 @@ public partial class VistaMediosPago : UserControl
                 todos.ElementAtOrDefault(destino)?.Focus(NavigationMethod.Directional);
             }
         }, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>Con un pago parcial, Enter sigue en el primer campo del medio que viene (Tab va directo al botón de cerrar).</summary>
+    private bool PasarAlSiguiente(RenglonMedio renglon)
+    {
+        var siguiente = Lista.ItemsView.SkipWhile(r => r != renglon).ElementAtOrDefault(1);
+        var campo = siguiente is null ? null : Lista.ContainerFromItem(siguiente)?.GetVisualDescendants().OfType<InputElement>()
+            .FirstOrDefault(c => c is TextBox or ComboBox or Button { IsTabStop: true } && c.IsEffectivelyVisible && c.IsEffectivelyEnabled);
+        if (campo is null)
+        {
+            return false;
+        }
+
+        if (campo is TextBox)
+        {
+            Teclado.Enfocar((Control)campo);
+        }
+        else
+        {
+            campo.Focus(NavigationMethod.Tab);
+        }
+
+        return true;
     }
 
     /// <returns>false si no había nada para completar: ya estaba, está vacío o no coincide con ninguna opción.</returns>

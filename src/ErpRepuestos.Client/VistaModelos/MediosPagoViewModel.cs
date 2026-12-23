@@ -334,6 +334,9 @@ public sealed partial class MediosPagoViewModel : ObservableObject
 
     public decimal Diferencia => Total - Cargado;
 
+    /// <summary>Ya está todo asignado (los dólares pueden dejar menos de un centavo).</summary>
+    public bool Cubierto => Cargado != 0 && Math.Abs(Diferencia) <= 0.009m;
+
     /// <summary>Lo cargado, sumado por medio ("Total efectivo", "Total cheques"...).</summary>
     public IReadOnlyList<TotalMedio> TotalesPorMedio => Renglones.GroupBy(r => r.Nombre).Select(g => new TotalMedio(g.Key, g.Sum(r => r.Importe))).ToList();
 
@@ -421,19 +424,19 @@ public sealed partial class MediosPagoViewModel : ObservableObject
         }
     }
 
-    /// <summary>El segundo Enter: con el monto vacío carga lo que falta; con todo asignado, cierra.</summary>
+    /// <summary>El segundo Enter: con todo asignado, cierra (desde cualquier monto, también uno vacío); si no, con el monto vacío carga lo que falta.</summary>
     /// <returns>false si no hizo nada (sigue al campo que viene).</returns>
     public bool Enter(RenglonMedio renglon)
     {
-        if (renglon.Monto is null or 0)
+        if (Cubierto)
         {
-            Completar(renglon);
+            Completo?.Invoke();
             return true;
         }
 
-        if (Diferencia == 0)
+        if (renglon.Monto is null or 0)
         {
-            Completo?.Invoke();
+            Completar(renglon);
             return true;
         }
 

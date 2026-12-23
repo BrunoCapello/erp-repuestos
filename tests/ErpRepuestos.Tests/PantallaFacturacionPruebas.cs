@@ -4,6 +4,7 @@ using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Client.VistaModelos;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Clientes;
+using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Seguridad;
@@ -99,6 +100,74 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
         await vm.CerrarComprobanteAsync();
         Assert.Null(vm.Error);
         Assert.Equal(0m, (await cliente.SaldoCuentaCorrienteAsync(taller.Id)).Valor!.AFavor);
+    }
+
+    [Fact]
+    public async Task El_vendedor_es_quien_ingreso_salvo_que_el_cliente_tenga_vendedor_fijo()
+    {
+        (await http.PostAsJsonAsync("/usuarios", new CrearUsuarioDto("vendpantalla", "Vendedor Pantalla", "Vendedor", "1234", null, EsVendedor: true), Ct)).EnsureSuccessStatusCode();
+        async Task<ClienteDto> Con(string nombre, bool fijo) => (await (await http.PostAsJsonAsync("/clientes", new GuardarClienteDto(null, nombre, null, null, "ConsumidorFinal",
+            null, null, null, null, null, null, "Publico", 0, 0, false, null, null, Vendedor: "vendpantalla", VendedorFijo: fijo), Ct)).Content.ReadFromJsonAsync<ClienteDto>(Ct))!;
+        var suelto = await Con("Cliente con vendedor habitual", false);
+        var fijo = await Con("Cliente con vendedor fijo", true);
+
+        // No está marcado como vendedor, pero es quien ingresó.
+        var vm = new FacturacionViewModel(cliente, Admin with { Usuario = "mostrador", NombreCompleto = "Persona de Mostrador" }, ModoTrabajo.Blanco, TipoComprobante.Factura);
+        await vm.IniciarAsync();
+        Assert.Equal("Persona de Mostrador", vm.VendedorElegido!.Nombre);
+
+        async Task Elegir(ClienteDto c)
+        {
+            vm.Buscador.Texto = c.Codigo;
+            await vm.Buscador.BuscarAsync();
+        }
+
+        await Elegir(suelto);
+        Assert.Equal("mostrador", vm.VendedorElegido!.Usuario);
+        vm.VendedorElegido = vm.Vendedores.Single(v => v.Usuario == "vendpantalla"); // se puede cambiar
+        vm.Nuevo();
+        Assert.Equal("mostrador", vm.VendedorElegido!.Usuario);
+
+        await Elegir(fijo);
+        Assert.Equal(("vendpantalla", false), (vm.VendedorElegido!.Usuario, vm.PuedeCambiarVendedor));
+        await Elegir(suelto);
+        Assert.Equal(("mostrador", true), (vm.VendedorElegido!.Usuario, vm.PuedeCambiarVendedor));
+    }
+
+    [Fact]
+    public void En_el_cobro_un_Enter_carga_y_el_segundo_cierra_desde_cualquier_monto()
+    {
+        var medios = new MediosPagoViewModel();
+        var cierres = 0;
+        medios.Completo += () => cierres++;
+        medios.Reiniciar(10872.58m, 1450);
+        var efectivo = medios.Primero(MedioPago.Efectivo);
+        var tarjeta = medios.Primero(MedioPago.Tarjeta);
+
+        Assert.True(medios.Enter(efectivo));
+        Assert.Equal((10872.58m, 0m, 0), (efectivo.Monto, medios.Diferencia, cierres));
+        Assert.True(medios.Enter(efectivo));
+        Assert.Equal(1, cierres);
+        Assert.True(medios.Enter(tarjeta)); // vacío, con todo ya asignado
+        Assert.Equal((2, 0m), (cierres, medios.Diferencia));
+
+        efectivo.Monto = 100;
+        Assert.False(medios.Enter(efectivo)); // parcial: sigue en el medio que viene
+        Assert.True(medios.Enter(tarjeta));
+        Assert.Equal((10772.58m, 2), (tarjeta.Monto, cierres));
+    }
+
+    [Fact]
+    public void Copiar_renglones_deja_uno_por_linea_y_la_linea_completa_con_tabulaciones()
+    {
+        DatosFila[] filas = [new("2832", "CAMARA DE PRUEBA ", "Proveedor Uno", 2, 10, 6267.8m, 11282.04m), new("3054", "BUJIA DE PRUEBA", null, 1.5m, null, 100, 150)];
+        var salto = Environment.NewLine;
+        Assert.Equal($"2832{salto}3054", CopiaFilas.Texto(filas, CampoFila.Codigo));
+        Assert.Equal($"CAMARA DE PRUEBA{salto}BUJIA DE PRUEBA", CopiaFilas.Texto(filas, CampoFila.Descripcion));
+        Assert.Equal("Proveedor Uno", CopiaFilas.Texto(filas[..1], CampoFila.Proveedor));
+        Assert.Equal($"2{salto}1,5", CopiaFilas.Texto(filas, CampoFila.Cantidad));
+        Assert.Equal($"6267,80{salto}100,00", CopiaFilas.Texto(filas, CampoFila.Precio));
+        Assert.Equal($"2832\tCAMARA DE PRUEBA\tProveedor Uno\t2\t10\t6267,80\t11282,04{salto}3054\tBUJIA DE PRUEBA\t1,5\t\t100,00\t150,00", CopiaFilas.Texto(filas, CampoFila.Todo));
     }
 
     [Fact]

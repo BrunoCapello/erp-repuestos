@@ -360,7 +360,7 @@
                     <Setter Property="MinHeight" Value="28" />
                     <Setter Property="CornerRadius" Value="0" />
                   </Style>
-                  <Style Selector="Grid.renglon TextBox:focus-within, Grid.renglon NumericUpDown:focus-within">
+                  <Style Selector="Grid.renglon TextBox:focus-within:not(.quieto), Grid.renglon NumericUpDown:focus-within:not(.quieto)">
                     <Setter Property="Background" Value="#FFF8D6" />
                   </Style>
                   <Style Selector="Border.fila">
@@ -369,6 +369,9 @@
                   </Style>
                   <Style Selector="Border.fila:focus-within">
                     <Setter Property="Background" Value="#EAF2FC" />
+                  </Style>
+                  <Style Selector="Border.fila.elegida">
+                    <Setter Property="Background" Value="#D3E5FB" />
                   </Style>
                 </ItemsControl.Styles>
                 <ItemsControl.ItemTemplate>
@@ -393,7 +396,7 @@
                         <TextBlock Grid.Column="8" Classes="num" Text="{Binding Total, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" Margin="0,0,6,0"
                                    IsVisible="{Binding Cargado}" />
                         <Button Grid.Column="9" Classes="quitar" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent"
-                                IsVisible="{Binding Cargado}" ToolTip.Tip="Quitar el renglón (Ctrl+Supr)"
+                                IsVisible="{Binding Cargado}" ToolTip.Tip="Quitar el renglón (Supr con la línea elegida, o Ctrl+Supr)"
                                 Command="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).QuitarFilaCommand}" CommandParameter="{Binding}" />
                       </Grid>
                     </Border>
@@ -442,7 +445,7 @@
         <Grid ColumnDefinitions="*,20,280">
           <StackPanel Spacing="10">
             <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Text="Enter en un monto vacío carga lo que falta" Foreground="#555" VerticalAlignment="Center" />
+              <TextBlock DockPanel.Dock="Right" Text="Enter carga lo que falta; otro Enter cierra el comprobante" Foreground="#555" VerticalAlignment="Center" />
               <TextBlock Text="Cobro" FontSize="18" FontWeight="SemiBold" />
             </DockPanel>
             <TextBlock Text="{Binding TextoCliente}" Foreground="#0F5FB8" FontWeight="SemiBold" />

@@ -139,6 +139,9 @@
   <Style Selector="Border.fila:focus-within">
     <Setter Property="Background" Value="#EAF2FC" />
   </Style>
+  <Style Selector="Border.fila.elegida">
+    <Setter Property="Background" Value="#D3E5FB" />
+  </Style>
   <Style Selector="Border.fila TextBox, Border.fila NumericUpDown">
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
@@ -149,7 +152,12 @@
     <Setter Property="ShowButtonSpinner" Value="False" />
     <Setter Property="HorizontalContentAlignment" Value="Right" />
   </Style>
-  <Style Selector="Border.fila TextBox:focus-within, Border.fila NumericUpDown:focus-within">
+  <!-- Al pasar con las flechas solo se pinta la fila. -->
+  <Style Selector="TextBox.quieto:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.fila TextBox:focus-within:not(.quieto), Border.fila NumericUpDown:focus-within:not(.quieto)">
     <Setter Property="Background" Value="#FFF8D6" />
   </Style>
 

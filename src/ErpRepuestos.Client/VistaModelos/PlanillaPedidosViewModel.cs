@@ -28,7 +28,7 @@ public sealed record FilaNotaPedido(NotaPedidoResumenDto Nota)
 public sealed record LineaSumario(string Texto, int Cantidad, decimal Total);
 
 /// <summary>Un renglón de la nota de pedido abierta en la planilla. El último, vacío, sirve para agregar un artículo.</summary>
-public sealed partial class RenglonPlanilla : ObservableObject
+public sealed partial class RenglonPlanilla : ObservableObject, IFilaCopiable
 {
     public long? ItemId { get; init; }
 
@@ -75,12 +75,14 @@ public sealed partial class RenglonPlanilla : ObservableObject
 
     public bool Cargado => ArticuloId is not null;
 
+    public DatosFila Datos => new(CodigoCargado, Descripcion, null, Cantidad, Bonificacion, PrecioUnitario, Total);
+
     public decimal Total => CalculadoraComprobante.Redondear((Cantidad ?? 0) * (PrecioUnitario ?? 0) * (1 - (Bonificacion ?? 0) / 100m));
 }
 
 /// <summary>
 /// Planilla de notas de pedido, como en el sistema anterior: la lista de pedidos y, con doble clic, el pedido abierto.
-/// Pendiente muestra lo que falta entregar; en Preparado (arranca en 0) se carga lo que hay para entregar: el primer Enter selecciona, el segundo
+/// Pendiente muestra lo que falta entregar; en Preparado (arranca en 0) se carga lo que hay para entregar: Enter
 /// confirma y pasa al renglón siguiente. También se cambian artículos y cantidades y se borran renglones.
 /// La factura (botón Pedidos) trae solo lo preparado.
 /// </summary>
@@ -499,10 +501,10 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
         Pedir("Cantidad", fila);
     }
 
-    /// <summary>Segundo Enter en la cantidad: pasa al preparado del mismo renglón.</summary>
+    /// <summary>Enter en la cantidad: pasa al preparado del mismo renglón.</summary>
     public void ConfirmarCantidad(RenglonPlanilla fila) => Pedir("Preparado", fila);
 
-    /// <summary>Segundo Enter en el preparado: lo controla y pasa al preparado del renglón siguiente.</summary>
+    /// <summary>Enter en el preparado: lo controla y pasa al preparado del renglón siguiente.</summary>
     public void ConfirmarPreparado(RenglonPlanilla fila)
     {
         Error = null;

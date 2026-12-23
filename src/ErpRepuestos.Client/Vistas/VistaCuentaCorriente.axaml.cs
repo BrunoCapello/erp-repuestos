@@ -17,7 +17,7 @@ public partial class VistaCuentaCorriente : UserControl
         Exportar.Click += async (_, _) => await Exportador.GuardarAsync(this);
         AttachedToVisualTree += (_, _) => Buscador.Enfocar();
 
-        // Enter en Pago vacío carga todo; con importe, el primero selecciona y el segundo pasa al que sigue.
+        // Enter en Pago vacío carga todo; con un importe escrito, pasa al que sigue.
         Grilla.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || Vm is not { } vm
@@ -31,7 +31,7 @@ public partial class VistaCuentaCorriente : UserControl
             {
                 Enfocar("Pago", renglon);
             }
-            else if (campo.Value is null or 0 || Teclado.TodoSeleccionado(campo))
+            else if (campo.Value is null or 0 || Teclado.Confirma(campo))
             {
                 vm.EnterEnPago(renglon);
             }
