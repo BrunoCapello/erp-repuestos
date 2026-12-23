@@ -261,7 +261,7 @@ public sealed class MigracionPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.Equal((2, 2, 1, 1, 3), (informe.BancosNuevos, informe.BancosYaCargados, informe.SucursalesNuevas, informe.SucursalesYaCargadas, informe.Avisos.Count));
         Assert.Equal(["801 Con nombre propio", "802 Sin numero", "803 FUSIONADO", "804 FUSIONADO (804)"],
             await contexto.TablasAuxiliares.Where(t => t.Codigo!.StartsWith("80") && t.Tipo == TipoTabla.Banco).OrderBy(t => t.Codigo).Select(t => t.Codigo + " " + t.Nombre).ToListAsync(Ct));
-        Assert.Equal("007 PUERTO", await contexto.SucursalesBancos.Select(x => x.Codigo + " " + x.Nombre).SingleAsync(Ct));
+        Assert.Equal("007 PUERTO", await contexto.SucursalesBancos.Where(x => x.Banco!.Codigo!.StartsWith("80")).Select(x => x.Codigo + " " + x.Nombre).SingleAsync(Ct));
         Assert.Equal((0, 0), (await servicio.ImportarAsync(origen, simular: false, Ct)) is var otra ? (otra.BancosNuevos, otra.SucursalesNuevas) : default);
     }
 
