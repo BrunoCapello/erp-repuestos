@@ -81,6 +81,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
 
     public Sesion Sesion { get; }
 
+    private bool VeCostos => Permisos.DeCostos.Any(Sesion.TienePermiso);
+
     public string Titulo => $"ERP Repuestos — {Sesion.NombreCompleto}";
 
     /// <summary>Pestañas superiores del menú, ya filtradas por permisos.</summary>
@@ -178,7 +180,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 return auditoria;
             case Titulos.Articulos:
                 var articulos = new ArticulosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosEditar),
-                    Sesion.TienePermiso(Permisos.ArticulosUbicacion), Sesion.TienePermiso(Permisos.ArticulosPrecios));
+                    Sesion.TienePermiso(Permisos.ArticulosUbicacion), Sesion.TienePermiso(Permisos.ArticulosPrecios), VeCostos);
                 _ = articulos.IniciarAsync();
                 return articulos;
             case Titulos.Clasificaciones:
@@ -190,7 +192,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 _ = cotizacion.IniciarAsync();
                 return cotizacion;
             case Titulos.ListasPrecios:
-                var listas = new ListasPreciosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosPrecios));
+                var listas = new ListasPreciosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosPrecios), VeCostos);
                 _ = listas.IniciarAsync();
                 return listas;
             case Titulos.ActualizacionCostos:
@@ -198,7 +200,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 _ = actualizacion.IniciarAsync();
                 return actualizacion;
             case Titulos.ConsultaStock when apiStock is not null:
-                var consultaStock = new ConsultaStockViewModel(apiStock, apiArticulos);
+                var consultaStock = new ConsultaStockViewModel(apiStock, apiArticulos, VeCostos);
                 _ = consultaStock.IniciarAsync();
                 return consultaStock;
             case Titulos.AjustesStock when apiStock is not null:

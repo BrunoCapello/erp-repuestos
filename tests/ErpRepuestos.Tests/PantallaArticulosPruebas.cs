@@ -34,7 +34,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         await cotizacion.GuardarCommand.ExecuteAsync(null);
         Assert.Equal(1000m, cotizacion.Vigente?.Valor);
 
-        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
+        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         vm.NuevoCommand.Execute(null);
         vm.Descripcion = "Cubierta trasera 90/90-18";
@@ -69,7 +69,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
     [Fact]
     public async Task Un_codigo_no_numerico_se_avisa_sin_llamar_al_servidor()
     {
-        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
+        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         vm.NuevoCommand.Execute(null);
         vm.Codigo = "A12";
@@ -84,7 +84,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
     [Fact]
     public async Task Sin_permiso_de_edicion_no_se_puede_crear()
     {
-        var vm = new ArticulosViewModel(cliente, puedeDatos: false, puedeUbicacion: false, puedePrecios: false);
+        var vm = new ArticulosViewModel(cliente, puedeDatos: false, puedeUbicacion: false, puedePrecios: false, veCostos: true);
         await vm.IniciarAsync();
 
         Assert.False(vm.NuevoCommand.CanExecute(null));
@@ -93,7 +93,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
     [Fact]
     public async Task La_tabla_de_precios_se_edita_y_la_ficha_la_usa_cuando_no_hay_margen_propio()
     {
-        var tabla = new ListasPreciosViewModel(cliente, puedeEditar: true);
+        var tabla = new ListasPreciosViewModel(cliente, puedeEditar: true, veCostos: true);
         await tabla.IniciarAsync();
         Assert.False(tabla.GuardarCommand.CanExecute(null));
 
@@ -111,7 +111,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         Assert.False(tabla.Modificado);
         Assert.All(tabla.Filas, f => Assert.NotNull(f.Id));
 
-        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
+        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         vm.NuevoCommand.Execute(null);
         vm.Costo = 1500;
@@ -130,7 +130,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
     [Fact]
     public async Task Sin_permiso_la_tabla_de_precios_es_de_solo_lectura()
     {
-        var tabla = new ListasPreciosViewModel(cliente, puedeEditar: false);
+        var tabla = new ListasPreciosViewModel(cliente, puedeEditar: false, veCostos: true);
         await tabla.IniciarAsync();
 
         Assert.True(tabla.SoloLectura);
@@ -140,7 +140,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
     [Fact]
     public async Task La_ficha_guarda_los_datos_de_web_y_stock_y_el_listado_filtra_por_codigo_y_web()
     {
-        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
+        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         foreach (var (codigo, web) in new[] { (81_001, false), (81_002, true), (81_003, true) })
         {
@@ -200,7 +200,7 @@ public sealed class PantallaArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         marcas.Nombre = "Fortaleza";
         await marcas.GuardarCommand.ExecuteAsync(null);
 
-        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
+        var vm = new ArticulosViewModel(cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         vm.NuevoCommand.Execute(null);
         vm.Codigo = "82001";

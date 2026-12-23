@@ -67,7 +67,7 @@ public sealed class PantallaStockPruebas(BaseDeDatosDePrueba bd) : IClassFixture
         Assert.Equal(3, ajuste.Movimientos.Count);
         Assert.Equal(-3, ajuste.Movimientos[0].Cantidad);
 
-        var consulta = new ConsultaStockViewModel(cliente, cliente);
+        var consulta = new ConsultaStockViewModel(cliente, cliente, veCostos: true);
         await consulta.IniciarAsync();
         var fila = Assert.Single(consulta.Filas, f => f.Dato.Codigo == "5001");
         Assert.Equal(7, fila.Dato.Stock);
@@ -86,7 +86,7 @@ public sealed class PantallaStockPruebas(BaseDeDatosDePrueba bd) : IClassFixture
         ajuste.CantidadIngreso = 5;
         await ajuste.GrabarCommand.ExecuteAsync(null);
 
-        var vm = new ConsultaStockViewModel(cliente, cliente);
+        var vm = new ConsultaStockViewModel(cliente, cliente, veCostos: true);
         await vm.IniciarAsync();
         vm.FiltroCodigo.Desde = "6001";
         vm.FiltroCodigo.Hasta = "6002";

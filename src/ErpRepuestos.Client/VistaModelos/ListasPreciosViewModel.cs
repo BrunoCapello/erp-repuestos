@@ -40,10 +40,13 @@ public partial class FilaTramo : ObservableObject
 /// Tabla de precios: tramos de costo con el porcentaje que se suma para la lista pública, la de mecánicos y la mayorista.
 /// Se edita como una planilla y se guarda entera. Abajo, los artículos con el precio que les queda en cada lista.
 /// </summary>
-public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
+/// <param name="veCostos">Sin esto quedan solo los artículos con sus precios de venta.</param>
+public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar, bool veCostos)
     : PestanaViewModel(Titulos.ListasPrecios, "Listas de precios por tramo de costo.")
 {
     public bool PuedeEditarTabla { get; } = puedeEditar;
+
+    public bool VeCostos { get; } = veCostos;
 
     public bool SoloLectura => !PuedeEditarTabla;
 
@@ -121,7 +124,10 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar)
     public async Task IniciarAsync()
     {
         await CargarArticulosAsync(1);
-        await CargarTramosAsync();
+        if (VeCostos)
+        {
+            await CargarTramosAsync();
+        }
     }
 
     private async Task CargarTramosAsync()

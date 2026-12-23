@@ -134,7 +134,7 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
     {
         var a = await ArticuloAsync("Optica con foto");
         var otro = await ArticuloAsync("Optica sin foto");
-        var vm = new ArticulosViewModel(Cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
+        var vm = new ArticulosViewModel(Cliente, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         vm.FiltroTexto.Texto = "optica con foto";
         await vm.ActualizarCommand.ExecuteAsync(null);

@@ -24,7 +24,8 @@ public sealed record OpcionTexto(string Valor, string Texto)
 /// El precio de la ficha se recalcula mientras se escribe el costo o el margen.
 /// Los datos, la ubicación y los precios son permisos distintos: lo que el usuario no puede cambiar se ve, pero bloqueado.
 /// </summary>
-public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool puedeUbicacion, bool puedePrecios)
+/// <param name="veCostos">Sin esto se ven los precios de venta, pero no el costo, los porcentajes ni los precios de compra.</param>
+public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool puedeUbicacion, bool puedePrecios, bool veCostos)
     : AbmViewModel(Titulos.Articulos, "Artículos.", puedeDatos || puedeUbicacion || puedePrecios)
 {
     public const int TamanoPagina = 50;
@@ -39,6 +40,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
         [new(nameof(ListaPrecio.Publico), "Consumidor final / minorista"), new(nameof(ListaPrecio.Mecanicos), "Mecánicos"), new(nameof(ListaPrecio.Mayorista), "Mayorista")];
 
     public override bool PuedeCrear => puedeDatos;
+
+    public bool VeCostos => veCostos;
 
     public bool HabilitaDatos => Habilitada && puedeDatos;
 
@@ -220,6 +223,15 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
             OnPropertyChanged(nombre);
         }
 
+        if (!veCostos)
+        {
+            // Los precios salen de la ficha y no de una cuenta: cambian con ella.
+            foreach (var nombre in new[] { nameof(PublicoNeto), nameof(PublicoFinal), nameof(MayoristaNeto), nameof(MayoristaFinal), nameof(MecanicosNeto), nameof(MecanicosFinal) })
+            {
+                OnPropertyChanged(nombre);
+            }
+        }
+
         AgregarProveedorCommand.NotifyCanExecuteChanged();
         QuitarProveedorCommand.NotifyCanExecuteChanged();
         QuitarFotoCommand.NotifyCanExecuteChanged();
@@ -251,18 +263,21 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
 
     public bool AvisoSinCotizacion => MonedaCosto.Valor == nameof(Moneda.Dolares) && Cotizacion is null;
 
+    /// <summary>Los que mandó el servidor, para quien no ve los costos y no puede hacer la cuenta acá.</summary>
+    private PreciosDto? PreciosDeLaFicha => EsNuevo ? null : Ficha?.Precios;
+
     // Vista previa con los valores que se están escribiendo (misma cuenta que el servidor).
-    public decimal PublicoNeto => Tabla().PrecioNeto(ArticuloDeLaFicha(), ListaPrecio.Publico);
+    public decimal PublicoNeto => veCostos ? Tabla().PrecioNeto(ArticuloDeLaFicha(), ListaPrecio.Publico) : PreciosDeLaFicha?.PublicoNeto ?? 0;
 
-    public decimal PublicoFinal => Tabla().PrecioFinal(ArticuloDeLaFicha(), ListaPrecio.Publico);
+    public decimal PublicoFinal => veCostos ? Tabla().PrecioFinal(ArticuloDeLaFicha(), ListaPrecio.Publico) : PreciosDeLaFicha?.PublicoFinal ?? 0;
 
-    public decimal MayoristaNeto => Tabla().PrecioNeto(ArticuloDeLaFicha(), ListaPrecio.Mayorista);
+    public decimal MayoristaNeto => veCostos ? Tabla().PrecioNeto(ArticuloDeLaFicha(), ListaPrecio.Mayorista) : PreciosDeLaFicha?.MayoristaNeto ?? 0;
 
-    public decimal MayoristaFinal => Tabla().PrecioFinal(ArticuloDeLaFicha(), ListaPrecio.Mayorista);
+    public decimal MayoristaFinal => veCostos ? Tabla().PrecioFinal(ArticuloDeLaFicha(), ListaPrecio.Mayorista) : PreciosDeLaFicha?.MayoristaFinal ?? 0;
 
-    public decimal MecanicosNeto => Tabla().PrecioNeto(ArticuloDeLaFicha(), ListaPrecio.Mecanicos);
+    public decimal MecanicosNeto => veCostos ? Tabla().PrecioNeto(ArticuloDeLaFicha(), ListaPrecio.Mecanicos) : PreciosDeLaFicha?.MecanicosNeto ?? 0;
 
-    public decimal MecanicosFinal => Tabla().PrecioFinal(ArticuloDeLaFicha(), ListaPrecio.Mecanicos);
+    public decimal MecanicosFinal => veCostos ? Tabla().PrecioFinal(ArticuloDeLaFicha(), ListaPrecio.Mecanicos) : PreciosDeLaFicha?.MecanicosFinal ?? 0;
 
     /// <summary>Qué porcentaje se está usando: el propio o el de la tabla.</summary>
     public string TextoMargenPublico => TextoMargen(MargenPublico, ListaPrecio.Publico);
@@ -382,8 +397,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
             await CargarCombosAsync();
             var cot = await api.CotizacionVigenteAsync();
             Cotizacion = cot.Correcto ? cot.Valor : null;
-            var tabla = await api.ListarTramosAsync();
-            tramos = (tabla.Valor ?? []).Select(t => new TramoPrecio
+            var tabla = veCostos ? (await api.ListarTramosAsync()).Valor : null;
+            tramos = (tabla ?? []).Select(t => new TramoPrecio
             {
                 CostoDesde = t.CostoDesde,
                 MargenPublico = t.MargenPublico,

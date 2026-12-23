@@ -53,7 +53,7 @@ public sealed class ProveedoresArticuloPruebas(BaseDeDatosDePrueba bd) : Pruebas
         var a = await ArticuloAsync("Guardabarro con proveedor");
         await ArticuloAsync("Guardabarro sin proveedor");
 
-        var vm = new ArticulosViewModel(api, puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
+        var vm = new ArticulosViewModel(api, puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         vm.FiltroTexto.Texto = "guardabarro con";
         await vm.ActualizarCommand.ExecuteAsync(null);

@@ -132,7 +132,7 @@ public sealed class CamposMaestrosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
             null, null, null, 0, null, DestacadoWeb: true));
         await EnviarAsync<ArticuloDto>($"/articulos/{baja.Id}/baja", null);
 
-        var vm = new ArticulosViewModel(new ClienteApi(Admin), puedeDatos: true, puedeUbicacion: true, puedePrecios: true);
+        var vm = new ArticulosViewModel(new ClienteApi(Admin), puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
         await vm.IniciarAsync();
         async Task<List<string>> VerAsync()
         {

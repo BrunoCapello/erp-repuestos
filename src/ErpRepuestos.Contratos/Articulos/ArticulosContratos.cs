@@ -3,6 +3,7 @@ namespace ErpRepuestos.Contratos.Articulos;
 /// <summary>Fila del listado / resultado de búsqueda.</summary>
 /// <param name="Proveedor">El del último ingreso.</param>
 /// <param name="CodigoProveedor">El código que ese proveedor le da al artículo.</param>
+/// <param name="Costo">Vacío: quien consulta no puede ver los costos.</param>
 public sealed record ArticuloResumenDto(
     Guid Id,
     string Codigo,
@@ -10,14 +11,17 @@ public sealed record ArticuloResumenDto(
     string? Marca,
     string? Rubro,
     string MonedaCosto,
-    decimal Costo,
+    decimal? Costo,
     PreciosDto Precios,
     bool Activo,
     bool PublicarWeb = false,
     bool PermiteStockNegativo = true,
     string? Familia = null,
     string? Proveedor = null,
-    string? CodigoProveedor = null);
+    string? CodigoProveedor = null)
+{
+    public ArticuloResumenDto SinCostos() => this with { Costo = null, Precios = Precios.SinCostos() };
+}
 
 /// <summary>Un proveedor del artículo.</summary>
 /// <param name="Codigo">El código del proveedor en el sistema.</param>
@@ -34,18 +38,22 @@ public sealed record OpcionProveedorDto(Guid Id, string Codigo, string RazonSoci
 
 /// <summary>
 /// Precios de venta en pesos de las dos listas, sin y con IVA, y el porcentaje que se aplicó a cada una
-/// (el propio del artículo o el del tramo de costo).
+/// (el propio del artículo o el del tramo de costo). El porcentaje va vacío si quien consulta no puede ver los costos.
 /// </summary>
 public sealed record PreciosDto(
-    decimal MargenPublico,
+    decimal? MargenPublico,
     decimal PublicoNeto,
     decimal PublicoFinal,
-    decimal MargenMayorista,
+    decimal? MargenMayorista,
     decimal MayoristaNeto,
     decimal MayoristaFinal,
-    decimal MargenMecanicos = 0,
+    decimal? MargenMecanicos = 0,
     decimal MecanicosNeto = 0,
-    decimal MecanicosFinal = 0);
+    decimal MecanicosFinal = 0)
+{
+    /// <summary>Con el porcentaje y el precio se saca el costo: tampoco va.</summary>
+    public PreciosDto SinCostos() => this with { MargenPublico = null, MargenMayorista = null, MargenMecanicos = null };
+}
 
 /// <summary>Ficha completa. Moneda: "Pesos" o "Dolares". Alícuota: "General" (21 %), "Reducida" (10,5 %) o "Exento".</summary>
 public sealed record ArticuloDto(
@@ -56,7 +64,7 @@ public sealed record ArticuloDto(
     Guid? FamiliaId,
     Guid? MarcaId,
     string MonedaCosto,
-    decimal Costo,
+    decimal? Costo,
     decimal? MargenPublico,
     decimal? MargenMayorista,
     string AlicuotaIva,
@@ -86,7 +94,21 @@ public sealed record ArticuloDto(
     decimal StockMaximo = 0,
     string? PosicionArancelaria = null,
     IReadOnlyList<ArticuloProveedorDto>? Proveedores = null,
-    bool TieneFoto = false);
+    bool TieneFoto = false)
+{
+    /// <summary>La ficha para quien no puede ver los costos: sin costo, porcentajes ni precios de compra.</summary>
+    public ArticuloDto SinCostos() => this with
+    {
+        Costo = null,
+        CostoPromedio = null,
+        CostoModificadoEn = null,
+        MargenPublico = null,
+        MargenMayorista = null,
+        MargenMecanicos = null,
+        Precios = Precios.SinCostos(),
+        Proveedores = Proveedores?.Select(p => p with { Precio = null, VigenciaPrecio = null }).ToList(),
+    };
+}
 
 /// <summary>Una imagen PNG o JPG. Al guardar, vacía saca la que había.</summary>
 public sealed record FotoArticuloDto(byte[]? Datos);

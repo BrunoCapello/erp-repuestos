@@ -23,6 +23,7 @@ public sealed record FiltroStockDto(
     string? Texto = null);
 
 /// <summary>Una fila de la consulta. El costo está en pesos (los de dólares se pasan con la cotización vigente) y sin IVA.</summary>
+/// <param name="CostoUnitario">Vacío, igual que lo valorizado, si quien consulta no puede ver los costos.</param>
 /// <param name="EnTransito">Lo pedido en órdenes de compra que todavía no llegó.</param>
 public sealed record StockArticuloDto(
     Guid ArticuloId,
@@ -30,8 +31,8 @@ public sealed record StockArticuloDto(
     string Descripcion,
     string? Rubro,
     decimal Stock,
-    decimal CostoUnitario,
-    decimal Valorizado,
+    decimal? CostoUnitario,
+    decimal? Valorizado,
     decimal EnTransito = 0,
     string? CodigoProveedor = null,
     string? Proveedor = null);
@@ -40,9 +41,17 @@ public sealed record StockArticuloDto(
 /// <param name="SinCosto">Cuántas filas tienen costo cero: su valorizado no suma.</param>
 public sealed record ConsultaStockDto(
     IReadOnlyList<StockArticuloDto> Items,
-    decimal Total,
+    decimal? Total,
     int SinCosto,
-    decimal? CotizacionDolar);
+    decimal? CotizacionDolar)
+{
+    public ConsultaStockDto SinCostos() => this with
+    {
+        Items = Items.Select(i => i with { CostoUnitario = null, Valorizado = null }).ToList(),
+        Total = null,
+        SinCosto = 0,
+    };
+}
 
 public sealed record StockEnDepositoDto(Guid DepositoId, string Deposito, decimal Cantidad);
 
@@ -80,4 +89,4 @@ public sealed record MovimientoStockDto(
     decimal StockAnterior,
     decimal StockNuevo,
     string? Observaciones,
-    decimal CostoUnitario = 0);
+    decimal? CostoUnitario = null);

@@ -21,6 +21,8 @@ public static class Politicas
 
     public static bool Tiene(this ClaimsPrincipal usuario, string permiso) => usuario.HasClaim(ClaimsErp.Permiso, permiso);
 
+    public static bool VeCostos(this ClaimsPrincipal usuario) => Permisos.DeCostos.Any(usuario.Tiene);
+
     public static IServiceCollection AgregarSeguridad(this IServiceCollection services)
     {
         services.AddAuthentication(IdentityConstants.BearerScheme)

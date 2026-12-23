@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using ErpRepuestos.Client.Servicios;
 using ErpRepuestos.Client.VistaModelos;
 using ErpRepuestos.Contratos.Articulos;
+using ErpRepuestos.Contratos.Compras;
 using ErpRepuestos.Contratos.Configuracion;
+using ErpRepuestos.Contratos.Inventario;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -34,12 +36,13 @@ public sealed class PermisosSeparadosPruebas(BaseDeDatosDePrueba bd) : PruebasCo
         // Aunque el pedido traiga otro costo y otra descripción, el servidor cambia solo la ubicación.
         var guardado = await EnviarAsync<ArticuloDto>($"/articulos/{a.Id}", new GuardarArticuloDto(a.Codigo, "Otra cosa", null, null, null, "Pesos", 1, 5, null, "Exento",
             "999", null, null, 9, null, Ubicacion: "10D"), http, put: true);
-        Assert.Equal(("10D", "Manillar de prueba", 1000m, "General"), (guardado.Ubicacion, guardado.Descripcion, guardado.Costo, guardado.AlicuotaIva));
+        Assert.Equal(("10D", "Manillar de prueba", (decimal?)null, "General"), (guardado.Ubicacion, guardado.Descripcion, guardado.Costo, guardado.AlicuotaIva));
+        Assert.Equal(1000m, (await LeerAsync<ArticuloDto>($"/articulos/{a.Id}")).Costo);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsJsonAsync("/articulos", new { descripcion = "x" }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsync($"/articulos/{a.Id}/baja", null, Ct)).StatusCode);
 
-        var vm = new ArticulosViewModel(new ClienteApi(http), puedeDatos: false, puedeUbicacion: true, puedePrecios: false);
+        var vm = new ArticulosViewModel(new ClienteApi(http), puedeDatos: false, puedeUbicacion: true, puedePrecios: false, veCostos: false);
         await vm.IniciarAsync();
         for (var i = 0; vm.Ficha is null && i < 200; i++)
         {
@@ -52,7 +55,62 @@ public sealed class PermisosSeparadosPruebas(BaseDeDatosDePrueba bd) : PruebasCo
         vm.Ubicacion = "11A";
         await vm.GuardarCommand.ExecuteAsync(null);
         Assert.Null(vm.Error);
-        Assert.Equal(("11A", 1000m), (vm.Ficha!.Ubicacion, vm.Ficha.Costo));
+        Assert.Equal("11A", vm.Ficha!.Ubicacion);
+        Assert.Equal(1000m, (await LeerAsync<ArticuloDto>($"/articulos/{a.Id}")).Costo);
+    }
+
+    [Fact]
+    public async Task Sin_permiso_de_costos_se_ven_los_precios_de_venta_y_ningun_costo()
+    {
+        await EnviarAsync<List<TramoPrecioDto>>("/tramos-precio", new GuardarTramosDto([new(null, 0, 50, 30, 40)]), put: true);
+        var a = await ArticuloAsync("Pedal de prueba");
+        var proveedor = await EnviarAsync<ProveedorDto>("/proveedores", new GuardarProveedorDto(null, "Proveedor de prueba", null, null, "ConsumidorFinal"));
+        await EnviarAsync<ArticuloDto>($"/articulos/{a.Id}", new GuardarArticuloDto(a.Codigo, a.Descripcion, null, null, null, "Pesos", 1000, null, null, "General",
+            null, null, null, 0, null, Proveedores: [new(proveedor.Id, "P-1", 990)]), put: true);
+        await EnviarAsync<StockArticuloDetalleDto>("/stock/ajustes", new NuevoAjusteStockDto(a.Id, (await LeerAsync<List<DepositoDto>>("/depositos"))[0].Id, "Ingreso", 3, "AjusteManual"));
+
+        var http = await ConPermisosAsync("mostrador", Permisos.ArticulosVer, Permisos.ArticulosEditar, Permisos.StockAjustar);
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync("/tramos-precio", Ct)).StatusCode);
+
+        // Se mira el texto que viaja: ni el costo ni lo que se pagó, en ninguna consulta de artículos o de stock.
+        foreach (var ruta in new[] { "/articulos?texto=pedal", "/articulos/elegir?texto=pedal", $"/articulos/{a.Id}", $"/articulos/codigo/{a.Codigo}", "/stock?texto=pedal", $"/stock/articulo/{a.Id}/movimientos" })
+        {
+            var texto = await http.GetStringAsync(ruta, Ct);
+            Assert.DoesNotContain("1000", texto);
+            Assert.DoesNotContain("990", texto);
+            Assert.Matches("\"costo(Unitario)?\":null", texto);
+            Assert.DoesNotMatch("\"margen[A-Z][a-z]+\":[0-9]", texto);
+        }
+
+        var api = new ClienteApi(http);
+        var vm = new ArticulosViewModel(api, puedeDatos: true, puedeUbicacion: false, puedePrecios: false, veCostos: false);
+        vm.FiltroTexto.Texto = "pedal"; // la base la comparten las otras pruebas
+        await vm.IniciarAsync();
+        for (var i = 0; vm.Ficha is null && i < 200; i++)
+        {
+            await Task.Delay(25, Ct);
+        }
+
+        Assert.Equal((1500m, 1815m, 1300m), (vm.PublicoNeto, vm.PublicoFinal, vm.MayoristaNeto));
+
+        // Guardar los datos sin ver los costos no los borra, tampoco el precio del proveedor.
+        vm.Descripcion = "Pedal cambiado";
+        await vm.GuardarCommand.ExecuteAsync(null);
+        Assert.Null(vm.Error);
+        var guardado = await LeerAsync<ArticuloDto>($"/articulos/{a.Id}");
+        Assert.Equal(("Pedal cambiado", 1000m, 990m), (guardado.Descripcion, guardado.Costo, guardado.Proveedores!.Single().Precio));
+
+        var stock = new ConsultaStockViewModel(api, api, veCostos: false);
+        stock.FiltroTexto.Texto = "pedal";
+        await stock.IniciarAsync();
+        Assert.Equal((3m, "", false), (stock.Filas.Single().Dato.Stock, stock.TextoTotal, stock.Filas[0].SinCosto));
+        var exportado = ((IExportable)stock).Exportar()!;
+        Assert.Equal((7, 7), (exportado.Titulos.Count, exportado.Filas[0].Length));
+
+        var listas = new ListasPreciosViewModel(api, puedeEditar: false, veCostos: false) { Busqueda = "pedal" };
+        await listas.IniciarAsync();
+        Assert.Null(listas.Error);
+        Assert.Equal(1815m, listas.Articulos.Single().Precios.PublicoFinal);
     }
 
     [Fact]
@@ -114,7 +172,8 @@ public sealed class MigracionPermisosPruebas(BaseDeDatosDePrueba bd) : IClassFix
             INSERT INTO roles (id, name, normalized_name) VALUES ('00000000-0000-0000-0000-000000000001', 'Compras', 'COMPRAS');
             INSERT INTO roles_permisos (role_id, claim_type, claim_value) VALUES
                 ('00000000-0000-0000-0000-000000000001', 'permiso', 'compras.gestionar'),
-                ('00000000-0000-0000-0000-000000000001', 'permiso', 'articulos.editar');
+                ('00000000-0000-0000-0000-000000000001', 'permiso', 'articulos.editar'),
+                ('00000000-0000-0000-0000-000000000001', 'permiso', 'articulos.ver');
             """);
         foreach (var (nombre, codigo) in new[] { ("Beta", "NULL"), ("Alfa", "NULL"), ("Gama", "'7'"), ("Delta", "'4.1.01'") })
         {
@@ -124,13 +183,13 @@ public sealed class MigracionPermisosPruebas(BaseDeDatosDePrueba bd) : IClassFix
         await migrador.MigrateAsync(cancellationToken: ct);
 
         Assert.Equal(
-            ["articulos.clasificaciones", "articulos.editar", "articulos.etiquetas", "articulos.precios", "articulos.ubicacion", "compras.comprobantes", "compras.libro-iva",
+            ["articulos.clasificaciones", "articulos.costos", "articulos.editar", "articulos.etiquetas", "articulos.precios", "articulos.ubicacion", "articulos.ver", "compras.comprobantes", "compras.libro-iva",
                 "compras.ordenes", "compras.pagos", "proveedores.editar", "proveedores.ver"],
             await LeerAsync("SELECT claim_value FROM roles_permisos ORDER BY claim_value COLLATE \"C\""));
         Assert.Equal(["Alfa=8", "Beta=9", "Delta=4.1.01", "Gama=7"], await LeerAsync("SELECT nombre || '=' || codigo FROM tablas_auxiliares ORDER BY nombre"));
 
         await migrador.MigrateAsync("FichaCliente", ct);
-        Assert.Equal(["articulos.editar", "compras.gestionar"], await LeerAsync("SELECT claim_value FROM roles_permisos ORDER BY claim_value COLLATE \"C\""));
+        Assert.Equal(["articulos.editar", "articulos.ver", "compras.gestionar"], await LeerAsync("SELECT claim_value FROM roles_permisos ORDER BY claim_value COLLATE \"C\""));
 
         async Task EjecutarAsync(string sql)
         {

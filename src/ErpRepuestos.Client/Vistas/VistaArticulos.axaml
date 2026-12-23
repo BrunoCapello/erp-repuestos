@@ -221,12 +221,12 @@
               <ScrollViewer>
                 <StackPanel Margin="8">
                   <Grid ColumnDefinitions="1.4*,8,*,8,*">
-                    <StackPanel>
+                    <StackPanel IsVisible="{Binding VeCostos}">
                       <TextBlock Classes="etiqueta" Text="Moneda" Margin="0,0,0,2" />
                       <ComboBox ItemsSource="{x:Static vm:ArticulosViewModel.Monedas}" SelectedItem="{Binding MonedaCosto}"
                                 IsEnabled="{Binding HabilitaPrecios}" HorizontalAlignment="Stretch" />
                     </StackPanel>
-                    <StackPanel Grid.Column="2">
+                    <StackPanel Grid.Column="2" IsVisible="{Binding VeCostos}">
                       <TextBlock Classes="etiqueta" Text="Costo" Margin="0,0,0,2" />
                       <NumericUpDown Value="{Binding Costo}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" IsReadOnly="{Binding BloqueaPrecios}" />
                     </StackPanel>
@@ -249,15 +249,15 @@
                             <Setter Property="VerticalAlignment" Value="Center" />
                           </Style>
                         </Grid.Styles>
-                        <TextBlock Grid.Column="1" Text="% s/ costo" Foreground="#555" />
+                        <TextBlock Grid.Column="1" Text="% s/ costo" Foreground="#555" IsVisible="{Binding VeCostos}" />
                         <TextBlock Grid.Column="2" Text="Sin IVA" Foreground="#555" HorizontalAlignment="Right" />
                         <TextBlock Grid.Column="3" Text="Con IVA" Foreground="#555" HorizontalAlignment="Right" />
 
                         <TextBlock Grid.Row="1" IsVisible="{Binding EsPublico}" Text="Público" FontWeight="SemiBold" />
                         <StackPanel Grid.Row="1" IsVisible="{Binding EsPublico}" Grid.Column="1" Margin="0,4,8,4">
-                          <NumericUpDown Value="{Binding MargenPublico}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
+                          <NumericUpDown IsVisible="{Binding VeCostos}" Value="{Binding MargenPublico}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
                                          IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Tabla" />
-                          <TextBlock Text="{Binding TextoMargenPublico}" FontSize="11" Foreground="#777" />
+                          <TextBlock IsVisible="{Binding VeCostos}" Text="{Binding TextoMargenPublico}" FontSize="11" Foreground="#777" />
                         </StackPanel>
                         <TextBlock Grid.Row="1" IsVisible="{Binding EsPublico}" Grid.Column="2" Text="{Binding PublicoNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" />
                         <TextBlock Grid.Row="1" IsVisible="{Binding EsPublico}" Grid.Column="3" Text="{Binding PublicoFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
@@ -265,9 +265,9 @@
 
                         <TextBlock Grid.Row="2" IsVisible="{Binding EsMayorista}" Text="Mayorista" FontWeight="SemiBold" />
                         <StackPanel Grid.Row="2" IsVisible="{Binding EsMayorista}" Grid.Column="1" Margin="0,4,8,4">
-                          <NumericUpDown Value="{Binding MargenMayorista}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
+                          <NumericUpDown IsVisible="{Binding VeCostos}" Value="{Binding MargenMayorista}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
                                          IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Tabla" />
-                          <TextBlock Text="{Binding TextoMargenMayorista}" FontSize="11" Foreground="#777" />
+                          <TextBlock IsVisible="{Binding VeCostos}" Text="{Binding TextoMargenMayorista}" FontSize="11" Foreground="#777" />
                         </StackPanel>
                         <TextBlock Grid.Row="2" IsVisible="{Binding EsMayorista}" Grid.Column="2" Text="{Binding MayoristaNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
                                    FontWeight="SemiBold" Foreground="#0F5FB8" />
@@ -275,15 +275,15 @@
 
                         <TextBlock Grid.Row="3" IsVisible="{Binding EsMecanicos}" Text="Mecánicos" FontWeight="SemiBold" />
                         <StackPanel Grid.Row="3" IsVisible="{Binding EsMecanicos}" Grid.Column="1" Margin="0,4,8,4">
-                          <NumericUpDown Value="{Binding MargenMecanicos}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
+                          <NumericUpDown IsVisible="{Binding VeCostos}" Value="{Binding MargenMecanicos}" Minimum="-100" FormatString="0.##" ShowButtonSpinner="False"
                                          IsReadOnly="{Binding BloqueaPrecios}" PlaceholderText="Tabla" />
-                          <TextBlock Text="{Binding TextoMargenMecanicos}" FontSize="11" Foreground="#777" />
+                          <TextBlock IsVisible="{Binding VeCostos}" Text="{Binding TextoMargenMecanicos}" FontSize="11" Foreground="#777" />
                         </StackPanel>
                         <TextBlock Grid.Row="3" IsVisible="{Binding EsMecanicos}" Grid.Column="2" Text="{Binding MecanicosNeto, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right"
                                    FontWeight="SemiBold" Foreground="#0F5FB8" />
                         <TextBlock Grid.Row="3" IsVisible="{Binding EsMecanicos}" Grid.Column="3" Text="{Binding MecanicosFinal, StringFormat='{}{0:C2}'}" HorizontalAlignment="Right" />
                       </Grid>
-                      <TextBlock Text="Vacío = usa la tabla de precios. Escribí un % solo si este artículo lleva otro margen." Foreground="#777" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
+                      <TextBlock IsVisible="{Binding VeCostos}" Text="Vacío = usa la tabla de precios. Escribí un % solo si este artículo lleva otro margen." Foreground="#777" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
                       <TextBlock Classes="error" Margin="0,6,0,0" IsVisible="{Binding AvisoSinCotizacion}"
                                  Text="No hay cotización del dólar cargada: el precio en pesos da cero." />
                     </StackPanel>
@@ -307,7 +307,7 @@
                       <TextBlock Text="Se suman al total de la factura, sin IVA." FontSize="11" Foreground="#777" TextWrapping="Wrap" />
                     </StackPanel>
                   </Grid>
-                  <TextBlock Text="{Binding TextoCostoPromedio}" Foreground="#555" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
+                  <TextBlock IsVisible="{Binding VeCostos}" Text="{Binding TextoCostoPromedio}" Foreground="#555" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap" />
                 </StackPanel>
               </ScrollViewer>
             </TabItem>
@@ -380,7 +380,7 @@
                                 <TextBlock Text="{Binding TextoIngreso}" Margin="0,8,0,0" />
                               </StackPanel>
                             </Grid>
-                            <Grid ColumnDefinitions="*,8,105,12,130">
+                            <Grid ColumnDefinitions="*,8,105,12,130" IsVisible="{Binding $parent[UserControl].((vm:ArticulosViewModel)DataContext).VeCostos}">
                               <StackPanel>
                                 <TextBlock Classes="etiqueta" Text="Precio de compra" ToolTip.Tip="El de la lista del proveedor, sin IVA. Es el que propone la orden de compra." />
                                 <NumericUpDown Classes="importe" Value="{Binding Precio}" FormatString="#,0.00##" Minimum="0" PlaceholderText="Sin precio"

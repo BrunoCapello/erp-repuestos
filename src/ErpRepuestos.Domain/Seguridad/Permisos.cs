@@ -12,6 +12,7 @@ public static class Permisos
     public const string ConfiguracionAuditoria = "configuracion.auditoria";
 
     public const string ArticulosVer = "articulos.ver";
+    public const string ArticulosCostos = "articulos.costos";
     public const string ArticulosEditar = "articulos.editar";
     public const string ArticulosUbicacion = "articulos.ubicacion";
     public const string ArticulosPrecios = "articulos.precios";
@@ -47,6 +48,9 @@ public static class Permisos
     /// <summary>Los que dejan cambiar algo de la ficha de un artículo. Cada uno, su parte.</summary>
     public static readonly string[] DeFichaArticulo = [ArticulosEditar, ArticulosUbicacion, ArticulosPrecios];
 
+    /// <summary>Con cualquiera se ven los costos y los porcentajes de ganancia: quien los modifica tiene que verlos.</summary>
+    public static readonly string[] DeCostos = [ArticulosCostos, ArticulosPrecios];
+
     /// <summary>
     /// Catálogo con módulo y descripción de cada permiso, en el orden en que se muestran en la pantalla de roles.
     /// </summary>
@@ -60,6 +64,7 @@ public static class Permisos
         new(ClientesVer, "Clientes", "Ver clientes y cuentas corrientes"),
         new(ClientesEditar, "Clientes", "Dar de alta y modificar clientes"),
         new(ArticulosVer, "Stock", "Ver artículos y stock"),
+        new(ArticulosCostos, "Stock", "Ver costos y porcentajes de ganancia"),
         new(ArticulosEditar, "Stock", "Dar de alta y modificar artículos"),
         new(ArticulosUbicacion, "Stock", "Modificar la ubicación"),
         new(ArticulosPrecios, "Stock", "Modificar costos y precios"),

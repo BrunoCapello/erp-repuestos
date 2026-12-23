@@ -10,7 +10,17 @@
     <KeyBinding Gesture="F5" Command="{Binding BuscarCommand}" />
   </UserControl.KeyBindings>
   <Grid Margin="16" RowDefinitions="*,16,1.2*">
-    <DockPanel>
+    <Grid.Styles>
+      <!-- Sin permiso para ver costos no hay tabla de tramos: los artículos ocupan todo. -->
+      <Style Selector="DockPanel.solo">
+        <Setter Property="Grid.Row" Value="0" />
+        <Setter Property="Grid.RowSpan" Value="3" />
+      </Style>
+      <Style Selector="DockPanel.debajo">
+        <Setter Property="Grid.Row" Value="2" />
+      </Style>
+    </Grid.Styles>
+    <DockPanel IsVisible="{Binding VeCostos}">
       <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
         <TextBlock Text="Porcentaje que se suma al costo según el tramo" FontWeight="SemiBold" FontSize="15" />
         <TextBlock Foreground="#666" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"
@@ -85,7 +95,8 @@
         </DockPanel>
       </Border>
     </DockPanel>
-    <DockPanel Grid.Row="2">
+    <DockPanel Classes.debajo="{Binding VeCostos}" Classes.solo="{Binding !VeCostos}">
+      <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" IsVisible="{Binding !VeCostos}" />
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
           <TextBlock Text="{Binding TextoPagina}" Foreground="#555" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -108,14 +119,14 @@
           </TextBox>
         </StackPanel>
       </DockPanel>
-      <DataGrid Classes="listado" ItemsSource="{Binding Articulos}">
+      <DataGrid x:Name="Grilla" Classes="listado" ItemsSource="{Binding Articulos}">
         <DataGrid.Columns>
           <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Código" Binding="{Binding Codigo}" Width="88" />
           <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Cód. origen" Binding="{Binding CodigoProveedor}" Width="140" />
           <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Descripción" Binding="{Binding Descripcion}" Width="*" />
           <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Proveedor" Binding="{Binding Proveedor}" Width="150" />
-          <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Moneda" Binding="{Binding MonedaCosto}" Width="90" />
-          <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Costo" Binding="{Binding Costo, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
+          <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Costo" Header="Moneda" Binding="{Binding MonedaCosto}" Width="90" />
+          <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Tag="Costo" Header="Costo" Binding="{Binding Costo, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Público con IVA" Binding="{Binding Precios.PublicoFinal, StringFormat='{}{0:N2}'}" Width="150" CellStyleClasses="num total" />
           <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Mecánicos sin IVA" Binding="{Binding Precios.MecanicosNeto, StringFormat='{}{0:N2}'}" Width="170" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Mayorista sin IVA" Binding="{Binding Precios.MayoristaNeto, StringFormat='{}{0:N2}'}" Width="170" CellStyleClasses="num" />
