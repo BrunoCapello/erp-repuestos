@@ -11,7 +11,7 @@ public partial class VistaPlanillaCobros : UserControl
     {
         InitializeComponent();
         Exportar.Click += async (_, _) => await Exportador.GuardarAsync(this);
-        foreach (var campo in new[] { Codigo, RazonSocial, Cuit, Numero })
+        foreach (var campo in new[] { Titular, Numero })
         {
             Listado.AlEnter(campo, () => Vm?.BuscarAsync() ?? Task.CompletedTask);
         }
@@ -27,7 +27,7 @@ public partial class VistaPlanillaCobros : UserControl
             _ = vm.VolverAsync();
             return true;
         });
-        AttachedToVisualTree += (_, _) => Teclado.Enfocar(Codigo);
+        AttachedToVisualTree += (_, _) => Teclado.Enfocar(Titular);
     }
 
     private PlanillaCobrosViewModel? Vm => DataContext as PlanillaCobrosViewModel;

@@ -10,7 +10,7 @@ namespace ErpRepuestos.Domain.Clientes;
 /// Cada cliente compra con una sola lista (pública o mayorista) más su descuento y su recargo, que quedan
 /// cargados hasta que se cambien: el precio de cada línea es el de su lista con esos ajustes.
 /// </summary>
-public class Cliente : Entidad
+public class Cliente : Entidad, ITitular
 {
     private string codigo = "";
 

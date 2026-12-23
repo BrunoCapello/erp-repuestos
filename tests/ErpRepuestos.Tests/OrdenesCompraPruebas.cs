@@ -113,8 +113,8 @@ public sealed class OrdenesCompraPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         Assert.Contains("proveedor", vm.Error);
 
         // 1: proveedor por código. 2: Actualizar. 3: sus artículos.
-        vm.Buscador.Codigo = p.Codigo;
-        await vm.Buscador.BuscarCodigoAsync();
+        vm.Buscador.Texto = p.Codigo;
+        await vm.Buscador.BuscarAsync();
         Assert.Equal("Actualizar", foco);
         await vm.ActualizarAsync();
         Assert.Equal([("Manija generada", 50m, "MG-7"), ("Zapata generada", 100m, null)], vm.Filas.Select(f => (f.Dato.Descripcion, f.Precio!.Value, f.Dato.CodigoProveedor)));
@@ -145,7 +145,7 @@ public sealed class OrdenesCompraPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         // Una orden, un proveedor.
         await vm.Buscador.ElegirAsync(new CuentaElegida(otro.Id, otro.Codigo, otro.RazonSocial, null));
         Assert.Contains("Generar Uno", vm.Error);
-        Assert.Equal(p.Codigo, vm.Buscador.Codigo);
+        Assert.Equal(p.Id, vm.Buscador.Elegida!.Id);
 
         vm.Confirmar();
         var orden = Assert.IsType<CompraViewModel>(ventana.PestanaSeleccionada);

@@ -45,9 +45,8 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
 
         if (!string.IsNullOrWhiteSpace(f.Cliente))
         {
-            var texto = f.Cliente.Trim();
-            var patron = Busqueda.Contiene(texto);
-            consulta = consulta.Where(c => c.ClienteCodigo == texto || EF.Functions.ILike(c.RazonSocial, patron, "\\"));
+            var clientes = await contexto.Clientes.IdsPorTextoAsync(f.Cliente, ct);
+            consulta = consulta.Where(c => clientes.Contains(c.ClienteId));
         }
 
         if (!string.IsNullOrWhiteSpace(f.Destino))

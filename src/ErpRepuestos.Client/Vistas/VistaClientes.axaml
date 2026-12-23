@@ -24,10 +24,6 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="#555" />
           </Style>
-          <Style Selector="CheckBox.todos">
-            <Setter Property="Margin" Value="4,0,12,0" />
-            <Setter Property="MinWidth" Value="0" />
-          </Style>
         </StackPanel.Styles>
         <StackPanel.KeyBindings>
           <KeyBinding Gesture="Enter" Command="{Binding BuscarCommand}" />
@@ -54,51 +50,24 @@
         <Button Classes="icono" ToolTip.Tip="Actualizar (Enter en cualquier filtro, o F5)" Command="{Binding BuscarCommand}">
           <PathIcon Data="{StaticResource Icono.Actualizar}" />
         </Button>
-        <TextBlock Classes="filtro" Text="Condición IVA" Margin="16,0,6,0" />
-        <ComboBox ItemsSource="{x:Static vm:ClientesViewModel.FiltroCondiciones}" SelectedItem="{Binding FiltroCondicion}" Width="190" />
-        <TextBlock Classes="filtro" Text="Lista" Margin="16,0,6,0" />
-        <ComboBox ItemsSource="{x:Static vm:ClientesViewModel.FiltroListas}" SelectedItem="{Binding FiltroLista}" Width="130" />
+        <TextBox x:Name="Barra" Text="{Binding Busqueda}" Width="420" Margin="16,0,0,0" PlaceholderText="{x:Static vm:BuscadorCuentaViewModel.AyudaConEnter}">
+          <TextBox.InnerLeftContent>
+            <PathIcon Data="{StaticResource Icono.Buscar}" Width="14" Height="14" Margin="8,0,0,0" Opacity="0.6" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
         <CheckBox Content="Dados de baja" IsChecked="{Binding MostrarInactivos}" Margin="16,0,0,0" />
         <Button Classes="icono" ToolTip.Tip="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" Margin="8,0,0,0">
           <PathIcon Data="{StaticResource Icono.Cerrar}" />
         </Button>
         </StackPanel>
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Classes="filtro" Text="Código desde" Margin="0,0,6,0" />
-          <TextBox Text="{Binding FiltroCodigo.Desde}" Width="62" />
-          <TextBlock Classes="filtro" Text="hasta" Margin="6,0" />
-          <TextBox Text="{Binding FiltroCodigo.Hasta}" Width="62" />
-          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCodigo.Todos}" />
-          <TextBlock Classes="filtro" Text="Razón social" Margin="0,0,6,0" />
-          <TextBox Text="{Binding FiltroRazonSocial.Texto}" Width="250" x:Name="CampoRazonSocial" />
-          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroRazonSocial.Todos}" />
-          <TextBlock Classes="filtro" Text="CUIT" Margin="0,0,6,0" />
-          <TextBox Text="{Binding FiltroCuit.Texto}" Width="125" />
-          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroCuit.Todos}" />
-          <TextBlock Classes="filtro" Text="DNI" Margin="0,0,6,0" />
-          <TextBox Text="{Binding FiltroDocumento.Texto}" Width="95" />
-          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroDocumento.Todos}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Classes="filtro" Text="Nombre de fantasía" Margin="0,0,6,0" />
-          <TextBox Text="{Binding FiltroNombreFantasia.Texto}" Width="200" />
-          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroNombreFantasia.Todos}" />
-          <TextBlock Classes="filtro" Text="Mail" Margin="0,0,6,0" />
-          <TextBox Text="{Binding FiltroEmail.Texto}" Width="200" />
-          <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroEmail.Todos}" />
-          <TextBlock Classes="filtro" Text="Vendedor" Margin="0,0,6,0" />
-          <ComboBox ItemsSource="{Binding FiltroVendedores}" SelectedItem="{Binding FiltroVendedor}" Width="150" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Classes="filtro" Text="Localidad" Margin="0,0,6,0" />
-          <AutoCompleteBox ItemsSource="{Binding Localidades}" Text="{Binding FiltroLocalidad.Texto}" Width="190" FilterMode="Contains" MinimumPrefixLength="1" />
-          <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroLocalidad.Todos}" />
-          <TextBlock Classes="filtro" Text="Provincia" Margin="0,0,6,0" />
-          <AutoCompleteBox ItemsSource="{Binding Provincias}" Text="{Binding FiltroProvincia.Texto}" Width="170" FilterMode="Contains" MinimumPrefixLength="1" />
-          <CheckBox Classes="todos" Content="Todas" IsChecked="{Binding FiltroProvincia.Todos}" />
-          <TextBlock Classes="filtro" Text="Zona" Margin="0,0,6,0" />
-          <ComboBox ItemsSource="{Binding FiltroZonas}" SelectedItem="{Binding FiltroZona}" Width="170" />
-        </StackPanel>
+        <WrapPanel ItemSpacing="14" LineSpacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="filtro" Text="Condición IVA" /><ComboBox ItemsSource="{x:Static vm:ClientesViewModel.FiltroCondiciones}" SelectedItem="{Binding FiltroCondicion}" Width="180" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="filtro" Text="Lista" /><ComboBox ItemsSource="{x:Static vm:ClientesViewModel.FiltroListas}" SelectedItem="{Binding FiltroLista}" Width="115" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="filtro" Text="Vendedor" /><ComboBox ItemsSource="{Binding FiltroVendedores}" SelectedItem="{Binding FiltroVendedor}" Width="140" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="filtro" Text="Localidad" /><AutoCompleteBox ItemsSource="{Binding Localidades}" Text="{Binding FiltroLocalidad.Texto}" Width="140" FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Todas" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="filtro" Text="Provincia" /><AutoCompleteBox ItemsSource="{Binding Provincias}" Text="{Binding FiltroProvincia.Texto}" Width="130" FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Todas" /></StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="filtro" Text="Zona" /><ComboBox ItemsSource="{Binding FiltroZonas}" SelectedItem="{Binding FiltroZona}" Width="120" /></StackPanel>
+        </WrapPanel>
       </StackPanel>
     </Border>
 

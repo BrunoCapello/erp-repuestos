@@ -5,6 +5,7 @@ using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Compras;
 using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
+using ErpRepuestos.Infrastructure.Comun;
 using ErpRepuestos.Infrastructure.Inventario;
 using ErpRepuestos.Infrastructure.Persistencia;
 using ErpRepuestos.Infrastructure.Tesoreria;
@@ -213,9 +214,9 @@ public sealed class ConsultasCompras(ErpDbContext contexto, IModoActual modoActu
         if (!string.IsNullOrWhiteSpace(f.Texto))
         {
             var texto = f.Texto.Trim();
-            var patron = Busqueda.Contiene(texto);
+            var titulares = await contexto.Proveedores.IdsPorTextoAsync(texto, ct);
             var numero = f.Tipo != nameof(TipoCompra.OrdenCompra) && long.TryParse(texto, out var n) ? n : -1; // las órdenes tienen su campo de número
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\") || c.ProveedorCodigo == texto || c.Numero == numero);
+            consulta = consulta.Where(c => titulares.Contains(c.ProveedorId) || c.Numero == numero);
         }
 
         var filas = await consulta.OrderByDescending(c => c.Fecha).ThenByDescending(c => c.RegistradoEn).Take(1000).Include(c => c.Items).ToListAsync(ct);

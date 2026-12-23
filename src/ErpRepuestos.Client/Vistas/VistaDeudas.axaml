@@ -9,7 +9,7 @@
   </UserControl.KeyBindings>
   <DockPanel Margin="12">
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-      <TextBox x:Name="Texto" Text="{Binding Texto}" Width="300" PlaceholderText="Razón social o código" />
+      <TextBox x:Name="Texto" Text="{Binding Texto}" Width="300" PlaceholderText="{x:Static vm:BuscadorCuentaViewModel.Ayuda}" />
       <CheckBox Content="Solo con deuda vencida" IsChecked="{Binding SoloVencidas}" Margin="4,0" />
       <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="Enter / F5"><StackPanel><PathIcon Data="{StaticResource Icono.Buscar}" /><TextBlock Text="Buscar" VerticalAlignment="Center" /></StackPanel></Button>
       <Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel"><PathIcon Data="{StaticResource Icono.Documento}" /></Button>

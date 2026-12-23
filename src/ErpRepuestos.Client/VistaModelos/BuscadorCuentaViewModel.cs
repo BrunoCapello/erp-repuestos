@@ -6,16 +6,19 @@ using ErpRepuestos.Client.Servicios;
 namespace ErpRepuestos.Client.VistaModelos;
 
 /// <summary>
-/// Elegir un cliente o proveedor como en la factura: el código y Enter, o parte de la razón social y Enter; si hay
-/// varias coincidencias se despliega la lista.
+/// La barra para elegir un cliente o un proveedor: código, razón social (o nombre de fantasía) o CUIT, y Enter. Con una sola
+/// coincidencia lo elige; con más de una despliega la lista y elige la persona.
 /// </summary>
 public sealed partial class BuscadorCuentaViewModel(IBuscadorCuentas cuentas) : ObservableObject
 {
-    [ObservableProperty]
-    private string codigo = "";
+    public const string Ayuda = "Código, razón social o CUIT";
+
+    public const string AyudaConEnter = Ayuda + ", y Enter";
+
+    private int ultimaBusqueda;
 
     [ObservableProperty]
-    private string razonSocial = "";
+    private string texto = "";
 
     [ObservableProperty]
     private CuentaElegida? elegida;
@@ -34,45 +37,32 @@ public sealed partial class BuscadorCuentaViewModel(IBuscadorCuentas cuentas) : 
     /// <summary>Se eligió uno: la pantalla carga sus datos.</summary>
     public event Func<CuentaElegida, Task>? Cambio;
 
-    /// <summary>Pide el foco: "RazonSocial" o "Coincidencias".</summary>
+    /// <summary>Pide el foco: "Texto" o "Coincidencias".</summary>
     public event Action<string>? FocoPedido;
 
     [RelayCommand]
-    public async Task BuscarCodigoAsync()
+    public async Task BuscarAsync()
     {
         Error = null;
-        if (Codigo.Trim().Length == 0)
+        var buscado = Texto.Trim();
+        if (buscado.Length == 0)
         {
-            FocoPedido?.Invoke("RazonSocial");
             return;
         }
 
-        var r = await cuentas.PorCodigoAsync(Codigo);
-        if (!r.Correcto)
+        if (Elegida is { } actual && buscado == Rotulo(actual))
         {
-            Error = r.Error;
-        }
-        else if (r.Valor is null)
-        {
-            Error = $"No hay nadie con el código {Codigo.Trim()}. Con Tab buscás por razón social.";
-        }
-        else
-        {
-            await ElegirAsync(r.Valor);
-        }
-    }
-
-    [RelayCommand]
-    public async Task BuscarTextoAsync()
-    {
-        Error = null;
-        if (RazonSocial.Trim().Length < 2)
-        {
-            Error = "Escribí al menos 2 letras de la razón social.";
+            await ElegirAsync(actual); // Enter sin cambiarlo: vuelve a traer sus datos
             return;
         }
 
-        var r = await cuentas.PorTextoAsync(RazonSocial.Trim());
+        var esta = ++ultimaBusqueda;
+        var r = await cuentas.BuscarAsync(buscado);
+        if (esta != ultimaBusqueda)
+        {
+            return;
+        }
+
         if (!r.Correcto)
         {
             Error = r.Error;
@@ -88,7 +78,7 @@ public sealed partial class BuscadorCuentaViewModel(IBuscadorCuentas cuentas) : 
         switch (Coincidencias.Count)
         {
             case 0:
-                Error = $"Nadie coincide con \"{RazonSocial.Trim()}\".";
+                Error = $"No hay nadie activo con \"{buscado}\" como código ni en el nombre. El CUIT se busca con sus 11 números.";
                 break;
             case 1:
                 await ElegirAsync(Coincidencias[0]);
@@ -101,13 +91,6 @@ public sealed partial class BuscadorCuentaViewModel(IBuscadorCuentas cuentas) : 
         }
     }
 
-    public void Limpiar()
-    {
-        Elegida = null;
-        Codigo = RazonSocial = "";
-        Error = null;
-    }
-
     public async Task ElegirAsync(CuentaElegida? cuenta = null)
     {
         cuenta ??= Coincidencia;
@@ -117,12 +100,46 @@ public sealed partial class BuscadorCuentaViewModel(IBuscadorCuentas cuentas) : 
             return;
         }
 
-        Elegida = cuenta;
-        Codigo = cuenta.Codigo;
-        RazonSocial = cuenta.RazonSocial;
+        Mostrar(cuenta);
         if (Cambio is not null)
         {
             await Cambio(cuenta);
         }
     }
+
+    /// <summary>Deja a la vista el que está en uso, sin avisar; con null vacía la barra.</summary>
+    public void Mostrar(CuentaElegida? cuenta)
+    {
+        ultimaBusqueda++;
+        Elegida = cuenta;
+        Texto = cuenta is null ? "" : Rotulo(cuenta);
+        Error = null;
+        MostrarCoincidencias = false;
+    }
+
+    /// <summary>
+    /// Se fue de la barra dejando otra cosa escrita: vuelve el que está elegido, para que lo que se lee arriba sea siempre
+    /// de quien son los datos de abajo.
+    /// </summary>
+    public void AlSalir()
+    {
+        if (Elegida is { } actual && !MostrarCoincidencias && Texto != Rotulo(actual))
+        {
+            Texto = Rotulo(actual);
+            Error = null;
+        }
+    }
+
+    /// <summary>Esc en la lista.</summary>
+    public void Cerrar()
+    {
+        MostrarCoincidencias = false;
+        Enfocar();
+    }
+
+    public void Enfocar() => FocoPedido?.Invoke("Texto");
+
+    public void Limpiar() => Mostrar(null);
+
+    private static string Rotulo(CuentaElegida cuenta) => $"{cuenta.Codigo} · {cuenta.RazonSocial}";
 }

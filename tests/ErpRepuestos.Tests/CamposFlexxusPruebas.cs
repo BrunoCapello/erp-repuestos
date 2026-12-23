@@ -109,8 +109,8 @@ public sealed class CamposFlexxusPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         var vm = new FacturacionViewModel(new ClienteApi(Admin), Sesion, ModoTrabajo.Blanco, TipoComprobante.Factura);
         await vm.IniciarAsync();
         Assert.Equal(("Ventas", "Propio"), (vm.CuentaElegida, vm.TransporteElegido));
-        vm.CodigoCliente = cliente.Codigo;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = cliente.Codigo;
+        await vm.Buscador.BuscarAsync();
         vm.Renglones[0].Codigo = articulo.Codigo;
         await vm.BuscarArticuloAsync(vm.Renglones[0]);
         vm.Renglones[0].Cantidad = 3;

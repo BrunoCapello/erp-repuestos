@@ -31,16 +31,6 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
             consulta = consulta.Where(c => c.Activo);
         }
 
-        if (filtro.CodigoDesde is { } cd)
-        {
-            consulta = consulta.Where(c => c.CodigoNumero >= cd);
-        }
-
-        if (filtro.CodigoHasta is { } ch)
-        {
-            consulta = consulta.Where(c => c.CodigoNumero <= ch);
-        }
-
         if (Enum.TryParse<CondicionIva>(filtro.CondicionIva, out var condicion))
         {
             consulta = consulta.Where(c => c.CondicionIva == condicion);
@@ -74,57 +64,15 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
             consulta = consulta.Where(c => c.Vendedor == vendedor);
         }
 
-        foreach (var palabra in Palabras(filtro.RazonSocial))
-        {
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, palabra));
-        }
-
-        foreach (var palabra in Palabras(filtro.NombreFantasia))
-        {
-            consulta = consulta.Where(c => c.NombreFantasia != null && EF.Functions.ILike(c.NombreFantasia, palabra));
-        }
-
-        if (NormalizarCuit(filtro.Cuit) is { } cuit)
-        {
-            consulta = consulta.Where(c => c.Cuit != null && c.Cuit.Contains(cuit));
-        }
-
-        if (NormalizarCuit(filtro.Documento) is { } documento)
-        {
-            consulta = consulta.Where(c => c.Documento != null && c.Documento.Replace(".", "").Contains(documento));
-        }
-
-        if (!string.IsNullOrWhiteSpace(filtro.Email))
-        {
-            var email = $"%{EscaparLike(filtro.Email.Trim())}%";
-            consulta = consulta.Where(c => c.Email != null && EF.Functions.ILike(c.Email, email));
-        }
-
-        var limpio = filtro.Texto?.Trim() ?? "";
-        var codigoExacto = limpio;
-        foreach (var palabra in limpio.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var patron = $"%{EscaparLike(palabra)}%";
-            var soloNumeros = new string(palabra.Where(char.IsDigit).ToArray());
-            long? comoNumero = CodigoVisible.Valido(palabra) ? CodigoVisible.Numero(palabra) : null;
-            consulta = consulta.Where(x =>
-                x.Codigo == palabra
-                || x.CodigoNumero == comoNumero
-                || EF.Functions.ILike(x.RazonSocial, patron)
-                || (x.NombreFantasia != null && EF.Functions.ILike(x.NombreFantasia, patron))
-                || (soloNumeros.Length >= 4 && x.Cuit != null && x.Cuit.Contains(soloNumeros))
-                || (soloNumeros.Length >= 4 && x.Documento != null && x.Documento.Contains(soloNumeros)));
-        }
-
+        consulta = await consulta.FiltrarPorTextoAsync(filtro.Texto, ct);
         var total = await consulta.CountAsync(ct);
         var items = await consulta
-            .OrderBy(x => x.Codigo == codigoExacto ? 0 : 1)
-            .ThenBy(x => x.RazonSocial)
+            .OrderBy(x => x.RazonSocial)
             .ThenBy(x => x.Codigo)
             .Skip((pagina - 1) * tamano)
             .Take(tamano)
             .Select(x => new ClienteResumenDto(x.Id, x.Codigo, x.RazonSocial, x.Cuit, x.CondicionIva.ToString(), x.Localidad, x.Telefono,
-                x.Lista.ToString(), x.Descuento, x.Recargo, x.Activo, x.Direccion, x.Zona))
+                x.Lista.ToString(), x.Descuento, x.Recargo, x.Activo, x.Direccion, x.Zona, x.NombreFantasia))
             .ToListAsync(ct);
         return new PaginaDto<ClienteResumenDto>(items, total, pagina, tamano);
     }
@@ -451,10 +399,6 @@ public sealed class ServicioClientes(ErpDbContext contexto, IModoActual modoActu
 
         static PermisosWeb Permiso(bool tiene, PermisosWeb permiso) => tiene ? permiso : PermisosWeb.Ninguno;
     }
-
-    /// <summary>Cada palabra lista para buscar con ILIKE, en cualquier orden.</summary>
-    private static List<string> Palabras(string? texto) =>
-        (texto ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => $"%{EscaparLike(p)}%").ToList();
 
     private static string? Opcional(string? texto, int largo) =>
         string.IsNullOrWhiteSpace(texto) ? null : texto.Trim() is var t && t.Length > largo ? t[..largo] : texto.Trim();

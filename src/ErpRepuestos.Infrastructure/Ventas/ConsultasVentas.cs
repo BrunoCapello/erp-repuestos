@@ -1,6 +1,7 @@
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Ventas;
+using ErpRepuestos.Infrastructure.Comun;
 using ErpRepuestos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,16 +26,10 @@ public sealed class ConsultasVentas(ErpDbContext contexto, IModoActual modo, Tim
             consulta = consulta.Where(c => c.Circuito == circuito);
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.CodigoCliente))
-        {
-            var codigo = filtro.CodigoCliente.Trim();
-            consulta = consulta.Where(c => c.ClienteCodigo == codigo);
-        }
-
         if (!string.IsNullOrWhiteSpace(filtro.Texto))
         {
-            var patron = Busqueda.Contiene(filtro.Texto);
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\"));
+            var clientes = await contexto.Clientes.IdsPorTextoAsync(filtro.Texto, ct);
+            consulta = consulta.Where(c => clientes.Contains(c.ClienteId));
         }
 
         if (!string.IsNullOrWhiteSpace(filtro.Vendedor))

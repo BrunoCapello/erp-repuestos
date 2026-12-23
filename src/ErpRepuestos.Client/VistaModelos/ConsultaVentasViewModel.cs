@@ -45,10 +45,7 @@ public sealed partial class ConsultaVentasViewModel : PestanaViewModel, IExporta
     private DateTime? hasta = DateTime.Today;
 
     [ObservableProperty]
-    private string codigoCliente = "";
-
-    [ObservableProperty]
-    private string razonSocial = "";
+    private string cliente = "";
 
     public ObservableCollection<VendedorDto> Vendedores { get; } = [];
 
@@ -96,7 +93,7 @@ public sealed partial class ConsultaVentasViewModel : PestanaViewModel, IExporta
             var r = await api.ConsultarVentasAsync(new FiltroConsultaVentasDto(
                 Desde is { } d ? DateOnly.FromDateTime(d) : new DateOnly(2000, 1, 1),
                 Hasta is { } h ? DateOnly.FromDateTime(h) : DateOnly.FromDateTime(DateTime.Today),
-                Circuito.Valor, CodigoCliente, RazonSocial, VendedorElegido?.Usuario));
+                Circuito.Valor, Cliente, VendedorElegido?.Usuario));
             if (!r.Correcto)
             {
                 Error = r.Error;
@@ -131,7 +128,7 @@ public sealed partial class ConsultaVentasViewModel : PestanaViewModel, IExporta
     [RelayCommand]
     public async Task LimpiarAsync()
     {
-        CodigoCliente = RazonSocial = "";
+        Cliente = "";
         VendedorElegido = null;
         Circuito = Circuitos[0];
         await PeriodoAsync("Hoy");

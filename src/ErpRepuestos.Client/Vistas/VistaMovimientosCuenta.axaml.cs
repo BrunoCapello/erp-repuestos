@@ -15,7 +15,7 @@ public partial class VistaMovimientosCuenta : UserControl
         {
             if (Vm is { Buscador.Elegida: null })
             {
-                Buscador.EnfocarCodigo();
+                Buscador.Enfocar();
             }
         };
     }

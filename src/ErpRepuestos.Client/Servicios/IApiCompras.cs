@@ -15,7 +15,6 @@ public interface IApiCompras
     Task<ResultadoApi<ProveedorDto>> ProveedorAsync(Guid id);
 
     /// <summary>null si no hay ninguno con ese código.</summary>
-    Task<ResultadoApi<ProveedorDto?>> ProveedorPorCodigoAsync(string codigo);
 
     /// <param name="id">null: uno nuevo.</param>
     Task<ResultadoApi<ProveedorDto>> GuardarProveedorAsync(Guid? id, GuardarProveedorDto datos);
@@ -64,21 +63,14 @@ public interface IApiCompras
     Task<ResultadoApi<IReadOnlyList<ChequeraDto>>> ChequerasParaPagarAsync();
 }
 
-/// <summary>Los proveedores activos, para el buscador de cuentas.</summary>
+/// <summary>Los proveedores activos, para la barra de búsqueda.</summary>
 public sealed class BuscadorProveedores(IApiCompras api) : IBuscadorCuentas
 {
-    public async Task<ResultadoApi<CuentaElegida?>> PorCodigoAsync(string codigo)
-    {
-        var r = await api.ProveedorPorCodigoAsync(codigo);
-        return !r.Correcto ? ResultadoApi<CuentaElegida?>.Falla(r.Error!)
-            : ResultadoApi<CuentaElegida?>.Ok(r.Valor is { } p ? new CuentaElegida(p.Id, p.Codigo, p.RazonSocial, p.Datos.Cuit) : null);
-    }
-
-    public async Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> PorTextoAsync(string texto)
+    public async Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> BuscarAsync(string texto)
     {
         var r = await api.ProveedoresAsync(new FiltroProveedoresDto(texto, Tamano: 50));
         return !r.Correcto ? ResultadoApi<IReadOnlyList<CuentaElegida>>.Falla(r.Error!)
-            : ResultadoApi<IReadOnlyList<CuentaElegida>>.Ok(r.Valor!.Items.Select(p => new CuentaElegida(p.Id, p.Codigo, p.RazonSocial, p.Cuit)).ToList());
+            : ResultadoApi<IReadOnlyList<CuentaElegida>>.Ok(r.Valor!.Items.Select(p => new CuentaElegida(p.Id, p.Codigo, p.RazonSocial, p.Cuit, p.NombreFantasia, p.Localidad)).ToList());
     }
 }
 
@@ -88,9 +80,6 @@ public sealed partial class ClienteApi : IApiCompras
         "/proveedores" + Consulta(("texto", f.Texto), ("inactivos", f.Inactivos), ("pagina", f.Pagina), ("tamano", f.Tamano)));
 
     public Task<ResultadoApi<ProveedorDto>> ProveedorAsync(Guid id) => LeerAsync<ProveedorDto>($"/proveedores/{id}");
-
-    public Task<ResultadoApi<ProveedorDto?>> ProveedorPorCodigoAsync(string codigo) =>
-        ObtenerOpcionalAsync<ProveedorDto>($"/proveedores/codigo/{Uri.EscapeDataString(codigo.Trim())}");
 
     public Task<ResultadoApi<ProveedorDto>> GuardarProveedorAsync(Guid? id, GuardarProveedorDto datos) => GuardarAsync<ProveedorDto>("/proveedores", id, datos);
 

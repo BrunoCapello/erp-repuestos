@@ -71,17 +71,12 @@ public sealed class ServicioPagos(
     }
 
     /// <summary>Todos los proveedores con saldo, por antigüedad.</summary>
-    /// <param name="texto">Razón social (parte) o código exacto.</param>
+    /// <param name="texto">Código, CUIT o palabras del nombre.</param>
     public async Task<IReadOnlyList<DeudaDto>> DeudasAsync(string? texto, bool soloVencidas, CancellationToken ct = default)
     {
         var proveedores = contexto.Proveedores.AsNoTracking();
         var filtra = !string.IsNullOrWhiteSpace(texto);
-        if (filtra)
-        {
-            var limpio = texto!.Trim();
-            var patron = Busqueda.Contiene(limpio);
-            proveedores = proveedores.Where(p => p.Codigo == limpio || EF.Functions.ILike(p.RazonSocial, patron, "\\"));
-        }
+        proveedores = await proveedores.FiltrarPorTextoAsync(texto, ct);
 
         var datos = await proveedores.Select(p => new { p.Id, p.Codigo, p.RazonSocial, p.Telefono }).ToDictionaryAsync(p => p.Id, ct);
         var partidas = await PartidasAsync(filtra ? datos.Keys.ToList() : null, ct);
@@ -394,21 +389,10 @@ public sealed class ServicioPagos(
             consulta = consulta.Where(p => !p.Anulado);
         }
 
-        if (!string.IsNullOrWhiteSpace(filtro.Codigo))
+        if (!string.IsNullOrWhiteSpace(filtro.Texto))
         {
-            var codigo = filtro.Codigo.Trim();
-            consulta = consulta.Where(p => p.ProveedorCodigo == codigo);
-        }
-
-        if (!string.IsNullOrWhiteSpace(filtro.RazonSocial))
-        {
-            var patron = Busqueda.Contiene(filtro.RazonSocial.Trim());
-            consulta = consulta.Where(p => EF.Functions.ILike(p.RazonSocial, patron, "\\"));
-        }
-
-        if (new string((filtro.Cuit ?? "").Where(char.IsDigit).ToArray()) is { Length: > 0 } cuit)
-        {
-            consulta = consulta.Where(p => p.Cuit != null && p.Cuit.Contains(cuit));
+            var proveedores = await contexto.Proveedores.IdsPorTextoAsync(filtro.Texto, ct);
+            consulta = consulta.Where(p => proveedores.Contains(p.ProveedorId));
         }
 
         if (filtro.Numero is { } numero)

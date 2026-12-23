@@ -45,7 +45,8 @@ public sealed record ProveedorResumenDto(
     string? Localidad,
     string? Telefono,
     decimal Bonificacion,
-    bool Activo);
+    bool Activo,
+    string? NombreFantasia = null);
 
-/// <summary>Filtros del listado. Texto busca por razón social, nombre de fantasía, CUIT o código.</summary>
+/// <summary>Filtros del listado. Texto es el código, el CUIT completo o palabras de la razón social o del nombre de fantasía.</summary>
 public sealed record FiltroProveedoresDto(string? Texto = null, bool? Inactivos = null, int? Pagina = null, int? Tamano = null);

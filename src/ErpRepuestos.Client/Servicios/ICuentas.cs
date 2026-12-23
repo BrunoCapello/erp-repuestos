@@ -4,15 +4,13 @@ using ErpRepuestos.Contratos.Tesoreria;
 namespace ErpRepuestos.Client.Servicios;
 
 /// <summary>El cliente (o proveedor) elegido en una pantalla de cuenta corriente.</summary>
-public sealed record CuentaElegida(Guid Id, string Codigo, string RazonSocial, string? Cuit);
+public sealed record CuentaElegida(Guid Id, string Codigo, string RazonSocial, string? Cuit, string? NombreFantasia = null, string? Localidad = null);
 
-/// <summary>Elegir un cliente o un proveedor por código o por parte de la razón social.</summary>
+/// <summary>De dónde salen los clientes o los proveedores que se eligen con la barra.</summary>
 public interface IBuscadorCuentas
 {
-    /// <summary>null si no hay ninguno con ese código.</summary>
-    Task<ResultadoApi<CuentaElegida?>> PorCodigoAsync(string codigo);
-
-    Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> PorTextoAsync(string texto);
+    /// <summary>Los activos que coinciden. Si el texto es un código, solo ese.</summary>
+    Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> BuscarAsync(string texto);
 }
 
 /// <summary>Los textos que cambian según la cuenta sea de un cliente (se cobra) o de un proveedor (se paga).</summary>

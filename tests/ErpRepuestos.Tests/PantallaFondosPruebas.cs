@@ -44,8 +44,8 @@ public sealed class PantallaFondosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         foreach (var (numero, importe) in new[] { ("501", 100m), ("502", 250m) })
         {
             vm.Nuevo();
-            vm.Buscador.Codigo = cliente.Codigo;
-            await vm.Buscador.BuscarCodigoAsync();
+            vm.Buscador.Texto = cliente.Codigo;
+            await vm.Buscador.BuscarAsync();
             (vm.Datos.Banco, vm.Datos.Numero, vm.Datos.Importe, vm.Datos.FechaCheque) = ("Macro", numero, importe, DateTime.Today);
             await vm.GuardarDatosAsync();
             Assert.Null(vm.ErrorFormulario);

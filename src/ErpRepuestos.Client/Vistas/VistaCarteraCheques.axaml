@@ -16,7 +16,7 @@
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="N.º de cheque" /><TextBox Text="{Binding Numero}" Width="120" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cuenta" /><TextBox Text="{Binding NumeroCuenta}" Width="110" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Banco" /><AutoCompleteBox Text="{Binding Banco}" ItemsSource="{Binding Bancos}" FilterMode="Contains" MinimumPrefixLength="0" Width="150" /></StackPanel>
-          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cliente" /><TextBox Text="{Binding Cliente}" Width="190" PlaceholderText="Código o razón social" /></StackPanel>
+          <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Cliente" /><TextBox Text="{Binding Cliente}" Width="230" PlaceholderText="{x:Static vm:BuscadorCuentaViewModel.Ayuda}" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Depositado / entregado a" /><TextBox Text="{Binding Destino}" Width="150" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Filtro fecha" /><ComboBox ItemsSource="{x:Static vm:CarteraChequesViewModel.Fechas}" SelectedItem="{Binding PorFecha}" Width="155" /></StackPanel>
           <StackPanel Spacing="2"><TextBlock Classes="campo" Text="Desde" /><CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" /></StackPanel>

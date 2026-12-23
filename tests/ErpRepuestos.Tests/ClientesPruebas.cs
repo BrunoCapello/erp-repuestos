@@ -76,7 +76,7 @@ public sealed class ClientesPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Base
         await CrearAsync("Lubricentro Sur", lista: "Publico");
 
         Assert.Contains(await BuscarAsync("texto=oeste"), c => c.Id == taller.Id);
-        Assert.Contains(await BuscarAsync("texto=33333333"), c => c.Id == taller.Id);
+        Assert.Contains(await BuscarAsync("texto=27-33333333-9"), c => c.Id == taller.Id);
         Assert.Equal(taller.Id, (await BuscarAsync($"texto={taller.Codigo}")).First().Id);
         Assert.DoesNotContain(await BuscarAsync("texto=oeste&lista=Publico"), c => c.Id == taller.Id);
     }

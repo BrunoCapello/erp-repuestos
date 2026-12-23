@@ -173,7 +173,7 @@ public sealed partial class GenerarOrdenViewModel : PestanaViewModel, IDependeDe
             if (AComprar.Count > 0)
             {
                 // Una orden es para un solo proveedor.
-                (Buscador.Elegida, Buscador.Codigo, Buscador.RazonSocial) = (antes, antes.Codigo, antes.RazonSocial);
+                Buscador.Mostrar(antes);
                 Error = $"Ya hay artículos de {antes.RazonSocial} en la orden. Confirmala, o tocá Nuevo para empezar con otro proveedor.";
                 return Task.CompletedTask;
             }

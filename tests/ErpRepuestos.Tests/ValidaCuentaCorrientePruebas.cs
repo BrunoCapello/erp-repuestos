@@ -18,8 +18,8 @@ public sealed class ValidaCuentaCorrientePruebas(BaseDeDatosDePrueba bd) : Prueb
     {
         var vm = new FacturacionViewModel(Cliente, Sesion, ModoTrabajo.Blanco, tipo);
         await vm.IniciarAsync();
-        vm.CodigoCliente = cliente;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = cliente;
+        await vm.Buscador.BuscarAsync();
         return vm;
     }
 

@@ -124,6 +124,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         Modo = modo;
         Tipo = tipo;
         Usuario = sesion.Usuario;
+        Buscador = new BuscadorCuentaViewModel(new BuscadorClientes(api));
+        Buscador.Cambio += AlElegirClienteAsync;
         Renglones.CollectionChanged += (_, e) =>
         {
             foreach (RenglonVenta r in e.OldItems ?? Array.Empty<RenglonVenta>())
@@ -155,7 +157,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         tipo.Nombre(modo == ModoTrabajo.Negro ? Circuito.Negro : Circuito.Blanco);
 
     /// <summary>
-    /// Pide que la vista lleve el foco a un campo: "Cliente", "RazonSocial", "Coincidencias", "Vendedor", "Seleccion",
+    /// Pide que la vista lleve el foco a un campo: "Cliente", "Vendedor", "Seleccion",
     /// "Pendientes", "Facturas", "Cobro", o una celda del renglón: "Codigo", "Descripcion", "Cantidad", "Bonificacion".
     /// </summary>
     public event Action<string, RenglonVenta?>? FocoPedido;
@@ -308,11 +310,8 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     // ---------- Cliente ----------
 
-    [ObservableProperty]
-    private string codigoCliente = "";
-
-    [ObservableProperty]
-    private string razonSocial = "";
+    /// <summary>La barra para elegir el cliente.</summary>
+    public BuscadorCuentaViewModel Buscador { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Letra), nameof(PreciosConIva), nameof(TextoCliente), nameof(TextoCondicionIva),
@@ -321,14 +320,6 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     [NotifyCanExecuteChangedFor(nameof(ConfirmarCommand))]
     [NotifyPropertyChangedFor(nameof(AvisoCuenta), nameof(PuedeCambiarLista), nameof(PuedeCambiarVendedor), nameof(PuedeCambiarTransporte))]
     private ClienteDto? cliente;
-
-    public ObservableCollection<ClienteResumenDto> Coincidencias { get; } = [];
-
-    [ObservableProperty]
-    private ClienteResumenDto? coincidenciaElegida;
-
-    [ObservableProperty]
-    private bool mostrarCoincidencias;
 
     public string Letra => Cliente is null ? "" : Tipo == TipoComprobante.Remito ? "R" : EsNegro || Tipo == TipoComprobante.NotaPedido ? "X" : TipoComprobanteExtensiones.Letra(Enum.Parse<CondicionIva>(Cliente.CondicionIva));
 
@@ -646,96 +637,27 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     // ---------- Cliente ----------
 
-    /// <summary>Enter en el código de cliente.</summary>
-    [RelayCommand]
-    public async Task BuscarClientePorCodigoAsync()
+    private async Task AlElegirClienteAsync(CuentaElegida cuenta)
     {
         Error = null;
-        var codigo = CodigoCliente.Trim();
-        if (codigo.Length == 0)
+        var resultado = await api.ObtenerClienteVentaAsync(cuenta.Id);
+        if (resultado.Correcto)
         {
-            Pedir("RazonSocial");
-            return;
+            await UsarClienteAsync(resultado.Valor!);
         }
-
-        var resultado = await api.ObtenerClientePorCodigoAsync(codigo);
-        if (!resultado.Correcto)
+        else
         {
             Error = resultado.Error;
-            return;
         }
 
-        if (resultado.Valor is null)
+        if (Cliente?.Id != cuenta.Id)
         {
-            Error = $"No hay ningún cliente con el código {codigo}. Con Tab buscás por razón social.";
-            return;
-        }
-
-        await UsarClienteAsync(resultado.Valor);
-    }
-
-    /// <summary>Enter en la razón social: si hay una sola coincidencia la toma; si hay varias, despliega la lista.</summary>
-    [RelayCommand]
-    public async Task BuscarClientePorRazonSocialAsync()
-    {
-        Error = null;
-        var texto = RazonSocial.Trim();
-        if (texto.Length < 2)
-        {
-            Error = "Escribí al menos 2 letras de la razón social.";
-            return;
-        }
-
-        var resultado = await api.BuscarClientesVentaAsync(texto);
-        if (!resultado.Correcto)
-        {
-            Error = resultado.Error;
-            return;
-        }
-
-        var activos = resultado.Valor!.Items.Where(c => c.Activo).ToList();
-        Coincidencias.Clear();
-        foreach (var c in activos)
-        {
-            Coincidencias.Add(c);
-        }
-
-        switch (activos.Count)
-        {
-            case 0:
-                Error = $"Ningún cliente activo coincide con \"{texto}\".";
-                break;
-            case 1:
-                await ElegirClienteAsync(activos[0]);
-                break;
-            default:
-                CoincidenciaElegida = activos[0];
-                MostrarCoincidencias = true;
-                Pedir("Coincidencias");
-                break;
+            MostrarCliente(); // no se pudo usar: vuelve el que estaba
         }
     }
 
-    /// <summary>Enter en la lista de coincidencias.</summary>
-    [RelayCommand]
-    public async Task ElegirClienteAsync(ClienteResumenDto? elegido)
-    {
-        elegido ??= CoincidenciaElegida;
-        MostrarCoincidencias = false;
-        if (elegido is null)
-        {
-            return;
-        }
-
-        var resultado = await api.ObtenerClienteVentaAsync(elegido.Id);
-        if (!resultado.Correcto)
-        {
-            Error = resultado.Error;
-            return;
-        }
-
-        await UsarClienteAsync(resultado.Valor!);
-    }
+    private void MostrarCliente() =>
+        Buscador.Mostrar(Cliente is { } c ? new CuentaElegida(c.Id, c.Codigo, c.RazonSocial, c.Cuit) : null);
 
     private async Task UsarClienteAsync(ClienteDto elegido)
     {
@@ -760,8 +682,6 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         if (Cargados.Any() && Cliente is not null && Cliente.Id != elegido.Id)
         {
             Error = "Ya hay artículos cargados con los precios de otro cliente. Borrá los renglones para cambiarlo.";
-            CodigoCliente = Cliente.Codigo;
-            RazonSocial = Cliente.RazonSocial;
             return;
         }
 
@@ -769,8 +689,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         try
         {
             Cliente = elegido;
-            CodigoCliente = elegido.Codigo;
-            RazonSocial = elegido.RazonSocial;
+            MostrarCliente();
             ListaElegida = Listas.FirstOrDefault(l => l.Valor == elegido.Lista) ?? Listas[0];
             // Arranca con la condición de su ficha: cuenta corriente, salvo que se le haya puesto contado.
             CondicionElegida = CondicionDe(PuedeCuentaCorriente && elegido.CondicionHabitual == nameof(CondicionVenta.CuentaCorriente)
@@ -1104,10 +1023,9 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     public void CancelarSeleccion()
     {
         MostrarSeleccion = false;
-        MostrarCoincidencias = false;
         if (Cliente is null)
         {
-            Pedir("RazonSocial");
+            Pedir("Cliente");
         }
         else
         {
@@ -1603,8 +1521,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
         ListaElegida = Listas[0];
         cargandoCliente = false;
         CondicionElegida = Condiciones.FirstOrDefault();
-        CodigoCliente = "";
-        RazonSocial = "";
+        Buscador.Limpiar();
         TextoDisponible = "";
         TextoSaldo = "";
         HayPedidos = HayRemitos = false;

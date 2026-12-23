@@ -18,13 +18,7 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
     private DateTime? hasta = DateTime.Today;
 
     [ObservableProperty]
-    private string codigo = "";
-
-    [ObservableProperty]
-    private string razonSocial = "";
-
-    [ObservableProperty]
-    private string cuit = "";
+    private string titular = "";
 
     [ObservableProperty]
     private string numero = "";
@@ -133,7 +127,7 @@ public sealed partial class PlanillaCobrosViewModel(ICuentas cuentas, bool puede
         }
 
         var r = await cuentas.RecibosAsync(new FiltroRecibosDto(Desde is { } d ? DateOnly.FromDateTime(d) : null,
-            Hasta is { } h ? DateOnly.FromDateTime(h) : null, Codigo, MuestraAnulados, RazonSocial, Cuit, buscado));
+            Hasta is { } h ? DateOnly.FromDateTime(h) : null, Titular, MuestraAnulados, buscado));
         Error = r.Error;
         Filas = r.Valor ?? [];
         Seleccionada = Filas.FirstOrDefault();

@@ -26,8 +26,8 @@ public sealed class FichaClientePruebas(BaseDeDatosDePrueba bd) : PruebasConApi(
         var vm = new FacturacionViewModel(new ClienteApi(Admin),
             new Sesion("admin", "Administrador", false, [RolesPredefinidos.Administrador], Permisos.Todos), ModoTrabajo.Blanco, tipo);
         await vm.IniciarAsync();
-        vm.CodigoCliente = codigoCliente;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = codigoCliente;
+        await vm.Buscador.BuscarAsync();
         return vm;
     }
 
@@ -138,18 +138,16 @@ public sealed class FichaClientePruebas(BaseDeDatosDePrueba bd) : PruebasConApi(
         var c = await EnviarAsync<ClienteDto>("/clientes", Datos("Ventana Motos") with { NombreFantasia = "La Ventanita", Documento = "30.555.666", Email = "taller@ejemplo.test" });
         await EnviarAsync<ClienteDto>("/clientes", Datos("Otra Moto") with { Cuit = "27111111117" });
 
-        // Un campo para cada búsqueda.
-        foreach (var filtro in new[] { "razonSocial=motos ventana", "nombreFantasia=ventanita", "documento=30555", "email=taller@", "cuit=20-1234&razonSocial=ventana" })
+        // Una sola barra: palabras de la razón social o del nombre de fantasía, o el código.
+        foreach (var texto in new[] { "motos ventana", "ventanita", c.Codigo })
         {
-            Assert.Equal([c.Id], (await LeerAsync<PaginaDto<ClienteResumenDto>>($"/clientes?{filtro}")).Items.Select(x => x.Id));
+            Assert.Equal([c.Id], (await LeerAsync<PaginaDto<ClienteResumenDto>>($"/clientes?texto={texto}")).Items.Select(x => x.Id));
         }
-
-        Assert.Empty((await LeerAsync<PaginaDto<ClienteResumenDto>>("/clientes?razonSocial=ventanita")).Items);
 
         var api = new ClienteApi(Admin);
         var vm = new ClientesViewModel(api, puedeEditar: true, api, api);
         await vm.IniciarAsync();
-        vm.FiltroRazonSocial.Texto = "ventana";
+        vm.Busqueda = "ventana";
         await vm.BuscarCommand.ExecuteAsync(null);
         for (var i = 0; i < 100 && vm.Ficha?.Id != c.Id; i++)
         {
@@ -195,7 +193,7 @@ public sealed class FichaClientePruebas(BaseDeDatosDePrueba bd) : PruebasConApi(
         vm.ListadoPedido += (filas, texto) => (impresos, filtros) = (filas, texto);
         await vm.ImprimirAsync();
         Assert.Equal(c.Id, Assert.Single(impresos).Id);
-        Assert.Equal("razón social ventana", filtros);
+        Assert.Equal("búsqueda ventana", filtros);
 
         var soloVer = new ClientesViewModel(api, puedeEditar: false, api, api);
         await soloVer.IniciarAsync();

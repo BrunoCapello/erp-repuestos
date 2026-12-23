@@ -69,17 +69,14 @@
         <!-- Cabecera: cliente, comprobante, vendedor, lista y fechas -->
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,16,Auto" Margin="0,0,0,8">
           <StackPanel Spacing="6">
-            <Grid ColumnDefinitions="100,100,8,*,16,Auto,8,Auto,16,Auto,8,Auto">
+            <Grid ColumnDefinitions="100,*,16,Auto,8,Auto,16,Auto,8,Auto">
               <TextBlock Classes="rotulo" Text="Cliente" />
-              <TextBox Grid.Column="1" x:Name="CodigoCliente" Text="{Binding CodigoCliente}" PlaceholderText="Código"
-                       ToolTip.Tip="Código y Enter. Si no lo sabés, Tab y escribí la razón social." />
-              <TextBox Grid.Column="3" x:Name="RazonSocial" Text="{Binding RazonSocial}"
-                       PlaceholderText="Razón social: escribí parte del nombre y Enter (ej. Cons)" />
-              <TextBlock Grid.Column="5" Classes="rotulo" Text="Disp. a cta." />
-              <TextBlock Grid.Column="7" Classes="dato" Text="{Binding TextoDisponible}"
+              <v:VistaBuscadorCuenta Grid.Column="1" x:Name="Cliente" DataContext="{Binding Buscador}" />
+              <TextBlock Grid.Column="3" Classes="rotulo" Text="Disp. a cta." />
+              <TextBlock Grid.Column="5" Classes="dato" Text="{Binding TextoDisponible}"
                          ToolTip.Tip="Límite de crédito menos lo que debe, sus cheques sin cobrar y sus pedidos y remitos sin facturar." />
-              <TextBlock Grid.Column="9" Classes="rotulo" Text="Saldo a pagar" IsVisible="{Binding MuestraSaldo}" />
-              <TextBlock Grid.Column="11" Classes="dato" Text="{Binding TextoSaldo}" IsVisible="{Binding MuestraSaldo}" Foreground="#B4361F" />
+              <TextBlock Grid.Column="7" Classes="rotulo" Text="Saldo a pagar" IsVisible="{Binding MuestraSaldo}" />
+              <TextBlock Grid.Column="9" Classes="dato" Text="{Binding TextoSaldo}" IsVisible="{Binding MuestraSaldo}" Foreground="#B4361F" />
             </Grid>
 
             <!-- Datos del cliente, para controlar que sea el correcto -->
@@ -401,24 +398,6 @@
           </DockPanel>
         </Border>
       </DockPanel>
-
-      <!-- Coincidencias de clientes (Tab a razón social + Enter) -->
-      <Border Classes="modal" IsVisible="{Binding MostrarCoincidencias}" HorizontalAlignment="Left" VerticalAlignment="Top"
-              Margin="130,70,0,0" Width="520" MaxHeight="320">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="Elegí el cliente (flechas y Enter; Esc cancela)" FontWeight="SemiBold" Margin="0,0,0,6" />
-          <ListBox x:Name="Coincidencias" ItemsSource="{Binding Coincidencias}" SelectedItem="{Binding CoincidenciaElegida}">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="cl:ClienteResumenDto">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <TextBlock Text="{Binding Codigo}" Width="70" Foreground="#555" />
-                  <TextBlock Text="{Binding RazonSocial}" />
-                </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </DockPanel>
-      </Border>
 
       <!-- Selección de artículos -->
       <Border Classes="modal" IsVisible="{Binding MostrarSeleccion}" Margin="20,90,20,60">

@@ -28,7 +28,7 @@ public sealed class LibroIvaPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         var negro = await EnModoAsync("Negro");
         await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(general.Id, 1)], [Efectivo(2420)]), negro);
 
-        var ruta = $"/ventas/libro-iva?codigo={cliente.Codigo}";
+        var ruta = $"/ventas/libro-iva?texto={cliente.Codigo}";
         var libro = await LeerAsync<LibroIvaDto>(ruta);
         Assert.Equal(["FB", "NCB"], libro.Renglones.Select(r => r.Tipo));
         Assert.All(libro.Renglones, r => Cuadra(r.Importes));
@@ -62,7 +62,7 @@ public sealed class LibroIvaPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await Grabar(Compra("OrdenCompra", "X", new NuevoItemCompraDto(null, "Pedido", 1, 999)));
         var anterior = await Grabar(Compra("Factura", "A", new NuevoItemCompraDto(null, "Del mes anterior", 1, 700)) with { FechaImputable = Hoy.AddDays(-45) });
 
-        var ruta = $"/compras/libro-iva?codigo={p.Codigo}&desde={Hoy.AddDays(-5):yyyy-MM-dd}&hasta={Hoy:yyyy-MM-dd}";
+        var ruta = $"/compras/libro-iva?texto={p.Codigo}&desde={Hoy.AddDays(-5):yyyy-MM-dd}&hasta={Hoy:yyyy-MM-dd}";
         var libro = await LeerAsync<LibroIvaDto>(ruta);
         Assert.Equal(3, libro.Renglones.Count);
         Assert.All(libro.Renglones, r => Cuadra(r.Importes));
@@ -75,7 +75,7 @@ public sealed class LibroIvaPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         Assert.Contains(libro.PorAlicuota, a => a.Nombre == "Exento o sin discriminar" && a.Neto == 500);
 
         // La otra se toma en su mes imputable.
-        var otroMes = await LeerAsync<LibroIvaDto>($"/compras/libro-iva?codigo={p.Codigo}&desde={Hoy.AddDays(-50):yyyy-MM-dd}&hasta={Hoy.AddDays(-40):yyyy-MM-dd}");
+        var otroMes = await LeerAsync<LibroIvaDto>($"/compras/libro-iva?texto={p.Codigo}&desde={Hoy.AddDays(-50):yyyy-MM-dd}&hasta={Hoy.AddDays(-40):yyyy-MM-dd}");
         Assert.Equal(anterior.Id, Assert.Single(otroMes.Renglones).Id);
     }
 
@@ -87,7 +87,7 @@ public sealed class LibroIvaPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
         await ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new(articulo.Id, 1)], [Efectivo(2420)]));
 
         var api = new ClienteApi(Admin);
-        var vm = new LibroIvaViewModel(api, api, api) { Codigo = cliente.Codigo };
+        var vm = new LibroIvaViewModel(api, api, api) { Titular = cliente.Codigo };
         await vm.IniciarAsync();
         Assert.Null(vm.Error);
         Assert.Equal(1, vm.Renglones);

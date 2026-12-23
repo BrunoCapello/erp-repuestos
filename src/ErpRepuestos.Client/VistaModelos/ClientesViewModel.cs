@@ -12,7 +12,7 @@ using ErpRepuestos.Domain.Clientes;
 namespace ErpRepuestos.Client.VistaModelos;
 
 /// <summary>
-/// Pantalla de clientes: un campo por cada búsqueda y el listado; la ficha se abre en una ventana con solapas.
+/// Pantalla de clientes: la barra de búsqueda, los filtros y el listado; la ficha se abre en una ventana con solapas.
 /// La ficha muestra qué coeficiente le queda al cliente con su descuento y su recargo.
 /// </summary>
 public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiVentas? apiVentas = null, IApiArticulos? apiArticulos = null)
@@ -58,17 +58,13 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private bool cargado;
     private FiltroClientesDto filtroAplicado = new();
 
-    public FiltroCampo FiltroRazonSocial { get; } = new();
-    public FiltroCampo FiltroCuit { get; } = new();
-    public FiltroCampo FiltroNombreFantasia { get; } = new();
-    public FiltroCampo FiltroDocumento { get; } = new();
-    public FiltroCampo FiltroEmail { get; } = new();
+    /// <summary>Código, razón social, nombre de fantasía o CUIT.</summary>
+    [ObservableProperty] private string busqueda = "";
 
     [ObservableProperty] private OpcionTexto filtroCondicion = FiltroCondiciones[0];
     [ObservableProperty] private OpcionTexto filtroLista = FiltroListas[0];
     [ObservableProperty] private bool mostrarInactivos;
 
-    public FiltroRango<string> FiltroCodigo { get; } = new();
     public FiltroCampo FiltroLocalidad { get; } = new();
     public FiltroCampo FiltroProvincia { get; } = new();
 
@@ -245,12 +241,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private async Task LimpiarFiltrosAsync()
     {
         cargado = false; // que cada filtro que se vacía no busque por su cuenta
-        foreach (var campo in new[] { FiltroRazonSocial, FiltroCuit, FiltroNombreFantasia, FiltroDocumento, FiltroEmail })
-        {
-            campo.Todos = true;
-        }
-
-        FiltroCodigo.Todos = true;
+        Busqueda = "";
         FiltroLocalidad.Todos = true;
         FiltroProvincia.Todos = true;
         FiltroCondicion = FiltroCondiciones[0];
@@ -419,8 +410,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     {
         var partes = new List<(string Nombre, string? Valor)>
         {
-            ("código desde", f.CodigoDesde?.ToString(CultureInfo.InvariantCulture)), ("código hasta", f.CodigoHasta?.ToString(CultureInfo.InvariantCulture)),
-            ("razón social", f.RazonSocial), ("nombre de fantasía", f.NombreFantasia), ("CUIT", f.Cuit), ("DNI", f.Documento), ("mail", f.Email),
+            ("búsqueda", f.Texto),
             ("condición IVA", f.CondicionIva is null ? null : NombreCondicion(f.CondicionIva)), ("lista", f.Lista is null ? null : NombreLista(f.Lista)),
             ("localidad", f.Localidad), ("provincia", f.Provincia), ("zona", f.Zona),
             ("vendedor", FiltroVendedores.FirstOrDefault(v => v.Valor == f.Vendedor && f.Vendedor is not null)?.Texto),
@@ -571,26 +561,14 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private async Task CargarPaginaAsync(int numero)
     {
         var esta = Interlocked.Increment(ref ultimaBusqueda);
-        if (!LeerCodigo(FiltroCodigo.Desde, out var desde) || !LeerCodigo(FiltroCodigo.Hasta, out var hasta))
-        {
-            Error = "Los códigos desde y hasta tienen que ser números.";
-            return;
-        }
-
         Ocupado = true;
         Error = null;
         try
         {
             filtroAplicado = new FiltroClientesDto(
-                RazonSocial: FiltroRazonSocial.Valor,
-                NombreFantasia: FiltroNombreFantasia.Valor,
-                Cuit: FiltroCuit.Valor,
-                Documento: FiltroDocumento.Valor,
-                Email: FiltroEmail.Valor,
+                Texto: string.IsNullOrWhiteSpace(Busqueda) ? null : Busqueda.Trim(),
                 CondicionIva: FiltroCondicion.Valor.Length == 0 ? null : FiltroCondicion.Valor,
                 Lista: FiltroLista.Valor.Length == 0 ? null : FiltroLista.Valor,
-                CodigoDesde: desde,
-                CodigoHasta: hasta,
                 Localidad: FiltroLocalidad.Valor,
                 Provincia: FiltroProvincia.Valor,
                 Zona: FiltroZona.Valor.Length == 0 ? null : FiltroZona.Valor,
@@ -629,12 +607,6 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
         }
     }
 
-    private static bool LeerCodigo(string? texto, out int? codigo)
-    {
-        codigo = int.TryParse(texto?.Trim(), out var n) ? n : null;
-        return codigo is not null || string.IsNullOrWhiteSpace(texto);
-    }
-
     private async Task CargarFichaAsync(ClienteResumenDto? resumen)
     {
         if (resumen is null)
@@ -664,7 +636,7 @@ public partial class ClientesViewModel(IApiClientes api, bool puedeEditar, IApiV
     private void ReemplazarEnLista(ClienteDto c)
     {
         var resumen = new ClienteResumenDto(c.Id, c.Codigo, c.RazonSocial, c.Cuit, c.CondicionIva, c.Localidad, c.Telefono,
-            c.Lista, c.Descuento, c.Recargo, c.Activo, c.Direccion, c.Zona);
+            c.Lista, c.Descuento, c.Recargo, c.Activo, c.Direccion, c.Zona, c.NombreFantasia);
 
         // Al cambiar la fila, el listado se queda un instante sin selección: no hay que vaciar la ficha ni volver a pedirla.
         sinCargarFicha = true;

@@ -15,7 +15,7 @@ public partial class VistaCuentaCorriente : UserControl
     {
         InitializeComponent();
         Exportar.Click += async (_, _) => await Exportador.GuardarAsync(this);
-        AttachedToVisualTree += (_, _) => Buscador.EnfocarCodigo();
+        AttachedToVisualTree += (_, _) => Buscador.Enfocar();
 
         // Enter en Pago vacío carga todo; con importe, el primero selecciona y el segundo pasa al que sigue.
         Grilla.AddHandler(KeyDownEvent, (_, e) =>

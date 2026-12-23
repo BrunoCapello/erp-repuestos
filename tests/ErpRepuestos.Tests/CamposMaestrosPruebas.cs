@@ -58,7 +58,7 @@ public sealed class CamposMaestrosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         var vm = new ClientesViewModel(api, puedeEditar: true, api);
         await vm.IniciarAsync();
         Assert.Contains("Expreso Dos", vm.Transportes);
-        vm.FiltroRazonSocial.Texto = "Cliente con transporte";
+        vm.Busqueda = "Cliente con transporte";
         await vm.BuscarCommand.ExecuteAsync(null);
         for (var i = 0; i < 100 && vm.Ficha?.Id != c.Id; i++)
         {
@@ -72,17 +72,11 @@ public sealed class CamposMaestrosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         Assert.Null(vm.Error);
         Assert.Equal(("30111222", "Expreso Dos"), (vm.Ficha!.Documento, vm.Ficha.Transporte));
 
-        vm.FiltroCodigo.Desde = "abc";
-        await vm.BuscarCommand.ExecuteAsync(null);
-        Assert.Contains("números", vm.Error);
-        await vm.LimpiarFiltrosCommand.ExecuteAsync(null);
-        Assert.Null(vm.Error);
-
         var factura = new FacturacionViewModel(api, new Sesion("admin", "Administrador", false, [RolesPredefinidos.Administrador], Permisos.Todos), ModoTrabajo.Blanco, TipoComprobante.Factura);
         await factura.IniciarAsync();
         Assert.NotEqual("Expreso Dos", factura.TransporteElegido);
-        factura.CodigoCliente = c.Codigo;
-        await factura.BuscarClientePorCodigoAsync();
+        factura.Buscador.Texto = c.Codigo;
+        await factura.Buscador.BuscarAsync();
         Assert.Equal("Expreso Dos", factura.TransporteElegido);
     }
 

@@ -259,13 +259,11 @@ public sealed record FiltroComprobantesDto(
     bool SinFacturar = false);
 
 /// <param name="Circuito">"Blanco" (facturas), "Negro" (presupuestos) o vacío (los dos). Solo cuenta en modo gris: en blanco y en negro se ve lo de cada uno.</param>
-/// <param name="CodigoCliente">Código exacto.</param>
-/// <param name="Texto">Parte de la razón social.</param>
+/// <param name="Texto">El cliente: código, CUIT completo o palabras del nombre.</param>
 public sealed record FiltroConsultaVentasDto(
     DateOnly? Desde = null,
     DateOnly? Hasta = null,
     string? Circuito = null,
-    string? CodigoCliente = null,
     string? Texto = null,
     string? Vendedor = null);
 

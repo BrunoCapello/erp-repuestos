@@ -38,7 +38,7 @@ public sealed class PantallaClientesPruebas(BaseDeDatosDePrueba bd) : IClassFixt
         Assert.Equal("20123456786", vm.Ficha!.Cuit);
         Assert.Equal("20-12345678-6", vm.Cuit);
 
-        vm.FiltroRazonSocial.Texto = "la curva";
+        vm.Busqueda = "la curva";
         await vm.BuscarCommand.ExecuteAsync(null);
         Assert.Contains(vm.Clientes, c => c.Id == vm.Ficha.Id);
 

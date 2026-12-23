@@ -22,8 +22,8 @@ public sealed class PedidosPendientesPruebas(BaseDeDatosDePrueba bd) : PruebasCo
     {
         var vm = new FacturacionViewModel(Cliente, Sesion, ModoTrabajo.Blanco, TipoComprobante.Factura);
         await vm.IniciarAsync();
-        vm.CodigoCliente = cliente;
-        await vm.BuscarClientePorCodigoAsync();
+        vm.Buscador.Texto = cliente;
+        await vm.Buscador.BuscarAsync();
         return vm;
     }
 

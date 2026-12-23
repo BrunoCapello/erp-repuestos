@@ -73,7 +73,8 @@ public sealed record ClienteResumenDto(
     decimal Recargo,
     bool Activo,
     string? Direccion = null,
-    string? Zona = null);
+    string? Zona = null,
+    string? NombreFantasia = null);
 
 /// <param name="CondicionHabitual">"Contado" o "CuentaCorriente".</param>
 /// <param name="Descuentos">La lista completa. Null: quedan como estaban.</param>
@@ -115,15 +116,11 @@ public sealed record GuardarClienteDto(
     PermisosWebDto? PermisosWeb = null,
     IReadOnlyList<DescuentoClienteDto>? Descuentos = null);
 
-/// <summary>Filtros del listado. Texto busca por razón social, nombre de fantasía, CUIT, DNI o código.</summary>
+/// <summary>Filtros del listado. Texto es el código, el CUIT completo o palabras de la razón social o del nombre de fantasía.</summary>
 /// <param name="Localidad">Parte del nombre de la localidad. Provincia igual.</param>
 /// <param name="Vendedor">Usuario del vendedor.</param>
-/// <param name="RazonSocial">Palabras de la razón social, en cualquier orden. El nombre de fantasía igual.</param>
-/// <param name="Cuit">Parte del CUIT, con o sin guiones. El documento igual, con o sin puntos.</param>
 public sealed record FiltroClientesDto(
     string? Texto = null,
-    int? CodigoDesde = null,
-    int? CodigoHasta = null,
     string? CondicionIva = null,
     string? Lista = null,
     bool? Inactivos = null,
@@ -132,12 +129,7 @@ public sealed record FiltroClientesDto(
     string? Localidad = null,
     string? Provincia = null,
     string? Zona = null,
-    string? Vendedor = null,
-    string? RazonSocial = null,
-    string? NombreFantasia = null,
-    string? Cuit = null,
-    string? Documento = null,
-    string? Email = null);
+    string? Vendedor = null);
 
 /// <summary>Las localidades y provincias que ya tienen los clientes, para completar los filtros y la ficha.</summary>
 public sealed record LugaresClientesDto(IReadOnlyList<string> Localidades, IReadOnlyList<string> Provincias);

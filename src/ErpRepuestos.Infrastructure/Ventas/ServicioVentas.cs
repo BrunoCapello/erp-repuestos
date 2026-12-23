@@ -632,9 +632,9 @@ public sealed class ServicioVentas(
         if (!string.IsNullOrWhiteSpace(filtro.Texto))
         {
             var texto = filtro.Texto.Trim();
-            var patron = Busqueda.Contiene(texto);
+            var clientes = await contexto.Clientes.IdsPorTextoAsync(texto, ct);
             var numero = long.TryParse(texto, out var n) ? n : -1;
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\") || c.ClienteCodigo == texto || c.Numero == numero);
+            consulta = consulta.Where(c => clientes.Contains(c.ClienteId) || c.Numero == numero);
         }
 
         if (filtro.SinFacturar)
@@ -778,9 +778,9 @@ public sealed class ServicioVentas(
         if (!string.IsNullOrWhiteSpace(filtro.Texto))
         {
             var texto = filtro.Texto.Trim();
-            var patron = $"%{Escapar(texto)}%";
+            var clientes = await contexto.Clientes.IdsPorTextoAsync(texto, ct);
             var numero = long.TryParse(texto, out var n) ? n : -1;
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\") || c.ClienteCodigo == texto || c.Numero == numero);
+            consulta = consulta.Where(c => clientes.Contains(c.ClienteId) || c.Numero == numero);
         }
 
         var conEstado = consulta.Select(c => new

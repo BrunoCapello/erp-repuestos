@@ -1,3 +1,4 @@
+using ErpRepuestos.Infrastructure.Comun;
 using System.Globalization;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Articulos;
@@ -23,15 +24,10 @@ public sealed class ServicioLibroIva(ErpDbContext contexto, IModoActual modo, Ti
             .Where(c => c.Circuito == Circuito.Blanco && !c.Anulado)
             .Where(c => c.Tipo == TipoComprobante.Factura || c.Tipo == TipoComprobante.NotaCredito || c.Tipo == TipoComprobante.NotaDebito)
             .Where(c => c.Fecha >= desde && c.Fecha <= hasta);
-        if (Limpio(filtro.Codigo) is { } codigo)
-        {
-            consulta = consulta.Where(c => c.ClienteCodigo == codigo);
-        }
-
         if (Limpio(filtro.Texto) is { } texto)
         {
-            var patron = Busqueda.Contiene(texto);
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\"));
+            var titulares = await contexto.Clientes.IdsPorTextoAsync(texto, ct);
+            consulta = consulta.Where(c => titulares.Contains(c.ClienteId));
         }
 
         if (Enum.TryParse<TipoComprobante>(filtro.Tipo, out var tipo))
@@ -112,15 +108,10 @@ public sealed class ServicioLibroIva(ErpDbContext contexto, IModoActual modo, Ti
         var consulta = contexto.Compras.AsNoTracking().Visibles(modo.Modo)
             .Where(c => c.Circuito == Circuito.Blanco && !c.Anulado && c.Tipo != TipoCompra.OrdenCompra)
             .Where(c => (c.FechaImputable ?? c.Fecha) >= desde && (c.FechaImputable ?? c.Fecha) <= hasta);
-        if (Limpio(filtro.Codigo) is { } codigo)
-        {
-            consulta = consulta.Where(c => c.ProveedorCodigo == codigo);
-        }
-
         if (Limpio(filtro.Texto) is { } texto)
         {
-            var patron = Busqueda.Contiene(texto);
-            consulta = consulta.Where(c => EF.Functions.ILike(c.RazonSocial, patron, "\\"));
+            var titulares = await contexto.Proveedores.IdsPorTextoAsync(texto, ct);
+            consulta = consulta.Where(c => titulares.Contains(c.ProveedorId));
         }
 
         if (Enum.TryParse<TipoCompra>(filtro.Tipo, out var tipo))

@@ -68,7 +68,7 @@
     <DockPanel IsVisible="{Binding !Abierta}">
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBox x:Name="Busqueda" Text="{Binding Texto}" Width="300" PlaceholderText="Cliente (razón social o código) o n.º, y Enter" />
+          <TextBox x:Name="Busqueda" Text="{Binding Texto}" Width="300" PlaceholderText="Cliente (código, nombre o CUIT) o número" />
           <TextBlock Text="Desde" VerticalAlignment="Center" Foreground="#555" />
           <CalendarDatePicker SelectedDate="{Binding Fechas.Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
           <TextBlock Text="hasta" VerticalAlignment="Center" Foreground="#555" />

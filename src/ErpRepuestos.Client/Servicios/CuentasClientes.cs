@@ -11,21 +11,11 @@ public sealed partial class ClienteApi
 
     private sealed class Cuentas(ClienteApi api) : ICuentas
     {
+        private readonly BuscadorClientes buscador = new(api);
+
         public TextosCuentas Textos => TextosCuentas.Clientes;
 
-        public async Task<ResultadoApi<CuentaElegida?>> PorCodigoAsync(string codigo)
-        {
-            var r = await api.ObtenerClientePorCodigoAsync(codigo);
-            return !r.Correcto ? ResultadoApi<CuentaElegida?>.Falla(r.Error!)
-                : ResultadoApi<CuentaElegida?>.Ok(r.Valor is { } c ? new CuentaElegida(c.Id, c.Codigo, c.RazonSocial, c.Cuit) : null);
-        }
-
-        public async Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> PorTextoAsync(string texto)
-        {
-            var r = await api.BuscarClientesVentaAsync(texto);
-            return !r.Correcto ? ResultadoApi<IReadOnlyList<CuentaElegida>>.Falla(r.Error!)
-                : ResultadoApi<IReadOnlyList<CuentaElegida>>.Ok(r.Valor!.Items.Select(c => new CuentaElegida(c.Id, c.Codigo, c.RazonSocial, c.Cuit)).ToList());
-        }
+        public Task<ResultadoApi<IReadOnlyList<CuentaElegida>>> BuscarAsync(string texto) => buscador.BuscarAsync(texto);
 
         public Task<ResultadoApi<CuentaCorrienteDto>> CuentaAsync(Guid id, bool remitos, bool todas) =>
             api.LeerAsync<CuentaCorrienteDto>($"/cuenta-corriente/clientes/{id}" + Consulta(("remitos", remitos), ("todas", todas)));
@@ -39,8 +29,8 @@ public sealed partial class ClienteApi
         public Task<ResultadoApi<ReciboDto>> RegistrarAsync(NuevoReciboDto recibo) => api.MandarAsync<ReciboDto>("/recibos", recibo);
 
         public Task<ResultadoApi<IReadOnlyList<ReciboResumenDto>>> RecibosAsync(FiltroRecibosDto f) =>
-            api.LeerAsync<IReadOnlyList<ReciboResumenDto>>("/recibos" + Consulta(("desde", f.Desde), ("hasta", f.Hasta), ("codigo", f.Codigo), ("razonSocial", f.RazonSocial),
-                ("cuit", f.Cuit), ("numero", f.Numero), ("anulados", f.Anulados)));
+            api.LeerAsync<IReadOnlyList<ReciboResumenDto>>("/recibos" + Consulta(("desde", f.Desde), ("hasta", f.Hasta), ("texto", f.Texto),
+                ("numero", f.Numero), ("anulados", f.Anulados)));
 
         public Task<ResultadoApi<ReciboDto>> ReciboAsync(Guid id) => api.LeerAsync<ReciboDto>($"/recibos/{id}");
 

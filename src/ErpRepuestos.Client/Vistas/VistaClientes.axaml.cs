@@ -24,6 +24,13 @@ public partial class VistaClientes : UserControl
                 e.Handled = true;
             }
         };
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (modelo is { VentanaAbierta: false })
+            {
+                Teclado.Enfocar(Barra);
+            }
+        };
         DataContextChanged += (_, _) =>
         {
             if (modelo is not null)

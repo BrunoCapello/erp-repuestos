@@ -20,9 +20,6 @@ public partial class VistaFacturacion : UserControl
     {
         InitializeComponent();
 
-        Enter(CodigoCliente, async () => await Vm.BuscarClientePorCodigoAsync());
-        Enter(RazonSocial, async () => await Vm.BuscarClientePorRazonSocialAsync());
-        Enter(Coincidencias, async () => await Vm.ElegirClienteAsync(null));
         Enter(CodigoVendedor, () => { Vm.BuscarVendedor();
             if (Vm.Cliente is not null && Vm.Error is null)
             {
@@ -33,7 +30,6 @@ public partial class VistaFacturacion : UserControl
         Seleccion.Confirmado += () => Vm.ElegirArticulo(null);
         Enter(ListaFacturas, async () => await Vm.ElegirFacturaAsync());
         ListaFacturas.DoubleTapped += async (_, _) => await Vm.ElegirFacturaAsync();
-        Coincidencias.DoubleTapped += async (_, _) => await Vm.ElegirClienteAsync(null);
 
         // Grilla: Enter en cada celda. En los números, el primer Enter selecciona lo escrito y el segundo confirma.
         Grilla.AddHandler(KeyDownEvent, AlPresionarEnGrilla, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -71,7 +67,7 @@ public partial class VistaFacturacion : UserControl
                 Enfocar("Codigo", vm.Renglones.LastOrDefault());
                 e.Handled = true;
             }
-            else if (vm.MostrarSeleccion || vm.MostrarCoincidencias)
+            else if (vm.MostrarSeleccion)
             {
                 vm.CancelarSeleccion();
                 e.Handled = true;
@@ -86,7 +82,7 @@ public partial class VistaFacturacion : UserControl
     {
         if (vm?.Cliente is null)
         {
-            Teclado.Enfocar(CodigoCliente);
+            Cliente.Enfocar();
         }
         else
         {
@@ -228,11 +224,14 @@ public partial class VistaFacturacion : UserControl
             return;
         }
 
+        if (campo == "Cliente")
+        {
+            Cliente.Enfocar();
+            return;
+        }
+
         Control? destino = campo switch
         {
-            "Cliente" => CodigoCliente,
-            "RazonSocial" => RazonSocial,
-            "Coincidencias" => Coincidencias,
             "Vendedor" => CodigoVendedor,
             "Facturas" => ListaFacturas,
             _ => null,

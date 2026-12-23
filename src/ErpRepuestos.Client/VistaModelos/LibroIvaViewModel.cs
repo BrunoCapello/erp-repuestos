@@ -86,10 +86,7 @@ public sealed partial class LibroIvaViewModel : PestanaViewModel, IExportable, I
     private DateTime? hasta = DateTime.Today;
 
     [ObservableProperty]
-    private string codigo = "";
-
-    [ObservableProperty]
-    private string razonSocial = "";
+    private string titular = "";
 
     [ObservableProperty]
     private OpcionTexto tipo = Todos;
@@ -159,7 +156,7 @@ public sealed partial class LibroIvaViewModel : PestanaViewModel, IExportable, I
         }
 
         var pedido = ++ultimaBusqueda;
-        var r = await buscar(new FiltroLibroIvaDto(Desde.ADia(), Hasta.ADia(), Codigo, RazonSocial, Tipo.Valor, Letra.Valor, Condicion.Valor,
+        var r = await buscar(new FiltroLibroIvaDto(Desde.ADia(), Hasta.ADia(), Titular, Tipo.Valor, Letra.Valor, Condicion.Valor,
             Provincia, Localidad, Zona.Valor, Vendedor.Valor, Guid.TryParse(Deposito.Valor, out var id) ? id : null));
         if (pedido != ultimaBusqueda)
         {
@@ -184,7 +181,7 @@ public sealed partial class LibroIvaViewModel : PestanaViewModel, IExportable, I
     [RelayCommand]
     public async Task LimpiarAsync()
     {
-        Codigo = RazonSocial = "";
+        Titular = "";
         Provincia = Localidad = "";
         Tipo = Condicion = Vendedor = Deposito = Todos;
         Letra = Zona = Todas;

@@ -11,7 +11,7 @@
   <Panel Margin="12">
     <DockPanel IsVisible="{Binding !Abierto}">
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-        <TextBox x:Name="Texto" Text="{Binding Texto}" Width="290" PlaceholderText="Cliente (nombre o código) o número" />
+        <TextBox x:Name="Texto" Text="{Binding Texto}" Width="320" PlaceholderText="Cliente (código, nombre o CUIT) o número" />
         <ComboBox ItemsSource="{x:Static vm:ComprobantesViewModel.Tipos}" SelectedItem="{Binding TipoElegido}" Width="210" />
         <TextBlock Classes="rotulo" Text="Desde" />
         <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
