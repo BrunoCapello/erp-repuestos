@@ -66,7 +66,7 @@
         </Grid>
         <Border Grid.Column="4" Classes="panel" Padding="14,6">
           <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
-            <TextBlock Text="Total ponderado" ToolTip.Tip="Promedio de días al vencimiento, según cuánto debe de cada uno" /><TextBlock Grid.Column="1" Classes="n" Text="{Binding TextoPonderado}" />
+            <TextBlock Text="Total ponderado" ToolTip.Tip="Promedio de días al vencimiento, según cuánto debe de cada uno" /><TextBlock Grid.Column="1" Classes="n" MinWidth="140" TextAlignment="Right" Text="{Binding TextoPonderado}" />
             <TextBlock Grid.Row="1" Text="Total comprobantes" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n pago" Text="{Binding TotalAplicado, StringFormat='{}{0:N2}'}" />
             <TextBlock Grid.Row="2" Text="Total descuento" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n pago" Text="{Binding TotalDescuento, StringFormat='{}{0:N2}'}" />
             <TextBlock Grid.Row="3" Classes="fuerte" Text="Total pago" /><TextBlock Grid.Row="3" Grid.Column="1" Classes="n fuerte pago" Text="{Binding TotalPago, StringFormat='{}{0:C2}'}" />
@@ -162,10 +162,11 @@
           <StackPanel Spacing="10">
             <v:VistaTotalesMedios DataContext="{Binding Medios}" />
             <Border BorderBrush="#D5DAE1" BorderThickness="0,1,0,0" />
-            <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
-              <TextBlock Classes="fuerte" Text="Total a abonar" /><TextBlock Grid.Column="1" Classes="n fuerte pago" Text="{Binding Medios.Total, StringFormat='{}{0:C2}'}" />
-              <TextBlock Grid.Row="1" Classes="fuerte" Text="Cargado" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n fuerte" Text="{Binding Medios.Cargado, StringFormat='{}{0:C2}'}" />
-              <TextBlock Grid.Row="2" Classes="fuerte" Text="Diferencia" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n fuerte" Text="{Binding Medios.Diferencia, StringFormat='{}{0:C2}'}" />
+            <Grid Classes="totales" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
+              <TextBlock Text="Total adeudado" /><TextBlock Grid.Column="1" Classes="n deuda" Text="{Binding Cuenta.TotalComprobantes, StringFormat='{}{0:C2}'}" />
+              <TextBlock Grid.Row="1" Classes="fuerte" Text="Total a abonar" /><TextBlock Grid.Row="1" Grid.Column="1" Classes="n fuerte pago" Text="{Binding Medios.Total, StringFormat='{}{0:C2}'}" />
+              <TextBlock Grid.Row="2" Classes="fuerte" Text="Cargado" /><TextBlock Grid.Row="2" Grid.Column="1" Classes="n fuerte" Text="{Binding Medios.Cargado, StringFormat='{}{0:C2}'}" />
+              <TextBlock Grid.Row="3" Classes="fuerte" Text="Diferencia" /><TextBlock Grid.Row="3" Grid.Column="1" Classes="n fuerte" Text="{Binding Medios.Diferencia, StringFormat='{}{0:C2}'}" />
             </Grid>
             <TextBlock Text="{Binding Textos.ACuenta}" TextWrapping="Wrap" Foreground="#555" FontSize="12" />
             <TextBlock Text="Se paga" FontWeight="SemiBold" IsVisible="{Binding Aplicados.Count}" />

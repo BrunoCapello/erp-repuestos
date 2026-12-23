@@ -180,12 +180,14 @@
         <TextBlock VerticalAlignment="Center" FontSize="15"><Run Text="Elegidos  " Foreground="#666" /><Run Text="{Binding TotalMarcado, StringFormat='{}{0:C2}'}" FontWeight="SemiBold" /><Run Text="    A pagar  " Foreground="#666" /><Run Text="{Binding Total, StringFormat='{}{0:C2}'}" /></TextBlock>
       </DockPanel>
       <Border DockPanel.Dock="Top" Classes="titulos">
-        <Grid ColumnDefinitions="28,95,*,120,1.3*,130" Margin="6,6">
+        <Grid ColumnDefinitions="28,90,*,*,110,1.2*,110,110" Margin="6,6">
           <TextBlock Grid.Column="1" Text="Fecha" />
           <TextBlock Grid.Column="2" Text="Banco" />
-          <TextBlock Grid.Column="3" Text="Número" />
-          <TextBlock Grid.Column="4" Text="Recibido de" />
-          <TextBlock Grid.Column="5" Classes="n" Text="Importe" />
+          <TextBlock Grid.Column="3" Text="Sucursal" />
+          <TextBlock Grid.Column="4" Text="Número" />
+          <TextBlock Grid.Column="5" Text="Recibido de" />
+          <TextBlock Grid.Column="6" Text="Condición" />
+          <TextBlock Grid.Column="7" Classes="n" Text="Importe" />
         </Grid>
       </Border>
       <ScrollViewer>
@@ -194,12 +196,16 @@
             <DataTemplate x:DataType="vm:ChequeElegible">
               <Border Classes="fila">
                 <CheckBox IsChecked="{Binding Marcado}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="6,0" Padding="8,0,0,0">
-                  <Grid ColumnDefinitions="95,*,120,1.3*,130">
+                  <Grid ColumnDefinitions="90,*,*,110,1.2*,110,110">
                     <TextBlock Text="{Binding Dato.FechaCheque, StringFormat='{}{0:dd/MM/yyyy}'}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Dato.Banco}" />
-                    <TextBlock Grid.Column="2" Text="{Binding Dato.Numero}" />
-                    <TextBlock Grid.Column="3" Text="{Binding Dato.RazonSocial}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="4" Classes="n" Text="{Binding Dato.Importe, StringFormat='{}{0:N2}'}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Dato.Banco}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding Dato.Datos.Sucursal}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding Dato.Numero}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="4" Text="{Binding Dato.RazonSocial}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="5" Text="{Binding Condicion}" ToolTip.Tip="{Binding Condicion}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" Classes.alerta="{Binding NoALaOrden}">
+                      <TextBlock.Styles><Style Selector="TextBlock.alerta"><Setter Property="Foreground" Value="#B4361F" /></Style></TextBlock.Styles>
+                    </TextBlock>
+                    <TextBlock Grid.Column="6" Classes="n" Text="{Binding Dato.Importe, StringFormat='{}{0:N2}'}" />
                   </Grid>
                 </CheckBox>
               </Border>

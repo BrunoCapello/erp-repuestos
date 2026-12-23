@@ -186,7 +186,7 @@ public sealed class ArticulosPruebas(BaseDeDatosDePrueba bd) : IClassFixture<Bas
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/articulos", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsJsonAsync("/articulos", Datos("x"), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsJsonAsync("/cotizacion-dolar", new NuevaCotizacionDto(1), Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/tramos-precio", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync("/tramos-precio", Ct)).StatusCode); // los porcentajes piden "Ver costos"
         Assert.Equal(HttpStatusCode.Forbidden, (await http.PutAsJsonAsync("/tramos-precio", new GuardarTramosDto([]), Ct)).StatusCode);
     }
 

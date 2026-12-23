@@ -149,6 +149,14 @@ public sealed partial class ChequeElegible(ChequeDto dato) : ObservableObject
 {
     public ChequeDto Dato { get; } = dato;
 
+    public bool NoALaOrden => Dato.Datos.NoALaOrden;
+
+    /// <summary>Lo que importa saber antes de entregarlo.</summary>
+    public string Condicion { get; } = string.Join(", ", new[]
+    {
+        dato.Datos.NoALaOrden ? "No a la orden" : null, dato.Datos.Cruzado ? "Cruzado" : null, dato.Datos.Electronico ? "Electrónico" : null,
+    }.OfType<string>());
+
     [ObservableProperty]
     private bool marcado;
 }
