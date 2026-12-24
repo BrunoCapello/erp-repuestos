@@ -224,6 +224,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var etiquetas = new EtiquetasViewModel(apiArticulos, apiEmpresa);
                 _ = etiquetas.IniciarAsync();
                 return etiquetas;
+            case Titulos.Backups when apiEmpresa is not null:
+                var backups = new BackupsViewModel(apiEmpresa);
+                _ = backups.IniciarAsync();
+                return backups;
             case Titulos.PuntosVenta when apiEmpresa is not null:
                 var puntos = new PuntosVentaViewModel(apiEmpresa);
                 _ = puntos.IniciarAsync();
@@ -251,6 +255,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 return cotizacion;
             case Titulos.ListasPrecios:
                 var listas = new ListasPreciosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosPrecios), VeCostos);
+                listas.ListadoPedido += async lista => await ImprimirListadoAsync(empresa => ArmadorImpresos.ListaPrecios(empresa, lista));
                 _ = listas.IniciarAsync();
                 return listas;
             case Titulos.ActualizacionCostos:
@@ -259,6 +264,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 return actualizacion;
             case Titulos.ConsultaStock when apiStock is not null:
                 var consultaStock = new ConsultaStockViewModel(apiStock, apiArticulos, VeCostos);
+                consultaStock.ListadoPedido += async (filas, bajoMinimo, filtro) =>
+                    await ImprimirListadoAsync(empresa => ArmadorImpresos.ListadoStock(empresa, filas, bajoMinimo, filtro));
                 _ = consultaStock.IniciarAsync();
                 return consultaStock;
             case Titulos.AjustesStock when apiStock is not null:
@@ -267,14 +274,7 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 return ajusteStock;
             case Titulos.Clientes when apiClientes is not null:
                 var clientes = new ClientesViewModel(apiClientes, Sesion.TienePermiso(Permisos.ClientesEditar), apiVentas, apiArticulos);
-                clientes.ListadoPedido += async (filas, filtro) =>
-                {
-                    if (apiEmpresa is not null)
-                    {
-                        var empresa = (await apiEmpresa.EmpresaAsync()).Valor ?? new EmpresaDto("");
-                        AbrirImpresion(ArmadorImpresos.ListadoClientes(empresa, filas, filtro));
-                    }
-                };
+                clientes.ListadoPedido += async (filas, filtro) => await ImprimirListadoAsync(empresa => ArmadorImpresos.ListadoClientes(empresa, filas, filtro));
                 _ = clientes.IniciarAsync();
                 return clientes;
             case Titulos.Proveedores when apiCompras is not null:
@@ -459,6 +459,15 @@ public partial class VentanaPrincipalViewModel : ObservableObject
         if (apiEmpresa is not null)
         {
             Abrir(new ImpresionViewModel(apiEmpresa, impresora, clase, id));
+        }
+    }
+
+    /// <summary>Un listado armado en la PC, con los datos de la empresa arriba.</summary>
+    private async Task ImprimirListadoAsync(Func<EmpresaDto, IDocumentoImprimible> armar)
+    {
+        if (apiEmpresa is not null)
+        {
+            AbrirImpresion(armar((await apiEmpresa.EmpresaAsync()).Valor ?? new EmpresaDto("")));
         }
     }
 

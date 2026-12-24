@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaBackups"
+             x:DataType="vm:BackupsViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding GuardarCommand}" />
+  </UserControl.KeyBindings>
+  <Grid ColumnDefinitions="480,30,*" Margin="24,16">
+    <ScrollViewer>
+      <StackPanel Spacing="9" c:Teclado.EnterAvanza="True">
+        <TextBlock Text="Backups" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock Text="Una vez por día se copia toda la base, cifrada. Si a esa hora la PC está apagada, se hace al prenderla." Foreground="#666" TextWrapping="Wrap" />
+        <StackPanel Spacing="2">
+          <TextBlock Classes="campo" Text="Carpeta (de la PC donde está el servidor)" />
+          <TextBox Text="{Binding Carpeta}" PlaceholderText="C:\Backups" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="campo" Text="Segunda carpeta (opcional)" />
+          <TextBox Text="{Binding SegundaCarpeta}" PlaceholderText="Un pendrive o una carpeta de OneDrive" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,12,*">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="campo" Text="Hora" />
+            <TextBox Text="{Binding Hora}" PlaceholderText="13:00" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="2">
+            <TextBlock Classes="campo" Text="Días que se conservan" />
+            <TextBox Text="{Binding Dias}" />
+          </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="*,12,*">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="campo" Text="Clave" />
+            <TextBox Text="{Binding Clave}" PasswordChar="•" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="2">
+            <TextBlock Classes="campo" Text="Repetir la clave" />
+            <TextBox Text="{Binding RepetirClave}" PasswordChar="•" />
+          </StackPanel>
+        </Grid>
+        <TextBlock Text="{Binding AvisoClave}" Foreground="#666" FontSize="12" TextWrapping="Wrap" />
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="accent" Command="{Binding GuardarCommand}" ToolTip.Tip="Ctrl+S">
+            <StackPanel><PathIcon Data="{StaticResource Icono.Guardar}" /><TextBlock Text="Guardar" VerticalAlignment="Center" /></StackPanel>
+          </Button>
+          <Button Command="{Binding HacerAhoraCommand}"><TextBlock Text="Hacer backup ahora" /></Button>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <DockPanel Grid.Column="2">
+      <TextBlock DockPanel.Dock="Top" Classes.error="{Binding ConProblema}" Text="{Binding Estado}" TextWrapping="Wrap" Margin="0,6,0,10" />
+      <DataGrid ItemsSource="{Binding Backups}" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" Width="170" x:DataType="vm:FilaBackup" />
+          <DataGridTextColumn Header="Tamaño" Binding="{Binding Tamano}" Width="100" x:DataType="vm:FilaBackup" />
+          <DataGridTextColumn Header="Archivo" Binding="{Binding Archivo}" Width="*" x:DataType="vm:FilaBackup" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+  </Grid>
+</UserControl>

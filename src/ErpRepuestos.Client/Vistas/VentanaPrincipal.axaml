@@ -147,6 +147,9 @@
     <DataTemplate DataType="vm:ClavesModoViewModel">
       <v:VistaClavesModo />
     </DataTemplate>
+    <DataTemplate DataType="vm:BackupsViewModel">
+      <v:VistaBackups />
+    </DataTemplate>
     <DataTemplate DataType="vm:InicioViewModel">
       <v:VistaInicio />
     </DataTemplate>

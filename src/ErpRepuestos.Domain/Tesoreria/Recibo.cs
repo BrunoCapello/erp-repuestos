@@ -72,12 +72,14 @@ public class AplicacionRecibo
 
     public Recibo? Recibo { get; set; }
 
-    /// <summary>Uno de los tres: el comprobante, el recibo del que se usa lo que quedó a cuenta o el cheque rechazado.</summary>
+    /// <summary>Uno de los cuatro: el comprobante, el recibo del que se usa lo que quedó a cuenta, el cheque rechazado o un saldo del sistema anterior.</summary>
     public Guid? ComprobanteId { get; set; }
 
     public Guid? ReciboOrigenId { get; set; }
 
     public Guid? ChequeId { get; set; }
+
+    public Guid? SaldoInicialId { get; set; }
 
     public decimal Importe { get; set; }
 

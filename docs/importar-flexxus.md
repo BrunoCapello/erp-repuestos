@@ -90,7 +90,25 @@ dotnet run --project src/ErpRepuestos.Importador -- --solo-bancos `
   está cargado en el ERP no se cambia.
 - También vienen las cuentas propias activas (las de "Cuentas bancarias"). Sin ellas, en una transferencia no se completa nada al
   escribir "merc" o "gal". Se reconocen por el número de cuenta: si se corre dos veces, no se repiten.
-- Los cheques de Flexxus no se importan: los que sigan en cartera se cargan con "Ingresar cheque" en la cartera.
+- Los cheques en cartera vienen con los saldos (punto siguiente).
+
+## Saldos de cuentas corrientes y cheques en cartera
+
+Trae cada comprobante con algo sin saldar, de clientes y de proveedores, y los cheques de terceros que siguen en cartera.
+Necesita los clientes y proveedores ya importados. Con `--flexxus-compras` (la base `DB-MLT-...gdb`) vienen también los del modo negro.
+
+```powershell
+dotnet run --project src/ErpRepuestos.Importador -- --solo-saldos `
+  --flexxus "DataSource=localhost;Port=3051;Database=/firebird/data/DB-GBCMOTOS.gdb;User=SYSDBA;Password=masterkey;Charset=WIN1252" `
+  --flexxus-compras "DataSource=localhost;Port=3051;Database=/firebird/data/DB-MLT-GBCMOTOS.gdb;User=SYSDBA;Password=masterkey;Charset=WIN1252" `
+  --erp "Host=localhost;Port=5433;Database=erp;Username=erp;Password=erp"
+```
+
+- Primero simula: compará los totales con los de Flexxus. Después, el mismo comando con `--aplicar`.
+- Quedan en la cuenta corriente con su tipo, número, fecha y vencimiento originales, y se cobran o pagan como cualquier otro.
+  No entran en las ventas, el stock ni el Libro IVA: eso ya se declaró con Flexxus.
+- El día que se deje de usar Flexxus, corré todo otra vez con una copia nueva: agrega lo que apareció, corrige lo que cambió y quita lo
+  que ya se saldó. Lo que ya se cobró o se pagó en el ERP no se toca, y sale un aviso.
 
 ## Fotos de los artículos
 

@@ -65,12 +65,15 @@ public sealed class ServicioCuentaCorriente(
             .Select(c => new { Fecha = c.FechaRechazo!.Value, c.Banco, c.Numero, c.Importe })
             .ToListAsync(ct);
 
+        var iniciales = await contexto.SaldosIniciales.AsNoTracking().Visibles(Modo).Where(s => s.ClienteId == clienteId).ToListAsync(ct);
+
         return Cuentas.Movimientos(
             comprobantes.Select(c => new MovimientoCuenta(c.Fecha, c.RegistradoEn, c.Tipo.Nombre(c.Circuito),
                     Comprobante.FormatoNumero(c.Tipo, c.Letra, c.PuntoVenta, c.Numero), c.Importe, c.Moneda.ToString(), c.Cotizacion))
                 .Concat(recibos.Where(r => r.Total != 0).Select(r => new MovimientoCuenta(r.Fecha, r.RegistradoEn, "Recibo", Recibo.FormatoNumero(r.PuntoVenta, r.Numero), -r.Total)))
                 .Concat(recibos.Where(r => r.Descuento != 0).Select(r => new MovimientoCuenta(r.Fecha, r.RegistradoEn, "Descuento por pago", Recibo.FormatoNumero(r.PuntoVenta, r.Numero), -r.Descuento)))
-                .Concat(rechazados.Select(c => new MovimientoCuenta(c.Fecha, MovimientoCuenta.Comienzo(c.Fecha), "Cheque rechazado", $"{c.Banco} {c.Numero}", c.Importe))),
+                .Concat(rechazados.Select(c => new MovimientoCuenta(c.Fecha, MovimientoCuenta.Comienzo(c.Fecha), "Cheque rechazado", $"{c.Banco} {c.Numero}", c.Importe)))
+                .Concat(iniciales.Select(ExtensionesTesoreria.Movimiento)),
             desde, hasta);
     }
 
@@ -154,6 +157,7 @@ public sealed class ServicioCuentaCorriente(
             ComprobanteId = a.Partida.Origen == Partida.DeComprobante ? a.Partida.Id : null,
             ReciboOrigenId = a.Partida.Origen == Partida.DeRecibo ? a.Partida.Id : null,
             ChequeId = a.Partida.Origen == Partida.DeCheque ? a.Partida.Id : null,
+            SaldoInicialId = a.Partida.Origen == Partida.DeSaldoInicial ? a.Partida.Id : null,
             Importe = a.Importe,
             Descuento = a.Descuento,
         }).ToList();
@@ -279,11 +283,17 @@ public sealed class ServicioCuentaCorriente(
             nombres[c.Id] = ($"Cheque rechazado {c.Banco} {c.Numero}", c.Importe);
         }
 
+        var idsIniciales = r.Aplicaciones.Select(a => a.SaldoInicialId).OfType<Guid>().ToList();
+        foreach (var s in await contexto.SaldosIniciales.AsNoTracking().Where(s => idsIniciales.Contains(s.Id)).ToListAsync(ct))
+        {
+            nombres[s.Id] = ($"{s.Tipo} {s.Numero} (saldo inicial)", s.Importe);
+        }
+
         return new ReciboDto(r.Id, r.NumeroCompleto, r.Fecha, r.RegistradoEn, r.Usuario, r.Cobrador, r.ClienteId, r.ClienteCodigo, r.RazonSocial, r.Cuit,
             r.Total, r.Descuento, r.ACuenta, r.Observaciones, r.Anulado, r.MotivoAnulacion, r.AnuladoPor, r.AnuladoEn,
             r.Aplicaciones.OrderBy(a => a.Id).Select(a =>
             {
-                var (nombre, total) = nombres[(a.ComprobanteId ?? a.ReciboOrigenId ?? a.ChequeId)!.Value];
+                var (nombre, total) = nombres[(a.ComprobanteId ?? a.ReciboOrigenId ?? a.ChequeId ?? a.SaldoInicialId)!.Value];
                 return new AplicacionReciboDto(nombre, a.Importe, a.Descuento, total);
             }).ToList(),
             r.Pagos.OrderBy(p => p.Id).Select(p => new PagoComprobanteDto(p.Medio.ToString(), p.Importe, p.Detalle, p.Numero, p.Cuotas, p.MontoDolares, p.Cotizacion, p.Fecha)).ToList());
@@ -368,6 +378,21 @@ internal static class ExtensionesTesoreria
         _ => cheques,
     };
 
+    public static IQueryable<SaldoInicial> Visibles(this IQueryable<SaldoInicial> saldos, ModoTrabajo modo) => modo switch
+    {
+        ModoTrabajo.Blanco => saldos.Where(s => s.Circuito == Circuito.Blanco),
+        ModoTrabajo.Negro => saldos.Where(s => s.Circuito == Circuito.Negro),
+        _ => saldos,
+    };
+
+    internal static MovimientoCuenta Movimiento(SaldoInicial s) =>
+        new(s.Fecha, MovimientoCuenta.Comienzo(s.Fecha), $"{s.Nombre} (saldo inicial)", $"{s.Tipo} {s.Numero}", s.Importe);
+
+    /// <param name="pagado">Lo que ya se aplicó a cada saldo.</param>
+    internal static IEnumerable<Partida> Partidas(IEnumerable<SaldoInicial> saldos, IReadOnlyDictionary<Guid, decimal> pagado) =>
+        saldos.Select(s => new Partida(Partida.DeSaldoInicial, s.Id, (s.ClienteId ?? s.ProveedorId)!.Value, s.Tipo, $"{s.Nombre} (saldo inicial)", s.Numero, s.Fecha,
+            s.Importe > 0 ? s.FechaVencimiento ?? s.Fecha : null, s.Importe, pagado.GetValueOrDefault(s.Id)));
+
     /// <summary>Lo que se debe y lo que quedó a cuenta, comprobante por comprobante.</summary>
     internal static async Task<List<Partida>> PartidasClientesAsync(this ErpDbContext contexto, IReadOnlyCollection<Guid>? clientes, ModoTrabajo modo, CancellationToken ct)
     {
@@ -397,12 +422,17 @@ internal static class ExtensionesTesoreria
                 Pagado = aplicado.Where(a => a.ChequeId == c.Id).Sum(a => (decimal?)(a.Importe + a.Descuento)) ?? 0,
             })
             .ToListAsync(ct);
+        var iniciales = await contexto.SaldosIniciales.AsNoTracking().Visibles(modo)
+            .Where(s => s.ClienteId != null && (clientes == null || clientes.Contains(s.ClienteId.Value))).ToListAsync(ct);
+        var pagadoInicial = iniciales.Count == 0 ? [] : await aplicado.Where(a => a.SaldoInicialId != null).GroupBy(a => a.SaldoInicialId!.Value)
+            .Select(g => new { g.Key, Pagado = g.Sum(a => a.Importe + a.Descuento) }).ToDictionaryAsync(g => g.Key, g => g.Pagado, ct);
         return comprobantes.Select(c => new Partida(Partida.DeComprobante, c.Id, c.ClienteId, c.Tipo.Abreviatura(c.Letra), c.Tipo.Nombre(c.Circuito),
                 $"{c.PuntoVenta:0000}-{c.Numero:00000000}", c.Fecha, c.Total > 0 ? c.FechaVencimiento ?? c.Fecha : null, c.Total, c.Pagado, c.ClaseComprobante))
             .Concat(recibos.Select(r => new Partida(Partida.DeRecibo, r.Id, r.ClienteId, "R", "Recibo a cuenta",
                 $"{r.PuntoVenta:0000}-{r.Numero:00000000}", r.Fecha, null, -r.ACuenta, r.Usado, null)))
             .Concat(cheques.Select(c => new Partida(Partida.DeCheque, c.Id, c.ClienteId, "CHR", "Cheque rechazado",
                 $"{c.Banco} {c.Numero}", c.FechaRechazo!.Value, c.FechaRechazo, c.Importe, c.Pagado, null)))
+            .Concat(Partidas(iniciales, pagadoInicial))
             .ToList();
     }
 
@@ -446,7 +476,8 @@ internal static class ExtensionesTesoreria
         var cheques = contexto.Cheques.Visibles(modo).Where(c => c.ClienteId == clienteId);
         var rechazados = await cheques.Where(c => c.Estado == EstadoCheque.Rechazado).SumAsync(c => (decimal?)c.Importe, ct) ?? 0;
         var sinCobrar = await cheques.SinCobrar(hoy).SumAsync(c => (decimal?)c.Importe, ct) ?? 0;
-        return (comprobantes - cobrado + rechazados, sinCobrar);
+        var iniciales = await contexto.SaldosIniciales.Visibles(modo).Where(s => s.ClienteId == clienteId).SumAsync(s => (decimal?)s.Importe, ct) ?? 0;
+        return (comprobantes + iniciales - cobrado + rechazados, sinCobrar);
     }
 
     /// <summary>

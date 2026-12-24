@@ -69,7 +69,11 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
 
         // Ninguno marcado = todos. Si se marcan los tres, también son todos.
         bool menor = filtro.MenorACero == true, igual = filtro.IgualACero == true, mayor = filtro.MayorACero == true;
-        if (menor || igual || mayor)
+        if (filtro.BajoMinimo == true)
+        {
+            filas = filas.Where(x => x.Articulo.StockMinimo > 0 && x.Stock < x.Articulo.StockMinimo);
+        }
+        else if (menor || igual || mayor)
         {
             filas = filas.Where(x => (menor && x.Stock < 0) || (igual && x.Stock == 0) || (mayor && x.Stock > 0));
         }
@@ -85,7 +89,7 @@ public sealed class ServicioStock(ErpDbContext contexto, ServicioTablaPrecios pr
                 var proveedor = proveedores[x.Articulo.Id].DelTexto(filtro.Texto);
                 return new StockArticuloDto(x.Articulo.Id, x.Articulo.Codigo, x.Articulo.Descripcion, x.Rubro, x.Stock, costo,
                     Math.Round(x.Stock * costo, 2, MidpointRounding.AwayFromZero), enTransito.GetValueOrDefault(x.Articulo.Id),
-                    proveedor?.CodigoArticulo, proveedor?.RazonSocial);
+                    proveedor?.CodigoArticulo, proveedor?.RazonSocial, x.Articulo.StockMinimo);
             })
             .ToList();
         return new ConsultaStockDto(items, items.Sum(i => i.Valorizado), items.Count(i => i.CostoUnitario == 0),

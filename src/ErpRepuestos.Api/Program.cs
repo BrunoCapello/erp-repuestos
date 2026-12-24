@@ -1,4 +1,5 @@
 using ErpRepuestos.Api.Articulos;
+using ErpRepuestos.Api.Backups;
 using ErpRepuestos.Api.Clientes;
 using ErpRepuestos.Api.Compras;
 using ErpRepuestos.Api.Configuracion;
@@ -27,6 +28,8 @@ builder.Services.AgregarInfraestructura(cadenaConexion, politicaClaves, opciones
 builder.Services.AgregarSeguridad();
 builder.Services.AddScoped<IUsuarioActual, UsuarioActualHttp>();
 builder.Services.AddScoped<IModoActual, ModoActualHttp>();
+
+builder.Services.AddHostedService<TareaBackups>();
 
 builder.Services.AddHealthChecks().AddDbContextCheck<ErpDbContext>("base-de-datos");
 
@@ -58,6 +61,7 @@ app.MapearCuentaCorriente();
 app.MapearFondos();
 app.MapearTablas();
 app.MapearEmpresa();
+app.MapearBackups();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 
 app.Run();

@@ -61,12 +61,15 @@ public sealed class ServicioPagos(
             .ToListAsync(ct);
         var rechazados = (await PartidasAsync([proveedorId], ct)).Where(p => p.Origen is Partida.DeCheque or Partida.DeChequePropio);
 
+        var iniciales = await contexto.SaldosIniciales.AsNoTracking().Visibles(Modo).Where(s => s.ProveedorId == proveedorId).ToListAsync(ct);
+
         return Cuentas.Movimientos(
             comprobantes.Select(c => new MovimientoCuenta(c.Fecha, c.RegistradoEn, c.Tipo.Nombre(), ComprobanteCompra.FormatoNumero(c.Tipo, c.Letra, c.PuntoVenta, c.Numero),
                     c.Importe, c.Moneda.ToString(), c.Cotizacion))
                 .Concat(pagos.Where(p => p.Total != 0).Select(p => new MovimientoCuenta(p.Fecha, p.RegistradoEn, "Pago", PagoProveedor.FormatoNumero(p.PuntoVenta, p.Numero), -p.Total)))
                 .Concat(pagos.Where(p => p.Descuento != 0).Select(p => new MovimientoCuenta(p.Fecha, p.RegistradoEn, "Descuento por pago", PagoProveedor.FormatoNumero(p.PuntoVenta, p.Numero), -p.Descuento)))
-                .Concat(rechazados.Select(c => new MovimientoCuenta(c.Fecha, MovimientoCuenta.Comienzo(c.Fecha), c.Nombre, c.Numero, c.Total))),
+                .Concat(rechazados.Select(c => new MovimientoCuenta(c.Fecha, MovimientoCuenta.Comienzo(c.Fecha), c.Nombre, c.Numero, c.Total)))
+                .Concat(iniciales.Select(ExtensionesTesoreria.Movimiento)),
             desde, hasta, alHaber: true);
     }
 
@@ -144,6 +147,7 @@ public sealed class ServicioPagos(
                 PagoOrigenId = a.Partida.Origen == Partida.DeRecibo ? a.Partida.Id : null,
                 ChequeId = a.Partida.Origen == Partida.DeCheque ? a.Partida.Id : null,
                 ChequePropioId = a.Partida.Origen == Partida.DeChequePropio ? a.Partida.Id : null,
+                SaldoInicialId = a.Partida.Origen == Partida.DeSaldoInicial ? a.Partida.Id : null,
                 Importe = a.Importe,
                 Descuento = a.Descuento,
             }).ToList(),
@@ -358,12 +362,18 @@ public sealed class ServicioPagos(
             nombres[c.Id] = ($"Cheque propio rechazado {c.Cuenta!.Nombre} {c.Numero:00000000}", c.Importe);
         }
 
+        var iniciales = p.Aplicaciones.Select(a => a.SaldoInicialId).OfType<Guid>().ToList();
+        foreach (var s in await contexto.SaldosIniciales.AsNoTracking().Where(s => iniciales.Contains(s.Id)).ToListAsync(ct))
+        {
+            nombres[s.Id] = ($"{s.Tipo} {s.Numero} (saldo inicial)", s.Importe);
+        }
+
         return new ReciboDto(p.Id, p.NumeroCompleto, p.Fecha, p.RegistradoEn, p.Usuario, p.Responsable, p.ProveedorId, p.ProveedorCodigo, p.RazonSocial, p.Cuit,
             p.Total, p.Descuento, p.ACuenta, p.Observaciones, p.Anulado, p.MotivoAnulacion, p.AnuladoPor, p.AnuladoEn,
             p.Aplicaciones.OrderBy(a => a.Id)
                 .Select(a =>
                 {
-                    var (nombre, total) = nombres[(a.CompraId ?? a.PagoOrigenId ?? a.ChequeId ?? a.ChequePropioId)!.Value];
+                    var (nombre, total) = nombres[(a.CompraId ?? a.PagoOrigenId ?? a.ChequeId ?? a.ChequePropioId ?? a.SaldoInicialId)!.Value];
                     return new AplicacionReciboDto(nombre, a.Importe, a.Descuento, total);
                 }).ToList(),
             p.Medios.OrderBy(m => m.Id).Select(m => new PagoComprobanteDto(m.Medio.ToString(), m.Importe, m.Detalle, m.Numero, m.Cuotas, m.MontoDolares, m.Cotizacion, m.Fecha)).ToList(),
@@ -418,6 +428,12 @@ public sealed class ServicioPagos(
         var compras = pagos.SelectMany(p => p.Aplicaciones).Select(a => a.CompraId).OfType<Guid>().Distinct().ToList();
         var vencimientos = await contexto.Compras.AsNoTracking().Where(c => compras.Contains(c.Id))
             .Select(c => new { c.Id, Vence = c.FechaVencimiento ?? c.Fecha }).ToDictionaryAsync(c => c.Id, c => c.Vence, ct);
+        var iniciales = pagos.SelectMany(p => p.Aplicaciones).Select(a => a.SaldoInicialId).OfType<Guid>().Distinct().ToList();
+        foreach (var s in await contexto.SaldosIniciales.AsNoTracking().Where(s => iniciales.Contains(s.Id)).ToListAsync(ct))
+        {
+            vencimientos[s.Id] = s.FechaVencimiento ?? s.Fecha;
+        }
+
         return pagos.ToDictionary(p => p.Id, p => p.DiasPonderados(vencimientos));
     }
 
@@ -458,11 +474,16 @@ public sealed class ServicioPagos(
                 Pagado = aplicado.Where(a => a.ChequePropioId == c.Id).Sum(a => (decimal?)(a.Importe + a.Descuento)) ?? 0,
             })
             .ToListAsync(ct);
+        var iniciales = await contexto.SaldosIniciales.AsNoTracking().Visibles(Modo)
+            .Where(s => s.ProveedorId != null && (proveedores == null || proveedores.Contains(s.ProveedorId.Value))).ToListAsync(ct);
+        var pagadoInicial = iniciales.Count == 0 ? [] : await aplicado.Where(a => a.SaldoInicialId != null).GroupBy(a => a.SaldoInicialId!.Value)
+            .Select(g => new { g.Key, Pagado = g.Sum(a => a.Importe + a.Descuento) }).ToDictionaryAsync(g => g.Key, g => g.Pagado, ct);
         return compras.Select(c => new Partida(Partida.DeComprobante, c.Id, c.ProveedorId, c.Tipo.Abreviatura(c.Letra), c.Tipo.Nombre(),
                 $"{c.PuntoVenta:0000}-{c.Numero:00000000}", c.Fecha, c.Total > 0 ? c.FechaVencimiento ?? c.Fecha : null, c.Total, c.Pagado, c.ClaseComprobante))
             .Concat(pagos.Select(p => new Partida(Partida.DeRecibo, p.Id, p.ProveedorId, "OP", "Pago a cuenta", $"{p.PuntoVenta:0000}-{p.Numero:00000000}", p.Fecha, null, -p.ACuenta, p.Usado)))
             .Concat(terceros.Select(c => new Partida(Partida.DeCheque, c.Id, c.ProveedorId, "CHR", "Cheque rechazado", $"{c.Banco} {c.Numero}", c.Fecha, c.Fecha, c.Importe, c.Pagado)))
             .Concat(propios.Select(c => new Partida(Partida.DeChequePropio, c.Id, c.ProveedorId, "CHP", "Cheque propio rechazado", $"{c.Nombre} {c.Numero:00000000}", c.Fecha, c.Fecha, c.Importe, c.Pagado)))
+            .Concat(ExtensionesTesoreria.Partidas(iniciales, pagadoInicial))
             .ToList();
     }
 

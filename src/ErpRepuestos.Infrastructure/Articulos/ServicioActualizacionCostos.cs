@@ -83,6 +83,11 @@ public sealed class ServicioActualizacionCostos(ErpDbContext contexto)
             consulta = consulta.Where(a => a.MarcaId == m);
         }
 
+        if (p.ProveedorId is { } proveedor)
+        {
+            consulta = consulta.Where(a => a.Proveedores.Any(x => x.ProveedorId == proveedor));
+        }
+
         if (!string.IsNullOrEmpty(p.MonedaCosto))
         {
             var moneda = Enum.Parse<Moneda>(p.MonedaCosto);

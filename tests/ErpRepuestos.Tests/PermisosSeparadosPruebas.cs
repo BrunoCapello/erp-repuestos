@@ -104,7 +104,8 @@ public sealed class PermisosSeparadosPruebas(BaseDeDatosDePrueba bd) : PruebasCo
         await stock.IniciarAsync();
         Assert.Equal((3m, "", false), (stock.Filas.Single().Dato.Stock, stock.TextoTotal, stock.Filas[0].SinCosto));
         var exportado = ((IExportable)stock).Exportar()!;
-        Assert.Equal((7, 7), (exportado.Titulos.Count, exportado.Filas[0].Length));
+        Assert.Equal((9, 9), (exportado.Titulos.Count, exportado.Filas[0].Length)); // con Mínimo y Faltan
+        Assert.DoesNotContain(exportado.Titulos, t => t.Contains("osto") || t.Contains("alorizado"));
 
         var listas = new ListasPreciosViewModel(api, puedeEditar: false, veCostos: false) { Busqueda = "pedal" };
         await listas.IniciarAsync();

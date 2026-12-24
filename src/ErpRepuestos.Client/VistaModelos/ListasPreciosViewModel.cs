@@ -36,6 +36,11 @@ public partial class FilaTramo : ObservableObject
     public decimal EjemploMecanicos => Math.Round((CostoDesde ?? 0) * (1 + (MargenMecanicos ?? 0) / 100m), 2);
 }
 
+/// <summary>Una lista de precios para darle a un cliente: sin costos, sin porcentajes y sin decir quién es el proveedor.</summary>
+/// <param name="Lista">"Publico", "Mecanicos", "Mayorista" o "Todas".</param>
+/// <param name="Filtro">Vacío: todos los artículos.</param>
+public sealed record ListaParaImprimir(IReadOnlyList<ArticuloResumenDto> Articulos, string Lista, bool ConIva, string Filtro);
+
 /// <summary>
 /// Tabla de precios: tramos de costo con el porcentaje que se suma para la lista pública, la de mecánicos y la mayorista.
 /// Se edita como una planilla y se guarda entera. Abajo, los artículos con el precio que les queda en cada lista.
@@ -73,6 +78,11 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar,
     [ObservableProperty]
     private string busqueda = "";
 
+    public FiltroLista FiltroRubro { get; } = new("rubro");
+    public FiltroLista FiltroFamilia { get; } = new("familia");
+    public FiltroLista FiltroMarca { get; } = new("marca");
+    public FiltroProveedor FiltroProveedor { get; } = new();
+
     [ObservableProperty]
     private IReadOnlyList<ArticuloResumenDto> articulos = [];
 
@@ -103,10 +113,42 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar,
 
     private bool HaySiguiente() => Pagina < TotalPaginas;
 
+    [RelayCommand]
+    private Task LimpiarFiltrosAsync()
+    {
+        Busqueda = "";
+        foreach (var filtro in Filtros)
+        {
+            filtro.Todos = true;
+        }
+
+        return CargarArticulosAsync(1);
+    }
+
+    private FiltroLista[] Filtros => [FiltroRubro, FiltroFamilia, FiltroMarca, FiltroProveedor];
+
+    /// <summary>null, con el error a la vista, si lo escrito en un filtro no es ninguna opción.</summary>
+    private FiltroArticulosDto? Filtro()
+    {
+        if (Filtros.FirstOrDefault(f => f.Invalido) is { } invalido)
+        {
+            Error = $"No existe \"{invalido.Valor}\" como {invalido.Nombre}.";
+            return null;
+        }
+
+        return new FiltroArticulosDto(string.IsNullOrWhiteSpace(Busqueda) ? null : Busqueda.Trim(), FiltroRubro.Id, FiltroFamilia.Id, FiltroMarca.Id,
+            Proveedor: FiltroProveedor.Id);
+    }
+
     private async Task CargarArticulosAsync(int numero)
     {
         var esta = ++ultimaBusqueda;
-        var r = await api.BuscarArticulosAsync(new FiltroArticulosDto(string.IsNullOrWhiteSpace(Busqueda) ? null : Busqueda.Trim(), Pagina: numero, Tamano: TamanoPagina));
+        if (Filtro() is not { } filtro)
+        {
+            return;
+        }
+
+        var r = await api.BuscarArticulosAsync(filtro with { Pagina = numero, Tamano = TamanoPagina });
         if (esta != ultimaBusqueda)
         {
             return;
@@ -119,6 +161,82 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar,
         }
     }
 
+    // ---------- Imprimir ----------
+
+    public static IReadOnlyList<OpcionTexto> Listas { get; } =
+        [new("Publico", "Público"), new("Mecanicos", "Mecánicos"), new("Mayorista", "Mayorista"), new("Todas", "Las tres")];
+
+    /// <summary>Qué precios salen en el papel, el PDF o el Excel.</summary>
+    [ObservableProperty]
+    private OpcionTexto listaImpresa = Listas[0];
+
+    /// <summary>Arranca como se muestra cada lista en la grilla: la de público con IVA y las otras sin.</summary>
+    [ObservableProperty]
+    private bool conIva = true;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImprimirCommand))]
+    private bool armando;
+
+    /// <summary>Se tocó Imprimir: lo que hay que listar.</summary>
+    public event Action<ListaParaImprimir>? ListadoPedido;
+
+    partial void OnListaImpresaChanged(OpcionTexto value) => ConIva = value.Valor == "Publico";
+
+    private bool PuedeImprimir() => !Armando;
+
+    /// <summary>Todos los artículos del filtro, no solo la página que se ve. Los que no tienen precio no van.</summary>
+    [RelayCommand(CanExecute = nameof(PuedeImprimir))]
+    private async Task ImprimirAsync()
+    {
+        Error = null;
+        if (Filtro() is not { } filtro)
+        {
+            return;
+        }
+
+        Armando = true;
+        try
+        {
+            var todos = new List<ArticuloResumenDto>();
+            for (var numero = 1; ; numero++)
+            {
+                var r = await api.BuscarArticulosAsync(filtro with { Pagina = numero, Tamano = 200 });
+                if (!r.Correcto)
+                {
+                    Error = r.Error;
+                    return;
+                }
+
+                todos.AddRange(r.Valor!.Items);
+                if (r.Valor.Items.Count == 0 || todos.Count >= r.Valor.Total)
+                {
+                    break;
+                }
+            }
+
+            // El mismo artículo no puede salir dos veces si alguien dio de alta otro mientras se traían las páginas.
+            var conPrecio = todos.DistinctBy(a => a.Id).Where(a => a.Precios.PublicoNeto > 0 || a.Precios.MecanicosNeto > 0 || a.Precios.MayoristaNeto > 0).ToList();
+            if (conPrecio.Count == 0)
+            {
+                Error = "No hay artículos con precio para imprimir con esos filtros.";
+                return;
+            }
+
+            var partes = Filtros.Where(f => f.Id is not null && f != FiltroProveedor).Select(f => $"{f.Nombre} {f.Valor}").ToList();
+            if (filtro.Texto is not null)
+            {
+                partes.Insert(0, $"búsqueda {filtro.Texto}");
+            }
+
+            ListadoPedido?.Invoke(new ListaParaImprimir(conPrecio, ListaImpresa.Valor, ConIva, string.Join(", ", partes)));
+        }
+        finally
+        {
+            Armando = false;
+        }
+    }
+
     // ---------- Tramos ----------
 
     public async Task IniciarAsync()
@@ -127,6 +245,19 @@ public partial class ListasPreciosViewModel(IApiArticulos api, bool puedeEditar,
         if (VeCostos)
         {
             await CargarTramosAsync();
+        }
+
+        await Llenar("rubros", FiltroRubro);
+        await Llenar("familias", FiltroFamilia);
+        await Llenar("marcas", FiltroMarca);
+        FiltroProveedor.Cargar(((await api.ProveedoresDeArticulosAsync()).Valor ?? [])
+            .Select(p => new Opcion(p.Id, VistaModelos.FiltroProveedor.Rotulo(p.Codigo, p.RazonSocial))));
+
+        async Task Llenar(string tipo, FiltroLista filtro)
+        {
+            var lista = await api.ListarClasificacionAsync(tipo, inactivos: false);
+            Error ??= lista.Error;
+            filtro.Cargar((lista.Valor ?? []).Select(c => new Opcion(c.Id, c.Nombre)));
         }
     }
 

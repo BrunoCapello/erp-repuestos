@@ -18,6 +18,10 @@
       <ComboBox ItemsSource="{Binding Familias}" SelectedItem="{Binding Familia}" HorizontalAlignment="Stretch" />
       <TextBlock Classes="etiqueta" Text="Marca" />
       <ComboBox ItemsSource="{Binding Marcas}" SelectedItem="{Binding Marca}" HorizontalAlignment="Stretch" />
+      <TextBlock Classes="etiqueta" Text="Proveedor" />
+      <AutoCompleteBox ItemsSource="{Binding Proveedor.Nombres}" Text="{Binding Proveedor.Texto}" FilterMode="Contains" MinimumPrefixLength="1"
+                       PlaceholderText="Todos (código o nombre)" HorizontalAlignment="Stretch"
+                       ToolTip.Tip="Los artículos que tienen a ese proveedor en la solapa Proveedores" />
       <TextBlock Classes="etiqueta" Text="Moneda del costo" />
       <ComboBox ItemsSource="{x:Static vm:ActualizacionCostosViewModel.Monedas}" SelectedItem="{Binding Moneda}" HorizontalAlignment="Stretch" />
       <TextBlock Text="Solo artículos activos con costo cargado." Foreground="#666" />

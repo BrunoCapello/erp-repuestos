@@ -37,10 +37,10 @@ public sealed class PlanchaEtiquetas(DatosEtiquetasDto datos, IReadOnlyList<Etiq
         return DibujanteImpreso.HojasAPdf(Nombre, Hojas(logo));
     }
 
-    public IReadOnlyList<byte[]> Imagenes(int ppp)
+    public IReadOnlyList<byte[]> Imagenes(int ppp, int maximo = int.MaxValue)
     {
         using var logo = Logo();
-        return DibujanteImpreso.HojasAImagenes(Hojas(logo), ppp);
+        return DibujanteImpreso.HojasAImagenes(Hojas(logo).Take(maximo), ppp);
     }
 
     /// <summary>La primera hoja, para verla mientras se arma.</summary>

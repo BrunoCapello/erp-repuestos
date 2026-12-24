@@ -38,13 +38,14 @@ internal sealed class AplicacionPagoConfiguracion : IEntityTypeConfiguration<Apl
     public void Configure(EntityTypeBuilder<AplicacionPago> builder)
     {
         builder.ToTable("aplicaciones_pago", t => t.HasCheckConstraint("ck_aplicaciones_pago_una_partida",
-            "num_nonnulls(compra_id, pago_origen_id, cheque_id, cheque_propio_id) = 1"));
+            "num_nonnulls(compra_id, pago_origen_id, cheque_id, cheque_propio_id, saldo_inicial_id) = 1"));
         builder.Property(a => a.Importe).HasPrecision(18, 2);
         builder.Property(a => a.Descuento).HasPrecision(18, 2);
         builder.HasOne<ComprobanteCompra>().WithMany().HasForeignKey(a => a.CompraId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PagoProveedor>().WithMany().HasForeignKey(a => a.PagoOrigenId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Cheque>().WithMany().HasForeignKey(a => a.ChequeId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ChequePropio>().WithMany().HasForeignKey(a => a.ChequePropioId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SaldoInicial>().WithMany().HasForeignKey(a => a.SaldoInicialId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

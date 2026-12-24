@@ -9,9 +9,12 @@ public interface IDocumentoImprimible
     /// <summary>Nombre sugerido para el archivo, sin extensión.</summary>
     string NombreArchivo { get; }
 
+    int CantidadHojas { get; }
+
     byte[] Pdf();
 
     /// <summary>Cada hoja como PNG.</summary>
     /// <param name="ppp">Puntos por pulgada: 110 alcanza para la pantalla; para la impresora, 300.</param>
-    IReadOnlyList<byte[]> Imagenes(int ppp);
+    /// <param name="maximo">Hasta cuántas hojas dibujar, desde la primera.</param>
+    IReadOnlyList<byte[]> Imagenes(int ppp, int maximo = int.MaxValue);
 }

@@ -264,6 +264,9 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
+# El código de los backups del ERP sí va; las copias de la base, nunca.
+!src/**/Backups/
+*.erpbak
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/

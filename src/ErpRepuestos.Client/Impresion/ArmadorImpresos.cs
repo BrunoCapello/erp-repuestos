@@ -1,7 +1,9 @@
 using System.Globalization;
+using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Clientes;
 using ErpRepuestos.Contratos.Compras;
 using ErpRepuestos.Contratos.Configuracion;
+using ErpRepuestos.Contratos.Inventario;
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Ventas;
@@ -49,6 +51,46 @@ public static class ArmadorImpresos
                 }).ToList()),
         ],
         [], []);
+
+    /// <summary>Lista de precios para el cliente: sin costo, sin porcentaje y sin proveedor.</summary>
+    public static Impreso ListaPrecios(EmpresaDto empresa, VistaModelos.ListaParaImprimir lista)
+    {
+        var iva = lista.ConIva ? "con IVA" : "sin IVA";
+        var columnas = new (string Clave, string Nombre, Func<PreciosDto, decimal> Precio)[]
+        {
+            ("Publico", "Público", p => lista.ConIva ? p.PublicoFinal : p.PublicoNeto),
+            ("Mecanicos", "Mecánicos", p => lista.ConIva ? p.MecanicosFinal : p.MecanicosNeto),
+            ("Mayorista", "Mayorista", p => lista.ConIva ? p.MayoristaFinal : p.MayoristaNeto),
+        }.Where(c => lista.Lista == "Todas" || c.Clave == lista.Lista).ToList();
+        var una = columnas.Count == 1;
+        return new(
+            empresa, una ? $"Lista de precios {columnas[0].Nombre.ToLower(Cultura)}" : "Lista de precios", "", null, $"Precios en pesos, {iva}",
+            [new("Fecha", DateTime.Today.ToString("dd/MM/yyyy", Cultura)), new("Artículos", lista.Articulos.Count.ToString("N0", Cultura))],
+            "Contenido", [new("Se listan", lista.Filtro.Length == 0 ? "todos los artículos" : lista.Filtro)], [],
+            [
+                new("Artículos",
+                    [new("Código", 0.7f), new("Descripción", una ? 3.8f : 3.2f), new("Marca", 1.1f),
+                        .. columnas.Select(c => new ColumnaImpresa(una ? $"Precio {iva}" : c.Nombre, una ? 1.2f : 1f, true))],
+                    lista.Articulos.Select(a => (string[])[a.Codigo, a.Descripcion, a.Marca ?? "", .. columnas.Select(c => c.Precio(a.Precios).ToString("N2", Cultura))]).ToList()),
+            ],
+            [], ["Precios sujetos a cambio sin previo aviso."]);
+    }
+
+    /// <summary>La consulta de stock en papel, sin costos. Con <paramref name="bajoMinimo"/> agrega el mínimo y lo que falta.</summary>
+    public static Impreso ListadoStock(EmpresaDto empresa, IReadOnlyList<StockArticuloDto> articulos, bool bajoMinimo, string filtro) => new(
+        empresa, bajoMinimo ? "Stock bajo mínimo" : "Listado de stock", "", null, null,
+        [new("Fecha", DateTime.Today.ToString("dd/MM/yyyy", Cultura)), new("Artículos", articulos.Count.ToString("N0", Cultura))],
+        "Filtros", [new("Se listan", filtro)], [],
+        [
+            new("Artículos",
+                [new("Código", 0.7f), new("Cód. origen", 1.1f), new("Descripción", 3f), new("Proveedor", 1.5f), new("Stock", 0.7f, true),
+                    .. bajoMinimo ? new ColumnaImpresa[] { new("Mínimo", 0.75f, true), new("Faltan", 0.7f, true) } : [], new("En tránsito", 0.95f, true)],
+                articulos.Select(a => (string[])[a.Codigo, a.CodigoProveedor ?? "", a.Descripcion, a.Proveedor ?? "", Unidades(a.Stock),
+                    .. bajoMinimo ? new[] { Unidades(a.Minimo), Unidades(a.Faltan) } : [], Unidades(a.EnTransito)]).ToList()),
+        ],
+        [], []);
+
+    private static string Unidades(decimal cantidad) => cantidad.ToString("#,0.###", Cultura);
 
     /// <summary>La historia de un cheque de terceros, con los mismos bloques que la pantalla.</summary>
     public static Impreso SeguimientoCheque(EmpresaDto empresa, VistaModelos.HistoriaCheque h)

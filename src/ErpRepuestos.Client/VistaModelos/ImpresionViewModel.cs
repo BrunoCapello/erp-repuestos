@@ -13,6 +13,9 @@ namespace ErpRepuestos.Client.VistaModelos;
 /// </summary>
 public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impresora, ClaseImpreso clase, Guid id) : ObservableObject
 {
+    /// <summary>La lista de precios completa pasa las 70 hojas: dibujarlas todas en pantalla tarda y ocupa mucha memoria.</summary>
+    public const int MaximoVistaPrevia = 20;
+
     private readonly IDocumentoImprimible? armado;
 
     /// <summary>Para algo que ya viene armado (las etiquetas).</summary>
@@ -108,7 +111,13 @@ public sealed partial class ImpresionViewModel(IApiEmpresa api, IImpresora impre
     {
         Impreso = documento;
         Titulo = documento.Nombre;
-        Hojas = documento.Imagenes(110);
+        var hojasEnTotal = documento.CantidadHojas;
+        if (hojasEnTotal > MaximoVistaPrevia)
+        {
+            Aviso = $"Se muestran las primeras {MaximoVistaPrevia} de {hojasEnTotal} hojas. Al imprimir o guardar salen todas.";
+        }
+
+        Hojas = documento.Imagenes(110, MaximoVistaPrevia);
     }
 
     partial void OnPlantillaChanged(string? value)

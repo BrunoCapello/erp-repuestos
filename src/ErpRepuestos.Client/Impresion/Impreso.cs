@@ -45,5 +45,7 @@ public sealed record Impreso(
 
     public byte[] Pdf() => DibujanteImpreso.Pdf(this);
 
-    public IReadOnlyList<byte[]> Imagenes(int ppp) => DibujanteImpreso.Imagenes(this, ppp);
+    public int CantidadHojas => DibujanteImpreso.CantidadPaginas(this);
+
+    public IReadOnlyList<byte[]> Imagenes(int ppp, int maximo = int.MaxValue) => DibujanteImpreso.Imagenes(this, ppp, maximo);
 }

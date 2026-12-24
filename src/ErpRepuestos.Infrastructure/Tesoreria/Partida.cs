@@ -15,6 +15,9 @@ internal sealed record Partida(string Origen, Guid Id, Guid TitularId, string Ti
     public const string DeCheque = "Cheque";
     public const string DeChequePropio = "ChequePropio";
 
+    /// <summary>Lo que quedó pendiente en el sistema anterior.</summary>
+    public const string DeSaldoInicial = "SaldoInicial";
+
     public decimal Deuda => Total - Pagado;
 
     public PartidaDto ADto(DateOnly hoy) => new(Origen, Id, Tipo, Nombre, Numero, Fecha, Vencimiento, Total, Pagado, Deuda,

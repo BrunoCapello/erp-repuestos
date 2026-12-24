@@ -16,7 +16,7 @@ namespace ErpRepuestos.Importador;
 /// Descuento máximo por lista: DTOMAXIMO1 (público), DTOMAXIMO2 (mecánicos) y DTOMAXIMO3 (mayorista).
 /// El PPP de Flexxus (PRECIOPPP) no se trae: no coincide con el costo actual y se recalcula con las compras.
 /// </summary>
-/// <param name="cadenaCompras">La segunda base (DB-MLT), que tiene más compras y ningún maestro. Solo se usa para la fecha del último ingreso.</param>
+/// <param name="cadenaCompras">La segunda base (DB-MLT), que tiene más compras y ningún maestro. Se usa para la fecha del último ingreso y para los saldos en negro.</param>
 public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras = null)
 {
     // Los textos de Flexxus vienen en la página de códigos de Windows (WIN1252), que .NET no trae cargada de fábrica.
@@ -284,25 +284,103 @@ public sealed class LectorFlexxus(string cadenaConexion, string? cadenaCompras =
     {
         await using var conexion = new FbConnection(cadenaConexion);
         await conexion.OpenAsync(ct);
-        var bancos = await FilasAsync("SELECT CODIGOBANCO, NOMBREBANCO FROM BANCOS ORDER BY CODIGOBANCO", l => new BancoOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? ""));
-        var sucursales = await FilasAsync("SELECT CODIGOBANCO, CODIGOSUCURSALBANCO, NOMBRESUCURSAL, DIRECCION, TELEFONO FROM SUCURSALESBANCOS ORDER BY CODIGOBANCO, CODIGOSUCURSALBANCO",
-            l => new SucursalOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? "", Texto(l, 2) ?? "", Texto(l, 3), Texto(l, 4)));
-        var cuentas = await FilasAsync("SELECT CODIGOBANCO, CODIGOSUCURSALBANCO, NUMEROCUENTA, DENOMINACION, NUMEROCBU, CODIGOMONEDA, CHEQUERA FROM CUENTASBANCOS WHERE ACTIVO = 1 ORDER BY CODIGOBANCO, NUMEROCUENTA",
-            l => new CuentaOrigen(Texto(l, 0) ?? "", Texto(l, 1), Texto(l, 2) ?? "", Texto(l, 3), Texto(l, 4), Texto(l, 5) == "DOLARES", !l.IsDBNull(6) && Convert.ToInt32(l.GetValue(6)) == 1));
+        var bancos = await FilasAsync(conexion, "SELECT CODIGOBANCO, NOMBREBANCO FROM BANCOS ORDER BY CODIGOBANCO", l => new BancoOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? ""), ct);
+        var sucursales = await FilasAsync(conexion, "SELECT CODIGOBANCO, CODIGOSUCURSALBANCO, NOMBRESUCURSAL, DIRECCION, TELEFONO FROM SUCURSALESBANCOS ORDER BY CODIGOBANCO, CODIGOSUCURSALBANCO",
+            l => new SucursalOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? "", Texto(l, 2) ?? "", Texto(l, 3), Texto(l, 4)), ct);
+        var cuentas = await FilasAsync(conexion, "SELECT CODIGOBANCO, CODIGOSUCURSALBANCO, NUMEROCUENTA, DENOMINACION, NUMEROCBU, CODIGOMONEDA, CHEQUERA FROM CUENTASBANCOS WHERE ACTIVO = 1 ORDER BY CODIGOBANCO, NUMEROCUENTA",
+            l => new CuentaOrigen(Texto(l, 0) ?? "", Texto(l, 1), Texto(l, 2) ?? "", Texto(l, 3), Texto(l, 4), Texto(l, 5) == "DOLARES", !l.IsDBNull(6) && Convert.ToInt32(l.GetValue(6)) == 1), ct);
         return new BancosOrigen(bancos, sucursales, cuentas);
+    }
 
-        async Task<List<T>> FilasAsync<T>(string sql, Func<FbDataReader, T> leer)
+    /// <summary>
+    /// Lo que quedó sin saldar en las cuentas corrientes y los cheques en cartera, de las dos bases. Pendiente es lo mismo que muestra Flexxus en su
+    /// vista de deuda (VISTADEUDACLIENTES): total más IVA menos lo pagado, de lo que va a cuenta corriente y no está anulado, sin remitos ni
+    /// anulaciones. La segunda base es la de los presupuestos: no tiene clientes ni proveedores propios, usa los códigos internos de la principal.
+    /// </summary>
+    public async Task<IReadOnlyList<SaldosOrigen>> LeerSaldosAsync(CancellationToken ct = default)
+    {
+        await using var principal = new FbConnection(cadenaConexion);
+        await principal.OpenAsync(ct);
+        var clientes = await CodigosAsync(principal, "SELECT CODIGOCLIENTE, CODIGOPARTICULAR FROM CLIENTES", ct);
+        var proveedores = await CodigosAsync(principal, "SELECT CODIGOPROVEEDOR, CODIGOPARTICULAR FROM PROVEEDORES", ct);
+        var bancos = await CodigosAsync(principal, "SELECT CODIGOBANCO, NOMBREBANCO FROM BANCOS", ct);
+        var sucursales = new Dictionary<(string, string), string>();
+        foreach (var (banco, codigo, nombre) in await FilasAsync(principal, "SELECT CODIGOBANCO, CODIGOSUCURSALBANCO, NOMBRESUCURSAL FROM SUCURSALESBANCOS",
+            l => (Texto(l, 0) ?? "", Texto(l, 1) ?? "", Texto(l, 2) ?? ""), ct))
         {
-            await using var comando = new FbCommand(sql, conexion);
-            await using var lector = await comando.ExecuteReaderAsync(ct);
-            var filas = new List<T>();
-            while (await lector.ReadAsync(ct))
-            {
-                filas.Add(leer(lector));
-            }
-
-            return filas;
+            sucursales[(banco, codigo)] = nombre;
         }
+
+        var saldos = new List<SaldosOrigen> { await LeerAsync(principal, Circuito.Blanco) };
+        if (cadenaCompras is not null)
+        {
+            await using var otra = new FbConnection(cadenaCompras);
+            await otra.OpenAsync(ct);
+            saldos.Add(await LeerAsync(otra, Circuito.Negro));
+        }
+
+        return saldos;
+
+        async Task<SaldosOrigen> LeerAsync(FbConnection conexion, Circuito circuito)
+        {
+            List<PartidaOrigen> partidas =
+            [
+                .. await PartidasAsync("CABEZACOMPROBANTES", "CODIGOCLIENTE", clientes, deProveedor: false),
+                .. await PartidasAsync("CABEZACOMPRAS", "CODIGOPROVEEDOR", proveedores, deProveedor: true),
+            ];
+            var cheques = await FilasAsync(conexion, """
+                SELECT c.CODIGOCHEQUE, c.NUMEROCHEQUE, c.MONTO, c.FECHACHEQUE, c.FECHACLEARING, c.CODIGOCLIENTE, c.CHEQUEPROPIO, c.CUENTA, c.CODIGOBANCO, c.CODIGOSUCURSALBANCO,
+                       c.CUITCLIENTE, c.CHEQUENOALAORDEN, c.CHEQUECRUZADO, c.TITULARCUENTA, c.ELECTRONICO, c.CODIGOCHEQUEELECTRONICO, p.FECHA
+                FROM CHEQUES c LEFT JOIN CABEZAPAGOS p ON p.NUMEROPAGO = c.NUMEROPAGO
+                WHERE c.ENTREGADO = 0
+                """, l =>
+            {
+                var (banco, sucursal) = (Texto(l, 8) ?? "", Texto(l, 9) ?? "");
+                var fecha = Fecha(l, 3) ?? throw new InvalidOperationException("Hay un cheque en cartera sin fecha.");
+                bool Si(int columna) => (Numero(l, columna) ?? 0) != 0;
+                return new ChequeOrigen(Texto(l, 0) ?? "", Texto(l, 1) ?? "", Numero(l, 2) ?? 0, fecha, Fecha(l, 4), Codigo(clientes, Texto(l, 5)), Si(6), Texto(l, 7),
+                    banco, bancos.GetValueOrDefault(banco), sucursal, sucursales.GetValueOrDefault((banco, sucursal)), Texto(l, 10), Si(11), Si(12), Texto(l, 13), Si(14),
+                    Texto(l, 15), Fecha(l, 16));
+            }, ct);
+            return new SaldosOrigen(circuito, partidas, cheques);
+
+            Task<List<PartidaOrigen>> PartidasAsync(string tabla, string titular, Dictionary<string, string> codigos, bool deProveedor) => FilasAsync(conexion, $"""
+                SELECT TIPOCOMPROBANTE, NUMEROCOMPROBANTE, {titular}, FECHACOMPROBANTE, FECHAVENCIMIENTO, TOTAL + IVA1 + IVA2 - PAGADO
+                FROM {tabla}
+                WHERE CUENTACORRIENTE = 1 AND ANULADA = 0 AND TIPOCOMPROBANTE NOT IN ('RE', 'RI', 'INA', 'EGA') AND ABS(TOTAL + IVA1 + IVA2 - PAGADO) >= 0.01
+                """, l => new PartidaOrigen(deProveedor, Codigo(codigos, Texto(l, 2)), Texto(l, 0) ?? "", (long)(Numero(l, 1) ?? 0),
+                    Fecha(l, 3) ?? throw new InvalidOperationException($"Hay un comprobante sin fecha en {tabla}."), Fecha(l, 4), Numero(l, 5) ?? 0), ct);
+        }
+
+        // Sin ficha queda el código interno entre signos, para que se note en el aviso.
+        static string Codigo(Dictionary<string, string> codigos, string? interno) => codigos.GetValueOrDefault(interno ?? "") ?? $"¿{interno}?";
+
+        // Las fechas vacías de Flexxus son el 30/12/1899.
+        static DateOnly? Fecha(FbDataReader l, int columna) => l.IsDBNull(columna) || l.GetDateTime(columna).Year < 1950 ? null : DateOnly.FromDateTime(l.GetDateTime(columna));
+    }
+
+    private static async Task<Dictionary<string, string>> CodigosAsync(FbConnection conexion, string sql, CancellationToken ct)
+    {
+        var codigos = new Dictionary<string, string>();
+        foreach (var (interno, visible) in await FilasAsync(conexion, sql, l => (Texto(l, 0) ?? "", Texto(l, 1) ?? ""), ct))
+        {
+            codigos[interno] = visible;
+        }
+
+        return codigos;
+    }
+
+    private static async Task<List<T>> FilasAsync<T>(FbConnection conexion, string sql, Func<FbDataReader, T> leer, CancellationToken ct)
+    {
+        await using var comando = new FbCommand(sql, conexion);
+        await using var lector = await comando.ExecuteReaderAsync(ct);
+        var filas = new List<T>();
+        while (await lector.ReadAsync(ct))
+        {
+            filas.Add(leer(lector));
+        }
+
+        return filas;
     }
 
     /// <summary>Qué archivo de foto tiene enlazado cada artículo.</summary>
