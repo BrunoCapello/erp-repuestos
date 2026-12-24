@@ -30,6 +30,9 @@ public partial class ActualizacionCostosViewModel(IApiArticulos api)
     public ObservableCollection<Opcion> Marcas { get; } = [];
     public ObservableCollection<CambioCostoDto> Muestra { get; } = [];
 
+    /// <summary>Se escribe el código o el nombre. Vacío: todos.</summary>
+    public FiltroProveedor Proveedor { get; } = new();
+
     [ObservableProperty] private Opcion? rubro;
     [ObservableProperty] private Opcion? familia;
     [ObservableProperty] private Opcion? marca;
@@ -75,6 +78,10 @@ public partial class ActualizacionCostosViewModel(IApiArticulos api)
         Rubro = Rubros[0];
         Familia = Familias[0];
         Marca = Marcas[0];
+        var proveedores = await api.ProveedoresDeArticulosAsync();
+        Error ??= proveedores.Error;
+        Proveedor.Cargar((proveedores.Valor ?? []).Select(p => new Opcion(p.Id, FiltroProveedor.Rotulo(p.Codigo, p.RazonSocial))));
+        Proveedor.PropertyChanged += (_, _) => Descartar();
 
         async Task Llenar(string tipo, ObservableCollection<Opcion> destino)
         {
@@ -99,6 +106,14 @@ public partial class ActualizacionCostosViewModel(IApiArticulos api)
     [RelayCommand(CanExecute = nameof(PuedeVerPrevia))]
     private async Task VistaPreviaAsync()
     {
+        // Un proveedor mal escrito no puede terminar en "todos": cambiaría el costo de todo el catálogo.
+        if (Proveedor.Invalido)
+        {
+            Mensaje = null;
+            Error = $"Elegí el proveedor de la lista: \"{Proveedor.Valor}\" no es el código ni el nombre de uno solo.";
+            return;
+        }
+
         Ocupado = true;
         Mensaje = null;
         try
@@ -149,7 +164,7 @@ public partial class ActualizacionCostosViewModel(IApiArticulos api)
     private ActualizacionCostosDto Pedido() => new(
         Rubro?.Id, Familia?.Id, Marca?.Id,
         string.IsNullOrEmpty(Moneda.Valor) ? null : Moneda.Valor,
-        Porcentaje ?? 0, Redondeo.Valor);
+        Porcentaje ?? 0, Redondeo.Valor, Proveedor.Id);
 
     private void Descartar()
     {

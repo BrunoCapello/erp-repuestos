@@ -1,5 +1,6 @@
 using ErpRepuestos.Infrastructure.Comun;
 using System.Globalization;
+using System.Text;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Domain.Clientes;
@@ -156,10 +157,11 @@ public sealed class ServicioLibroIva(ErpDbContext contexto, IModoActual modo, Ti
             {
                 f.Compra,
                 f.Provincia,
-                Items = f.Compra.Items.Select(i => new { i.Cantidad, i.PrecioUnitario, i.Bonificacion, i.PorcentajeIva }).ToList(),
+                Items = f.Compra.Items.Select(i => new { i.Cantidad, i.PrecioUnitario, i.Bonificacion, i.PorcentajeIva, i.ArticuloId, i.Descripcion }).ToList(),
             })
             .ToListAsync(ct);
 
+        var gastos = new List<GastoIvaDto>();
         var renglones = new List<RenglonLibroIvaDto>(datos.Count);
         var alicuotas = new List<(decimal Porcentaje, decimal Neto, decimal Iva)>();
         foreach (var d in datos)
@@ -178,9 +180,15 @@ public sealed class ServicioLibroIva(ErpDbContext contexto, IModoActual modo, Ti
             var otros = sinOtros.Total - sinOtros.Neto - sinOtros.Exento - sinOtros.Iva - sinOtros.ImpuestosInternos - sinOtros.PercepcionIva - sinOtros.PercepcionIibb;
             renglones.Add(new RenglonLibroIvaDto(c.Id, c.FechaImputable ?? c.Fecha, c.Tipo.Abreviatura(c.Letra), Numero(c.PuntoVenta, c.Numero),
                 c.ProveedorCodigo, c.RazonSocial, c.Cuit, Condicion(c.CondicionIva), d.Provincia, sinOtros with { Otros = otros }));
+            foreach (var i in d.Items.Where(i => i.ArticuloId is null))
+            {
+                gastos.Add(new GastoIvaDto(c.FechaImputable ?? c.Fecha, c.Tipo.Abreviatura(c.Letra), Numero(c.PuntoVenta, c.Numero), c.RazonSocial,
+                    Provincia(d.Provincia), c.CuentaContable, i.Descripcion,
+                    Pesos(i.Cantidad * i.PrecioUnitario * (1 - i.Bonificacion / 100m) * (1 - c.DescuentoPorcentaje / 100m))));
+            }
         }
 
-        return Armar(renglones, datos.Select(d => d.Compra.Tipo.Nombre().Replace(" de proveedor", "") + " " + d.Compra.Letra).ToList(), alicuotas);
+        return Armar(renglones, datos.Select(d => d.Compra.Tipo.Nombre().Replace(" de proveedor", "") + " " + d.Compra.Letra).ToList(), alicuotas, gastos);
     }
 
     /// <summary>Sin fechas, el mes en curso.</summary>
@@ -191,7 +199,7 @@ public sealed class ServicioLibroIva(ErpDbContext contexto, IModoActual modo, Ti
     }
 
     private static LibroIvaDto Armar(IReadOnlyList<RenglonLibroIvaDto> renglones, IReadOnlyList<string> nombres,
-        IReadOnlyList<(decimal Porcentaje, decimal Neto, decimal Iva)> alicuotas)
+        IReadOnlyList<(decimal Porcentaje, decimal Neto, decimal Iva)> alicuotas, IReadOnlyList<GastoIvaDto>? gastos = null)
     {
         var totales = renglones.Aggregate(ImportesIvaDto.Cero, (suma, r) => suma + r.Importes);
         var porAlicuota = alicuotas.GroupBy(a => a.Porcentaje).OrderByDescending(g => g.Key)
@@ -206,8 +214,24 @@ public sealed class ServicioLibroIva(ErpDbContext contexto, IModoActual modo, Ti
             .Select(g => new ResumenIvaDto(g.Key, g.Count(), g.Sum(x => x.First.Importes.Neto + x.First.Importes.Exento),
                 g.Sum(x => x.First.Importes.Iva), g.Sum(x => x.First.Importes.Total)))
             .ToList();
-        return new LibroIvaDto(renglones, totales, porAlicuota, porComprobante);
+        // La mercadería sale por diferencia: así mercadería más gastos da siempre el neto del libro.
+        var gastosPorProvincia = (gastos ?? []).GroupBy(g => Clave(g.Provincia)).ToDictionary(g => g.Key, g => g.Sum(x => x.Neto));
+        var porProvincia = renglones.GroupBy(r => Clave(Provincia(r.Provincia)))
+            .Select(g =>
+            {
+                var suma = g.Aggregate(ImportesIvaDto.Cero, (s, r) => s + r.Importes);
+                var deGastos = gastosPorProvincia.GetValueOrDefault(g.Key);
+                return new ProvinciaIvaDto(Provincia(g.First().Provincia), g.Count(), suma.Neto + suma.Exento - deGastos, deGastos, suma.Iva, suma.PercepcionIibb, suma.Total);
+            })
+            .OrderBy(p => p.Provincia, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return new LibroIvaDto(renglones, totales, porAlicuota, porComprobante, porProvincia, gastos ?? []);
     }
+
+    private static string Provincia(string? provincia) => Limpio(provincia) ?? "Sin provincia";
+
+    /// <summary>"Córdoba", "CORDOBA" y "cordoba" son la misma.</summary>
+    private static string Clave(string provincia) => string.Concat(provincia.Normalize(NormalizationForm.FormD)
+        .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToUpperInvariant();
 
     private static string Numero(int puntoVenta, long numero) => $"{puntoVenta:0000}-{numero:00000000}";
 

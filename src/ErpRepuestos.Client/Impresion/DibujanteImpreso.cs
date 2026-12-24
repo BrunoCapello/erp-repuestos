@@ -30,7 +30,7 @@ public static class DibujanteImpreso
 
     /// <summary>Cada hoja como PNG.</summary>
     /// <param name="ppp">Puntos por pulgada: 110 alcanza para la pantalla; para la impresora, 300.</param>
-    public static IReadOnlyList<byte[]> Imagenes(Impreso impreso, int ppp) => HojasAImagenes(Paginar(impreso), ppp);
+    public static IReadOnlyList<byte[]> Imagenes(Impreso impreso, int ppp, int maximo = int.MaxValue) => HojasAImagenes(Paginar(impreso).Take(maximo), ppp);
 
     internal static byte[] HojasAPdf(string titulo, IReadOnlyList<Action<SKCanvas>> hojas)
     {

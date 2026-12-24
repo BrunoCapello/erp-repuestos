@@ -55,12 +55,31 @@ internal sealed class AplicacionReciboConfiguracion : IEntityTypeConfiguration<A
     public void Configure(EntityTypeBuilder<AplicacionRecibo> builder)
     {
         builder.ToTable("aplicaciones_recibo", t => t.HasCheckConstraint("ck_aplicaciones_recibo_una_partida",
-            "num_nonnulls(comprobante_id, recibo_origen_id, cheque_id) = 1"));
+            "num_nonnulls(comprobante_id, recibo_origen_id, cheque_id, saldo_inicial_id) = 1"));
         builder.Property(a => a.Importe).HasPrecision(18, 2);
         builder.Property(a => a.Descuento).HasPrecision(18, 2);
         builder.HasOne<Comprobante>().WithMany().HasForeignKey(a => a.ComprobanteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Recibo>().WithMany().HasForeignKey(a => a.ReciboOrigenId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Cheque>().WithMany().HasForeignKey(a => a.ChequeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<SaldoInicial>().WithMany().HasForeignKey(a => a.SaldoInicialId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class SaldoInicialConfiguracion : IEntityTypeConfiguration<SaldoInicial>
+{
+    public void Configure(EntityTypeBuilder<SaldoInicial> builder)
+    {
+        builder.ToTable("saldos_iniciales", t => t.HasCheckConstraint("ck_saldos_iniciales_un_titular", "num_nonnulls(cliente_id, proveedor_id) = 1"));
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.Circuito).HasConversion<string>().HasMaxLength(10);
+        builder.Property(s => s.Tipo).HasMaxLength(10);
+        builder.Property(s => s.Nombre).HasMaxLength(100);
+        builder.Property(s => s.Numero).HasMaxLength(30);
+        builder.Property(s => s.Importe).HasPrecision(18, 2);
+        builder.Property(s => s.ClaveOrigen).HasMaxLength(100);
+        builder.HasIndex(s => s.ClaveOrigen).IsUnique();
+        builder.HasOne<Cliente>().WithMany().HasForeignKey(s => s.ClienteId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Proveedor>().WithMany().HasForeignKey(s => s.ProveedorId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -94,6 +113,8 @@ internal sealed class ChequeConfiguracion : IEntityTypeConfiguration<Cheque>
         builder.Property(c => c.ClienteCodigo).HasMaxLength(15);
         builder.Property(c => c.RazonSocial).HasMaxLength(200);
         builder.Property(c => c.Observaciones).HasMaxLength(1000);
+        builder.Property(c => c.ClaveOrigen).HasMaxLength(100);
+        builder.HasIndex(c => c.ClaveOrigen).IsUnique();
         builder.Property(c => c.MotivoRechazo).HasMaxLength(300);
         builder.Property(c => c.EntidadRechazo).HasMaxLength(200);
         builder.Property(c => c.Destino).HasMaxLength(200);

@@ -75,11 +75,13 @@
                              ToolTip.Tip="Vacío: suma todos los depósitos" />
             <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroDeposito.Todos}" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="14">
+          <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Classes="filtro" Text="Con stock" />
-            <CheckBox Content="Menor a cero" IsChecked="{Binding MenorACero}" MinWidth="0" />
-            <CheckBox Content="Igual a cero" IsChecked="{Binding IgualACero}" MinWidth="0" />
-            <CheckBox Content="Mayor a cero" IsChecked="{Binding MayorACero}" MinWidth="0" />
+            <CheckBox Content="Menor a cero" IsChecked="{Binding MenorACero}" MinWidth="0" IsEnabled="{Binding !BajoMinimo}" />
+            <CheckBox Content="Igual a cero" IsChecked="{Binding IgualACero}" MinWidth="0" IsEnabled="{Binding !BajoMinimo}" />
+            <CheckBox Content="Mayor a cero" IsChecked="{Binding MayorACero}" MinWidth="0" IsEnabled="{Binding !BajoMinimo}" />
+            <CheckBox Content="Bajo mínimo" IsChecked="{Binding BajoMinimo}" MinWidth="0" FontWeight="SemiBold"
+                      ToolTip.Tip="Los artículos con stock mínimo cargado en su ficha que están por debajo" />
           </StackPanel>
         </StackPanel>
 
@@ -93,7 +95,9 @@
             <ComboBox ItemsSource="{x:Static vm:ConsultaStockViewModel.Costos}" SelectedItem="{Binding Costo}" Width="150" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBlock Text="{Binding TextoCotizacion}" Foreground="#555" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <Button Classes="icono" ToolTip.Tip="Imprimir este listado, o guardarlo en PDF o Excel" Command="{Binding ImprimirCommand}">
+              <PathIcon Data="{StaticResource Icono.Imprimir}" />
+            </Button>
             <Button x:Name="Exportar" Classes="icono" ToolTip.Tip="Exportar a Excel">
               <PathIcon Data="{StaticResource Icono.Documento}" />
             </Button>
@@ -114,6 +118,7 @@
     <!-- Pie: total valorizado y referencia de colores -->
     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding VeCostos}">
+        <TextBlock Text="{Binding TextoCotizacion}" Foreground="#555" VerticalAlignment="Center" Margin="0,0,8,0" />
         <TextBlock Text="Total valorizado" FontWeight="SemiBold" VerticalAlignment="Center" />
         <TextBlock Text="{Binding TextoTotal}" FontSize="18" FontWeight="Bold" Foreground="#0F5FB8" />
       </StackPanel>
@@ -133,7 +138,7 @@
     <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
       <DockPanel>
         <Border DockPanel.Dock="Top" Background="#F5F5F5" Padding="12,0">
-        <Grid ColumnDefinitions="80,120,*,150,130,90,100,Auto,Auto">
+        <Grid ColumnDefinitions="80,120,*,150,130,90,Auto,Auto,100,Auto,Auto">
           <Grid.Styles>
             <Style Selector="TextBlock">
               <Setter Property="FontWeight" Value="SemiBold" />
@@ -146,15 +151,17 @@
           <TextBlock Grid.Column="3" Text="Proveedor" />
           <TextBlock Grid.Column="4" Text="Rubro" />
           <TextBlock Grid.Column="5" Text="Stock" HorizontalAlignment="Right" Margin="0,8,12,8" />
-          <TextBlock Grid.Column="6" Text="En tránsito" HorizontalAlignment="Right" Margin="0,8,12,8" ToolTip.Tip="Pedido en órdenes de compra y todavía sin recibir" />
-          <TextBlock Grid.Column="7" Text="Costo unitario" Width="113" TextAlignment="Right" Margin="0,8,12,8" IsVisible="{Binding VeCostos}" />
-          <TextBlock Grid.Column="8" Text="Valorizado" Width="128" TextAlignment="Right" Margin="0,8,12,8" IsVisible="{Binding VeCostos}" />
+          <TextBlock Grid.Column="6" Text="Mínimo" Width="78" TextAlignment="Right" Margin="0,8,12,8" IsVisible="{Binding ConMinimo}" />
+          <TextBlock Grid.Column="7" Text="Faltan" Width="78" TextAlignment="Right" Margin="0,8,12,8" IsVisible="{Binding ConMinimo}" ToolTip.Tip="Lo que falta para llegar al mínimo" />
+          <TextBlock Grid.Column="8" Text="En tránsito" HorizontalAlignment="Right" Margin="0,8,12,8" ToolTip.Tip="Pedido en órdenes de compra y todavía sin recibir" />
+          <TextBlock Grid.Column="9" Text="Costo unitario" Width="113" TextAlignment="Right" Margin="0,8,12,8" IsVisible="{Binding VeCostos}" />
+          <TextBlock Grid.Column="10" Text="Valorizado" Width="128" TextAlignment="Right" Margin="0,8,12,8" IsVisible="{Binding VeCostos}" />
         </Grid>
         </Border>
         <ListBox ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionada}" Background="Transparent">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:FilaStock">
-              <Grid ColumnDefinitions="80,120,*,150,130,90,100,Auto,Auto" Classes.sinCosto="{Binding SinCosto}">
+              <Grid ColumnDefinitions="80,120,*,150,130,90,Auto,Auto,100,Auto,Auto" Classes.sinCosto="{Binding SinCosto}">
                 <Grid.Styles>
                   <Style Selector="Grid.sinCosto TextBlock">
                     <Setter Property="Foreground" Value="#C62828" />
@@ -167,10 +174,14 @@
                 <TextBlock Grid.Column="4" Text="{Binding Dato.Rubro}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="5" Text="{Binding Dato.Stock, StringFormat='{}{0:#,0.###}'}" HorizontalAlignment="Right" Margin="0,0,12,0"
                            FontWeight="SemiBold" />
-                <TextBlock Grid.Column="6" Text="{Binding Dato.EnTransito, StringFormat='{}{0:#,0.###;-#,0.###;–}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="7" Text="{Binding Dato.CostoUnitario, StringFormat='{}{0:C2}'}" Width="113" TextAlignment="Right" Margin="0,0,12,0"
+                <TextBlock Grid.Column="6" Text="{Binding Dato.Minimo, StringFormat='{}{0:#,0.###}'}" Width="78" TextAlignment="Right" Margin="0,0,12,0"
+                           IsVisible="{Binding $parent[UserControl].((vm:ConsultaStockViewModel)DataContext).ConMinimo}" />
+                <TextBlock Grid.Column="7" Text="{Binding Dato.Faltan, StringFormat='{}{0:#,0.###}'}" Width="78" TextAlignment="Right" Margin="0,0,12,0" FontWeight="SemiBold"
+                           IsVisible="{Binding $parent[UserControl].((vm:ConsultaStockViewModel)DataContext).ConMinimo}" />
+                <TextBlock Grid.Column="8" Text="{Binding Dato.EnTransito, StringFormat='{}{0:#,0.###;-#,0.###;–}'}" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="9" Text="{Binding Dato.CostoUnitario, StringFormat='{}{0:C2}'}" Width="113" TextAlignment="Right" Margin="0,0,12,0"
                            IsVisible="{Binding Dato.CostoUnitario, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <TextBlock Grid.Column="8" Text="{Binding Dato.Valorizado, StringFormat='{}{0:C2}'}" Width="128" TextAlignment="Right" Margin="0,0,12,0"
+                <TextBlock Grid.Column="10" Text="{Binding Dato.Valorizado, StringFormat='{}{0:C2}'}" Width="128" TextAlignment="Right" Margin="0,0,12,0"
                            IsVisible="{Binding Dato.Valorizado, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </Grid>
             </DataTemplate>

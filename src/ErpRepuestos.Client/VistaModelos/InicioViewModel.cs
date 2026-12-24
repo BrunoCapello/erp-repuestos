@@ -69,6 +69,8 @@ public sealed partial class InicioViewModel(IApiEmpresa api, Action<string> abri
             "Faltantes" => Nueva("Artículos para reponer", a.Cantidad.ToString(), "bajo el mínimo o pedidos sin stock", Titulos.OrdenCompra),
             "ChequesParaDepositar" => Nueva("Cheques para depositar", importe, Cuantos("cheque en fecha", "cheques en fecha"), Titulos.CarteraCheques, true),
             "ChequesPorDebitarse" => Nueva("Cheques propios por debitarse", importe, $"{Cuantos("cheque", "cheques")} hasta dentro de 7 días", Titulos.ChequesPropios),
+            "Backup" => Nueva("Backup", a.Fecha is null ? "Falta" : a.Cantidad >= 1 ? $"Hace {Cuantos("día", "días")}" : "Con error",
+                a.Fecha is null ? "no hay ninguna copia de la base" : $"el último es del {a.Fecha.Value.ToLocalTime():dd/MM/yyyy}", Titulos.Backups, true),
             _ => null, // un aviso de un servidor más nuevo que este cliente
         };
     }

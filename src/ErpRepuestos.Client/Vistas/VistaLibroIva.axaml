@@ -103,6 +103,34 @@
           </DataGrid>
         </Grid>
       </TabItem>
+      <TabItem Header="Por provincia">
+        <DataGrid Classes="listado" ItemsSource="{Binding Resultado.PorProvincia}">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:DataType="ve:ProvinciaIvaDto" Header="Provincia" Binding="{Binding Provincia}" Width="*" />
+            <DataGridTextColumn x:DataType="ve:ProvinciaIvaDto" Header="Comprobantes" Binding="{Binding Cantidad}" Width="145" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="ve:ProvinciaIvaDto" Header="Mercadería" Binding="{Binding Mercaderia, StringFormat='{}{0:N2}'}" Width="140" CellStyleClasses="num" IsVisible="{Binding $parent[UserControl].((vm:LibroIvaViewModel)DataContext).DeCompras}" />
+            <DataGridTextColumn x:DataType="ve:ProvinciaIvaDto" Header="Gastos" Binding="{Binding Gastos, StringFormat='{}{0:N2}'}" Width="140" CellStyleClasses="num" IsVisible="{Binding $parent[UserControl].((vm:LibroIvaViewModel)DataContext).DeCompras}" />
+            <DataGridTextColumn x:DataType="ve:ProvinciaIvaDto" Header="Neto" Binding="{Binding Neto, StringFormat='{}{0:N2}'}" Width="150" CellStyleClasses="num total" />
+            <DataGridTextColumn x:DataType="ve:ProvinciaIvaDto" Header="IVA" Binding="{Binding Iva, StringFormat='{}{0:N2}'}" Width="140" CellStyleClasses="num" />
+            <DataGridTextColumn x:DataType="ve:ProvinciaIvaDto" Header="Perc. IIBB" Binding="{Binding PercepcionIibb, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" IsVisible="{Binding $parent[UserControl].((vm:LibroIvaViewModel)DataContext).DeCompras}" />
+            <DataGridTextColumn x:DataType="ve:ProvinciaIvaDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="150" CellStyleClasses="num total" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </TabItem>
+      <TabItem Header="Gastos" IsVisible="{Binding DeCompras}">
+        <DataGrid Classes="listado" ItemsSource="{Binding Resultado.Gastos}">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:DataType="ve:GastoIvaDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="108" />
+            <DataGridTextColumn x:DataType="ve:GastoIvaDto" Header="T.C." Binding="{Binding Tipo}" Width="62" />
+            <DataGridTextColumn x:DataType="ve:GastoIvaDto" Header="Número" Binding="{Binding Numero}" Width="150" />
+            <DataGridTextColumn x:DataType="ve:GastoIvaDto" Header="Proveedor" Binding="{Binding RazonSocial}" Width="*" />
+            <DataGridTextColumn x:DataType="ve:GastoIvaDto" Header="Provincia" Binding="{Binding Provincia}" Width="140" />
+            <DataGridTextColumn x:DataType="ve:GastoIvaDto" Header="Cuenta" Binding="{Binding Cuenta}" Width="140" />
+            <DataGridTextColumn x:DataType="ve:GastoIvaDto" Header="Detalle" Binding="{Binding Detalle}" Width="*" />
+            <DataGridTextColumn x:DataType="ve:GastoIvaDto" Header="Neto" Binding="{Binding Neto, StringFormat='{}{0:N2}'}" Width="140" CellStyleClasses="num total" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </TabItem>
     </TabControl>
   </DockPanel>
 </UserControl>

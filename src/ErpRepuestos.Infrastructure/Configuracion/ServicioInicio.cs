@@ -4,6 +4,7 @@ using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Seguridad;
 using ErpRepuestos.Infrastructure.Articulos;
+using ErpRepuestos.Infrastructure.Backups;
 using ErpRepuestos.Infrastructure.Compras;
 using ErpRepuestos.Infrastructure.Tesoreria;
 using ErpRepuestos.Infrastructure.Ventas;
@@ -16,7 +17,7 @@ namespace ErpRepuestos.Infrastructure.Configuracion;
 /// </summary>
 public sealed class ServicioInicio(
     ServicioCotizacion cotizaciones, ServicioVentas ventas, ServicioCuentaCorriente cuentas, ServicioPagos pagos, ConsultasCompras compras,
-    ServicioCheques cheques, ServicioBancos bancos, TimeProvider reloj)
+    ServicioCheques cheques, ServicioBancos bancos, ServicioBackups backups, TimeProvider reloj)
 {
     /// <summary>Con cuántos días de anticipación se avisa que se va a debitar un cheque propio.</summary>
     public const int DiasDebito = 7;
@@ -37,6 +38,16 @@ public sealed class ServicioInicio(
         if (puede(Permisos.ArticulosVer) && await cotizaciones.VigenteAsync(ct) is { } dolar)
         {
             avisos.Add(new AvisoInicioDto("Cotizacion", 1, dolar.Valor, dolar.Fecha));
+        }
+
+        if (puede(Permisos.ConfiguracionEmpresa))
+        {
+            var b = await backups.ObtenerAsync(ct);
+            var dias = b.UltimoCorrecto is { } ultimo ? (int)(reloj.GetUtcNow() - ultimo).TotalDays : 0;
+            if (b.UltimoCorrecto is null || b.UltimoError is not null || dias >= ServicioBackups.DiasParaAvisar)
+            {
+                avisos.Add(new AvisoInicioDto("Backup", dias, Fecha: b.UltimoCorrecto));
+            }
         }
 
         if (puede(Permisos.PedidosCrear))

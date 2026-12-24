@@ -142,6 +142,7 @@ public static class MenuModulos
                     (Titulos.Cotizacion, Permisos.ConfiguracionEmpresa),
                     (Titulos.Tablas, Permisos.ConfiguracionEmpresa),
                     (Titulos.ClavesModo, Permisos.ConfiguracionEmpresa),
+                    (Titulos.Backups, Permisos.ConfiguracionEmpresa),
                 ]),
             ]),
         };

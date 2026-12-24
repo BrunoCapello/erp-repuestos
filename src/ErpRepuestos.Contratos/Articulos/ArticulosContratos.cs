@@ -198,13 +198,15 @@ public sealed record NuevaCotizacionDto(decimal Valor);
 /// <param name="MonedaCosto">"Pesos", "Dolares" o vacío para ambas.</param>
 /// <param name="Porcentaje">Ej. 12,5 sube 12,5 %; -10 baja 10 %.</param>
 /// <param name="RedondearA">0,01 (centavos), 0,1, 1, 10 o 100.</param>
+/// <param name="ProveedorId">Los artículos que tienen cargado a ese proveedor, sea o no el único.</param>
 public sealed record ActualizacionCostosDto(
     Guid? RubroId,
     Guid? FamiliaId,
     Guid? MarcaId,
     string? MonedaCosto,
     decimal Porcentaje,
-    decimal RedondearA);
+    decimal RedondearA,
+    Guid? ProveedorId = null);
 
 public sealed record CambioCostoDto(Guid Id, string Codigo, string Descripcion, string MonedaCosto, decimal CostoActual, decimal CostoNuevo);
 

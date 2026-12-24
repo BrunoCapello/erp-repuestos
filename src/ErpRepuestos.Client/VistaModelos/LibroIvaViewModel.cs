@@ -119,7 +119,7 @@ public sealed partial class LibroIvaViewModel : PestanaViewModel, IExportable, I
     [ObservableProperty]
     private string? error;
 
-    /// <summary>0 el libro, 1 el resumen.</summary>
+    /// <summary>0 el libro, 1 el resumen, 2 por provincia, 3 el detalle de gastos (solo compras).</summary>
     [ObservableProperty]
     private int solapa;
 
@@ -199,6 +199,25 @@ public sealed partial class LibroIvaViewModel : PestanaViewModel, IExportable, I
         {
             return new(Titulo + " - resumen", ["Concepto", "Comprobantes", "Neto", "IVA", "Total"],
                 r.PorAlicuota.Concat(r.PorComprobante).Select(x => new object?[] { x.Nombre, x.Cantidad, x.Neto, x.Iva, x.Total }).ToList());
+        }
+
+        if (Solapa == 2)
+        {
+            // En ventas no hay gastos: queda una sola columna de neto.
+            object?[] Provincia(string nombre, int cantidad, decimal mercaderia, decimal gastos, decimal iva, decimal percepcion, decimal total) =>
+                [nombre, cantidad, .. DeCompras ? new object?[] { mercaderia, gastos } : [], mercaderia + gastos, iva, .. DeCompras ? new object?[] { percepcion } : [], total];
+            var p = r.PorProvincia;
+            return new(Titulo + " - por provincia",
+                ["Provincia", "Comprobantes", .. DeCompras ? new[] { "Mercadería", "Gastos" } : [], "Neto", "IVA", .. DeCompras ? new[] { "Perc. IIBB" } : [], "Total"],
+                [.. p.Select(x => Provincia(x.Provincia, x.Cantidad, x.Mercaderia, x.Gastos, x.Iva, x.PercepcionIibb, x.Total)),
+                    Provincia("TOTAL", p.Sum(x => x.Cantidad), p.Sum(x => x.Mercaderia), p.Sum(x => x.Gastos), p.Sum(x => x.Iva), p.Sum(x => x.PercepcionIibb), p.Sum(x => x.Total))]);
+        }
+
+        if (Solapa == 3)
+        {
+            return new(Titulo + " - gastos", ["Fecha", "T.C.", "Número", "Proveedor", "Provincia", "Cuenta", "Detalle", "Neto"],
+                [.. r.Gastos.Select(g => new object?[] { g.Fecha, g.Tipo, g.Numero, g.RazonSocial, g.Provincia, g.Cuenta, g.Detalle, g.Neto }),
+                    [null, null, null, "TOTAL", null, null, null, r.Gastos.Sum(g => g.Neto)]]);
         }
 
         object?[] Fila(ImportesIvaDto i, params object?[] datos) =>

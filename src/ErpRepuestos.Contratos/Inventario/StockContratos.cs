@@ -8,6 +8,7 @@ public sealed record DepositoDto(Guid Id, string Nombre, string? Direccion);
 /// <param name="Fecha">El stock como quedó al final de ese día. Vacío: el de ahora.</param>
 /// <param name="Costo">"Reposicion" (vacío) o "UltimaCompra": lo que se pagó en la última factura; si no tiene, el de reposición.</param>
 /// <param name="Texto">Código propio, código de origen o palabras de la descripción.</param>
+/// <param name="BajoMinimo">Solo los que tienen un mínimo cargado y están por debajo. No se combina con <paramref name="MenorACero"/>, <paramref name="IgualACero"/> ni <paramref name="MayorACero"/>.</param>
 public sealed record FiltroStockDto(
     int? CodigoDesde = null,
     int? CodigoHasta = null,
@@ -20,7 +21,8 @@ public sealed record FiltroStockDto(
     bool? MayorACero = null,
     DateOnly? Fecha = null,
     string? Costo = null,
-    string? Texto = null);
+    string? Texto = null,
+    bool? BajoMinimo = null);
 
 /// <summary>Una fila de la consulta. El costo está en pesos (los de dólares se pasan con la cotización vigente) y sin IVA.</summary>
 /// <param name="CostoUnitario">Vacío, igual que lo valorizado, si quien consulta no puede ver los costos.</param>
@@ -35,7 +37,12 @@ public sealed record StockArticuloDto(
     decimal? Valorizado,
     decimal EnTransito = 0,
     string? CodigoProveedor = null,
-    string? Proveedor = null);
+    string? Proveedor = null,
+    decimal Minimo = 0)
+{
+    /// <summary>Lo que falta para llegar al mínimo.</summary>
+    public decimal Faltan => Math.Max(Minimo - Stock, 0);
+}
 
 /// <param name="Total">Suma de lo valorizado (stock por costo) de todas las filas.</param>
 /// <param name="SinCosto">Cuántas filas tienen costo cero: su valorizado no suma.</param>

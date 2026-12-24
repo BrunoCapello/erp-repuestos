@@ -85,6 +85,9 @@ public class Cheque
 
     public string? Observaciones { get; set; }
 
+    /// <summary>Vino en cartera del sistema anterior: con qué se lo reconoce si se vuelve a importar.</summary>
+    public string? ClaveOrigen { get; set; }
+
     /// <summary>Cuenta donde se depositó.</summary>
     public Guid? CuentaBancariaId { get; set; }
 

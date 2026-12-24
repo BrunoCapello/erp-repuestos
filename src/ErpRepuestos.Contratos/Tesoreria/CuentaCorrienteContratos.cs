@@ -3,7 +3,7 @@ using ErpRepuestos.Contratos.Ventas;
 namespace ErpRepuestos.Contratos.Tesoreria;
 
 /// <summary>Algo que el cliente debe, o que se le debe al proveedor (en negativo, a favor), en su cuenta corriente.</summary>
-/// <param name="Origen">"Comprobante", "Recibo" (lo que un recibo o un pago dejó a cuenta), "Cheque" o "ChequePropio" (rechazados). Con el Id identifica la partida.</param>
+/// <param name="Origen">"Comprobante", "Recibo" (lo que un recibo o un pago dejó a cuenta), "Cheque" o "ChequePropio" (rechazados), o "SaldoInicial" (lo que venía del sistema anterior). Con el Id identifica la partida.</param>
 /// <param name="Tipo">Abreviatura: "FA", "NCB", "R", "CHR", "RE"...</param>
 /// <param name="Pagado">Lo ya aplicado, con descuentos.</param>
 /// <param name="Deuda">Total menos pagado. Negativo: crédito a favor del cliente.</param>

@@ -769,6 +769,7 @@ public sealed class ServicioVentas(
             {
                 ComprobanteId = credito.Origen == Partida.DeComprobante ? credito.Id : null,
                 ReciboOrigenId = credito.Origen == Partida.DeRecibo ? credito.Id : null,
+                SaldoInicialId = credito.Origen == Partida.DeSaldoInicial ? credito.Id : null,
                 Importe = -usa,
             });
         }

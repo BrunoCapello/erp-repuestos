@@ -318,6 +318,7 @@ internal static class ExtensionesCompras
         var pagado = await contexto.PagosProveedor.Visibles(modo).Where(p => p.ProveedorId == proveedorId && !p.Anulado).SumAsync(p => (decimal?)(p.Total + p.Descuento), ct) ?? 0;
         var terceros = await contexto.Cheques.Visibles(modo).Where(c => c.ProveedorId == proveedorId && c.Estado == EstadoCheque.Rechazado).SumAsync(c => (decimal?)c.Importe, ct) ?? 0;
         var propios = await contexto.ChequesPropios.Visibles(modo).Where(c => c.ProveedorId == proveedorId && c.Estado == EstadoChequePropio.Rechazado).SumAsync(c => (decimal?)c.Importe, ct) ?? 0;
-        return comprobantes - pagado + terceros + propios;
+        var iniciales = await contexto.SaldosIniciales.Visibles(modo).Where(s => s.ProveedorId == proveedorId).SumAsync(s => (decimal?)s.Importe, ct) ?? 0;
+        return comprobantes + iniciales - pagado + terceros + propios;
     }
 }

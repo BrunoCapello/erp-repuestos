@@ -441,6 +441,7 @@ public sealed partial class ClienteApi(HttpClient http, Func<HttpClient>? otra =
         Agregar("menorACero", filtro.MenorACero == true ? "true" : null);
         Agregar("igualACero", filtro.IgualACero == true ? "true" : null);
         Agregar("mayorACero", filtro.MayorACero == true ? "true" : null);
+        Agregar("bajoMinimo", filtro.BajoMinimo == true ? "true" : null);
         return EnviarAsync<ConsultaStockDto>(() => http.GetAsync("/stock?" + string.Join("&", parametros)));
     }
 

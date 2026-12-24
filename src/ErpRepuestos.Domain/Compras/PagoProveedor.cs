@@ -61,11 +61,11 @@ public class PagoProveedor
     /// entre el vencimiento de cada comprobante y el pago, más los que tardan en cobrarse los cheques entregados.
     /// Null: no se aplicó a ningún comprobante ni se dieron cheques.
     /// </summary>
-    /// <param name="vencimientos">El vencimiento de cada comprobante de compra.</param>
+    /// <param name="vencimientos">El vencimiento de cada comprobante de compra o saldo inicial.</param>
     public decimal? DiasPonderados(IReadOnlyDictionary<Guid, DateOnly> vencimientos)
     {
-        var pagados = Aplicaciones.Where(a => a.CompraId is not null)
-            .Select(a => (Importe: a.Importe + a.Descuento, Dias: Fecha.DayNumber - vencimientos[a.CompraId!.Value].DayNumber)).ToList();
+        var pagados = Aplicaciones.Where(a => (a.CompraId ?? a.SaldoInicialId) is not null)
+            .Select(a => (Importe: a.Importe + a.Descuento, Dias: Fecha.DayNumber - vencimientos[(a.CompraId ?? a.SaldoInicialId)!.Value].DayNumber)).ToList();
         var cheques = Medios.Where(m => (m.Medio is MedioPago.Cheque or MedioPago.ChequePropio) && m.Fecha is not null).ToList();
         if (pagados.Count == 0 && cheques.Count == 0)
         {
@@ -95,7 +95,7 @@ public class AplicacionPago
 
     public PagoProveedor? Pago { get; set; }
 
-    /// <summary>Uno de los cuatro: el comprobante, el pago del que se usa lo que quedó a cuenta, o el cheque que se le dio y volvió rechazado.</summary>
+    /// <summary>Uno de los cinco: el comprobante, el pago del que se usa lo que quedó a cuenta, el cheque que se le dio y volvió rechazado o un saldo del sistema anterior.</summary>
     public Guid? CompraId { get; set; }
 
     public Guid? PagoOrigenId { get; set; }
@@ -103,6 +103,8 @@ public class AplicacionPago
     public Guid? ChequeId { get; set; }
 
     public Guid? ChequePropioId { get; set; }
+
+    public Guid? SaldoInicialId { get; set; }
 
     public decimal Importe { get; set; }
 

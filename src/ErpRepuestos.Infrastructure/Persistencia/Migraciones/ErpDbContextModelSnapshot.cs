@@ -841,6 +841,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("pago_origen_id");
 
+                    b.Property<Guid?>("SaldoInicialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("saldo_inicial_id");
+
                     b.HasKey("Id")
                         .HasName("pk_aplicaciones_pago");
 
@@ -859,9 +863,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("PagoOrigenId")
                         .HasDatabaseName("ix_aplicaciones_pago_pago_origen_id");
 
+                    b.HasIndex("SaldoInicialId")
+                        .HasDatabaseName("ix_aplicaciones_pago_saldo_inicial_id");
+
                     b.ToTable("aplicaciones_pago", null, t =>
                         {
-                            t.HasCheckConstraint("ck_aplicaciones_pago_una_partida", "num_nonnulls(compra_id, pago_origen_id, cheque_id, cheque_propio_id) = 1");
+                            t.HasCheckConstraint("ck_aplicaciones_pago_una_partida", "num_nonnulls(compra_id, pago_origen_id, cheque_id, cheque_propio_id, saldo_inicial_id) = 1");
                         });
                 });
 
@@ -1551,6 +1558,73 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("proveedores", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Configuracion.ConfiguracionBackups", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Carpeta")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("carpeta");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<int>("DiasConservar")
+                        .HasColumnType("integer")
+                        .HasColumnName("dias_conservar");
+
+                    b.Property<TimeOnly>("Hora")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("hora");
+
+                    b.Property<byte[]>("Llave")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("llave");
+
+                    b.Property<DateTimeOffset?>("ModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificado_en");
+
+                    b.Property<byte[]>("Sal")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sal");
+
+                    b.Property<string>("SegundaCarpeta")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("segunda_carpeta");
+
+                    b.Property<DateTimeOffset?>("UltimoCorrecto")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_correcto");
+
+                    b.Property<string>("UltimoError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("ultimo_error");
+
+                    b.Property<DateTimeOffset?>("UltimoIntento")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_intento");
+
+                    b.HasKey("Id")
+                        .HasName("pk_configuracion_backups");
+
+                    b.ToTable("configuracion_backups", (string)null);
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Configuracion.Empresa", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2018,6 +2092,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("recibo_origen_id");
 
+                    b.Property<Guid?>("SaldoInicialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("saldo_inicial_id");
+
                     b.HasKey("Id")
                         .HasName("pk_aplicaciones_recibo");
 
@@ -2033,9 +2111,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("ReciboOrigenId")
                         .HasDatabaseName("ix_aplicaciones_recibo_recibo_origen_id");
 
+                    b.HasIndex("SaldoInicialId")
+                        .HasDatabaseName("ix_aplicaciones_recibo_saldo_inicial_id");
+
                     b.ToTable("aplicaciones_recibo", null, t =>
                         {
-                            t.HasCheckConstraint("ck_aplicaciones_recibo_una_partida", "num_nonnulls(comprobante_id, recibo_origen_id, cheque_id) = 1");
+                            t.HasCheckConstraint("ck_aplicaciones_recibo_una_partida", "num_nonnulls(comprobante_id, recibo_origen_id, cheque_id, saldo_inicial_id) = 1");
                         });
                 });
 
@@ -2056,6 +2137,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("circuito");
+
+                    b.Property<string>("ClaveOrigen")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("clave_origen");
 
                     b.Property<string>("ClienteCodigo")
                         .IsRequired()
@@ -2203,6 +2289,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_cheques");
+
+                    b.HasIndex("ClaveOrigen")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cheques_clave_origen");
 
                     b.HasIndex("ClienteId")
                         .HasDatabaseName("ix_cheques_cliente_id");
@@ -2697,6 +2787,82 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasDatabaseName("ix_recibos_circuito_punto_venta_numero");
 
                     b.ToTable("recibos", (string)null);
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Tesoreria.SaldoInicial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Circuito")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("circuito");
+
+                    b.Property<string>("ClaveOrigen")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("clave_origen");
+
+                    b.Property<Guid?>("ClienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<DateOnly?>("FechaVencimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_vencimiento");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("importe");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("numero");
+
+                    b.Property<Guid?>("ProveedorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_saldos_iniciales");
+
+                    b.HasIndex("ClaveOrigen")
+                        .IsUnique()
+                        .HasDatabaseName("ix_saldos_iniciales_clave_origen");
+
+                    b.HasIndex("ClienteId")
+                        .HasDatabaseName("ix_saldos_iniciales_cliente_id");
+
+                    b.HasIndex("ProveedorId")
+                        .HasDatabaseName("ix_saldos_iniciales_proveedor_id");
+
+                    b.ToTable("saldos_iniciales", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_saldos_iniciales_un_titular", "num_nonnulls(cliente_id, proveedor_id) = 1");
+                        });
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Tesoreria.SucursalBanco", b =>
@@ -3610,6 +3776,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_aplicaciones_pago_pagos_proveedor_pago_origen_id");
 
+                    b.HasOne("ErpRepuestos.Domain.Tesoreria.SaldoInicial", null)
+                        .WithMany()
+                        .HasForeignKey("SaldoInicialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_aplicaciones_pago_saldos_iniciales_saldo_inicial_id");
+
                     b.Navigation("Pago");
                 });
 
@@ -3771,6 +3943,12 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_aplicaciones_recibo_recibos_recibo_origen_id");
 
+                    b.HasOne("ErpRepuestos.Domain.Tesoreria.SaldoInicial", null)
+                        .WithMany()
+                        .HasForeignKey("SaldoInicialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_aplicaciones_recibo_saldos_iniciales_saldo_inicial_id");
+
                     b.Navigation("Recibo");
                 });
 
@@ -3883,6 +4061,21 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_recibos_clientes_cliente_id");
+                });
+
+            modelBuilder.Entity("ErpRepuestos.Domain.Tesoreria.SaldoInicial", b =>
+                {
+                    b.HasOne("ErpRepuestos.Domain.Clientes.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_saldos_iniciales_clientes_cliente_id");
+
+                    b.HasOne("ErpRepuestos.Domain.Compras.Proveedor", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_saldos_iniciales_proveedores_proveedor_id");
                 });
 
             modelBuilder.Entity("ErpRepuestos.Domain.Tesoreria.SucursalBanco", b =>

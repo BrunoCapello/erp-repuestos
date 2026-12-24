@@ -44,6 +44,13 @@ public interface IApiEmpresa
     /// <summary>Lo que hay para mirar en la pantalla de inicio.</summary>
     Task<ResultadoApi<IReadOnlyList<AvisoInicioDto>>> AvisosInicioAsync();
 
+    Task<ResultadoApi<EstadoBackupsDto>> BackupsAsync();
+
+    Task<ResultadoApi<EstadoBackupsDto>> GuardarBackupsAsync(GuardarBackupsDto datos);
+
+    /// <summary>Si tarda, vuelve antes de terminar con EnCurso.</summary>
+    Task<ResultadoApi<EstadoBackupsDto>> HacerBackupAsync();
+
     Task<ResultadoApi<DatosEtiquetasDto>> EtiquetasAsync();
 
     Task<ResultadoApi<FormatoEtiquetasDto>> GuardarFormatoEtiquetasAsync(FormatoEtiquetasDto formato);
@@ -77,6 +84,13 @@ public sealed partial class ClienteApi : IApiEmpresa
         EnviarAsync<PuntoVentaDto>(() => http.PutAsJsonAsync($"/configuracion/puntos-venta/{circuito}", datos));
 
     public Task<ResultadoApi<IReadOnlyList<AvisoInicioDto>>> AvisosInicioAsync() => LeerAsync<IReadOnlyList<AvisoInicioDto>>("/inicio");
+
+    public Task<ResultadoApi<EstadoBackupsDto>> BackupsAsync() => LeerAsync<EstadoBackupsDto>("/configuracion/backups");
+
+    public Task<ResultadoApi<EstadoBackupsDto>> GuardarBackupsAsync(GuardarBackupsDto datos) =>
+        EnviarAsync<EstadoBackupsDto>(() => http.PutAsJsonAsync("/configuracion/backups", datos));
+
+    public Task<ResultadoApi<EstadoBackupsDto>> HacerBackupAsync() => EnviarAsync<EstadoBackupsDto>(() => http.PostAsync("/configuracion/backups/hacer", null));
 
     public Task<ResultadoApi<DatosEtiquetasDto>> EtiquetasAsync() => LeerAsync<DatosEtiquetasDto>("/etiquetas");
 

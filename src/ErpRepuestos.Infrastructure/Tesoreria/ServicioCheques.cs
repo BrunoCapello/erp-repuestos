@@ -130,9 +130,11 @@ public sealed class ServicioCheques(ErpDbContext contexto, IModoActual modoActua
         var comprobantes = await contexto.Comprobantes.AsNoTracking().Where(c => recibo.Aplicaciones.Select(a => a.ComprobanteId).Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
         var recibos = await contexto.Recibos.AsNoTracking().Where(r => recibo.Aplicaciones.Select(a => a.ReciboOrigenId).Contains(r.Id)).ToDictionaryAsync(r => r.Id, ct);
         var rechazados = await contexto.Cheques.AsNoTracking().Where(c => recibo.Aplicaciones.Select(a => a.ChequeId).Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
+        var iniciales = await contexto.SaldosIniciales.AsNoTracking().Where(s => recibo.Aplicaciones.Select(a => a.SaldoInicialId).Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
         var imputados = recibo.Aplicaciones.OrderBy(a => a.Id).Select(a =>
             a.ComprobanteId is { } c ? new ImputadoChequeDto(comprobantes[c].Fecha, comprobantes[c].Tipo.Nombre(comprobantes[c].Circuito), comprobantes[c].NumeroCompleto, comprobantes[c].Total, a.Importe)
             : a.ReciboOrigenId is { } r ? new ImputadoChequeDto(recibos[r].Fecha, "Pago a cuenta", recibos[r].NumeroCompleto, -recibos[r].ACuenta, a.Importe)
+            : a.SaldoInicialId is { } s ? new ImputadoChequeDto(iniciales[s].Fecha, $"{iniciales[s].Nombre} (saldo inicial)", $"{iniciales[s].Tipo} {iniciales[s].Numero}", iniciales[s].Importe, a.Importe)
             : new ImputadoChequeDto(rechazados[a.ChequeId!.Value].FechaRechazo ?? recibo.Fecha, "Cheque rechazado", rechazados[a.ChequeId.Value].NumeroCompleto,
                 rechazados[a.ChequeId.Value].Importe, a.Importe)).ToList();
         if (recibo.ACuenta != 0)

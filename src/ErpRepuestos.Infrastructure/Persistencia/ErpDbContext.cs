@@ -55,6 +55,7 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
     public DbSet<Recibo> Recibos => Set<Recibo>();
 
     public DbSet<AplicacionRecibo> AplicacionesRecibo => Set<AplicacionRecibo>();
+    public DbSet<SaldoInicial> SaldosIniciales => Set<SaldoInicial>();
 
     public DbSet<Cheque> Cheques => Set<Cheque>();
 
@@ -71,6 +72,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
     public DbSet<MovimientoFondos> MovimientosFondos => Set<MovimientoFondos>();
 
     public DbSet<FormatoEtiquetas> FormatosEtiquetas => Set<FormatoEtiquetas>();
+
+    public DbSet<ConfiguracionBackups> ConfiguracionesBackups => Set<ConfiguracionBackups>();
 
     public DbSet<PuntoVentaCircuito> PuntosVenta => Set<PuntoVentaCircuito>();
 

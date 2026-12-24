@@ -61,8 +61,23 @@ public sealed record ImportesIvaDto(
 /// <param name="Cantidad">Comprobantes; null en el resumen por alícuota.</param>
 public sealed record ResumenIvaDto(string Nombre, int? Cantidad, decimal Neto, decimal Iva, decimal Total);
 
+/// <summary>Lo de una provincia, para Ingresos Brutos. La provincia es la de la ficha del cliente o proveedor.</summary>
+/// <param name="Mercaderia">Neto (más lo exento) de los artículos.</param>
+/// <param name="Gastos">Neto de los renglones escritos a mano: fletes, luz, combustible.</param>
+public sealed record ProvinciaIvaDto(string Provincia, int Cantidad, decimal Mercaderia, decimal Gastos, decimal Iva, decimal PercepcionIibb, decimal Total)
+{
+    public decimal Neto => Mercaderia + Gastos;
+}
+
+/// <summary>Un renglón de compra sin artículo: un gasto o servicio.</summary>
+/// <param name="Neto">En pesos, con los descuentos y sin IVA (o el importe completo si la factura no lo discrimina).</param>
+public sealed record GastoIvaDto(DateOnly Fecha, string Tipo, string Numero, string RazonSocial, string Provincia, string? Cuenta, string Detalle, decimal Neto);
+
+/// <param name="Gastos">Solo en compras.</param>
 public sealed record LibroIvaDto(
     IReadOnlyList<RenglonLibroIvaDto> Renglones,
     ImportesIvaDto Totales,
     IReadOnlyList<ResumenIvaDto> PorAlicuota,
-    IReadOnlyList<ResumenIvaDto> PorComprobante);
+    IReadOnlyList<ResumenIvaDto> PorComprobante,
+    IReadOnlyList<ProvinciaIvaDto> PorProvincia,
+    IReadOnlyList<GastoIvaDto> Gastos);
