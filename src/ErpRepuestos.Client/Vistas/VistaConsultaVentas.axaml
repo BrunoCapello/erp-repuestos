@@ -29,7 +29,7 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Classes="rotulo" Text="Cliente" Width="50" />
           <TextBox x:Name="Cliente" Text="{Binding Cliente}" Width="390" PlaceholderText="{x:Static vm:BuscadorCuentaViewModel.Ayuda}" />
-          <ComboBox ItemsSource="{Binding Vendedores}" SelectedItem="{Binding VendedorElegido}" Width="190" PlaceholderText="Todos los vendedores">
+          <ComboBox ItemsSource="{Binding Vendedores}" SelectedItem="{Binding VendedorElegido}" Width="215" PlaceholderText="Todos los vendedores">
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="cf:VendedorDto">
                 <TextBlock Text="{Binding Nombre}" />
@@ -89,7 +89,7 @@
           <DataGrid Classes="listado" ItemsSource="{Binding Resultado.Comprobantes}">
             <DataGrid.Columns>
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="105" />
-              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Tipo" Binding="{Binding Nombre}" Width="115" />
+              <DataGridTextColumn x:DataType="ve:VentaDto" Header="Tipo" Binding="{Binding Nombre}" Width="130" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Número" Binding="{Binding NumeroCompleto}" Width="160" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Código" Binding="{Binding ClienteCodigo}" Width="80" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="*" />
@@ -97,7 +97,7 @@
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Vendedor" Binding="{Binding Vendedor}" Width="110" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Neto" Binding="{Binding Neto, StringFormat='{}{0:N2}'}" Width="115" CellStyleClasses="num" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="IVA 21 %" Binding="{Binding Iva21, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
-              <DataGridTextColumn x:DataType="ve:VentaDto" Header="IVA 10,5 %" Binding="{Binding Iva105, StringFormat='{}{0:N2}'}" Width="105" CellStyleClasses="num" />
+              <DataGridTextColumn x:DataType="ve:VentaDto" Header="IVA 10,5 %" Binding="{Binding Iva105, StringFormat='{}{0:N2}'}" Width="115" CellStyleClasses="num" />
               <DataGridTextColumn x:DataType="ve:VentaDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="125" CellStyleClasses="num total" />
             </DataGrid.Columns>
           </DataGrid>

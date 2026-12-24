@@ -94,13 +94,13 @@
     <DockPanel IsVisible="{Binding !Abierta}">
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBox x:Name="Busqueda" Text="{Binding Texto}" Width="300" PlaceholderText="Cliente (código, nombre o CUIT) o número" />
+          <TextBox x:Name="Busqueda" Text="{Binding Texto}" Width="300" PlaceholderText="Cliente, CUIT o número de pedido" />
           <TextBlock Text="Desde" VerticalAlignment="Center" Foreground="#555" />
           <CalendarDatePicker SelectedDate="{Binding Fechas.Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
           <TextBlock Text="hasta" VerticalAlignment="Center" Foreground="#555" />
           <CalendarDatePicker SelectedDate="{Binding Fechas.Hasta}" Width="130" PlaceholderText="dd/mm/aaaa" />
           <CheckBox IsChecked="{Binding PorEntrega}" Content="por fecha de entrega" />
-          <ComboBox ItemsSource="{Binding Vendedores}" SelectedItem="{Binding VendedorElegido}" Width="170" PlaceholderText="Todos los vendedores">
+          <ComboBox ItemsSource="{Binding Vendedores}" SelectedItem="{Binding VendedorElegido}" Width="215" PlaceholderText="Todos los vendedores">
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="cf:VendedorDto">
                 <TextBlock Text="{Binding Nombre}" />
@@ -116,8 +116,8 @@
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="16">
           <Border Classes="referencia sinEmpezar"><CheckBox IsChecked="{Binding VerSinEmpezar}" Content="Sin empezar" ToolTip.Tip="Todavía no se preparó nada" /></Border>
-          <Border Classes="referencia enProceso"><CheckBox IsChecked="{Binding VerEnProceso}" Content="En proceso" ToolTip.Tip="Se preparó una parte, o todo y falta facturar" /></Border>
-          <Border Classes="referencia preparado"><TextBlock Text="Preparado" VerticalAlignment="Center" ToolTip.Tip="En proceso, con todo preparado: listo para facturar" /></Border>
+          <Border Classes="referencia enProceso"><CheckBox IsChecked="{Binding VerEnProceso}" Content="En proceso" ToolTip.Tip="Se preparó una parte" /></Border>
+          <Border Classes="referencia preparado"><CheckBox IsChecked="{Binding VerPreparados}" Content="Preparados" ToolTip.Tip="Con todo preparado: listo para facturar" /></Border>
           <Border Classes="referencia finalizado"><CheckBox IsChecked="{Binding VerFinalizados}" Content="Finalizados" ToolTip.Tip="Ya se facturó todo" /></Border>
           <Border Classes="referencia anulado"><CheckBox IsChecked="{Binding VerAnulados}" Content="Anulados" /></Border>
           <TextBlock Text="{Binding AvisoCantidad}" Foreground="#6B4E00" VerticalAlignment="Center" />

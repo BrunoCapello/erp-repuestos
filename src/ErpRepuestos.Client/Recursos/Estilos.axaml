@@ -254,4 +254,10 @@
   <Style Selector="TextBox.cargado /template/ TextBlock#PART_Placeholder">
     <Setter Property="Opacity" Value="0" />
   </Style>
+  <!-- Las fechas siempre con dos dígitos: 01/12/2026. Escribir "1/12" también vale. -->
+  <Style Selector="CalendarDatePicker">
+    <Setter Property="SelectedDateFormat" Value="Custom" />
+    <Setter Property="CustomDateFormatString" Value="dd/MM/yyyy" />
+    <Setter Property="PlaceholderText" Value="dd/mm/aaaa" />
+  </Style>
 </Styles>

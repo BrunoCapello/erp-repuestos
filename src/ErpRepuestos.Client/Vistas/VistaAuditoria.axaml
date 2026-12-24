@@ -41,7 +41,7 @@
         </StackPanel>
         <StackPanel Classes="filtro">
           <TextBlock Classes="etiqueta" Text="Sobre" />
-          <ComboBox ItemsSource="{Binding Entidades}" SelectedItem="{Binding Entidad}" Width="140" />
+          <ComboBox ItemsSource="{Binding Entidades}" SelectedItem="{Binding Entidad}" Width="200" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
           <Button Classes="accent" Command="{Binding BuscarCommand}" ToolTip.Tip="F5">
@@ -77,7 +77,7 @@
       <!-- Listado -->
       <Border BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="4">
         <DockPanel>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="140,110,150,90,*" Background="#F5F5F5">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="140,110,130,170,*" Background="#F5F5F5">
             <Grid.Styles>
               <Style Selector="TextBlock">
                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -93,11 +93,11 @@
           <ListBox ItemsSource="{Binding Registros}" SelectedItem="{Binding Seleccionado}" Background="Transparent">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="c:RegistroAuditoriaDto">
-                <Grid ColumnDefinitions="140,110,150,90,*">
+                <Grid ColumnDefinitions="140,110,130,170,*">
                   <TextBlock Text="{Binding Fecha.LocalDateTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}'}" />
                   <TextBlock Grid.Column="1" Text="{Binding Usuario}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="2" Text="{Binding AccionTexto}" />
-                  <TextBlock Grid.Column="3" Text="{Binding EntidadTexto}" />
+                  <TextBlock Grid.Column="3" Text="{Binding EntidadTexto}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Grid.Column="4" Text="{Binding Registro}" TextTrimming="CharacterEllipsis" />
                 </Grid>
               </DataTemplate>

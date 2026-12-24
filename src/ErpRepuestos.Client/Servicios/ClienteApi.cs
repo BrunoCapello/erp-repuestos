@@ -42,7 +42,7 @@ public sealed partial class ClienteApi(HttpClient http, Func<HttpClient>? otra =
     public Task<ResultadoApi<PlanillaPedidosDto>> NotasPedidoAsync(FiltroNotasPedidoDto f) =>
         EnviarAsync<PlanillaPedidosDto>(() => http.GetAsync("/comprobantes/notas-pedido" + Consulta(
             ("texto", f.Texto), ("desde", f.Desde), ("hasta", f.Hasta), ("porEntrega", f.PorEntrega), ("vendedor", f.Vendedor),
-            ("sinEmpezar", f.SinEmpezar), ("enProceso", f.EnProceso), ("finalizados", f.Finalizados), ("anulados", f.Anulados),
+            ("sinEmpezar", f.SinEmpezar), ("enProceso", f.EnProceso), ("preparados", f.Preparados), ("finalizados", f.Finalizados), ("anulados", f.Anulados),
             ("pagina", f.Pagina), ("tamanoPagina", f.TamanoPagina))));
 
     public Task<ResultadoApi<ComprobanteDto>> AnularComprobanteAsync(Guid id, string? motivo = null) =>

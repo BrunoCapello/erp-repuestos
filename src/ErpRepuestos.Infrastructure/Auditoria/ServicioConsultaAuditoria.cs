@@ -38,6 +38,23 @@ public sealed class ServicioConsultaAuditoria(ErpDbContext contexto)
         [nameof(Deposito)] = "Depósito",
         [nameof(PuntoVentaCircuito)] = "Punto de venta",
         [nameof(FormatoEtiquetas)] = "Formato de etiquetas",
+        ["Articulo"] = "Artículo",
+        ["FotoArticulo"] = "Foto de artículo",
+        ["ArticuloProveedor"] = "Proveedor de artículo",
+        ["DescuentoCliente"] = "Descuento de cliente",
+        ["CotizacionDolar"] = "Cotización del dólar",
+        ["TramoPrecio"] = "Tramo de precios",
+        ["ComprobanteCompra"] = "Comprobante de compra",
+        ["ItemCompra"] = "Renglón de compra",
+        ["CuentaBancaria"] = "Cuenta bancaria",
+        ["PagoProveedor"] = "Pago a proveedor",
+        ["ChequePropio"] = "Cheque propio",
+        ["MovimientoFondos"] = "Movimiento de fondos",
+        ["ItemTabla"] = "Tabla auxiliar",
+        ["SucursalBanco"] = "Sucursal de banco",
+        ["ClaveModo"] = "Clave de modo",
+        ["ConfiguracionBackups"] = "Backups",
+        ["ConfiguracionArca"] = "Factura electrónica",
     };
 
     public async Task<FiltrosAuditoriaDto> FiltrosAsync(CancellationToken ct = default)
