@@ -115,6 +115,14 @@ public abstract partial class AbmViewModel(string titulo, string descripcion, bo
 
     public virtual string PreguntaEliminar => $"¿Eliminar {TituloFicha}? Deja de aparecer, pero no se pierde su historia y se puede reactivar.";
 
+    /// <summary>El nombre del botón de baja.</summary>
+    public virtual string TextoEliminar => "Eliminar";
+
+    public virtual string TextoConfirmar => "Sí, eliminar";
+
+    /// <summary>Al preguntar, el foco va al Sí: Enter confirma y Esc es No.</summary>
+    public virtual bool EnfocaConfirmar => false;
+
     public virtual string AyudaBusqueda => "Buscar";
 
     /// <summary>Se busca acá arriba. Las pantallas con muchos filtros traen los suyos.</summary>

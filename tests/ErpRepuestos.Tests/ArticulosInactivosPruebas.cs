@@ -68,6 +68,61 @@ public sealed class ArticulosInactivosPruebas(BaseDeDatosDePrueba bd) : PruebasC
     }
 
     [Fact]
+    public async Task En_articulos_se_inactiva_de_a_uno_y_hay_tres_listas()
+    {
+        var queda = await ArticuloAsync("Manija que queda");
+        var sale = await ArticuloAsync("Manija que sale");
+        var vm = new ArticulosViewModel(new ClienteApi(Admin), puedeDatos: true, puedeUbicacion: true, puedePrecios: true, veCostos: true);
+        await vm.IniciarAsync();
+        Assert.Equal([queda.Id, sale.Id], (await VerAsync(0)).Select(a => a.Id));
+
+        await ElegirAsync(sale.Id);
+        vm.EliminarCommand.Execute(null);
+        Assert.True(vm.Confirmando);
+        Assert.StartsWith("¿Inactivar ", vm.PreguntaEliminar);
+        vm.NoEliminarCommand.Execute(null);
+        Assert.Equal(2, vm.Articulos.Count);
+        vm.EliminarCommand.Execute(null);
+        await vm.ConfirmarCommand.ExecuteAsync(null);
+        Assert.Equal(queda.Id, Assert.Single(vm.Articulos).Id);
+
+        Assert.Equal(queda.Id, Assert.Single(await VerAsync(0)).Id);
+        Assert.Equal([(queda.Id, true), (sale.Id, false)], (await VerAsync(2)).Select(a => (a.Id, a.Activo)));
+        Assert.Equal(sale.Id, Assert.Single(await VerAsync(1)).Id);
+
+        // Reactivado, deja de estar entre los inactivos.
+        await ElegirAsync(sale.Id);
+        await vm.ReactivarCommand.ExecuteAsync(null);
+        Assert.Empty(vm.Articulos);
+        Assert.Equal(2, (await VerAsync(0)).Count);
+
+        async Task<List<ArticuloResumenDto>> VerAsync(int listado)
+        {
+            vm.Listado = ArticulosViewModel.Listados[listado];
+            vm.FiltroTexto.Texto = "manija que";
+            await Hasta(() => !vm.Ocupado);
+            await vm.ActualizarCommand.ExecuteAsync(null);
+            return vm.Articulos.OrderBy(a => a.Descripcion).ToList();
+        }
+
+        async Task ElegirAsync(Guid id)
+        {
+            vm.Seleccionado = vm.Articulos.Single(a => a.Id == id);
+            await Hasta(() => vm.Ficha?.Id == id);
+        }
+
+        static async Task Hasta(Func<bool> listo)
+        {
+            for (var i = 0; i < 100 && !listo(); i++)
+            {
+                await Task.Delay(50);
+            }
+
+            Assert.True(listo());
+        }
+    }
+
+    [Fact]
     public async Task Lo_que_ya_estaba_pedido_se_prepara_y_se_factura_pero_no_se_puede_agregar()
     {
         var a = await ArticuloAsync("Retén discontinuado");

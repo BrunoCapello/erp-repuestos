@@ -10,7 +10,7 @@
         <Button Classes="icono" ToolTip.Tip="{Binding TextoNuevo, StringFormat='{}{0} (Ctrl+N)'}" Command="{Binding NuevoCommand}">
           <PathIcon Data="{StaticResource Icono.Nuevo}" />
         </Button>
-        <Button Classes="icono" ToolTip.Tip="Eliminar" Command="{Binding EliminarCommand}">
+        <Button Classes="icono" ToolTip.Tip="{Binding TextoEliminar}" Command="{Binding EliminarCommand}">
           <PathIcon Data="{StaticResource Icono.Borrar}" />
         </Button>
         <Rectangle Width="1" Fill="#E0E0E0" Margin="6,4" />

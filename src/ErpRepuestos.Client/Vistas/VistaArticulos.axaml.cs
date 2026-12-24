@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using ErpRepuestos.Client.VistaModelos;
+using ErpRepuestos.Contratos.Articulos;
 
 namespace ErpRepuestos.Client.Vistas;
 
@@ -13,6 +14,7 @@ public partial class VistaArticulos : UserControl
     {
         InitializeComponent();
         ElegirFoto.Click += async (_, _) => await ElegirFotoAsync();
+        Grilla.LoadingRow += (_, e) => e.Row.Classes.Set("inactivo", e.Row.DataContext is ArticuloResumenDto { Activo: false });
     }
 
     private async Task ElegirFotoAsync()
