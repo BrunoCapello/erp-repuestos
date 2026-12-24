@@ -370,7 +370,8 @@ public sealed record PlanillaPedidosDto(
 /// <param name="Texto">Razón social (parte), código exacto del cliente o número de la nota.</param>
 /// <param name="PorEntrega">Desde y Hasta filtran por la fecha de entrega, no por la del comprobante.</param>
 /// <param name="SinEmpezar">Las que no tienen nada confirmado.</param>
-/// <param name="EnProceso">Con algo confirmado o facturado, pero sin terminar.</param>
+/// <param name="EnProceso">Con una parte confirmada.</param>
+/// <param name="Preparados">Con todo confirmado y algo sin facturar.</param>
 /// <param name="Finalizados">Facturadas del todo.</param>
 public sealed record FiltroNotasPedidoDto(
     string? Texto = null,
@@ -383,7 +384,8 @@ public sealed record FiltroNotasPedidoDto(
     bool Finalizados = false,
     bool Anulados = false,
     int Pagina = 1,
-    int TamanoPagina = 100);
+    int TamanoPagina = 100,
+    bool Preparados = true);
 
 /// <summary>Un renglón de la nota de pedido en la planilla. ItemId vacío: renglón nuevo.</summary>
 /// <param name="CantidadConfirmada">El "Pendiente": lo que hay para entregar y se va a facturar.</param>

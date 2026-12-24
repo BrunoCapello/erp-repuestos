@@ -255,6 +255,19 @@
     </Border>
 
     <TabControl ItemsSource="{Binding Pestanas}" SelectedItem="{Binding PestanaSeleccionada}">
+      <!-- Como la de siempre, pero con muchas pestañas abiertas ocupa hasta dos renglones y el resto se ve con la rueda. -->
+      <TabControl.Template>
+        <ControlTemplate>
+          <DockPanel>
+            <ScrollViewer DockPanel.Dock="Top" MaxHeight="76" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+              <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </ScrollViewer>
+            <ContentPresenter Name="PART_SelectedContentHost" Margin="{TemplateBinding Padding}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                              Content="{TemplateBinding SelectedContent}" ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+          </DockPanel>
+        </ControlTemplate>
+      </TabControl.Template>
       <TabControl.ItemTemplate>
         <DataTemplate x:DataType="vm:PestanaViewModel">
           <StackPanel Orientation="Horizontal" Spacing="6">

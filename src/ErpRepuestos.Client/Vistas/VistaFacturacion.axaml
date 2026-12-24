@@ -176,6 +176,9 @@
         <Grid DockPanel.Dock="Bottom" ColumnDefinitions="510,16,*,16,300" Margin="0,8,0,0">
           <Border Classes="panel" Padding="6" Height="185">
             <TabControl Padding="4,2">
+              <TabItem Header="Obs. cliente" FontSize="12.5">
+                <TextBlock Text="{Binding ObservacionesCliente, TargetNullValue='Sin observaciones'}" TextWrapping="Wrap" Foreground="#333" />
+              </TabItem>
               <TabItem Header="Comentarios" FontSize="12.5">
                 <TextBox Text="{Binding Observaciones}" AcceptsReturn="True" TextWrapping="Wrap" PlaceholderText="Sale impreso en el comprobante" />
               </TabItem>
@@ -199,6 +202,20 @@
                   <TextBlock Foreground="#333"><Run Text="Descuento máximo: " /><Run Text="{Binding DatosArticulo.DescuentoMaximo, StringFormat='{}{0:0.##} %', TargetNullValue='sin tope'}" /></TextBlock>
                 </StackPanel>
                 </DockPanel>
+              </TabItem>
+              <TabItem Header="Campos" FontSize="12.5" IsVisible="{Binding HayCamposDinamicos}">
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding CamposDinamicos}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ValorCampo">
+                        <Grid ColumnDefinitions="130,*" Margin="0,0,0,4">
+                          <TextBlock Text="{Binding Nombre}" Foreground="#333" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBox Grid.Column="1" Text="{Binding Valor}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
               </TabItem>
               <TabItem Header="Otras cuentas" FontSize="12.5">
                 <DockPanel>
@@ -225,23 +242,6 @@
                     </ItemsControl>
                   </ScrollViewer>
                 </DockPanel>
-              </TabItem>
-              <TabItem Header="Campos" FontSize="12.5" IsVisible="{Binding HayCamposDinamicos}">
-                <ScrollViewer>
-                  <ItemsControl ItemsSource="{Binding CamposDinamicos}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:ValorCampo">
-                        <Grid ColumnDefinitions="130,*" Margin="0,0,0,4">
-                          <TextBlock Text="{Binding Nombre}" Foreground="#333" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                          <TextBox Grid.Column="1" Text="{Binding Valor}" />
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </ScrollViewer>
-              </TabItem>
-              <TabItem Header="Obs. cliente" FontSize="12.5">
-                <TextBlock Text="{Binding ObservacionesCliente, TargetNullValue='Sin observaciones'}" TextWrapping="Wrap" Foreground="#333" />
               </TabItem>
             </TabControl>
           </Border>
@@ -332,7 +332,7 @@
         <Border Classes="panel">
           <DockPanel>
             <Border DockPanel.Dock="Top" Background="#EEF1F5" BorderBrush="#D5DAE1" BorderThickness="0,0,0,1">
-              <Grid ColumnDefinitions="100,*,150,80,65,120,55,55,115,30" Margin="6,5">
+              <Grid ColumnDefinitions="100,*,150,80,65,120,115,55,55,30" Margin="6,5">
                 <Grid.Styles>
                   <Style Selector="TextBlock">
                     <Setter Property="Foreground" Value="#444" />
@@ -346,9 +346,9 @@
                 <TextBlock Grid.Column="3" Text="Cantidad" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="4" Text="% Bon." HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="5" Text="P. unitario" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="6" Text="% Int." HorizontalAlignment="Right" ToolTip.Tip="Impuestos internos del artículo" />
-                <TextBlock Grid.Column="7" Text="Gtía." HorizontalAlignment="Right" ToolTip.Tip="Garantía en meses" />
-                <TextBlock Grid.Column="8" Text="Total" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="6" Text="Total" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="7" Text="% Int." HorizontalAlignment="Right" ToolTip.Tip="Impuestos internos del artículo" />
+                <TextBlock Grid.Column="8" Text="Gtía." HorizontalAlignment="Right" ToolTip.Tip="Garantía en meses" />
               </Grid>
             </Border>
             <ScrollViewer x:Name="Desplazamiento">
@@ -377,7 +377,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:RenglonVenta">
                     <Border Classes="fila">
-                      <Grid Classes="renglon" ColumnDefinitions="100,*,150,80,65,120,55,55,115,30" Margin="6,0">
+                      <Grid Classes="renglon" ColumnDefinitions="100,*,150,80,65,120,115,55,55,30" Margin="6,0">
                         <TextBox Classes.cargado="{Binding Cargado}" Tag="Codigo" Text="{Binding Codigo}" Grid.ColumnSpan="{Binding AnchoBusqueda}" VerticalContentAlignment="Center"
                                  PlaceholderText="{Binding $parent[UserControl].((vm:FacturacionViewModel)DataContext).AyudaBusqueda}"
                                  ToolTip.Tip="Código, código de origen (el del proveedor) o palabras de la descripción, y Enter. Enter con el renglón vacío: confirmar." />
@@ -391,9 +391,9 @@
                         <NumericUpDown Grid.Column="4" Tag="Bonificacion" Value="{Binding Bonificacion}" Minimum="0" Maximum="100" FormatString="0.##" IsVisible="{Binding Cargado}" />
                         <NumericUpDown Grid.Column="5" Tag="Precio" Value="{Binding PrecioUnitario}" Minimum="0" FormatString="N2" IsVisible="{Binding Cargado}"
                                        ToolTip.Tip="Se puede pisar a mano (por ejemplo, para redondear)." />
-                        <TextBlock Grid.Column="6" Classes="num" Foreground="#777" Text="{Binding Articulo.ImpuestoInterno, StringFormat='{}{0:0.##}'}" IsVisible="{Binding Cargado}" />
-                        <TextBlock Grid.Column="7" Classes="num" Foreground="#777" Text="{Binding Articulo.GarantiaMeses, StringFormat='{}{0} m', TargetNullValue='—'}" IsVisible="{Binding Cargado}" />
-                        <TextBlock Grid.Column="8" Classes="num" Text="{Binding Total, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" Margin="0,0,6,0"
+                        <TextBlock Grid.Column="7" Classes="num" Foreground="#777" Text="{Binding Articulo.ImpuestoInterno, StringFormat='{}{0:0.##}'}" IsVisible="{Binding Cargado}" />
+                        <TextBlock Grid.Column="8" Classes="num" Foreground="#777" Text="{Binding Articulo.GarantiaMeses, StringFormat='{}{0} m', TargetNullValue='—'}" IsVisible="{Binding Cargado}" />
+                        <TextBlock Grid.Column="6" Classes="num" Text="{Binding Total, StringFormat='{}{0:N2}'}" FontWeight="SemiBold" Margin="0,0,6,0"
                                    IsVisible="{Binding Cargado}" />
                         <Button Grid.Column="9" Classes="quitar" Content="✕" IsTabStop="False" Padding="6,2" Background="Transparent"
                                 IsVisible="{Binding Cargado}" ToolTip.Tip="Quitar el renglón (Supr con la línea elegida, o Ctrl+Supr)"

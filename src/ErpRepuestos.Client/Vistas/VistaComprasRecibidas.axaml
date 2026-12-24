@@ -31,7 +31,7 @@
         </WrapPanel>
       </StackPanel>
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8" IsVisible="{Binding !EsOrdenes}">
-        <TextBox x:Name="Texto" Text="{Binding Texto}" Width="330" PlaceholderText="Proveedor (código, nombre o CUIT) o número" />
+        <TextBox x:Name="Texto" Text="{Binding Texto}" Width="330" PlaceholderText="Proveedor, CUIT o número de comprobante" />
         <ComboBox ItemsSource="{x:Static vm:ComprasRecibidasViewModel.Tipos}" SelectedItem="{Binding Tipo}" Width="180" />
         <TextBlock Classes="rotulo" Text="Desde" />
         <CalendarDatePicker SelectedDate="{Binding Desde}" Width="130" PlaceholderText="dd/mm/aaaa" />
@@ -71,7 +71,7 @@
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Razón social" Binding="{Binding RazonSocial}" Width="1.6*" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Clase" Binding="{Binding ClaseComprobante}" Width="*" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Estado" Binding="{Binding Estado}" Width="90" />
-          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Moneda" Binding="{Binding Moneda}" Width="85" />
+          <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Moneda" Binding="{Binding Moneda}" Width="95" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Neto" Binding="{Binding Neto, StringFormat='{}{0:N2}'}" Width="130" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="IVA" Binding="{Binding Iva, StringFormat='{}{0:N2}'}" Width="120" CellStyleClasses="num" />
           <DataGridTextColumn x:DataType="co:CompraResumenDto" Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="135" CellStyleClasses="num total" />

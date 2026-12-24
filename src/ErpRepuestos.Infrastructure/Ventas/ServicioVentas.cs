@@ -891,7 +891,8 @@ public sealed class ServicioVentas(
                 : c.Items.Any(i => i.CantidadConfirmada > 0) ? EstadoPedido.EnProceso
                 : EstadoPedido.SinEmpezar,
         }).Where(x => (filtro.SinEmpezar && x.Estado == EstadoPedido.SinEmpezar)
-            || (filtro.EnProceso && (x.Estado == EstadoPedido.EnProceso || x.Estado == EstadoPedido.Preparado))
+            || (filtro.EnProceso && x.Estado == EstadoPedido.EnProceso)
+            || (filtro.Preparados && x.Estado == EstadoPedido.Preparado)
             || (filtro.Finalizados && x.Estado == EstadoPedido.Finalizado)
             || (filtro.Anulados && x.Estado == EstadoPedido.Anulado));
 

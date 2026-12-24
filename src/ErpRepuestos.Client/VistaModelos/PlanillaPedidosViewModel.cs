@@ -125,6 +125,9 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     private bool verEnProceso = true;
 
     [ObservableProperty]
+    private bool verPreparados = true;
+
+    [ObservableProperty]
     private bool verFinalizados;
 
     [ObservableProperty]
@@ -133,6 +136,8 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
     partial void OnVerSinEmpezarChanged(bool value) => _ = BuscarAsync();
 
     partial void OnVerEnProcesoChanged(bool value) => _ = BuscarAsync();
+
+    partial void OnVerPreparadosChanged(bool value) => _ = BuscarAsync();
 
     partial void OnVerFinalizadosChanged(bool value) => _ = BuscarAsync();
 
@@ -237,7 +242,7 @@ public sealed partial class PlanillaPedidosViewModel(IApiVentas api) : PestanaVi
             string.IsNullOrWhiteSpace(Texto) ? null : Texto.Trim(),
             Fechas.Desde is { } d ? DateOnly.FromDateTime(d) : null,
             Fechas.Hasta is { } h ? DateOnly.FromDateTime(h) : null,
-            PorEntrega, VendedorElegido?.Usuario, VerSinEmpezar, VerEnProceso, VerFinalizados, VerAnulados));
+            PorEntrega, VendedorElegido?.Usuario, VerSinEmpezar, VerEnProceso, VerFinalizados, VerAnulados, Preparados: VerPreparados));
         if (!resultado.Correcto)
         {
             Error = resultado.Error;

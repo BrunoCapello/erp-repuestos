@@ -90,9 +90,11 @@ public sealed class CamposFlexxusPruebas(BaseDeDatosDePrueba bd) : PruebasConApi
         Assert.Equal([new TotalEstadoDto("SinEmpezar", 1, 2420), new TotalEstadoDto("EnProceso", 1, 4840)], planilla.Sumario);
         await EnviarAsync<ComprobanteDto>($"/comprobantes/{enProceso.Id}/nota-pedido", new EditarNotaPedidoDto([new(enProceso.Items[0].Id, null, 2, 2)]), put: true);
         planilla = await LeerAsync<PlanillaPedidosDto>("/comprobantes/notas-pedido?texto=Taller sumario&sinEmpezar=false");
-        Assert.Equal([new TotalEstadoDto("Preparado", 1, 4840)], planilla.Sumario); // sale con los que están en proceso
+        Assert.Equal([new TotalEstadoDto("Preparado", 1, 4840)], planilla.Sumario);
+        planilla = await LeerAsync<PlanillaPedidosDto>("/comprobantes/notas-pedido?texto=Taller sumario&preparados=false"); // tiene su propio filtro
+        Assert.Equal([new TotalEstadoDto("SinEmpezar", 1, 2420)], planilla.Sumario);
 
-        planilla = await LeerAsync<PlanillaPedidosDto>("/comprobantes/notas-pedido?texto=Taller sumario&sinEmpezar=false&enProceso=false&anulados=true");
+        planilla = await LeerAsync<PlanillaPedidosDto>("/comprobantes/notas-pedido?texto=Taller sumario&sinEmpezar=false&enProceso=false&preparados=false&anulados=true");
         Assert.Equal(anulado.Id, Assert.Single(planilla.Items).Id);
 
         planilla = await LeerAsync<PlanillaPedidosDto>($"/comprobantes/notas-pedido?texto=Taller sumario&porEntrega=true&hasta={hoy.AddDays(5):yyyy-MM-dd}");
