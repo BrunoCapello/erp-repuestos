@@ -29,18 +29,19 @@ public sealed class ArticulosInactivosPruebas(BaseDeDatosDePrueba bd) : PruebasC
         vm.AbrirPasarCommand.Execute(null);
         vm.Codigos = $"{uno.Codigo}\totra columna\r\n{dos.Codigo}\r\n{uno.Codigo}\r\n99999999";
         await vm.RevisarCommand.ExecuteAsync(null);
-        Assert.Equal([(uno.Codigo, 0m), (dos.Codigo, 4m)], vm.Revision.Select(r => (r.Dato.Codigo, r.Dato.Stock)));
+        Assert.Equal([(dos.Codigo, 4m, false), (uno.Codigo, 0m, true)], vm.Revision.Select(r => (r.Dato.Codigo, r.Dato.Stock, r.Marcado)));
+        Assert.Contains("1 tiene stock o está en un pedido: quedó sin tildar.", vm.TextoRevision);
         Assert.Contains("No existen: 99999999", vm.TextoRevision);
         Assert.Equal(3, await VistosAsync()); // revisar no cambia nada
-        vm.DesmarcarConStockCommand.Execute(null);
         await vm.PasarCommand.ExecuteAsync(null);
         Assert.Equal((false, "1 artículo pasó a inactivos."), (vm.EnPasar, vm.Mensaje));
         Assert.Equal(2, await VistosAsync());
 
         vm.AbrirPasarCommand.Execute(null);
-        vm.Codigos = $"{uno.Codigo}\n{dos.Codigo}";
-        await vm.RevisarCommand.ExecuteAsync(null);
+        await vm.CargarArchivoAsync($"\uFEFFCodigo;Descripcion;Proveedor\r\n{uno.Codigo};\"BIELETA 1,5\";X\r\n{dos.Codigo};BIELETA 2;Y\r\n");
         Assert.Contains("1 ya estaba inactivo", vm.TextoRevision);
+        Assert.DoesNotContain("No existen", vm.TextoRevision);
+        Assert.Single(vm.Revision).Marcado = true; // tiene stock, pero se lo quiere pasar igual
         await vm.PasarCommand.ExecuteAsync(null);
 
         // Solo queda el que se trabaja, en la venta, la compra, el stock y los artículos.

@@ -13,7 +13,8 @@ public sealed partial class FilaInactivo(ArticuloInactivoDto dato, bool marcado)
     [ObservableProperty]
     private bool marcado = marcado;
 
-    public bool TieneStock => Dato.Stock != 0;
+    /// <summary>Con stock o en un pedido: se sigue trabajando, así que no se pasa salvo que se lo tilde.</summary>
+    public bool EnUso => Dato.Stock != 0 || Dato.Pedido != 0;
 }
 
 /// <summary>
@@ -140,12 +141,20 @@ public sealed partial class ArticulosInactivosViewModel(IApiArticulos api, bool 
         }
 
         Revision.Clear();
-        foreach (var a in v.Articulos)
+        // Los que están en uso van primero y sin tildar, para que no se pasen sin querer entre cientos.
+        foreach (var fila in v.Articulos.Select(a => new FilaInactivo(a, true)).OrderByDescending(f => f.EnUso))
         {
-            Revision.Add(new FilaInactivo(a, true));
+            fila.Marcado = !fila.EnUso;
+            Revision.Add(fila);
         }
 
         List<string> partes = [Cuantos(v.Articulos.Count, "artículo para pasar.", "artículos para pasar.")];
+        var enUso = Revision.Count(f => f.EnUso);
+        if (enUso > 0)
+        {
+            partes.Add(Cuantos(enUso, "tiene stock o está en un pedido: quedó sin tildar.", "tienen stock o están en un pedido: quedaron sin tildar."));
+        }
+
         if (v.YaEstaban.Count > 0)
         {
             partes.Add(Cuantos(v.YaEstaban.Count, "ya estaba inactivo.", "ya estaban inactivos."));
@@ -162,13 +171,11 @@ public sealed partial class ArticulosInactivosViewModel(IApiArticulos api, bool 
         Revisado = true;
     }
 
-    [RelayCommand]
-    private void DesmarcarConStock()
+    /// <summary>Toma los códigos de un archivo CSV sin pasar por Excel, que les saca los ceros de adelante, y los revisa.</summary>
+    public Task CargarArchivoAsync(string texto)
     {
-        foreach (var f in Revision.Where(f => f.TieneStock))
-        {
-            f.Marcado = false;
-        }
+        Codigos = string.Join('\n', Leer(texto));
+        return RevisarAsync();
     }
 
     [RelayCommand]
@@ -224,9 +231,13 @@ public sealed partial class ArticulosInactivosViewModel(IApiArticulos api, bool 
         AnteriorCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>De cada renglón se toma la primera columna, por si se pegó más de una.</summary>
-    private static List<string> Leer(string texto) => texto.Split(['\n', '\r', ',', ';'], StringSplitOptions.RemoveEmptyEntries)
-        .Select(l => l.Split('\t')[0].Trim()).Where(c => c.Length > 0).ToList();
+    /// <summary>De cada renglón se toma la primera columna, por si vino más de una. El título de la columna se saltea.</summary>
+    private static List<string> Leer(string texto)
+    {
+        var codigos = texto.TrimStart('\uFEFF').Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.Split(['\t', ';', ','])[0].Trim(' ', '"')).Where(c => c.Length > 0).ToList();
+        return codigos is [var titulo, _, ..] && !titulo.Any(char.IsDigit) ? codigos[1..] : codigos;
+    }
 
     private static string Cuantos(int n, string uno, string varios) => $"{n} {(n == 1 ? uno : varios)}";
 }

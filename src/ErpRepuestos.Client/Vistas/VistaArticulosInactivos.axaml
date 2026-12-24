@@ -45,7 +45,6 @@
       <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="Pasar a inactivos" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8" />
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,10,0,0">
-          <Button Command="{Binding DesmarcarConStockCommand}" IsVisible="{Binding Revisado}"><TextBlock Text="Destildar los que tienen stock" /></Button>
           <Button Command="{Binding RevisarCommand}" IsVisible="{Binding !Revisado}" Classes="accent"><TextBlock Text="Revisar" /></Button>
           <Button Command="{Binding PasarCommand}" IsVisible="{Binding Revisado}" Classes="accent"><TextBlock Text="Pasar los tildados" /></Button>
           <Button Command="{Binding CerrarPasarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
@@ -54,6 +53,8 @@
         <Grid ColumnDefinitions="190,14,*">
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Classes="campo" Text="Códigos, uno por renglón" Margin="0,0,0,3" />
+            <Button x:Name="CargarArchivo" DockPanel.Dock="Bottom" Margin="0,6,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    ToolTip.Tip="CSV con el código en la primera columna"><TextBlock Text="Cargar archivo…" /></Button>
             <TextBox Text="{Binding Codigos}" AcceptsReturn="True" PlaceholderText="Pegá la columna de Excel" VerticalContentAlignment="Top" />
           </DockPanel>
           <DockPanel Grid.Column="2" IsVisible="{Binding Revisado}">
