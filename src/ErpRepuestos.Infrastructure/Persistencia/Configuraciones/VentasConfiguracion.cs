@@ -39,6 +39,8 @@ internal sealed class ComprobanteConfiguracion : IEntityTypeConfiguration<Compro
         builder.Property(c => c.ImporteCuentaCorriente).HasPrecision(18, 2);
         builder.Property(c => c.Observaciones).HasMaxLength(1000);
         builder.Property(c => c.Cae).HasMaxLength(20);
+        builder.Property(c => c.MensajeArca).HasMaxLength(1000);
+        builder.HasIndex(c => c.CaePendiente).HasFilter("cae_pendiente");
         builder.Property(c => c.ClaseComprobante).HasMaxLength(100);
         builder.Property(c => c.CuentaContable).HasMaxLength(100);
         builder.Property(c => c.Transporte).HasMaxLength(100);

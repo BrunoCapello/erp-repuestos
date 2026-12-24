@@ -98,7 +98,7 @@ public sealed class ConsultaVentasPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
     [Fact]
     public async Task La_nota_de_debito_cobra_un_concepto_sin_articulo()
     {
-        var cliente = await ClienteAsync("Cliente moroso", "Monotributo", cuentaCorriente: true);
+        var cliente = await ClienteAsync("Cliente moroso", "Exento", cuentaCorriente: true);
         var nota = new FacturacionViewModel(new ClienteApi(Admin), Sesion, ModoTrabajo.Blanco, TipoComprobante.NotaDebito) { Buscador = { Texto = cliente.Codigo } };
         await nota.IniciarAsync();
         await nota.Buscador.BuscarAsync();

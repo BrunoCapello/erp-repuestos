@@ -59,4 +59,5 @@ public static class Titulos
     public const string Tablas = "Tablas auxiliares";
     public const string ClavesModo = "Claves de modo";
     public const string Backups = "Backups";
+    public const string Arca = "Factura electrónica";
 }

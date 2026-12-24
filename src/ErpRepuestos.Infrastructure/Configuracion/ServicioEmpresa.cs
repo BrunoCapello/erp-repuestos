@@ -139,7 +139,7 @@ public sealed class ServicioEmpresa(
 
     private Task<DatosTitularDto> ClienteAsync(Guid id, CancellationToken ct) =>
         contexto.Clientes.AsNoTracking().Where(c => c.Id == id)
-            .Select(c => new DatosTitularDto(c.Codigo, c.RazonSocial, c.Cuit, c.CondicionIva.ToString(), c.Direccion, c.Localidad, c.Provincia, c.CodigoPostal, c.Telefono))
+            .Select(c => new DatosTitularDto(c.Codigo, c.RazonSocial, c.Cuit, c.CondicionIva.ToString(), c.Direccion, c.Localidad, c.Provincia, c.CodigoPostal, c.Telefono, c.Documento))
             .FirstAsync(ct);
 
     private Task<DatosTitularDto> ProveedorAsync(Guid id, CancellationToken ct) =>

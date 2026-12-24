@@ -140,6 +140,7 @@ public static class MenuModulos
                     (Titulos.Empresa, Permisos.ConfiguracionEmpresa),
                     (Titulos.Depositos, Permisos.ConfiguracionEmpresa),
                     (Titulos.PuntosVenta, Permisos.ConfiguracionEmpresa),
+                    (Titulos.Arca, Permisos.ConfiguracionEmpresa),
                     (Titulos.Cotizacion, Permisos.ConfiguracionEmpresa),
                     (Titulos.Tablas, Permisos.ConfiguracionEmpresa),
                     (Titulos.ClavesModo, Permisos.ConfiguracionEmpresa),

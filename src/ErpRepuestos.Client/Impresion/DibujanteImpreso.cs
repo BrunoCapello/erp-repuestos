@@ -1,4 +1,5 @@
 using ErpRepuestos.Contratos.Configuracion;
+using QRCoder;
 using SkiaSharp;
 
 namespace ErpRepuestos.Client.Impresion;
@@ -16,6 +17,7 @@ public static class DibujanteImpreso
     private const float Derecha = Ancho - Margen;
     private const float AltoPie = 30;
     private const float Renglon = 13;
+    private const float AltoQr = 92;
 
     internal static readonly SKColor Tinta = new(0x1A, 0x1A, 0x1A);
     private static readonly SKColor Suave = new(0x66, 0x66, 0x66);
@@ -148,6 +150,12 @@ public static class DibujanteImpreso
             y += 12;
         }
 
+        // El QR va al pie de la última hoja: el final se acomoda arriba.
+        if (impreso.Autorizacion is not null)
+        {
+            limite -= AltoQr + 8;
+        }
+
         // Notas a la izquierda y totales a la derecha, siempre juntos.
         var notas = impreso.Notas.SelectMany(n => n.Split('\n')).SelectMany(n => Partir(n.Trim(), 290, 9)).ToList();
         var altoTotales = impreso.Totales.Sum(t => t.Fuerte ? 22f : Renglon + 1);
@@ -180,6 +188,18 @@ public static class DibujanteImpreso
             var linea = y;
             hojas[^1].Add(l => Texto(l, nota, Margen, linea + Renglon, 9, Normal));
             y += Renglon;
+        }
+
+        if (impreso.Autorizacion is { } autorizacion)
+        {
+            hojas[^1].Add(l =>
+            {
+                Qr(l, autorizacion.Qr, Margen, limite + 6, AltoQr);
+                for (var r = 0; r < autorizacion.Renglones.Count; r++)
+                {
+                    Texto(l, autorizacion.Renglones[r], Margen + AltoQr + 12, limite + 36 + r * Renglon, 9.5f, Negrita);
+                }
+            });
         }
 
         if (impreso.Firma is { } firma)
@@ -254,7 +274,11 @@ public static class DibujanteImpreso
             {
                 using var borde = new SKPaint { Color = Tinta, Style = SKPaintStyle.Stroke, StrokeWidth = 1, IsAntialias = true };
                 l.DrawRect(medio - 17, Margen, 34, 34, borde);
-                TextoCentro(l, letra, medio, Margen + 25, 23, Negrita, Tinta);
+                TextoCentro(l, letra, medio, Margen + (i.Autorizacion is null ? 25 : 22), i.Autorizacion is null ? 23 : 20, Negrita, Tinta);
+                if (i.Autorizacion is { } a)
+                {
+                    TextoCentro(l, "CÓD. " + a.CodigoTipo, medio, Margen + 31, 6.5f, Negrita, Tinta);
+                }
             }
 
             var x = medio + 35;
@@ -340,6 +364,33 @@ public static class DibujanteImpreso
         }
 
         TextoDerecha(l, $"Hoja {hoja} de {hojas}", Derecha, y + 10, 7.5f, Normal, Suave);
+    }
+
+    private static void Qr(SKCanvas l, string texto, float x, float y, float lado)
+    {
+        using var generador = new QRCodeGenerator();
+        using var codigo = generador.CreateQrCode(texto, QRCodeGenerator.ECCLevel.M);
+
+        // La matriz ya trae el margen blanco que necesita el lector.
+        var filas = codigo.ModuleMatrix;
+        var modulo = lado / filas.Count;
+        using var pintura = new SKPaint { Color = SKColors.Black, IsAntialias = false };
+        for (var f = 0; f < filas.Count; f++)
+        {
+            for (var c = 0; c < filas.Count; c++)
+            {
+                var desde = c;
+                while (c < filas.Count && filas[f][c])
+                {
+                    c++;
+                }
+
+                if (c > desde)
+                {
+                    l.DrawRect(x + desde * modulo, y + f * modulo, (c - desde) * modulo, modulo, pintura);
+                }
+            }
+        }
     }
 
     private static void Anulado(SKCanvas l)

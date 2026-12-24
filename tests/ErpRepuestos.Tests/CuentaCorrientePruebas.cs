@@ -9,7 +9,7 @@ public sealed class CuentaCorrientePruebas(BaseDeDatosDePrueba bd) : PruebasConA
     private async Task<(ClienteDto Cliente, ComprobanteDto Factura)> DeudorAsync(string nombre, decimal cantidad = 1, decimal? limite = null, DateOnly? fecha = null)
     {
         var articulo = await ArticuloAsync("Articulo de " + nombre);
-        var cliente = await ClienteAsync(nombre, "Monotributo", cuentaCorriente: true, limite: limite);
+        var cliente = await ClienteAsync(nombre, "Exento", cuentaCorriente: true, limite: limite);
         return (cliente, await FacturaAsync(cliente, articulo.Id, cantidad, fecha));
     }
 

@@ -14,6 +14,10 @@ public sealed record TablaImpresa(string Titulo, IReadOnlyList<ColumnaImpresa> C
 /// <param name="Fuerte">El total, que va más grande.</param>
 public sealed record TotalImpreso(string Titulo, string Valor, bool Fuerte = false);
 
+/// <summary>La autorización de ARCA: el QR y al lado los renglones.</summary>
+/// <param name="CodigoTipo">El código de ARCA que va bajo la letra ("01" es factura A).</param>
+public sealed record AutorizacionImpresa(string CodigoTipo, string Qr, IReadOnlyList<string> Renglones);
+
 /// <summary>
 /// Un comprobante listo para dibujar: solo textos, sin saber si termina en papel, en PDF o en pantalla. Lo arma
 /// <see cref="ArmadorImpresos"/> y lo dibuja <see cref="DibujanteImpreso"/>.
@@ -36,7 +40,8 @@ public sealed record Impreso(
     IReadOnlyList<TotalImpreso> Totales,
     IReadOnlyList<string> Notas,
     string? Firma = null,
-    bool Anulado = false) : IDocumentoImprimible
+    bool Anulado = false,
+    AutorizacionImpresa? Autorizacion = null) : IDocumentoImprimible
 {
     public string Nombre => $"{Titulo} {Numero}";
 

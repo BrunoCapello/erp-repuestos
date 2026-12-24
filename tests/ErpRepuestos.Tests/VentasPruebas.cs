@@ -311,7 +311,7 @@ public sealed class VentasPruebas(BaseDeDatosDePrueba bd) : IClassFixture<BaseDe
     {
         var articulo = await ArticuloAsync("Piñón pedido prueba", costo: 1000, publico: 100);
         await StockAsync(articulo.Id, 10);
-        var cliente = await ClienteAsync("Cliente pedido", "Monotributo", "Publico", cuentaCorriente: true);
+        var cliente = await ClienteAsync("Cliente pedido", "Exento", "Publico", cuentaCorriente: true);
 
         var conPago = await admin.PostAsJsonAsync("/comprobantes",
             new NuevoComprobanteDto("NotaPedido", cliente.Id, [new(articulo.Id, 4)], [Efectivo(9680)]), Ct);

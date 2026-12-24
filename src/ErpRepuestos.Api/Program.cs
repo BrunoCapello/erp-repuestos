@@ -1,3 +1,4 @@
+using ErpRepuestos.Api.Arca;
 using ErpRepuestos.Api.Articulos;
 using ErpRepuestos.Api.Backups;
 using ErpRepuestos.Api.Clientes;
@@ -8,6 +9,7 @@ using ErpRepuestos.Api.Seguridad;
 using ErpRepuestos.Api.Tesoreria;
 using ErpRepuestos.Api.Ventas;
 using ErpRepuestos.Infrastructure;
+using ErpRepuestos.Infrastructure.Arca;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Persistencia;
 using ErpRepuestos.Infrastructure.Seguridad;
@@ -23,13 +25,15 @@ if (string.IsNullOrWhiteSpace(cadenaConexion))
 
 var politicaClaves = builder.Configuration.GetSection(PoliticaClaves.Seccion).Get<PoliticaClaves>() ?? new PoliticaClaves();
 var opcionesVentas = builder.Configuration.GetSection(OpcionesVentas.Seccion).Get<OpcionesVentas>() ?? new OpcionesVentas();
-builder.Services.AgregarInfraestructura(cadenaConexion, politicaClaves, opcionesVentas);
+var opcionesArca = builder.Configuration.GetSection(OpcionesArca.Seccion).Get<OpcionesArca>() ?? new OpcionesArca();
+builder.Services.AgregarInfraestructura(cadenaConexion, politicaClaves, opcionesVentas, opcionesArca);
 
 builder.Services.AgregarSeguridad();
 builder.Services.AddScoped<IUsuarioActual, UsuarioActualHttp>();
 builder.Services.AddScoped<IModoActual, ModoActualHttp>();
 
 builder.Services.AddHostedService<TareaBackups>();
+builder.Services.AddHostedService<TareaArca>();
 
 builder.Services.AddHealthChecks().AddDbContextCheck<ErpDbContext>("base-de-datos");
 
@@ -61,6 +65,7 @@ app.MapearCuentaCorriente();
 app.MapearFondos();
 app.MapearTablas();
 app.MapearEmpresa();
+app.MapearArca();
 app.MapearBackups();
 app.MapGet("/version", () => new { version = typeof(Program).Assembly.GetName().Version?.ToString() });
 

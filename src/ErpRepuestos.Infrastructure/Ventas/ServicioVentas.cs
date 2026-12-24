@@ -7,6 +7,7 @@ using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Inventario;
 using ErpRepuestos.Domain.Tesoreria;
 using ErpRepuestos.Domain.Ventas;
+using ErpRepuestos.Infrastructure.Arca;
 using ErpRepuestos.Infrastructure.Articulos;
 using ErpRepuestos.Infrastructure.Auditoria;
 using ErpRepuestos.Infrastructure.Comun;
@@ -27,6 +28,7 @@ public sealed class ServicioVentas(
     IUsuarioActual usuarioActual,
     IModoActual modoActual,
     OpcionesVentas opciones,
+    ServicioArca arca,
     TimeProvider reloj)
 {
     public const int MaximoResultados = 100;
@@ -262,7 +264,9 @@ public sealed class ServicioVentas(
             return Invalido("generaRemito", "Solo la factura genera remito.");
         }
 
-        var letra = TipoComprobanteExtensiones.Letra(cliente.CondicionIva);
+        // La nota va con la letra de la factura que corrige, aunque el cliente haya cambiado después su condición de IVA.
+        var original = asociado is { Tipo: TipoComprobante.Factura } ? asociado : null;
+        var letra = original?.Letra ?? TipoComprobanteExtensiones.Letra(cliente.CondicionIva);
         var conIva = CalculadoraComprobante.PreciosConIva(circuito.Value, letra);
         var signo = tipo.Signo();
         var tabla = await precios.ObtenerAsync(ct);
@@ -470,8 +474,8 @@ public sealed class ServicioVentas(
             ClienteId = cliente.Id,
             ClienteCodigo = cliente.Codigo,
             RazonSocial = cliente.RazonSocial,
-            Cuit = cliente.Cuit,
-            CondicionIva = cliente.CondicionIva,
+            Cuit = original is null ? cliente.Cuit : original.Cuit,
+            CondicionIva = original?.CondicionIva ?? cliente.CondicionIva,
             Direccion = cliente.Direccion,
             Lista = lista ?? cliente.Lista,
             DepositoId = depositoId.Value,
@@ -520,6 +524,18 @@ public sealed class ServicioVentas(
         if (comprobante.Observaciones?.Length > 1000)
         {
             return Invalido("observaciones", "Las observaciones admiten hasta 1000 caracteres.");
+        }
+
+        // Los que quedaron esperando van primero: ARCA autoriza en orden. Aparte, para no perder su CAE si este se rechaza.
+        var pideCae = !tipo.EsPendienteDeFacturar() && circuito == Circuito.Blanco && await arca.PideCaeAsync(ct);
+        if (pideCae)
+        {
+            if (asociado is { CaePendiente: true })
+            {
+                return Invalido("comprobanteAsociadoId", $"{asociado.NumeroCompleto} todavía espera el CAE de ARCA: primero tiene que autorizarse.");
+            }
+
+            await arca.PedirPendientesAsync(TimeSpan.FromSeconds(4), ct);
         }
 
         await using var transaccion = await contexto.Database.BeginTransactionAsync(ct);
@@ -598,7 +614,24 @@ public sealed class ServicioVentas(
         }
 
         await contexto.SaveChangesAsync(ct);
-        await transaccion.CommitAsync(ct);
+
+        // Lo último, con todo ya controlado: si ARCA lo rechaza no se graba nada, y el número queda libre.
+        if (pideCae)
+        {
+            if (await arca.AutorizarAsync(comprobante, ct) is { } rechazo)
+            {
+                return Invalido("arca", $"ARCA no autorizó el comprobante, así que no se grabó. {rechazo}");
+            }
+
+            // Ya autorizado hay que guardarlo sí o sí, aunque el programa cliente haya cortado.
+            await contexto.SaveChangesAsync(CancellationToken.None);
+            await transaccion.CommitAsync(CancellationToken.None);
+        }
+        else
+        {
+            await transaccion.CommitAsync(ct);
+        }
+
         contexto.ChangeTracker.Clear();
         return Resultado<ComprobanteDto>.Ok(ADto(comprobante, totales.Subtotal) with { RemitoId = remito?.Id });
     }
@@ -665,7 +698,7 @@ public sealed class ServicioVentas(
         return new PaginaDto<ComprobanteResumenDto>(
             filas.Select(f => (c: f.Comprobante, f.Falta)).Select(x => new ComprobanteResumenDto(x.c.Id, x.c.Tipo.Nombre(x.c.Circuito), x.c.NumeroCompleto,
                 x.c.Fecha, x.c.ClienteCodigo, x.c.RazonSocial, x.c.Total, x.c.Vendedor, x.c.Tipo.ToString(), x.c.CondicionVenta.ToString(), x.c.Anulado,
-                x.c.Tipo.EsPendienteDeFacturar() && !x.c.Anulado && x.Falta)).ToList(),
+                x.c.Tipo.EsPendienteDeFacturar() && !x.c.Anulado && x.Falta, x.c.CaePendiente)).ToList(),
             total, pagina, tamano);
     }
 
@@ -805,11 +838,14 @@ public sealed class ServicioVentas(
         var porId = (await ADtoVentaAsync(articulos, cliente, null, ct)).ToDictionary(a => a.Id);
         var codigosOrigen = (await contexto.ProveedoresDeAsync(idsArticulos, ct)).ToDictionary(g => g.Key,
             g => (IReadOnlyList<string>)g.Select(p => p.CodigoArticulo?.Trim() ?? "").Where(c => c.Length > 0).ToList());
+
+        // Como los va a mostrar la factura: la condición de IVA del cliente pudo cambiar desde el pedido.
+        var conIva = CalculadoraComprobante.PreciosConIva(circuito, TipoComprobanteExtensiones.Letra(cliente.CondicionIva));
         return Resultado<IReadOnlyList<PendienteFacturarDto>>.Ok(comprobantes.Select(c => new PendienteFacturarDto(
                 c.Id, c.Tipo.Nombre(c.Circuito), c.NumeroCompleto, c.Fecha, c.Total,
                 c.Items.Where(i => i.Pendiente > 0 && i.ArticuloId is not null && porId.ContainsKey(i.ArticuloId.Value))
                     .OrderBy(i => i.Linea)
-                    .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(c, i), i.Bonificacion, porId[i.ArticuloId!.Value], i.Linea,
+                    .Select(i => new ItemPendienteDto(i.Id, i.Pendiente, PrecioMostrado(conIva, i), i.Bonificacion, porId[i.ArticuloId!.Value], i.Linea,
                         codigosOrigen.GetValueOrDefault(i.ArticuloId.Value)))
                     .ToList(),
                 c.DescuentoPorcentaje, c.ValidaCuentaCorriente, c.Tipo == TipoComprobante.Remito, c.Transporte))
@@ -1185,7 +1221,10 @@ public sealed class ServicioVentas(
             : CalculadoraComprobante.Redondear(tabla.PrecioNeto(articulo, cliente.Lista) * cliente.Coeficiente);
 
     private static decimal PrecioMostrado(Comprobante c, ItemComprobante i) =>
-        CalculadoraComprobante.PreciosConIva(c.Circuito, c.Letra)
+        PrecioMostrado(CalculadoraComprobante.PreciosConIva(c.Circuito, c.Letra), i);
+
+    private static decimal PrecioMostrado(bool conIva, ItemComprobante i) =>
+        conIva
             ? CalculadoraComprobante.Redondear(i.PrecioUnitarioNeto * (1 + i.AlicuotaIva.Porcentaje() / 100m))
             : i.PrecioUnitarioNeto;
 
@@ -1211,7 +1250,7 @@ public sealed class ServicioVentas(
             CamposDinamicos: c.CamposDinamicos.Select(d => new CampoDinamicoDto(d.Nombre, d.Valor)).ToList(),
             FechaEntrega: c.FechaEntrega, Prioridad: c.Prioridad, Anulado: c.Anulado,
             MotivoAnulacion: c.MotivoAnulacion, AnuladoPor: c.AnuladoPor, AnuladoEn: c.AnuladoEn, DescuentoImporte: c.DescuentoImporte,
-            ValidaCuentaCorriente: c.ValidaCuentaCorriente);
+            ValidaCuentaCorriente: c.ValidaCuentaCorriente, CaeVencimiento: c.CaeVencimiento, CaePendiente: c.CaePendiente, MensajeArca: c.MensajeArca);
     }
 
     /// <summary>

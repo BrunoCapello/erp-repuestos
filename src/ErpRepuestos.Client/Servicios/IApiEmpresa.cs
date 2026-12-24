@@ -51,6 +51,25 @@ public interface IApiEmpresa
     /// <summary>Si tarda, vuelve antes de terminar con EnCurso.</summary>
     Task<ResultadoApi<EstadoBackupsDto>> HacerBackupAsync();
 
+    Task<ResultadoApi<EstadoArcaDto>> ArcaAsync();
+
+    /// <param name="ambiente">"Produccion" o "Homologacion" (el ARCA de pruebas).</param>
+    Task<ResultadoApi<PedidoCertificadoDto>> PedirCertificadoArcaAsync(string ambiente);
+
+    Task<ResultadoApi<EstadoArcaDto>> CargarCertificadoArcaAsync(string ambiente, CargarCertificadoDto datos);
+
+    Task<ResultadoApi<PruebaArcaDto>> ProbarArcaAsync(string ambiente);
+
+    /// <summary>En el ARCA de pruebas: no vale ni se graba.</summary>
+    Task<ResultadoApi<PruebaArcaDto>> FacturaDePruebaArcaAsync();
+
+    Task<ResultadoApi<PruebaArcaDto>> SeguirNumeracionArcaAsync();
+
+    Task<ResultadoApi<EstadoArcaDto>> ActivarArcaAsync(bool activo);
+
+    /// <summary>Vuelve a pedir el CAE de los que esperan.</summary>
+    Task<ResultadoApi<EstadoArcaDto>> PedirCaePendientesAsync();
+
     Task<ResultadoApi<DatosEtiquetasDto>> EtiquetasAsync();
 
     Task<ResultadoApi<FormatoEtiquetasDto>> GuardarFormatoEtiquetasAsync(FormatoEtiquetasDto formato);
@@ -91,6 +110,27 @@ public sealed partial class ClienteApi : IApiEmpresa
         EnviarAsync<EstadoBackupsDto>(() => http.PutAsJsonAsync("/configuracion/backups", datos));
 
     public Task<ResultadoApi<EstadoBackupsDto>> HacerBackupAsync() => EnviarAsync<EstadoBackupsDto>(() => http.PostAsync("/configuracion/backups/hacer", null));
+
+    public Task<ResultadoApi<EstadoArcaDto>> ArcaAsync() => LeerAsync<EstadoArcaDto>("/configuracion/arca");
+
+    public Task<ResultadoApi<PedidoCertificadoDto>> PedirCertificadoArcaAsync(string ambiente) => ArcaAsync<PedidoCertificadoDto>($"/{ambiente}/pedido");
+
+    public Task<ResultadoApi<EstadoArcaDto>> CargarCertificadoArcaAsync(string ambiente, CargarCertificadoDto datos) =>
+        EnviarAsync<EstadoArcaDto>(() => http.PutAsJsonAsync($"/configuracion/arca/{ambiente}/certificado", datos));
+
+    public Task<ResultadoApi<PruebaArcaDto>> ProbarArcaAsync(string ambiente) => ArcaAsync<PruebaArcaDto>($"/{ambiente}/probar");
+
+    public Task<ResultadoApi<PruebaArcaDto>> FacturaDePruebaArcaAsync() => ArcaAsync<PruebaArcaDto>("/prueba");
+
+    public Task<ResultadoApi<PruebaArcaDto>> SeguirNumeracionArcaAsync() => ArcaAsync<PruebaArcaDto>("/numeracion");
+
+    public Task<ResultadoApi<EstadoArcaDto>> ActivarArcaAsync(bool activo) =>
+        EnviarAsync<EstadoArcaDto>(() => http.PutAsync($"/configuracion/arca/activo?valor={(activo ? "true" : "false")}", null));
+
+    public Task<ResultadoApi<EstadoArcaDto>> PedirCaePendientesAsync() => ArcaAsync<EstadoArcaDto>("/pendientes");
+
+    private Task<ResultadoApi<T>> ArcaAsync<T>(string accion)
+        where T : class => EnviarAsync<T>(() => http.PostAsync("/configuracion/arca" + accion, null));
 
     public Task<ResultadoApi<DatosEtiquetasDto>> EtiquetasAsync() => LeerAsync<DatosEtiquetasDto>("/etiquetas");
 

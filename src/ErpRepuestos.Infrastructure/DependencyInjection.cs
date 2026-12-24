@@ -1,6 +1,7 @@
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Infrastructure.Articulos;
 using ErpRepuestos.Infrastructure.Auditoria;
+using ErpRepuestos.Infrastructure.Arca;
 using ErpRepuestos.Infrastructure.Backups;
 using ErpRepuestos.Infrastructure.Clientes;
 using ErpRepuestos.Infrastructure.Compras;
@@ -20,9 +21,16 @@ public static class DependencyInjection
 {
     /// <summary>Registra la base de datos, la auditoría e Identity (usuarios y roles).</summary>
     public static IServiceCollection AgregarInfraestructura(
-        this IServiceCollection services, string cadenaConexion, PoliticaClaves? politicaClaves = null, OpcionesVentas? opcionesVentas = null)
+        this IServiceCollection services, string cadenaConexion, PoliticaClaves? politicaClaves = null, OpcionesVentas? opcionesVentas = null,
+        OpcionesArca? opcionesArca = null)
     {
         services.AddSingleton(opcionesVentas ?? new OpcionesVentas());
+        services.AddSingleton(opcionesArca ?? new OpcionesArca());
+        services.AddSingleton<AlmacenArca>();
+        services.AddSingleton<ITransporteArca, TransporteArcaHttp>();
+        services.AddSingleton<ClienteArca>();
+        services.AddSingleton<EstadoConexionArca>();
+        services.AddScoped<ServicioArca>();
         services.AddScoped<IModoActual>(_ => new ModoFijo());
         var politica = politicaClaves ?? new PoliticaClaves();
         services.AddSingleton(politica);

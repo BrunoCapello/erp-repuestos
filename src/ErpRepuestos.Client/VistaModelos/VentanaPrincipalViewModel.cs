@@ -228,6 +228,10 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var backups = new BackupsViewModel(apiEmpresa);
                 _ = backups.IniciarAsync();
                 return backups;
+            case Titulos.Arca when apiEmpresa is not null:
+                var arca = new ArcaViewModel(apiEmpresa);
+                _ = arca.IniciarAsync();
+                return arca;
             case Titulos.PuntosVenta when apiEmpresa is not null:
                 var puntos = new PuntosVentaViewModel(apiEmpresa);
                 _ = puntos.IniciarAsync();
