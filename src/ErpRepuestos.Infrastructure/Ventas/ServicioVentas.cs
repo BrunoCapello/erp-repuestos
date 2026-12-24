@@ -318,7 +318,8 @@ public sealed class ServicioVentas(
             string descripcion;
             if (item.ArticuloId is { } idArticulo)
             {
-                if (!articulos.TryGetValue(idArticulo, out articulo) || !articulo.Activo)
+                // Lo que ya estaba en una nota de pedido o un remito se factura aunque después haya quedado inactivo.
+                if (!articulos.TryGetValue(idArticulo, out articulo) || (!articulo.Activo && item.ItemOrigenId is null))
                 {
                     return Invalido(campo, "El artículo no existe o está dado de baja.");
                 }
@@ -973,7 +974,7 @@ public sealed class ServicioVentas(
 
             ItemComprobante item;
             Articulo? articulo = null;
-            if (d.ArticuloId is { } idArticulo && (!articulos.TryGetValue(idArticulo, out articulo) || !articulo.Activo))
+            if (d.ArticuloId is { } idArticulo && (!articulos.TryGetValue(idArticulo, out articulo) || (!articulo.Activo && d.ItemId is null)))
             {
                 return Invalido(campo, "El artículo no existe o está dado de baja.");
             }
@@ -987,6 +988,11 @@ public sealed class ServicioVentas(
 
                 if (articulo is not null && articulo.Id != item.ArticuloId)
                 {
+                    if (!articulo.Activo)
+                    {
+                        return Invalido(campo, "El artículo no existe o está dado de baja.");
+                    }
+
                     if (item.CantidadFacturada > 0)
                     {
                         return Invalido(campo, $"{item.Codigo}: ya se facturó una parte, no se puede cambiar el artículo.");

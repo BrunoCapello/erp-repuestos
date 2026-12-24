@@ -33,6 +33,10 @@ public interface IApiArticulos
 
     Task<ResultadoApi<ArticuloDto>> CambiarActivoArticuloAsync(Guid id, bool activo);
 
+    Task<ResultadoApi<PaginaDto<ArticuloInactivoDto>>> ArticulosInactivosAsync(string? texto, int pagina);
+
+    Task<ResultadoApi<CambioActivosDto>> CambiarActivosAsync(CambiarActivosDto datos);
+
     /// <param name="tipo">"rubros", "familias" o "marcas".</param>
     Task<ResultadoApi<IReadOnlyList<ClasificacionDto>>> ListarClasificacionAsync(string tipo, bool inactivos);
 

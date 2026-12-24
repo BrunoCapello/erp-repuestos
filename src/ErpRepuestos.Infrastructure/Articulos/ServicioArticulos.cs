@@ -3,6 +3,7 @@ using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Domain.Articulos;
 using ErpRepuestos.Infrastructure.Comun;
+using ErpRepuestos.Infrastructure.Inventario;
 using ErpRepuestos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -18,6 +19,7 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
     public const int TamanoMaximo = 200;
 
     private const int MaximoParaElegir = 100;
+    private const int MaximoCodigos = 5000;
 
     /// <summary>El listado de artículos. El texto busca por código propio, código de origen o descripción (<see cref="BuscadorArticulos"/>).</summary>
     public async Task<PaginaDto<ArticuloResumenDto>> BuscarAsync(FiltroArticulosDto filtro, CancellationToken ct = default)
@@ -265,6 +267,63 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         await contexto.SaveChangesAsync();
         return Resultado<ArticuloDto>.Ok(await FichaAsync(articulo));
     }
+
+    /// <summary>El apartado de artículos inactivos.</summary>
+    public async Task<PaginaDto<ArticuloInactivoDto>> InactivosAsync(string? texto, int? pagina, CancellationToken ct = default)
+    {
+        var r = await BuscarAsync(new FiltroArticulosDto(texto, SoloInactivos: true, Pagina: pagina, Tamano: 100), ct);
+        var ids = r.Items.Select(a => a.Id).ToList();
+        var stock = await StockAsync(ids, ct);
+        var pedido = await contexto.ComprometidoAsync(ids, ct);
+        return new PaginaDto<ArticuloInactivoDto>(r.Items.Select(a => new ArticuloInactivoDto(a.Id, a.Codigo, a.Descripcion, a.Marca, a.Rubro, a.Proveedor,
+            stock.GetValueOrDefault(a.Id), pedido.GetValueOrDefault(a.Id))).ToList(), r.Total, r.Pagina, r.TamanoPagina);
+    }
+
+    /// <summary>
+    /// Por código exacto: "9940" y "09940" pueden ser dos artículos, así que uno que no está no se adivina, se informa.
+    /// </summary>
+    public async Task<Resultado<CambioActivosDto>> CambiarActivosAsync(CambiarActivosDto pedido, CancellationToken ct = default)
+    {
+        var codigos = pedido.Codigos.Select(c => c.Trim()).Where(c => c.Length > 0).Distinct().ToList();
+        if (codigos.Count is 0 or > MaximoCodigos)
+        {
+            return Resultado<CambioActivosDto>.Invalido("codigos", $"Poné entre 1 y {MaximoCodigos} códigos.");
+        }
+
+        var articulos = await contexto.Articulos.Include(a => a.Marca).Include(a => a.Rubro).Where(a => codigos.Contains(a.Codigo)).ToListAsync(ct);
+        var cambian = articulos.Where(a => a.Activo != pedido.Activo).OrderBy(a => a.CodigoNumero).ThenBy(a => a.Codigo).ToList();
+        var ids = cambian.Select(a => a.Id).ToList();
+        var stock = await StockAsync(ids, ct);
+        var comprometido = await contexto.ComprometidoAsync(ids, ct);
+        var proveedores = await contexto.ProveedoresDeAsync(ids, ct);
+        var resultado = new CambioActivosDto(
+            cambian.Select(a => new ArticuloInactivoDto(a.Id, a.Codigo, a.Descripcion, a.Marca?.Nombre, a.Rubro?.Nombre,
+                proveedores[a.Id].DelTexto(null, null)?.RazonSocial, stock.GetValueOrDefault(a.Id), comprometido.GetValueOrDefault(a.Id))).ToList(),
+            articulos.Where(a => a.Activo == pedido.Activo).Select(a => a.Codigo).Order().ToList(),
+            codigos.Except(articulos.Select(a => a.Codigo)).ToList());
+        if (!pedido.Simular)
+        {
+            foreach (var a in cambian)
+            {
+                if (pedido.Activo)
+                {
+                    a.Reactivar();
+                }
+                else
+                {
+                    a.DarDeBaja();
+                }
+            }
+
+            await contexto.SaveChangesAsync(ct);
+        }
+
+        return Resultado<CambioActivosDto>.Ok(resultado);
+    }
+
+    private Task<Dictionary<Guid, decimal>> StockAsync(List<Guid> articulos, CancellationToken ct) =>
+        contexto.Stock.Where(s => articulos.Contains(s.ArticuloId)).GroupBy(s => s.ArticuloId)
+            .Select(g => new { g.Key, Total = g.Sum(s => s.Cantidad) }).ToDictionaryAsync(g => g.Key, g => g.Total, ct);
 
     public async Task<FotoArticuloDto?> FotoAsync(Guid id, CancellationToken ct = default) =>
         await contexto.FotosArticulo.AsNoTracking().Where(f => f.ArticuloId == id).Select(f => new FotoArticuloDto(f.Datos)).FirstOrDefaultAsync(ct);

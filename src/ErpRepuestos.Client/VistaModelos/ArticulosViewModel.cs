@@ -95,10 +95,6 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
     public ObservableCollection<Opcion> Familias { get; } = [];
     public ObservableCollection<Opcion> Marcas { get; } = [];
 
-    /// <summary>Junto con <see cref="MostrarInactivos"/>: siempre queda tildado al menos uno de los dos.</summary>
-    [ObservableProperty]
-    private bool mostrarActivos = true;
-
     [ObservableProperty]
     private bool soloWeb;
 
@@ -297,13 +293,6 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
 
     protected override void Filtrado()
     {
-        MostrarActivos |= !MostrarInactivos;
-        BuscarSiCargado();
-    }
-
-    partial void OnMostrarActivosChanged(bool value)
-    {
-        MostrarInactivos |= !value;
         BuscarSiCargado();
     }
 
@@ -324,7 +313,6 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
         FiltroFamilia.Todos = true;
         FiltroProveedor.Todos = true;
         FiltroAlta.Todos = true;
-        MostrarInactivos = false;
         SoloWeb = false;
         SoloDestacados = false;
         cargado = true;
@@ -527,9 +515,22 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
 
     protected override async Task<Enviado> CambiarActivoAsync(bool activo) => Enviado.De(await api.CambiarActivoArticuloAsync(Ficha!.Id, activo), a =>
     {
+        // El listado es de activos: el que se da de baja sale, y la ficha queda por si hay que volver atrás.
+        if (activo)
+        {
+            ReemplazarEnLista(a);
+        }
+        else if (Articulos.FirstOrDefault(x => x.Id == a.Id) is { } fila)
+        {
+            sinCargarFicha = true;
+            Articulos.Remove(fila);
+            Total--;
+            Seleccionado = null;
+            sinCargarFicha = false;
+        }
+
         Mostrar(a);
-        ReemplazarEnLista(a);
-    }, activo ? "Artículo reactivado." : "Artículo eliminado.");
+    }, activo ? "Artículo reactivado." : "El artículo pasó a Artículos inactivos.");
 
     [RelayCommand(CanExecute = nameof(PuedeQuitarFoto))]
     private void QuitarFoto()
@@ -607,7 +608,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
                 FiltroRubro.Id,
                 FiltroFamilia.Id,
                 FiltroMarca.Id,
-                MostrarInactivos ? true : null,
+                null,
                 desde,
                 hasta,
                 alta.Item1 is { } ad ? ComienzoDelDia(ad) : null,
@@ -618,7 +619,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
                 TamanoPagina,
                 FiltroCodigoBarras.Valor,
                 SoloDestacados ? true : null,
-                MostrarActivos ? null : true,
+                null,
                 FiltroProveedor.Id);
             var resultado = await api.BuscarArticulosAsync(filtro);
             if (esta != Volatile.Read(ref ultimaBusqueda))

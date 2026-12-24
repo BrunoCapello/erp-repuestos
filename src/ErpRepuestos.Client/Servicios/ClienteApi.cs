@@ -323,6 +323,12 @@ public sealed partial class ClienteApi(HttpClient http, Func<HttpClient>? otra =
     public Task<ResultadoApi<ArticuloDto>> GuardarFotoArticuloAsync(Guid id, byte[]? foto) =>
         EnviarAsync<ArticuloDto>(() => http.PutAsJsonAsync($"/articulos/{id}/foto", new FotoArticuloDto(foto)));
 
+    public Task<ResultadoApi<PaginaDto<ArticuloInactivoDto>>> ArticulosInactivosAsync(string? texto, int pagina) =>
+        LeerAsync<PaginaDto<ArticuloInactivoDto>>($"/articulos/inactivos?pagina={pagina}&texto={Uri.EscapeDataString(texto ?? "")}");
+
+    public Task<ResultadoApi<CambioActivosDto>> CambiarActivosAsync(CambiarActivosDto datos) =>
+        EnviarAsync<CambioActivosDto>(() => http.PostAsJsonAsync("/articulos/activos", datos));
+
     public Task<ResultadoApi<ArticuloDto>> CambiarActivoArticuloAsync(Guid id, bool activo) =>
         EnviarAsync<ArticuloDto>(() => http.PostAsync($"/articulos/{id}/{(activo ? "reactivar" : "baja")}", null));
 

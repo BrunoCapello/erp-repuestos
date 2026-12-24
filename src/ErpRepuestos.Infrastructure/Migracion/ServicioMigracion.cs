@@ -162,7 +162,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         }
 
         var existentes = await contexto.Articulos.ToDictionaryAsync(a => a.Codigo, ct);
-        int nuevos = 0, actualizados = 0, iguales = 0;
+        int nuevos = 0, actualizados = 0, iguales = 0, siguenInactivos = 0;
         var articulos = new List<(Articulo Articulo, ArticuloOrigen Origen)>();
         var vistos = new HashSet<string>(StringComparer.Ordinal);
         foreach (var leido in origen.Articulos)
@@ -227,13 +227,14 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             articulo.DescuentoMaximoPublico = DescuentoMaximo(o.DescuentoMaximoPublico);
             articulo.DescuentoMaximoMayorista = DescuentoMaximo(o.DescuentoMaximoMayorista);
             articulo.DescuentoMaximoMecanicos = DescuentoMaximo(o.DescuentoMaximoMecanicos);
-            if (o.Activo)
-            {
-                articulo.Reactivar();
-            }
-            else
+            // Uno que acá se pasó a inactivo sigue así aunque el sistema anterior lo tenga activo.
+            if (!o.Activo)
             {
                 articulo.DarDeBaja();
+            }
+            else if (!articulo.Activo)
+            {
+                siguenInactivos++;
             }
 
             if (nuevo)
@@ -251,6 +252,11 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             }
 
             articulos.Add((articulo, o));
+        }
+
+        if (siguenInactivos > 0)
+        {
+            avisos.Add($"{siguenInactivos} artículos están activos en el sistema anterior e inactivos acá: siguen inactivos.");
         }
 
         await contexto.SaveChangesAsync(ct);

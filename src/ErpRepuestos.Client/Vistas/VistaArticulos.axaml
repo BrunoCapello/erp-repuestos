@@ -83,8 +83,6 @@
           <AutoCompleteBox ItemsSource="{Binding FiltroProveedor.Nombres}" Text="{Binding FiltroProveedor.Texto}" Width="230"
                            FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Código o razón social" />
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroProveedor.Todos}" />
-          <CheckBox Content="Activos" IsChecked="{Binding MostrarActivos}" MinWidth="0" />
-          <CheckBox Content="Dados de baja" IsChecked="{Binding MostrarInactivos}" MinWidth="0" Margin="10,0,0,0" />
           <CheckBox Content="Solo web" IsChecked="{Binding SoloWeb}" Margin="12,0,0,0" ToolTip.Tip="Solo los publicados en la web" MinWidth="0" />
           <CheckBox Content="Destacados" IsChecked="{Binding SoloDestacados}" Margin="10,0,0,0" MinWidth="0" ToolTip.Tip="Solo los destacados en la web" />
           <Button Classes="icono" ToolTip.Tip="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" Margin="8,0,0,0">
