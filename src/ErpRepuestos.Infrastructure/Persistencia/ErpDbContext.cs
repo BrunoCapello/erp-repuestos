@@ -75,6 +75,8 @@ public class ErpDbContext(DbContextOptions<ErpDbContext> options)
 
     public DbSet<ConfiguracionBackups> ConfiguracionesBackups => Set<ConfiguracionBackups>();
 
+    public DbSet<ConfiguracionArca> ConfiguracionesArca => Set<ConfiguracionArca>();
+
     public DbSet<PuntoVentaCircuito> PuntosVenta => Set<PuntoVentaCircuito>();
 
     public DbSet<Numerador> Numeradores => Set<Numerador>();

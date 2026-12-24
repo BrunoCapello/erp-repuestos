@@ -78,8 +78,8 @@ public static class TipoComprobanteExtensiones
     /// <summary>Nota de pedido y remito: no cobran ni van a la cuenta corriente; se facturan después.</summary>
     public static bool EsPendienteDeFacturar(this TipoComprobante tipo) => tipo is TipoComprobante.NotaPedido or TipoComprobante.Remito;
 
-    /// <summary>A para responsables inscriptos; B para el resto (consumidor final, monotributo, exento).</summary>
-    public static string Letra(CondicionIva condicion) => condicion == CondicionIva.ResponsableInscripto ? "A" : "B";
+    /// <summary>A para responsables inscriptos y monotributistas (RG 5003/2021); B para consumidores finales y exentos.</summary>
+    public static string Letra(CondicionIva condicion) => condicion is CondicionIva.ResponsableInscripto or CondicionIva.Monotributo ? "A" : "B";
 }
 
 /// <summary>
@@ -158,8 +158,17 @@ public class Comprobante
 
     public string? Observaciones { get; set; }
 
-    /// <summary>Código de autorización de ARCA (Fase 3). Vacío: todavía no se autorizó.</summary>
+    /// <summary>Código de autorización de ARCA. Vacío: no se autorizó.</summary>
     public string? Cae { get; set; }
+
+    /// <summary>
+    /// ARCA no contestó al confirmarlo: el CAE se pide solo más tarde. Mientras tanto, los siguientes de la misma numeración
+    /// también esperan, porque ARCA los autoriza en orden.
+    /// </summary>
+    public bool CaePendiente { get; set; }
+
+    /// <summary>Por qué no tiene CAE todavía, o el aviso que dio ARCA al autorizarlo.</summary>
+    public string? MensajeArca { get; set; }
 
     public CondicionVenta CondicionVenta { get; set; } = CondicionVenta.Contado;
 

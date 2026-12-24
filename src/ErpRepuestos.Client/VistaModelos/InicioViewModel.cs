@@ -71,6 +71,7 @@ public sealed partial class InicioViewModel(IApiEmpresa api, Action<string> abri
             "ChequesPorDebitarse" => Nueva("Cheques propios por debitarse", importe, $"{Cuantos("cheque", "cheques")} hasta dentro de 7 días", Titulos.ChequesPropios),
             "Backup" => Nueva("Backup", a.Fecha is null ? "Falta" : a.Cantidad >= 1 ? $"Hace {Cuantos("día", "días")}" : "Con error",
                 a.Fecha is null ? "no hay ninguna copia de la base" : $"el último es del {a.Fecha.Value.ToLocalTime():dd/MM/yyyy}", Titulos.Backups, true),
+            "SinCae" => Nueva("Facturas sin CAE", a.Cantidad.ToString(), "esperan que ARCA las autorice", Titulos.Arca, true),
             _ => null, // un aviso de un servidor más nuevo que este cliente
         };
     }

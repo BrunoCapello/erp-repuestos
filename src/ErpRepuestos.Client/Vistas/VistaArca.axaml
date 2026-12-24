@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             xmlns:cfg="using:ErpRepuestos.Contratos.Configuracion"
+             xmlns:c="using:ErpRepuestos.Client.Comportamientos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaArca"
+             x:DataType="vm:ArcaViewModel">
+  <Grid ColumnDefinitions="480,30,*" Margin="24,16">
+    <ScrollViewer>
+      <StackPanel Spacing="9" c:Teclado.EnterAvanza="True" IsEnabled="{Binding Libre}">
+        <TextBlock Text="Factura electrónica" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding TextoEstado}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding TextoEmpresa}" Foreground="#666" TextWrapping="Wrap" />
+        <StackPanel Spacing="2">
+          <TextBlock Classes="campo" Text="ARCA" />
+          <ComboBox ItemsSource="{Binding Ambientes}" SelectedItem="{Binding Ambiente}" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:OpcionTexto"><TextBlock Text="{Binding Texto}" /></DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <TextBlock Text="{Binding TextoCertificado}" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="*,8,Auto" RowDefinitions="Auto,4,Auto">
+          <TextBox IsReadOnly="True" Focusable="False" Text="{Binding NombreCertificado, Mode=OneWay}" PlaceholderText="Certificado (.crt, .pem, .pfx)" />
+          <Button x:Name="ElegirCertificado" Grid.Column="2" Width="100"><TextBlock Text="Buscar…" /></Button>
+          <TextBox Grid.Row="2" IsReadOnly="True" Focusable="False" Text="{Binding NombreClave, Mode=OneWay}" PlaceholderText="Clave privada (.key), si va aparte" />
+          <Button x:Name="ElegirClave" Grid.Row="2" Grid.Column="2" Width="100"><TextBlock Text="Buscar…" /></Button>
+        </Grid>
+        <StackPanel Spacing="2">
+          <TextBlock Classes="campo" Text="Contraseña del archivo (si tiene)" />
+          <TextBox Text="{Binding Contrasena}" PasswordChar="•" />
+        </StackPanel>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Classes="accent" Command="{Binding CargarCommand}"><TextBlock Text="Cargar certificado" /></Button>
+          <Button x:Name="CrearPedido" ToolTip.Tip="Si no tenés certificado o perdiste la clave: crea el archivo .csr que se sube a ARCA"><TextBlock Text="Pedir uno nuevo…" /></Button>
+        </WrapPanel>
+        <TextBlock Text="El certificado y la clave quedan solo en la PC del servidor: no van a los backups." Foreground="#666" FontSize="12" TextWrapping="Wrap" />
+        <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="ok" Text="{Binding Mensaje}" TextWrapping="Wrap" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Command="{Binding ProbarCommand}"><TextBlock Text="Probar conexión" /></Button>
+          <Button Command="{Binding FacturaDePruebaCommand}" IsVisible="{Binding !EsReal}"><TextBlock Text="Hacer factura de prueba" /></Button>
+          <Button Command="{Binding SeguirNumeracionCommand}" IsVisible="{Binding EsReal}"><TextBlock Text="Seguir la numeración de ARCA" /></Button>
+          <Button Classes="accent" Command="{Binding ActivarCommand}" IsVisible="{Binding PuedeActivar}"><TextBlock Text="Activar" /></Button>
+          <Button Command="{Binding DesactivarCommand}" IsVisible="{Binding Pide}"><TextBlock Text="Desactivar" /></Button>
+        </WrapPanel>
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding Ocupado}" />
+      </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Column="2" RowDefinitions="Auto,250,Auto,*">
+      <TextBlock Classes="campo" Text="Numeración" Margin="0,6,0,6" />
+      <DataGrid Grid.Row="1" ItemsSource="{Binding Numeraciones}" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Comprobante" Binding="{Binding Nombre}" Width="*" x:DataType="cfg:NumeracionArcaDto" />
+          <DataGridTextColumn Header="Último en ARCA" Binding="{Binding UltimoArca}" Width="140" x:DataType="cfg:NumeracionArcaDto" />
+          <DataGridTextColumn Header="Próximo acá" Binding="{Binding Proximo}" Width="120" x:DataType="cfg:NumeracionArcaDto" />
+          <DataGridCheckBoxColumn Header="Coincide" Binding="{Binding Coincide, Mode=OneWay}" Width="90" x:DataType="cfg:NumeracionArcaDto" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <DockPanel Grid.Row="2" Margin="0,14,0,6">
+        <Button DockPanel.Dock="Right" Command="{Binding PedirPendientesCommand}" IsVisible="{Binding HayPendientes}" IsEnabled="{Binding Libre}"><TextBlock Text="Pedir el CAE ahora" /></Button>
+        <TextBlock Classes="campo" Text="Comprobantes que esperan el CAE (se piden solos cada 5 minutos)" VerticalAlignment="Center" />
+      </DockPanel>
+      <DataGrid Grid.Row="3" ItemsSource="{Binding Estado.Pendientes}" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Número" Binding="{Binding Numero}" Width="150" x:DataType="cfg:PendienteCaeDto" />
+          <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat='{}{0:dd/MM/yyyy}'}" Width="95" x:DataType="cfg:PendienteCaeDto" />
+          <DataGridTextColumn Header="Cliente" Binding="{Binding RazonSocial}" Width="*" x:DataType="cfg:PendienteCaeDto" />
+          <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat='{}{0:N2}'}" Width="110" x:DataType="cfg:PendienteCaeDto" />
+          <DataGridTextColumn Header="Motivo" Binding="{Binding Motivo}" Width="2*" x:DataType="cfg:PendienteCaeDto" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </Grid>
+  </Grid>
+</UserControl>

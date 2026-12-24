@@ -326,7 +326,7 @@ public sealed class PantallaFacturacionPruebas(BaseDeDatosDePrueba bd) : IClassF
     [Fact]
     public async Task Nota_de_pedido_se_confirma_en_la_planilla_y_la_factura_trae_lo_confirmado()
     {
-        var consumidor = await ClienteAsync("Cliente de pedido en pantalla", "Monotributo", cuentaCorriente: true);
+        var consumidor = await ClienteAsync("Cliente de pedido en pantalla", "Exento", cuentaCorriente: true);
         var articulo = await ArticuloAsync("MANUBRIO PANTALLA PRUEBA", 1000, 100); // $ 2.420 con IVA
 
         var np = new FacturacionViewModel(cliente, Admin, ModoTrabajo.Blanco, TipoComprobante.NotaPedido);

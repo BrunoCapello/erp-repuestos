@@ -46,7 +46,7 @@ public sealed class DepositosPruebas(BaseDeDatosDePrueba bd) : PruebasConApi(bd)
     {
         var articulo = await ArticuloAsync("Bujia numerada");
         await StockAsync(articulo.Id, 50);
-        var cliente = await ClienteAsync("Cliente numerado", cuentaCorriente: true, condicion: "Monotributo");
+        var cliente = await ClienteAsync("Cliente numerado", cuentaCorriente: true, condicion: "Exento");
         Task<ComprobanteDto> Factura() => ConfirmarAsync(new NuevoComprobanteDto("Factura", cliente.Id, [new NuevoItemDto(articulo.Id, 1)], [Efectivo(2420)]));
 
         var guardado = await EnviarAsync<PuntoVentaDto>($"{Puntos}/Blanco", new GuardarPuntoVentaDto(7,

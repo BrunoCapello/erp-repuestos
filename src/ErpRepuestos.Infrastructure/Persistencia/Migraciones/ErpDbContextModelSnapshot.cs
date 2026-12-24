@@ -1558,6 +1558,35 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                     b.ToTable("proveedores", (string)null);
                 });
 
+            modelBuilder.Entity("ErpRepuestos.Domain.Configuracion.ConfiguracionArca", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset?>("ModificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modificado_en");
+
+                    b.Property<bool>("PideCae")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pide_cae");
+
+                    b.HasKey("Id")
+                        .HasName("pk_configuracion_arca");
+
+                    b.ToTable("configuracion_arca", (string)null);
+                });
+
             modelBuilder.Entity("ErpRepuestos.Domain.Configuracion.ConfiguracionBackups", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2971,6 +3000,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("cae");
 
+                    b.Property<bool>("CaePendiente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cae_pendiente");
+
                     b.Property<DateOnly?>("CaeVencimiento")
                         .HasColumnType("date")
                         .HasColumnName("cae_vencimiento");
@@ -3100,6 +3133,11 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("lista");
 
+                    b.Property<string>("MensajeArca")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("mensaje_arca");
+
                     b.Property<string>("Moneda")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -3177,6 +3215,10 @@ namespace ErpRepuestos.Infrastructure.Persistencia.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_comprobantes");
+
+                    b.HasIndex("CaePendiente")
+                        .HasDatabaseName("ix_comprobantes_cae_pendiente")
+                        .HasFilter("cae_pendiente");
 
                     b.HasIndex("ComprobanteAsociadoId")
                         .HasDatabaseName("ix_comprobantes_comprobante_asociado_id");

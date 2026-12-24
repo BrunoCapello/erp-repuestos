@@ -35,7 +35,8 @@ public sealed record DatosTitularDto(
     string? Localidad,
     string? Provincia,
     string? CodigoPostal,
-    string? Telefono);
+    string? Telefono,
+    string? Documento = null);
 
 /// <summary>Todo lo que hace falta para imprimir un comprobante. Viene cargado solo uno: venta, compra o recibo.</summary>
 /// <param name="Ubicaciones">Dónde está guardado cada artículo, por Id.</param>

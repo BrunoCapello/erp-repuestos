@@ -3,11 +3,15 @@ using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
 using ErpRepuestos.Domain.Seguridad;
+using ErpRepuestos.Domain.Ventas;
 using ErpRepuestos.Infrastructure.Articulos;
 using ErpRepuestos.Infrastructure.Backups;
 using ErpRepuestos.Infrastructure.Compras;
+using ErpRepuestos.Infrastructure.Persistencia;
+using ErpRepuestos.Infrastructure.Seguridad;
 using ErpRepuestos.Infrastructure.Tesoreria;
 using ErpRepuestos.Infrastructure.Ventas;
+using Microsoft.EntityFrameworkCore;
 
 namespace ErpRepuestos.Infrastructure.Configuracion;
 
@@ -17,7 +21,7 @@ namespace ErpRepuestos.Infrastructure.Configuracion;
 /// </summary>
 public sealed class ServicioInicio(
     ServicioCotizacion cotizaciones, ServicioVentas ventas, ServicioCuentaCorriente cuentas, ServicioPagos pagos, ConsultasCompras compras,
-    ServicioCheques cheques, ServicioBancos bancos, ServicioBackups backups, TimeProvider reloj)
+    ServicioCheques cheques, ServicioBancos bancos, ServicioBackups backups, ErpDbContext contexto, IModoActual modo, TimeProvider reloj)
 {
     /// <summary>Con cuántos días de anticipación se avisa que se va a debitar un cheque propio.</summary>
     public const int DiasDebito = 7;
@@ -48,6 +52,11 @@ public sealed class ServicioInicio(
             {
                 avisos.Add(new AvisoInicioDto("Backup", dias, Fecha: b.UltimoCorrecto));
             }
+        }
+
+        if (puede(Permisos.ConfiguracionEmpresa) && modo.Modo != ModoTrabajo.Negro)
+        {
+            Agregar("SinCae", await contexto.Comprobantes.CountAsync(c => c.CaePendiente, ct));
         }
 
         if (puede(Permisos.PedidosCrear))

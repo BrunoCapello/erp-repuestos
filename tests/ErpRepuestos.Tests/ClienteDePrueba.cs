@@ -6,14 +6,16 @@ using Microsoft.AspNetCore.Mvc.Testing;
 namespace ErpRepuestos.Tests;
 
 /// <summary>Levanta la API contra una base de prueba y da clientes HTTP ya logueados.</summary>
-public sealed class ApiDePrueba(string cadenaConexion) : IAsyncDisposable
+public sealed class ApiDePrueba(string cadenaConexion, Action<IWebHostBuilder>? configurar = null) : IAsyncDisposable
 {
     public const string ClaveInicialAdmin = "Admin1234";
     public const string ClaveAdmin = "AdminNueva1";
 
-    public WebApplicationFactory<Program> Fabrica { get; } = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
-        .UseSetting("ConnectionStrings:Erp", cadenaConexion)
-        .UseSetting("Erp:ClaveAdministradorInicial", ClaveInicialAdmin));
+    public WebApplicationFactory<Program> Fabrica { get; } = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+    {
+        b.UseSetting("ConnectionStrings:Erp", cadenaConexion).UseSetting("Erp:ClaveAdministradorInicial", ClaveInicialAdmin);
+        configurar?.Invoke(b);
+    });
 
     private string? tokenAdmin;
 

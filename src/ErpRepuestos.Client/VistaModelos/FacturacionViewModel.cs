@@ -332,10 +332,13 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
     [NotifyPropertyChangedFor(nameof(AvisoCuenta), nameof(PuedeCambiarLista), nameof(PuedeCambiarVendedor), nameof(PuedeCambiarTransporte))]
     private ClienteDto? cliente;
 
-    public string Letra => Cliente is null ? "" : Tipo == TipoComprobante.Remito ? "R" : EsNegro || Tipo == TipoComprobante.NotaPedido ? "X" : TipoComprobanteExtensiones.Letra(Enum.Parse<CondicionIva>(Cliente.CondicionIva));
+    public string Letra => Cliente is null ? "" : Tipo == TipoComprobante.Remito ? "R" : EsNegro || Tipo == TipoComprobante.NotaPedido ? "X" : LetraFiscal(Cliente);
 
     public bool PreciosConIva => Cliente is null || CalculadoraComprobante.PreciosConIva(
-        EsNegro ? Circuito.Negro : Circuito.Blanco, TipoComprobanteExtensiones.Letra(Enum.Parse<CondicionIva>(Cliente.CondicionIva)));
+        EsNegro ? Circuito.Negro : Circuito.Blanco, LetraFiscal(Cliente));
+
+    /// <summary>La nota va con la letra de la factura que corrige.</summary>
+    private string LetraFiscal(ClienteDto c) => Original is { Tipo: nameof(TipoComprobante.Factura) } o ? o.Letra : TipoComprobanteExtensiones.Letra(Enum.Parse<CondicionIva>(c.CondicionIva));
 
     public string TextoCliente => Cliente is null ? "" : $"{Cliente.Codigo} · {Cliente.RazonSocial}";
 
@@ -1107,7 +1110,7 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
     /// <summary>La factura que se corrige. Sus datos viajan con la nota.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TextoOriginal))]
+    [NotifyPropertyChangedFor(nameof(TextoOriginal), nameof(Letra), nameof(PreciosConIva), nameof(TextoIva), nameof(MuestraIva))]
     private ComprobanteDto? original;
 
     public string? TextoOriginal => Original is not { } o ? null : $"Corrige {o.Nombre.ToLowerInvariant()} {o.NumeroCompleto} del {o.Fecha:dd/MM/yyyy}";
@@ -1528,7 +1531,9 @@ public sealed partial class FacturacionViewModel : PestanaViewModel, IDependeDel
 
             UltimoComprobante = resultado.Valor;
             Mensaje = $"{resultado.Valor!.Nombre} {resultado.Valor.NumeroCompleto} grabado. Total {resultado.Valor.Total:C2}."
-                + (resultado.Valor.RemitoId is not null ? " También se hizo el remito." : "");
+                + (resultado.Valor.RemitoId is not null ? " También se hizo el remito." : "")
+                + (resultado.Valor.Cae is { } cae ? $" CAE {cae}." : "")
+                + (resultado.Valor.CaePendiente ? $" {resultado.Valor.MensajeArca} El CAE se pide solo más tarde: hasta que llegue no vale como factura, no la entregues todavía." : "");
             Limpiar(mantenerMensaje: true);
             PedirImpresion(ClaseImpreso.Venta, resultado.Valor.Id);
         }

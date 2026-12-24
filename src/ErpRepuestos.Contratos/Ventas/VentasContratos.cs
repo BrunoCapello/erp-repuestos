@@ -230,7 +230,10 @@ public sealed record ComprobanteDto(
     string? AnuladoPor = null,
     DateTimeOffset? AnuladoEn = null,
     decimal DescuentoImporte = 0,
-    bool ValidaCuentaCorriente = true);
+    bool ValidaCuentaCorriente = true,
+    DateOnly? CaeVencimiento = null,
+    bool CaePendiente = false,
+    string? MensajeArca = null);
 
 /// <summary>Motivo de la anulación de una nota de pedido o un remito.</summary>
 public sealed record AnularDto(string? Motivo);
@@ -247,7 +250,8 @@ public sealed record ComprobanteResumenDto(
     string Tipo = "",
     string CondicionVenta = "",
     bool Anulado = false,
-    bool SinFacturar = false);
+    bool SinFacturar = false,
+    bool CaePendiente = false);
 
 /// <param name="Tipo">"Factura", "NotaCredito", "NotaDebito", "NotaPedido" o "Remito". Vacío: todos.</param>
 /// <param name="Texto">Razón social (parte), código exacto del cliente o número del comprobante.</param>

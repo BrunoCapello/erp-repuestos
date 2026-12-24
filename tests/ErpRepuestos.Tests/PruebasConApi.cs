@@ -6,6 +6,7 @@ using ErpRepuestos.Contratos.Clientes;
 using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Inventario;
 using ErpRepuestos.Contratos.Ventas;
+using Microsoft.AspNetCore.Hosting;
 
 namespace ErpRepuestos.Tests;
 
@@ -20,8 +21,13 @@ public abstract class PruebasConApi(BaseDeDatosDePrueba bd) : IClassFixture<Base
 
     public async ValueTask InitializeAsync()
     {
-        Api = new ApiDePrueba(bd.CadenaConexion);
+        Api = new ApiDePrueba(bd.CadenaConexion, Configurar);
         Admin = await Api.ComoAdminAsync();
+    }
+
+    /// <summary>Para cambiar algo del servidor, como ponerle un ARCA simulado.</summary>
+    protected virtual void Configurar(IWebHostBuilder servidor)
+    {
     }
 
     public async ValueTask DisposeAsync()

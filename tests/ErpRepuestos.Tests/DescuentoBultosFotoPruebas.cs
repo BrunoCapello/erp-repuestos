@@ -81,7 +81,7 @@ public sealed class DescuentoBultosFotoPruebas(BaseDeDatosDePrueba bd) : Pruebas
     [Fact]
     public async Task En_la_pantalla_se_usa_el_porcentaje_o_los_pesos_y_el_pedido_lo_lleva_a_la_factura()
     {
-        var cliente = await ClienteAsync("Cliente descuento en pantalla", "Monotributo", cuentaCorriente: true);
+        var cliente = await ClienteAsync("Cliente descuento en pantalla", "Exento", cuentaCorriente: true);
         var a = await ArticuloAsync("Manija con descuento"); // $ 2.420 con IVA
         await StockAsync(a.Id, 10);
         var np = await PantallaAsync(TipoComprobante.NotaPedido, cliente.Codigo, a.Codigo, 2);

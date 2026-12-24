@@ -13,7 +13,7 @@ public sealed record FilaComprobante(ComprobanteResumenDto Dato)
 {
     public string Condicion => Dato.Tipo is "NotaPedido" or "Remito" ? "" : Dato.CondicionVenta == "CuentaCorriente" ? "Cuenta corriente" : "Contado";
 
-    public string Estado => Dato.Anulado ? "Anulado" : Dato.SinFacturar ? "Sin facturar" : "";
+    public string Estado => Dato.Anulado ? "Anulado" : Dato.SinFacturar ? "Sin facturar" : Dato.CaePendiente ? "Espera CAE" : "";
 }
 
 /// <summary>
@@ -93,7 +93,8 @@ public sealed partial class ComprobantesViewModel : PestanaViewModel, IExportabl
 
     public string TextoTitulo => Detalle is not { } d ? "" : $"{d.Nombre} {d.NumeroCompleto} · {d.Fecha:dd/MM/yyyy}";
 
-    public string? TextoEstado => Detalle is not { Anulado: true } d ? null
+    public string? TextoEstado => Detalle is { CaePendiente: true } p ? $"Todavía no vale como factura: espera el CAE. {p.MensajeArca}"
+        : Detalle is not { Anulado: true } d ? null
         : $"Anulado por {d.AnuladoPor} el {d.AnuladoEn?.ToLocalTime():dd/MM/yyyy HH:mm}" + (d.MotivoAnulacion is null ? "" : $": {d.MotivoAnulacion}");
 
     /// <summary>Clase, cuenta, transporte y demás datos que tenga.</summary>
@@ -103,6 +104,7 @@ public sealed partial class ComprobantesViewModel : PestanaViewModel, IExportabl
         d.FechaVencimiento is null ? null : $"Vence: {d.FechaVencimiento:dd/MM/yyyy}", d.FechaEntrega is null ? null : $"Entrega: {d.FechaEntrega:dd/MM/yyyy}",
         d.DescuentoImporte == 0 ? null : $"Descuento: {d.DescuentoImporte:C2}",
         d.Bultos is null ? null : $"Bultos: {d.Bultos}",
+        d.Cae is null ? null : $"CAE: {d.Cae} (vence {d.CaeVencimiento:dd/MM/yyyy})",
         d.ValidaCuentaCorriente ? null : "Sin validar cuenta corriente",
     }.Concat((d.OtrasCuentas ?? []).Select(o => $"{o.Cuenta}: {o.Importe:C2}"))
      .Concat((d.CamposDinamicos ?? []).Select(c => $"{c.Nombre}: {c.Valor}")).Where(t => t is not null));

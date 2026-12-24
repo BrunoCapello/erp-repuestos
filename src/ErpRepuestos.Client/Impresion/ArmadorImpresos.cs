@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using ErpRepuestos.Contratos.Articulos;
 using ErpRepuestos.Contratos.Clientes;
 using ErpRepuestos.Contratos.Compras;
@@ -6,6 +7,7 @@ using ErpRepuestos.Contratos.Configuracion;
 using ErpRepuestos.Contratos.Inventario;
 using ErpRepuestos.Contratos.Tesoreria;
 using ErpRepuestos.Contratos.Ventas;
+using ErpRepuestos.Domain.Clientes;
 using ErpRepuestos.Domain.Ventas;
 
 namespace ErpRepuestos.Client.Impresion;
@@ -282,14 +284,61 @@ public static class ArmadorImpresos
 
         var enBlanco = c.Circuito == nameof(Circuito.Blanco);
         var cae = fiscal && enBlanco ? c.Cae : null;
-        if (cae is not null)
+        if (fiscal && enBlanco)
         {
-            notas.Add($"CAE {cae}");
+            NotasFiscales(c, notas);
         }
 
         return new Impreso(d.Empresa, (pendientes ? "Nota de pedido - pendientes" : c.Nombre).ToUpper(Cultura), Numero(c.NumeroCompleto),
             fiscal && enBlanco ? c.Letra : "X", cae is null ? NoValido : null, datos, "CLIENTE", TitularIzquierda(d.Titular), TitularDerecha(d.Titular),
-            [new TablaImpresa("DETALLE", columnas, filas)], totales, notas, remito ? "Recibí conforme (firma, aclaración y DNI)" : null, c.Anulado);
+            [new TablaImpresa("DETALLE", columnas, filas)], totales, notas, remito ? "Recibí conforme (firma, aclaración y DNI)" : null, c.Anulado,
+            cae is null ? null : Autorizacion(d, c, cae));
+    }
+
+    /// <summary>Lo que la ley obliga a escribir en cada letra.</summary>
+    private static void NotasFiscales(ComprobanteDto c, List<string> notas)
+    {
+        if (c.CaePendiente)
+        {
+            notas.Add("Pendiente de autorización de ARCA (CAE).");
+        }
+
+        if (c.Letra != "A")
+        {
+            notas.Add("Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)");
+            notas.Add($"IVA Contenido: {Pesos(c.Iva21 + c.Iva105)}");
+            notas.Add($"Otros Impuestos Nacionales Indirectos: {Pesos(c.ImpuestosInternos)}");
+        }
+        else if (c.CondicionIva == nameof(CondicionIva.Monotributo))
+        {
+            notas.Add("El crédito fiscal discriminado en el presente comprobante, sólo podrá ser computado a efectos del Régimen de Sostenimiento "
+                + "e Inclusión Fiscal para Pequeños Contribuyentes de la Ley Nº 27.618.");
+        }
+    }
+
+    /// <summary>El QR lleva los datos del comprobante en JSON y base 64, con el formato que publica ARCA (RG 4892/2020).</summary>
+    private static AutorizacionImpresa Autorizacion(ParaImprimirDto d, ComprobanteDto c, string cae)
+    {
+        var tipo = CodigosArca.Tipo(Enum.Parse<TipoComprobante>(c.Tipo), c.Letra);
+        var (tipoDocumento, documento) = CodigosArca.Documento(c.Cuit, d.Titular.Documento);
+        var datos = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            ver = 1,
+            fecha = c.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            cuit = long.Parse(d.Empresa.Cuit ?? "0", CultureInfo.InvariantCulture),
+            ptoVta = c.PuntoVenta,
+            tipoCmp = tipo,
+            nroCmp = c.Numero,
+            importe = Math.Abs(c.Total),
+            moneda = "PES",
+            ctz = 1,
+            tipoDocRec = tipoDocumento,
+            nroDocRec = documento,
+            tipoCodAut = "E",
+            codAut = long.Parse(cae, CultureInfo.InvariantCulture),
+        });
+        return new AutorizacionImpresa(tipo.ToString("00", CultureInfo.InvariantCulture), "https://www.arca.gob.ar/fe/qr/?p=" + Convert.ToBase64String(datos),
+            ["Comprobante autorizado por ARCA", $"CAE N.º: {cae}", $"Vto. de CAE: {c.CaeVencimiento?.ToString("dd/MM/yyyy", Cultura)}"]);
     }
 
     private static Impreso DeCompra(ParaImprimirDto d, CompraDto c, int plantilla)

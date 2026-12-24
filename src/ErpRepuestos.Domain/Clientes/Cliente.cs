@@ -126,7 +126,7 @@ public class Cliente : Entidad, ITitular
     public decimal Coeficiente => (1 - Descuento / 100m) * (1 + Recargo / 100m);
 }
 
-/// <summary>Condición frente al IVA: define la letra de la factura (A para inscriptos; B para el resto).</summary>
+/// <summary>Condición frente al IVA: define la letra de la factura (A para inscriptos y monotributistas; B para el resto).</summary>
 public enum CondicionIva
 {
     ResponsableInscripto = 1,

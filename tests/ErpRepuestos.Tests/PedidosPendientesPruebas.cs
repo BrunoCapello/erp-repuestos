@@ -39,7 +39,7 @@ public sealed class PedidosPendientesPruebas(BaseDeDatosDePrueba bd) : PruebasCo
     [Fact]
     public async Task Se_elige_el_pedido_entero_o_articulos_sueltos_y_pasan_a_la_factura()
     {
-        var cliente = await ClienteAsync("Taller pendientes", "Monotributo", cuentaCorriente: true);
+        var cliente = await ClienteAsync("Taller pendientes", "Exento", cuentaCorriente: true);
         var (a, b, c) = (await ArticuloAsync("Casco pendiente"), await ArticuloAsync("Guante pendiente"), await ArticuloAsync("Traba pendiente"));
         await StockAsync(a.Id, 10);
         await StockAsync(b.Id, 1);
