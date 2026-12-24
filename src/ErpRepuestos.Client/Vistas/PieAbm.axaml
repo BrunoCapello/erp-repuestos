@@ -11,8 +11,8 @@
       <StackPanel Spacing="8">
         <TextBlock Text="{Binding PreguntaEliminar}" TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Sí, eliminar" Command="{Binding ConfirmarCommand}" />
-          <Button Content="No" Command="{Binding NoEliminarCommand}" />
+          <Button x:Name="Si" Content="{Binding TextoConfirmar}" MinWidth="60" HorizontalContentAlignment="Center" Command="{Binding ConfirmarCommand}" />
+          <Button Content="No" MinWidth="60" HorizontalContentAlignment="Center" Command="{Binding NoEliminarCommand}" IsCancel="True" />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -33,7 +33,7 @@
     <Button Command="{Binding EliminarCommand}" IsVisible="{Binding VeEliminar}">
       <StackPanel>
         <PathIcon Data="{StaticResource Icono.Borrar}" Foreground="#B00020" />
-        <TextBlock Text="Eliminar" Foreground="#B00020" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding TextoEliminar}" Foreground="#B00020" VerticalAlignment="Center" />
       </StackPanel>
     </Button>
     <Button Command="{Binding ReactivarCommand}" IsVisible="{Binding VeReactivar}">

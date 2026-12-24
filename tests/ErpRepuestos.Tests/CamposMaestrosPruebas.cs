@@ -136,11 +136,6 @@ public sealed class CamposMaestrosPruebas(BaseDeDatosDePrueba bd) : PruebasConAp
         }
 
         Assert.Equal(["destacada", "nueva"], await VerAsync());
-        vm.MostrarActivos = false;
-        Assert.True(vm.MostrarInactivos);
-        Assert.Equal(["vieja"], await VerAsync());
-        vm.MostrarInactivos = false;
-        Assert.True(vm.MostrarActivos);
         vm.SoloDestacados = true;
         Assert.Equal(["destacada"], await VerAsync());
     }

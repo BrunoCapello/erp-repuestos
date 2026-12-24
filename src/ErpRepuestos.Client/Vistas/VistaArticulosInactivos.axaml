@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaArticulosInactivos"
+             x:DataType="vm:ArticulosInactivosViewModel">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding ActualizarCommand}" />
+  </UserControl.KeyBindings>
+  <Panel>
+    <DockPanel Margin="18,14">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding PuedeEditar}">
+          <Button Command="{Binding MarcarTodosCommand}"><TextBlock Text="Tildar todos" /></Button>
+          <Button Classes="accent" Command="{Binding ReactivarCommand}" ToolTip.Tip="Los tildados vuelven a salir en todas las búsquedas"><TextBlock Text="Reactivar" /></Button>
+          <Button Command="{Binding AbrirPasarCommand}"><TextBlock Text="Pasar a inactivos…" /></Button>
+        </StackPanel>
+        <TextBox Text="{Binding Busqueda}" Width="420" HorizontalAlignment="Left" PlaceholderText="{x:Static vm:BuscadorArticuloViewModel.Ayuda}">
+          <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ActualizarCommand}" /></TextBox.KeyBindings>
+        </TextBox>
+      </DockPanel>
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+          <Button Classes="icono" ToolTip.Tip="Página anterior" Command="{Binding AnteriorCommand}"><PathIcon Data="{StaticResource Icono.Anterior}" /></Button>
+          <Button Classes="icono" ToolTip.Tip="Página siguiente" Command="{Binding SiguienteCommand}"><PathIcon Data="{StaticResource Icono.Siguiente}" /></Button>
+        </StackPanel>
+        <TextBlock Text="{Binding TextoPagina}" Foreground="#555" VerticalAlignment="Center" />
+      </DockPanel>
+      <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock DockPanel.Dock="Bottom" Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <DataGrid Classes="listado" ItemsSource="{Binding Filas}">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn x:DataType="vm:FilaInactivo" Header="" Width="40"><DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="vm:FilaInactivo"><CheckBox IsChecked="{Binding Marcado}" MinWidth="0" HorizontalAlignment="Center" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Código" Binding="{Binding Dato.Codigo}" Width="95" />
+          <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Descripción" Binding="{Binding Dato.Descripcion}" Width="*" />
+          <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Proveedor" Binding="{Binding Dato.Proveedor}" Width="190" />
+          <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Marca" Binding="{Binding Dato.Marca}" Width="130" />
+          <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Rubro" Binding="{Binding Dato.Rubro}" Width="150" />
+          <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Stock" Binding="{Binding Dato.Stock, StringFormat='{}{0:0.###}'}" Width="85" CellStyleClasses="num" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+
+    <Border Background="#66000000" IsVisible="{Binding EnPasar}" />
+    <Border Classes="modal" Width="900" Height="470" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding EnPasar}">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Pasar a inactivos" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,10,0,0">
+          <Button Command="{Binding RevisarCommand}" IsVisible="{Binding !Revisado}" Classes="accent"><TextBlock Text="Revisar" /></Button>
+          <Button Command="{Binding PasarCommand}" IsVisible="{Binding Revisado}" Classes="accent"><TextBlock Text="Pasar los tildados" /></Button>
+          <Button Command="{Binding CerrarPasarCommand}" IsCancel="True"><TextBlock Text="Cancelar" /></Button>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding ErrorPasar}" TextWrapping="Wrap" IsVisible="{Binding ErrorPasar, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Grid ColumnDefinitions="190,14,*">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="campo" Text="Códigos, uno por renglón" Margin="0,0,0,3" />
+            <Button x:Name="CargarArchivo" DockPanel.Dock="Bottom" Margin="0,6,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    ToolTip.Tip="CSV con el código en la primera columna"><TextBlock Text="Cargar archivo…" /></Button>
+            <TextBox Text="{Binding Codigos}" AcceptsReturn="True" PlaceholderText="Pegá la columna de Excel" VerticalContentAlignment="Top" />
+          </DockPanel>
+          <DockPanel Grid.Column="2" IsVisible="{Binding Revisado}">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding TextoRevision}" TextWrapping="Wrap" Margin="0,0,0,6" />
+            <DataGrid Classes="listado" ItemsSource="{Binding Revision}">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn x:DataType="vm:FilaInactivo" Header="" Width="40"><DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="vm:FilaInactivo"><CheckBox IsChecked="{Binding Marcado}" MinWidth="0" HorizontalAlignment="Center" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Código" Binding="{Binding Dato.Codigo}" Width="85" />
+                <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Descripción" Binding="{Binding Dato.Descripcion}" Width="*" />
+                <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="Stock" Binding="{Binding Dato.Stock, StringFormat='{}{0:0.###}'}" Width="80" CellStyleClasses="num" />
+                <DataGridTextColumn x:DataType="vm:FilaInactivo" Header="En pedidos" Binding="{Binding Dato.Pedido, StringFormat='{}{0:0.###;-0.###;–}'}" Width="120" CellStyleClasses="num" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Panel>
+</UserControl>

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -65,6 +66,10 @@ public partial class PieAbm : UserControl
         {
             // Después de que los campos se habiliten.
             Dispatcher.UIThread.Post(EnfocarFicha, DispatcherPriority.Background);
+        }
+        else if (e.PropertyName == nameof(AbmViewModel.Confirmando) && vm is { Confirmando: true, EnfocaConfirmar: true })
+        {
+            Dispatcher.UIThread.Post(() => Si.Focus(NavigationMethod.Tab), DispatcherPriority.Background);
         }
     }
 

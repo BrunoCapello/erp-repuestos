@@ -83,8 +83,9 @@
           <AutoCompleteBox ItemsSource="{Binding FiltroProveedor.Nombres}" Text="{Binding FiltroProveedor.Texto}" Width="230"
                            FilterMode="Contains" MinimumPrefixLength="1" PlaceholderText="Código o razón social" />
           <CheckBox Classes="todos" Content="Todos" IsChecked="{Binding FiltroProveedor.Todos}" />
-          <CheckBox Content="Activos" IsChecked="{Binding MostrarActivos}" MinWidth="0" />
-          <CheckBox Content="Dados de baja" IsChecked="{Binding MostrarInactivos}" MinWidth="0" Margin="10,0,0,0" />
+          <TextBlock Classes="filtro" Text="Ver" Margin="0,0,6,0" />
+          <ComboBox ItemsSource="{x:Static vm:ArticulosViewModel.Listados}" SelectedItem="{Binding Listado}" Width="175"
+                    ToolTip.Tip="Los inactivos no salen al vender ni en los pedidos. Juntos, se ven en otro color" />
           <CheckBox Content="Solo web" IsChecked="{Binding SoloWeb}" Margin="12,0,0,0" ToolTip.Tip="Solo los publicados en la web" MinWidth="0" />
           <CheckBox Content="Destacados" IsChecked="{Binding SoloDestacados}" Margin="10,0,0,0" MinWidth="0" ToolTip.Tip="Solo los destacados en la web" />
           <Button Classes="icono" ToolTip.Tip="Limpiar filtros" Command="{Binding LimpiarFiltrosCommand}" Margin="8,0,0,0">
@@ -116,6 +117,7 @@
           <DataGrid.Styles>
             <!-- La barra se ve siempre: avisa que hay más columnas. -->
             <Style Selector="ScrollBar"><Setter Property="AllowAutoHide" Value="False" /></Style>
+            <Style Selector="DataGridRow.inactivo"><Setter Property="Background" Value="#F8D7DA" /></Style>
           </DataGrid.Styles>
           <DataGrid.Columns>
               <DataGridTextColumn x:DataType="a:ArticuloResumenDto" Header="Código" Binding="{Binding Codigo}" Width="88" />

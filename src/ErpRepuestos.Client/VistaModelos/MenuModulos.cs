@@ -115,6 +115,7 @@ public static class MenuModulos
                 ("Artículos", "Icono.Stock",
                 [
                     (Titulos.Articulos, Permisos.ArticulosVer),
+                    (Titulos.ArticulosInactivos, Permisos.ArticulosVer),
                     (Titulos.Clasificaciones, Permisos.ArticulosClasificaciones),
                     (Titulos.ListasPrecios, Permisos.ArticulosVer),
                     (Titulos.ActualizacionCostos, Permisos.ArticulosPrecios),

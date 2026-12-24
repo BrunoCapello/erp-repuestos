@@ -185,6 +185,20 @@ public sealed record BusquedaArticulosDto<T>(bool PorCodigo, IReadOnlyList<T> Ar
 /// <summary>Rubro, familia o marca.</summary>
 public sealed record ClasificacionDto(Guid Id, string Nombre, bool Activo);
 
+/// <summary>Un artículo que no se trabaja: no sale en ninguna búsqueda, lista de precios ni pedido.</summary>
+/// <param name="Pedido">Lo que falta facturar en notas de pedido.</param>
+public sealed record ArticuloInactivoDto(Guid Id, string Codigo, string Descripcion, string? Marca, string? Rubro, string? Proveedor, decimal Stock, decimal Pedido = 0);
+
+/// <summary>Pasa varios artículos a inactivos, o los reactiva.</summary>
+/// <param name="Codigos">Tal cual, con los ceros de adelante.</param>
+/// <param name="Simular">Devuelve cuáles cambiarían, sin cambiar nada.</param>
+public sealed record CambiarActivosDto(IReadOnlyList<string> Codigos, bool Activo, bool Simular = false);
+
+/// <param name="Articulos">Los que cambian (o cambiarían).</param>
+/// <param name="YaEstaban">Códigos que ya estaban así.</param>
+/// <param name="NoEncontrados">Códigos que no son de ningún artículo.</param>
+public sealed record CambioActivosDto(IReadOnlyList<ArticuloInactivoDto> Articulos, IReadOnlyList<string> YaEstaban, IReadOnlyList<string> NoEncontrados);
+
 public sealed record GuardarClasificacionDto(string Nombre);
 
 public sealed record CotizacionDto(decimal Valor, DateTimeOffset Fecha, string Usuario);

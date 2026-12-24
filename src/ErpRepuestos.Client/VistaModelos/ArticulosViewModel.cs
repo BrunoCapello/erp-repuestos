@@ -39,6 +39,18 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
     public static IReadOnlyList<OpcionTexto> Listas { get; } =
         [new(nameof(ListaPrecio.Publico), "Consumidor final / minorista"), new(nameof(ListaPrecio.Mecanicos), "Mecánicos"), new(nameof(ListaPrecio.Mayorista), "Mayorista")];
 
+    /// <summary>Las tres listas: los que se trabajan, los que no, y todos juntos con los inactivos en otro color.</summary>
+    public static IReadOnlyList<OpcionTexto> Listados { get; } =
+        [new("Activos", "Activos"), new("Inactivos", "Inactivos"), new("Todos", "Activos e inactivos")];
+
+    public override string PreguntaEliminar => $"¿Inactivar {TituloFicha}? No sale más al vender ni en los pedidos.";
+
+    public override string TextoEliminar => "Inactivar";
+
+    public override string TextoConfirmar => "Sí";
+
+    public override bool EnfocaConfirmar => true;
+
     public override bool PuedeCrear => puedeDatos;
 
     public bool VeCostos => veCostos;
@@ -95,9 +107,8 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
     public ObservableCollection<Opcion> Familias { get; } = [];
     public ObservableCollection<Opcion> Marcas { get; } = [];
 
-    /// <summary>Junto con <see cref="MostrarInactivos"/>: siempre queda tildado al menos uno de los dos.</summary>
     [ObservableProperty]
-    private bool mostrarActivos = true;
+    private OpcionTexto listado = Listados[0];
 
     [ObservableProperty]
     private bool soloWeb;
@@ -297,14 +308,16 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
 
     protected override void Filtrado()
     {
-        MostrarActivos |= !MostrarInactivos;
         BuscarSiCargado();
     }
 
-    partial void OnMostrarActivosChanged(bool value)
+    partial void OnListadoChanged(OpcionTexto value)
     {
-        MostrarInactivos |= !value;
-        BuscarSiCargado();
+        Limpiar();
+        if (cargado)
+        {
+            _ = CargarPaginaAsync(1); // aunque haya otra búsqueda en curso: lo que se ve tiene que ser lo elegido
+        }
     }
 
     partial void OnSoloWebChanged(bool value) => BuscarSiCargado();
@@ -324,7 +337,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
         FiltroFamilia.Todos = true;
         FiltroProveedor.Todos = true;
         FiltroAlta.Todos = true;
-        MostrarInactivos = false;
+        Listado = Listados[0];
         SoloWeb = false;
         SoloDestacados = false;
         cargado = true;
@@ -527,9 +540,22 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
 
     protected override async Task<Enviado> CambiarActivoAsync(bool activo) => Enviado.De(await api.CambiarActivoArticuloAsync(Ficha!.Id, activo), a =>
     {
+        // Si ya no es de la lista que se está viendo sale de ahí, y la ficha queda por si hay que volver atrás.
+        if (Listado.Valor == "Todos" || Listado.Valor == (activo ? "Activos" : "Inactivos"))
+        {
+            ReemplazarEnLista(a);
+        }
+        else if (Articulos.FirstOrDefault(x => x.Id == a.Id) is { } fila)
+        {
+            sinCargarFicha = true;
+            Articulos.Remove(fila);
+            Total--;
+            Seleccionado = null;
+            sinCargarFicha = false;
+        }
+
         Mostrar(a);
-        ReemplazarEnLista(a);
-    }, activo ? "Artículo reactivado." : "Artículo eliminado.");
+    }, activo ? "Artículo reactivado." : "El artículo pasó a los inactivos.");
 
     [RelayCommand(CanExecute = nameof(PuedeQuitarFoto))]
     private void QuitarFoto()
@@ -607,7 +633,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
                 FiltroRubro.Id,
                 FiltroFamilia.Id,
                 FiltroMarca.Id,
-                MostrarInactivos ? true : null,
+                Listado.Valor == "Todos" ? true : null,
                 desde,
                 hasta,
                 alta.Item1 is { } ad ? ComienzoDelDia(ad) : null,
@@ -618,7 +644,7 @@ public partial class ArticulosViewModel(IApiArticulos api, bool puedeDatos, bool
                 TamanoPagina,
                 FiltroCodigoBarras.Valor,
                 SoloDestacados ? true : null,
-                MostrarActivos ? null : true,
+                Listado.Valor == "Inactivos" ? true : null,
                 FiltroProveedor.Id);
             var resultado = await api.BuscarArticulosAsync(filtro);
             if (esta != Volatile.Read(ref ultimaBusqueda))
