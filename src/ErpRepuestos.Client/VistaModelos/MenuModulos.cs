@@ -117,6 +117,7 @@ public static class MenuModulos
                     (Titulos.Articulos, Permisos.ArticulosVer),
                     (Titulos.ArticulosInactivos, Permisos.ArticulosVer),
                     (Titulos.Clasificaciones, Permisos.ArticulosClasificaciones),
+                    (Titulos.CargaMarcas, Permisos.ArticulosClasificaciones),
                     (Titulos.ListasPrecios, Permisos.ArticulosVer),
                     (Titulos.ActualizacionCostos, Permisos.ArticulosPrecios),
                 ]),

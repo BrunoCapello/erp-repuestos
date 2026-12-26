@@ -162,7 +162,7 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         }
 
         var existentes = await contexto.Articulos.ToDictionaryAsync(a => a.Codigo, ct);
-        int nuevos = 0, actualizados = 0, iguales = 0, siguenInactivos = 0;
+        int nuevos = 0, actualizados = 0, iguales = 0, siguenInactivos = 0, siguenConMarca = 0;
         var articulos = new List<(Articulo Articulo, ArticuloOrigen Origen)>();
         var vistos = new HashSet<string>(StringComparer.Ordinal);
         foreach (var leido in origen.Articulos)
@@ -208,7 +208,16 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
             var antes = nuevo ? null : Huella(articulo);
             articulo.Descripcion = descripcion;
             articulo.RubroId = Id(rubros, o.Rubro);
-            articulo.MarcaId = Id(marcas, o.Marca);
+            // La marca que se le puso acá no se pierde porque el sistema anterior no la tenga.
+            if (!Marca.Definida(o.Marca) && articulo.MarcaId is { } actual && actual != Id(marcas, Marca.SinDefinir))
+            {
+                siguenConMarca++;
+            }
+            else
+            {
+                articulo.MarcaId = Id(marcas, o.Marca);
+            }
+
             if (nuevo || articulo.MonedaCosto != o.Moneda || articulo.Costo != costo)
             {
                 articulo.MarcarCambioDeCosto(reloj.GetUtcNow());
@@ -257,6 +266,11 @@ public sealed class ServicioMigracion(ErpDbContext contexto, IUsuarioActual usua
         if (siguenInactivos > 0)
         {
             avisos.Add($"{siguenInactivos} artículos están activos en el sistema anterior e inactivos acá: siguen inactivos.");
+        }
+
+        if (siguenConMarca > 0)
+        {
+            avisos.Add($"{siguenConMarca} artículos no tienen marca en el sistema anterior y acá sí: conservan la de acá.");
         }
 
         await contexto.SaveChangesAsync(ct);

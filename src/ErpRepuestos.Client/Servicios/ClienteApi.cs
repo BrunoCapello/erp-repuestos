@@ -329,6 +329,9 @@ public sealed partial class ClienteApi(HttpClient http, Func<HttpClient>? otra =
     public Task<ResultadoApi<CambioActivosDto>> CambiarActivosAsync(CambiarActivosDto datos) =>
         EnviarAsync<CambioActivosDto>(() => http.PostAsJsonAsync("/articulos/activos", datos));
 
+    public Task<ResultadoApi<CargaMarcasDto>> CargarMarcasAsync(CargarMarcasDto datos) =>
+        EnviarAsync<CargaMarcasDto>(() => http.PostAsJsonAsync("/articulos/marcas", datos));
+
     public Task<ResultadoApi<ArticuloDto>> CambiarActivoArticuloAsync(Guid id, bool activo) =>
         EnviarAsync<ArticuloDto>(() => http.PostAsync($"/articulos/{id}/{(activo ? "reactivar" : "baja")}", null));
 

@@ -253,6 +253,8 @@ public partial class VentanaPrincipalViewModel : ObservableObject
                 var inactivos = new ArticulosInactivosViewModel(apiArticulos, Sesion.TienePermiso(Permisos.ArticulosEditar));
                 _ = inactivos.ActualizarAsync();
                 return inactivos;
+            case Titulos.CargaMarcas:
+                return new CargaMarcasViewModel(apiArticulos);
             case Titulos.Clasificaciones:
                 var clasificaciones = new ClasificacionesViewModel(apiArticulos);
                 _ = clasificaciones.IniciarAsync();

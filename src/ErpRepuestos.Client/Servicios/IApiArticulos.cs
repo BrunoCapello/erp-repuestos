@@ -37,6 +37,8 @@ public interface IApiArticulos
 
     Task<ResultadoApi<CambioActivosDto>> CambiarActivosAsync(CambiarActivosDto datos);
 
+    Task<ResultadoApi<CargaMarcasDto>> CargarMarcasAsync(CargarMarcasDto datos);
+
     /// <param name="tipo">"rubros", "familias" o "marcas".</param>
     Task<ResultadoApi<IReadOnlyList<ClasificacionDto>>> ListarClasificacionAsync(string tipo, bool inactivos);
 

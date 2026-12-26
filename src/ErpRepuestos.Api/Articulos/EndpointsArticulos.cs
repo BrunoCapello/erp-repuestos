@@ -29,6 +29,11 @@ public static class EndpointsArticulos
         editar.MapPost("/activos", async (CambiarActivosDto datos, ServicioArticulos servicio, CancellationToken ct) =>
             Responder(await servicio.CambiarActivosAsync(datos, ct)));
 
+        // Cambia artículos y puede crear marcas: pide los dos permisos.
+        editar.MapPost("/marcas", async (CargarMarcasDto datos, ServicioArticulos servicio, CancellationToken ct) =>
+            Responder(await servicio.CargarMarcasAsync(datos, ct)))
+            .RequireAuthorization(Permisos.ArticulosClasificaciones);
+
         ver.MapGet("/ubicaciones", (ServicioArticulos servicio, CancellationToken ct) => servicio.UbicacionesAsync(ct));
 
         ver.MapGet("/proveedores", (ServicioArticulos servicio, CancellationToken ct) => servicio.ProveedoresAsync(ct));
