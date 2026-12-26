@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ErpRepuestos.Client.VistaModelos"
+             x:Class="ErpRepuestos.Client.Vistas.VistaCargaMarcas"
+             x:DataType="vm:CargaMarcasViewModel">
+  <Grid Margin="18,14" ColumnDefinitions="280,18,*">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Classes="campo" Text="Código y marca, uno por renglón" Margin="0,0,0,3" />
+      <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+        <Button x:Name="CargarArchivo" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                ToolTip.Tip="CSV con las columnas Código y Marca"><TextBlock Text="Cargar archivo…" /></Button>
+        <Button Command="{Binding RevisarCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><TextBlock Text="Revisar" /></Button>
+      </StackPanel>
+      <TextBox Text="{Binding Texto}" AcceptsReturn="True" AcceptsTab="True" PlaceholderText="Pegá las dos columnas de Excel" VerticalContentAlignment="Top" />
+    </DockPanel>
+    <DockPanel Grid.Column="2">
+      <TextBlock DockPanel.Dock="Bottom" Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock DockPanel.Dock="Bottom" Classes="ok" Text="{Binding Mensaje}" IsVisible="{Binding Mensaje, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <DockPanel IsVisible="{Binding Revisado}">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding TextoRevision}" TextWrapping="Wrap" Margin="0,0,0,8" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+          <Button Command="{Binding MarcarTodosCommand}"><TextBlock Text="Tildar todos" /></Button>
+          <Button Classes="accent" Command="{Binding GuardarCommand}"><TextBlock Text="Guardar los tildados" /></Button>
+        </StackPanel>
+        <DataGrid Classes="listado" ItemsSource="{Binding Revision}">
+          <DataGrid.Columns>
+            <DataGridTemplateColumn x:DataType="vm:FilaCambioMarca" Header="" Width="40"><DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="vm:FilaCambioMarca"><CheckBox IsChecked="{Binding Marcado}" MinWidth="0" HorizontalAlignment="Center" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+            <DataGridTextColumn x:DataType="vm:FilaCambioMarca" Header="Código" Binding="{Binding Dato.Codigo}" Width="95" />
+            <DataGridTextColumn x:DataType="vm:FilaCambioMarca" Header="Descripción" Binding="{Binding Dato.Descripcion}" Width="*" />
+            <DataGridTextColumn x:DataType="vm:FilaCambioMarca" Header="Marca actual" Binding="{Binding Dato.MarcaActual, TargetNullValue=–}" Width="160" />
+            <DataGridTextColumn x:DataType="vm:FilaCambioMarca" Header="Marca nueva" Binding="{Binding Dato.MarcaNueva}" Width="160" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </DockPanel>
+  </Grid>
+</UserControl>

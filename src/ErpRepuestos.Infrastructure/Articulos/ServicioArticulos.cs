@@ -321,6 +321,61 @@ public sealed class ServicioArticulos(ErpDbContext contexto, ServicioTablaPrecio
         return Resultado<CambioActivosDto>.Ok(resultado);
     }
 
+    /// <summary>Por código exacto, igual que <see cref="CambiarActivosAsync"/>. También a los inactivos, por si vuelven.</summary>
+    public async Task<Resultado<CargaMarcasDto>> CargarMarcasAsync(CargarMarcasDto pedido, CancellationToken ct = default)
+    {
+        var filas = pedido.Articulos.Select(a => (Codigo: a.Codigo.Trim(), Marca: a.Marca.Trim())).Where(a => a.Codigo.Length > 0).ToList();
+        if (filas.Count is 0 or > MaximoCodigos)
+        {
+            return Resultado<CargaMarcasDto>.Invalido("articulos", $"Poné entre 1 y {MaximoCodigos} artículos.");
+        }
+
+        if (filas.FirstOrDefault(f => f.Marca.Length is 0 or > 100) is { Codigo: not null } mala)
+        {
+            return Resultado<CargaMarcasDto>.Invalido("articulos", $"La marca del artículo {mala.Codigo} tiene que tener entre 1 y 100 caracteres.");
+        }
+
+        var porCodigo = new Dictionary<string, string>();
+        foreach (var (codigo, marca) in filas)
+        {
+            if (!porCodigo.TryAdd(codigo, marca) && !porCodigo[codigo].Equals(marca, StringComparison.OrdinalIgnoreCase))
+            {
+                return Resultado<CargaMarcasDto>.Invalido("articulos", $"El artículo {codigo} está dos veces, con {porCodigo[codigo]} y con {marca}.");
+            }
+        }
+
+        var codigos = porCodigo.Keys.ToList();
+        var articulos = await contexto.Articulos.Include(a => a.Marca).Where(a => codigos.Contains(a.Codigo)).ToListAsync(ct);
+        var cambian = articulos.Where(a => !porCodigo[a.Codigo].Equals(a.Marca?.Nombre, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(a => a.CodigoNumero).ThenBy(a => a.Codigo).ToList();
+        var marcas = (await contexto.Marcas.ToListAsync(ct)).ToDictionary(m => m.Nombre, StringComparer.OrdinalIgnoreCase);
+        var nuevas = cambian.Select(a => porCodigo[a.Codigo]).Distinct(StringComparer.OrdinalIgnoreCase).Where(m => !marcas.ContainsKey(m)).Order().ToList();
+        var resultado = new CargaMarcasDto(
+            cambian.Select(a => new CambioMarcaDto(a.Codigo, a.Descripcion, Marca.Definida(a.Marca?.Nombre) ? a.Marca!.Nombre : null,
+                marcas.GetValueOrDefault(porCodigo[a.Codigo])?.Nombre ?? porCodigo[a.Codigo])).ToList(),
+            articulos.Count - cambian.Count,
+            codigos.Except(articulos.Select(a => a.Codigo)).ToList(),
+            nuevas);
+        if (!pedido.Simular)
+        {
+            foreach (var nombre in nuevas)
+            {
+                contexto.Marcas.Add(marcas[nombre] = new Marca { Nombre = nombre });
+            }
+
+            foreach (var a in cambian)
+            {
+                var marca = marcas[porCodigo[a.Codigo]];
+                marca.Reactivar(); // si estaba dada de baja, vuelve: ahora tiene artículos
+                a.MarcaId = marca.Id;
+            }
+
+            await contexto.SaveChangesAsync(ct);
+        }
+
+        return Resultado<CargaMarcasDto>.Ok(resultado);
+    }
+
     private Task<Dictionary<Guid, decimal>> StockAsync(List<Guid> articulos, CancellationToken ct) =>
         contexto.Stock.Where(s => articulos.Contains(s.ArticuloId)).GroupBy(s => s.ArticuloId)
             .Select(g => new { g.Key, Total = g.Sum(s => s.Cantidad) }).ToDictionaryAsync(g => g.Key, g => g.Total, ct);

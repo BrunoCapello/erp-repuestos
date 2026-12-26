@@ -199,6 +199,22 @@ public sealed record CambiarActivosDto(IReadOnlyList<string> Codigos, bool Activ
 /// <param name="NoEncontrados">Códigos que no son de ningún artículo.</param>
 public sealed record CambioActivosDto(IReadOnlyList<ArticuloInactivoDto> Articulos, IReadOnlyList<string> YaEstaban, IReadOnlyList<string> NoEncontrados);
 
+public sealed record MarcaDeArticuloDto(string Codigo, string Marca);
+
+/// <summary>Pone la marca a varios artículos por código. Las marcas que no existen se crean.</summary>
+/// <param name="Simular">Devuelve qué cambiaría, sin cambiar nada.</param>
+public sealed record CargarMarcasDto(IReadOnlyList<MarcaDeArticuloDto> Articulos, bool Simular = false);
+
+/// <param name="MarcaActual">Vacía: no tiene, o es la que el sistema anterior usaba para los que no tenían.</param>
+public sealed record CambioMarcaDto(string Codigo, string Descripcion, string? MarcaActual, string MarcaNueva);
+
+/// <param name="Cambios">Los que cambian (o cambiarían).</param>
+/// <param name="YaEstaban">Cuántos ya tenían esa marca.</param>
+/// <param name="NoEncontrados">Códigos que no son de ningún artículo.</param>
+/// <param name="MarcasNuevas">Las que se crean porque no existían.</param>
+public sealed record CargaMarcasDto(
+    IReadOnlyList<CambioMarcaDto> Cambios, int YaEstaban, IReadOnlyList<string> NoEncontrados, IReadOnlyList<string> MarcasNuevas);
+
 public sealed record GuardarClasificacionDto(string Nombre);
 
 public sealed record CotizacionDto(decimal Valor, DateTimeOffset Fecha, string Usuario);

@@ -150,6 +150,9 @@
     <DataTemplate DataType="vm:ArticulosInactivosViewModel">
       <v:VistaArticulosInactivos />
     </DataTemplate>
+    <DataTemplate DataType="vm:CargaMarcasViewModel">
+      <v:VistaCargaMarcas />
+    </DataTemplate>
     <DataTemplate DataType="vm:ArcaViewModel">
       <v:VistaArca />
     </DataTemplate>
